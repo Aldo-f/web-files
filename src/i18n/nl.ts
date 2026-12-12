@@ -15,6 +15,7 @@ export const nl: Messages = {
   addFolder: 'Map toevoegen',
   privacy: 'Je bestanden blijven op deze pc. Er gaat niets naar een server.',
   language: 'Taal',
+  sourceCode: 'Broncode op GitHub',
 
   // Welcome
   welcomeTitle: 'Open een bestand, een zip of een map',

@@ -13,6 +13,7 @@ export const en = {
   addFolder: 'Add folder',
   privacy: 'Your files stay on this PC. Nothing is sent to a server.',
   language: 'Language',
+  sourceCode: 'Source code on GitHub',
 
   // Welcome
   welcomeTitle: 'Open a file, a zip or a folder',
