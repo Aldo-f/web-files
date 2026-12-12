@@ -2,7 +2,7 @@
 
 Check, edit and organize files and zips in the browser, for PCs where the file explorer isn't available. It is a static Vue site: files are handled in the browser and never sent to a server.
 
-**Use it at https://kobebrandt.github.io/web-files/**
+**Use it at https://files.kbrandt.dev/**
 
 ## What it does
 
