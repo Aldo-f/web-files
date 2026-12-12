@@ -1,0 +1,9 @@
+{
+  "name": "Web Files",
+  "short_name": "Web Files",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#14624f",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
