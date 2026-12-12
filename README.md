@@ -2,6 +2,8 @@
 
 Check, edit and organize files and zips in the browser, for PCs where the file explorer isn't available. It is a static Vue site: files are handled in the browser and never sent to a server.
 
+**Use it at https://kobebrandt.github.io/web-files/**
+
 ## What it does
 
 - **Open files:** view or edit files and zips, then download the result.
@@ -32,4 +34,4 @@ npm run test:unit  # run the tests
 npm run build      # check types and build the site into dist/
 ```
 
-Host the contents of `dist/` on any static web host. The build adds a content security policy that blocks the page from sending requests.
+Every push to `main` is tested and published to GitHub Pages. The contents of `dist/` also work on any other static web host. The build adds a content security policy that blocks the page from sending requests.
