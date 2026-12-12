@@ -1,0 +1,214 @@
+import { NameSet } from './names'
+
+export type ByteSink = WritableStream<Uint8Array<ArrayBuffer>>
+
+export interface FileEntry {
+  kind: 'file'
+  name: string
+  /** Null when the browser could not read the file's details. */
+  size: number | null
+  modified: Date | null
+  read(signal?: AbortSignal): Promise<File>
+  /** Streams the contents without closing the target, so large files never fill memory. */
+  writeTo(target: ByteSink, signal?: AbortSignal): Promise<void>
+}
+
+export interface FolderEntry {
+  kind: 'directory'
+  name: string
+  open(): Promise<Folder>
+}
+
+export type Entry = FileEntry | FolderEntry
+
+export interface Folder {
+  readonly name: string
+  list(): Promise<Entry[]>
+  names(): Promise<string[]>
+  /** Asks for edit access when needed. Must run soon after a click. */
+  allowChanges(): Promise<boolean>
+  createFolder(name: string): Promise<Folder>
+  /** Writes a file, replacing the contents when the name already exists. */
+  put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void>
+  remove(name: string): Promise<void>
+  /** True for the folder itself and for everything below it. */
+  contains(other: Folder): Promise<boolean>
+}
+
+export function fileEntry(file: File, name = file.name): FileEntry {
+  return {
+    kind: 'file',
+    name,
+    size: file.size,
+    modified: new Date(file.lastModified),
+    read: async () => file,
+    writeTo: (target, signal) =>
+      file.stream().pipeTo(target, { signal, preventClose: true, preventAbort: true }),
+  }
+}
+
+/** A real folder on this PC. Changes are made on disk straight away. */
+export class DiskFolder implements Folder {
+  readonly name: string
+
+  constructor(
+    readonly handle: FileSystemDirectoryHandle,
+    /** The folder the user picked. Permissions are granted on this one. */
+    readonly root: FileSystemDirectoryHandle = handle,
+  ) {
+    this.name = handle.name
+  }
+
+  async list(): Promise<Entry[]> {
+    const pending: Promise<Entry>[] = []
+    for await (const child of this.handle.values()) {
+      pending.push(
+        child.kind === 'directory'
+          ? Promise.resolve(this.folderEntry(child as FileSystemDirectoryHandle))
+          : this.diskFileEntry(child as FileSystemFileHandle),
+      )
+    }
+    return Promise.all(pending)
+  }
+
+  async names(): Promise<string[]> {
+    const names: string[] = []
+    for await (const name of this.handle.keys()) names.push(name)
+    return names
+  }
+
+  async allowChanges(): Promise<boolean> {
+    if ((await this.root.queryPermission({ mode: 'readwrite' })) === 'granted') return true
+    return (await this.root.requestPermission({ mode: 'readwrite' })) === 'granted'
+  }
+
+  async createFolder(name: string): Promise<DiskFolder> {
+    const handle = await this.handle.getDirectoryHandle(name, { create: true })
+    return new DiskFolder(handle, this.root)
+  }
+
+  async put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
+    const isNew = await this.handle.getFileHandle(name).then(
+      () => false,
+      () => true,
+    )
+    const handle = await this.handle.getFileHandle(name, { create: true })
+    let writable: FileSystemWritableFileStream | undefined
+    try {
+      // The browser writes to a temporary file and swaps it in on close,
+      // so an existing file stays intact when something goes wrong.
+      writable = await handle.createWritable()
+      await entry.writeTo(writable, signal)
+      await writable.close()
+    } catch (error) {
+      await writable?.abort().catch(() => {})
+      if (isNew) await this.remove(name).catch(() => {})
+      throw error
+    }
+  }
+
+  async remove(name: string): Promise<void> {
+    await this.handle.removeEntry(name, { recursive: true })
+  }
+
+  async contains(other: Folder): Promise<boolean> {
+    return other instanceof DiskFolder && (await this.handle.resolve(other.handle)) !== null
+  }
+
+  private folderEntry(handle: FileSystemDirectoryHandle): FolderEntry {
+    return {
+      kind: 'directory',
+      name: handle.name,
+      open: async () => new DiskFolder(handle, this.root),
+    }
+  }
+
+  private async diskFileEntry(handle: FileSystemFileHandle): Promise<FileEntry> {
+    const file = await handle.getFile().catch(() => null)
+    return {
+      kind: 'file',
+      name: handle.name,
+      size: file?.size ?? null,
+      modified: file ? new Date(file.lastModified) : null,
+      read: () => handle.getFile(),
+      writeTo: async (target, signal) => fileEntry(await handle.getFile()).writeTo(target, signal),
+    }
+  }
+}
+
+/**
+ * A working copy in memory: uploaded files, or the contents of a zip. It only refers
+ * to the original contents, so editing it never touches the originals.
+ */
+export class MemoryFolder implements Folder {
+  private readonly folders = new Map<string, MemoryFolder>()
+  private readonly files = new Map<string, FileEntry>()
+
+  constructor(readonly name: string) {}
+
+  async list(): Promise<Entry[]> {
+    const folders = [...this.folders.values()].map(
+      (folder): FolderEntry => ({
+        kind: 'directory',
+        name: folder.name,
+        open: async () => folder,
+      }),
+    )
+    return [...folders, ...this.files.values()]
+  }
+
+  async names(): Promise<string[]> {
+    return [...this.folders.keys(), ...this.files.keys()]
+  }
+
+  async allowChanges(): Promise<boolean> {
+    return true
+  }
+
+  async createFolder(name: string): Promise<MemoryFolder> {
+    return this.descend([name])
+  }
+
+  async put(name: string, entry: FileEntry): Promise<void> {
+    this.files.set(name, { ...entry, name })
+  }
+
+  async remove(name: string): Promise<void> {
+    this.folders.delete(name)
+    this.files.delete(name)
+  }
+
+  async contains(other: Folder): Promise<boolean> {
+    if (other === this) return true
+    for (const folder of this.folders.values()) {
+      if (await folder.contains(other)) return true
+    }
+    return false
+  }
+
+  /** Adds a file under a path, creating the folders on the way. Never replaces a file. */
+  add(path: string[], entry: FileEntry) {
+    const { files } = this.descend(path)
+    const name = files.has(entry.name) ? new NameSet(files.keys()).claim(entry.name) : entry.name
+    files.set(name, { ...entry, name })
+  }
+
+  /** Opens the folder at a path, creating what is missing. */
+  descend(path: string[]): MemoryFolder {
+    return path.reduce<MemoryFolder>((folder, name) => {
+      const child = folder.folders.get(name) ?? new MemoryFolder(name)
+      folder.folders.set(name, child)
+      return child
+    }, this)
+  }
+}
+
+/** Builds a working copy from a folder chosen with a folder input. */
+export function folderFromFiles(name: string, files: Iterable<File>): MemoryFolder {
+  const root = new MemoryFolder(name)
+  for (const file of files) {
+    // "Downloads/sub/file.txt": drop the picked folder itself and the file name.
+    root.add(file.webkitRelativePath.split('/').slice(1, -1), fileEntry(file))
+  }
+  return root
+}
