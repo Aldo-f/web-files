@@ -1,23 +1,70 @@
 # Web Files
 
+[![Deploy to GitHub Pages](https://github.com/KobeBrandt/web-files/actions/workflows/deploy.yml/badge.svg)](https://github.com/KobeBrandt/web-files/actions/workflows/deploy.yml)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Ffiles.kbrandt.dev&label=files.kbrandt.dev)](https://files.kbrandt.dev/)
+[![License: MIT](https://img.shields.io/github/license/KobeBrandt/web-files)](LICENSE)
+[![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
+[![TypeScript 6](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
 Check, edit and organize files and zips in the browser, for PCs where the file explorer isn't available. It is a static Vue site: files are handled in the browser and never sent to a server.
 
 **Use it at https://files.kbrandt.dev/**
 
 ## What it does
 
+### Open and organize
+
 - **Open files:** view or edit files and zips, then download the result.
 - **Check Downloads:** look through your Downloads folder as a working copy. The originals don't change.
 - **Add folder:** work directly in a folder or on a USB drive. The browser remembers added folders.
-- **Zips:** open them like folders, add, rename, move, delete and edit what's inside, save, or extract. Password-protected zips work and keep their password.
-- **Preview:** images, video, audio, PDF and text. Text files saved as UTF-8 can be edited, up to 512 KB.
-- **Languages:** English and Dutch. The texts are in `src/i18n`.
+- **Drop files and folders** on the page to open them, or to add them to the folder you're in.
+- **Search** in the current folder, or also in its subfolders and zips.
+- **Thumbnails:** switch between a list and a grid with small previews of your images.
+- **Undo delete:** deleted files can be put back.
+
+### Zips and other archives
+
+- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password.
+- **Create a zip** from any selection.
+- **Other archives:** `.7z`, `.rar`, `.tar`, `.gz`, `.bz2` and `.xz`, including `.tar.gz`. Edits are saved as a new zip. The limit is 500 MB of unpacked files.
+
+### View and edit
+
+- **Preview** images, video, audio, PDF and text.
+- **Word and Excel:** a simple, view-only preview of `.docx` and `.xlsx` files.
+- **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
+- **Images:** rotate, crop and resize JPG, PNG and WebP.
+
+### Check downloads
+
+- **Suspicious files:** warns about programs, scripts and files that pretend to be something else, such as `invoice.pdf.exe`. This is a quick check of names and file types, **not a virus scanner**.
+- **Checksums:** compare a file with the MD5, SHA-1, SHA-256 or SHA-512 checksum from a website.
+
+The site also works offline after the first visit, and is available in English and Dutch. The texts are in `src/i18n`.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Arrow keys, Home, End | Move through the files |
+| Enter | Open |
+| Shift + arrow keys | Select more files |
+| Ctrl + A | Select everything |
+| Esc | Clear the selection |
+| F2 | Rename |
+| Delete | Delete, with undo |
+| Shift + Delete | Delete permanently from an added folder |
+| Backspace | Go up one folder |
+| Ctrl + F | Find and replace, in the text editor |
+| Ctrl + S | Save, in the text editor |
 
 ## Good to know
 
 - **Add folder** needs Edge or Chrome, and an `https` address or `localhost`.
 - Browsers don't let a site change the Downloads folder itself. Subfolders and most other folders are fine.
-- Deleting from an added folder is permanent. It skips the recycle bin.
+- Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there.
+- Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin.
+- The browser hides some files from sites, such as `.dll`, `.ini` and `.lnk`. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
 - Copying never replaces a file. A duplicate gets a number, like `photo (2).jpg`.
 
 ### Full access to downloads on a managed PC
@@ -40,3 +87,5 @@ Every push to `main` is tested and published to GitHub Pages. The contents of `d
 ## License
 
 [MIT](LICENSE)
+
+Support for `.7z`, `.rar` and the other archives besides zip comes from [7z-wasm](https://www.npmjs.com/package/7z-wasm), a build of 7-Zip with its own license: GNU LGPL with the unRAR restriction. That code may not be used to develop a RAR (WinRAR) compatible archiver.
