@@ -39,34 +39,68 @@ export function explainError(error: unknown): string {
   }
 }
 
+/** What was copied, so that a move removes exactly that and nothing else. */
+interface Copied {
+  name: string
+  folder?: { source: Folder; children: Copied[] }
+}
+
 class Job {
   files = 0
   readonly failures: Failure[] = []
 
   constructor(private readonly options: JobOptions) {}
 
-  async copy(entry: Entry, target: Folder, name: string, path = name): Promise<void> {
+  async copy(entry: Entry, target: Folder, name: string, path = name): Promise<Copied | null> {
     this.options.signal?.throwIfAborted()
     this.options.onProgress?.({ name: path, files: this.files })
     try {
       if (entry.kind === 'file') {
         await target.put(name, entry, this.options.signal)
         this.files++
-        return
+        return { name: entry.name }
       }
-      const children = await (await entry.open()).list()
+      const source = await entry.open()
+      const entries = await source.list()
       const folder = await target.createFolder(name)
       const taken = new NameSet()
-      for (const child of children) {
+      const children: Copied[] = []
+      for (const child of entries) {
         // A zip can hold two names that Windows sees as one.
         const childName = taken.claim(child.name)
-        await this.copy(child, folder, childName, `${path}/${childName}`)
+        const copied = await this.copy(child, folder, childName, `${path}/${childName}`)
+        if (copied) children.push(copied)
       }
+      return { name: entry.name, folder: { source, children } }
     } catch (error) {
       this.options.signal?.throwIfAborted()
       this.failures.push({ name: path, reason: explainError(error) })
+      return null
     }
   }
+
+  /** Copies an entry, and removes the original only when everything in it was copied. */
+  async move(entry: Entry, source: Folder, target: Folder, name: string): Promise<boolean> {
+    const failuresBefore = this.failures.length
+    const copied = await this.copy(entry, target, name)
+    if (!copied || this.failures.length > failuresBefore) return false
+    try {
+      await removeCopied(copied, source)
+      return true
+    } catch (error) {
+      const isNotEmpty = error instanceof DOMException && error.name === 'InvalidModificationError'
+      this.failures.push({
+        name: entry.name,
+        reason: isNotEmpty ? t.value.hiddenFilesStay : t.value.originalStays(explainError(error)),
+      })
+      return false
+    }
+  }
+}
+
+async function removeCopied({ name, folder }: Copied, parent: Folder): Promise<void> {
+  for (const child of folder?.children ?? []) await removeCopied(child, folder!.source)
+  await parent.removeSingle(name)
 }
 
 const isInside = async (entry: Entry, target: Folder) =>
@@ -106,18 +140,8 @@ async function transfer(
       continue
     }
     const name = taken.claim(entry.name)
-    const failuresBefore = job.failures.length
-    await job.copy(entry, target, name)
-    if (source && job.failures.length === failuresBefore) {
-      try {
-        await source.remove(entry.name)
-      } catch (error) {
-        job.failures.push({
-          name: entry.name,
-          reason: t.value.originalStays(explainError(error)),
-        })
-      }
-    }
+    if (source) await job.move(entry, source, target, name)
+    else await job.copy(entry, target, name)
   }
   return job.failures
 }
@@ -140,9 +164,7 @@ export async function renameEntry(
   let current = entry
   for (const name of steps) {
     const job = new Job(options)
-    await job.copy(current, folder, name)
-    if (job.failures.length) return job.failures
-    await folder.remove(current.name)
+    if (!(await job.move(current, folder, folder, name))) return job.failures
     current = (await folder.list()).find((item) => item.name === name) ?? current
   }
   return []

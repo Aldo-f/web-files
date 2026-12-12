@@ -2,6 +2,7 @@
 import { CodeXml, FileUp, FolderInput, FolderPlus, HardDrive, Files, Languages, X } from '@lucide/vue'
 import { useFiles } from '@/composables/useFiles'
 import { currentLanguage, LANGUAGES, t } from '@/i18n'
+import { fileEntry } from '@/lib/folders'
 import FilePicker from './FilePicker.vue'
 
 const { locations, current, supportsDisk, goTo, addDiskFolder, removeLocation, openUploads, openFolderCopy } =
@@ -46,7 +47,7 @@ async function add() {
     </nav>
 
     <div class="add">
-      <FilePicker @pick="openUploads"><FileUp aria-hidden="true" />{{ t.openFiles }}</FilePicker>
+      <FilePicker @pick="(files) => openUploads(files.map((file) => fileEntry(file)))"><FileUp aria-hidden="true" />{{ t.openFiles }}</FilePicker>
       <FilePicker folder @pick="openFolderCopy">
         <FolderInput aria-hidden="true" />{{ t.checkDownloads }}
       </FilePicker>

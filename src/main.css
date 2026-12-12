@@ -12,6 +12,7 @@
   --selected: light-dark(#dcefe8, #213b33);
   --danger: light-dark(#a92b22, #ff9d92);
   --on-danger: light-dark(#fff, #3a0905);
+  --caution: light-dark(#8a5300, #f0b45c);
   --danger-surface: light-dark(#fbe9e7, #3b201d);
   --radius: 6px;
 

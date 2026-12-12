@@ -7,8 +7,9 @@ import {
   ZipWriter,
   type FileEntry as ZipFileEntry,
 } from '@zip.js/zip.js'
+import { shallowRef } from 'vue'
 import { MemoryFolder, type ByteSink, type Entry, type FileEntry } from './folders'
-import { extensionOf, safeName } from './names'
+import { safeName } from './names'
 
 // The browser already decompresses off the main thread, and the content security
 // policy of this app blocks workers.
@@ -20,9 +21,6 @@ interface Encryption {
   zipCrypto: boolean
 }
 
-export const isZip = (entry: Entry) =>
-  entry.kind === 'file' && extensionOf(entry.name) === 'zip'
-
 /** Archive paths are untrusted: drop anything that could climb out of the folder. */
 export function zipPath(filename: string): string[] {
   return filename
@@ -31,19 +29,37 @@ export function zipPath(filename: string): string[] {
     .map(safeName)
 }
 
-/** An opened zip. Its contents can be edited; `toFile` describes the resulting zip. */
+/** An opened archive. Its contents can be edited; `toFile` describes the resulting zip. */
 export class ZipArchive {
-  readonly root: MemoryFolder
-  private encryption: Encryption | undefined
+  /** Reactive, so warnings appear once the contents can be read. */
+  private readonly encryption = shallowRef<Encryption>()
   private readonly encrypted: ZipFileEntry[] = []
 
-  private constructor(readonly name: string) {
-    this.root = new MemoryFolder(name)
+  private constructor(
+    readonly root: MemoryFolder,
+    /** False for other kinds of archives, which can only be saved as a new zip. */
+    readonly isZip: boolean,
+  ) {}
+
+  /** For the contents of an archive that is not a zip. */
+  static fromFolder(root: MemoryFolder): ZipArchive {
+    return new ZipArchive(root, false)
   }
 
-  static async open(file: File): Promise<ZipArchive> {
-    const archive = new ZipArchive(file.name)
-    for (const entry of await new ZipReader(new BlobReader(file)).getEntries()) {
+  get name(): string {
+    return this.root.name
+  }
+
+  get baseName(): string {
+    return this.name.replace(/\.(tar\.\w+|\w+)$/i, '') || this.name
+  }
+
+  /** `name` can differ from the name of the file, for example after renaming it. */
+  static async open(file: File, name = file.name): Promise<ZipArchive> {
+    const archive = new ZipArchive(new MemoryFolder(name), true)
+    // `zipPath` makes every path safe, so one odd name doesn't have to block the whole zip.
+    const reader = new ZipReader(new BlobReader(file), { filenameValidation: 'tolerant' })
+    for (const entry of await reader.getEntries()) {
       const path = zipPath(entry.filename)
       if (entry.directory) archive.root.descend(path)
       else if (path.length) archive.add(path, entry)
@@ -52,7 +68,7 @@ export class ZipArchive {
   }
 
   get locked(): boolean {
-    return this.encrypted.length > 0 && !this.encryption
+    return this.encrypted.length > 0 && !this.encryption.value
   }
 
   /** Returns false when the password is wrong. */
@@ -66,24 +82,24 @@ export class ZipArchive {
       if (error instanceof Error && error.message === ERR_INVALID_PASSWORD) return false
       throw error
     }
-    this.encryption = { password, zipCrypto: smallest.zipCrypto }
+    this.encryption.value = { password, zipCrypto: smallest.zipCrypto }
     return true
   }
 
   /** Takes over the password of an earlier version of this zip, after saving it. */
   unlockLike(other: ZipArchive) {
-    this.encryption = other.encryption
+    this.encryption.value = other.encryption.value
   }
 
   /** The zip with all edits. A zip that had a password keeps it. */
-  async toFile(): Promise<FileEntry> {
-    return zipFile(this.name, await this.root.list(), this.encryption)
+  async toFile(name = this.name): Promise<FileEntry> {
+    return zipFile(name, await this.root.list(), this.encryption.value)
   }
 
   private add(path: string[], entry: ZipFileEntry) {
     const name = path[path.length - 1]!
     const options = (signal?: AbortSignal) => ({
-      password: this.encryption?.password,
+      password: this.encryption.value?.password,
       checkSignature: true,
       signal,
     })

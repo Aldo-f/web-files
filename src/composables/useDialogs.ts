@@ -3,6 +3,9 @@ import { shallowRef } from 'vue'
 export interface Question {
   title: string
   body?: string
+  list?: { name: string; text: string }[]
+  /** How many items the list leaves out. */
+  more?: number
   confirm: string
   cancel?: string
   danger?: boolean

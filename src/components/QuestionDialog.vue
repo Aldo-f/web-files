@@ -42,6 +42,13 @@ async function submit() {
     <form v-if="question" @submit.prevent="submit">
       <h2 id="question-title">{{ question.title }}</h2>
       <p v-if="question.body" class="body">{{ question.body }}</p>
+      <ul v-if="question.list?.length" class="details">
+        <li v-for="item in question.list" :key="item.name">
+          <strong>{{ item.name }}</strong>
+          {{ item.text }}
+        </li>
+        <li v-if="(question.more ?? 0) > 0">{{ t.andMore(question.more!) }}</li>
+      </ul>
       <div v-if="question.input" class="input">
         <label for="question-field">{{ question.input.label }}</label>
         <input
@@ -72,6 +79,19 @@ async function submit() {
 </template>
 
 <style scoped>
+.details {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 16rem;
+  margin-top: 1rem;
+  overflow: auto;
+}
+
+.details strong {
+  display: block;
+  font-weight: 600;
+}
+
 .body {
   margin-top: 0.5rem;
   color: var(--muted);

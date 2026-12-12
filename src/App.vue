@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
-  Archive, ChevronRight, Copy, Download, FilePlus, FolderInput, FolderPlus, Pencil, RefreshCw, Save, Trash2, X,
+  Archive, ChevronRight, Copy, Download, FilePlus, FolderInput, FolderPlus, LayoutGrid, List,
+  PackagePlus, Pencil, RefreshCw, Save, Trash2, TriangleAlert, X,
 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
@@ -9,15 +10,39 @@ import FilePane from '@/components/FilePane.vue'
 import FilePicker from '@/components/FilePicker.vue'
 import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
+import SearchResults from '@/components/SearchResults.vue'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { t } from '@/i18n'
-import type { Entry, FileEntry, Folder } from '@/lib/folders'
-import { isZip } from '@/lib/zip'
+import { isArchive } from '@/lib/archives'
+import { droppedEntries } from '@/lib/drop'
+import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
+import { explainError } from '@/lib/operations'
 
 const files = useFiles()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved, inTrash, archiveRisks } = files
 
 const search = ref('')
+const below = ref(false)
+const GRID_KEY = 'web-files-grid'
+const grid = ref(readGrid())
+
+function readGrid() {
+  try {
+    return localStorage.getItem(GRID_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function showGrid(value: boolean) {
+  grid.value = value
+  try {
+    localStorage.setItem(GRID_KEY, String(value))
+  } catch {
+    // Private windows may block storage.
+  }
+}
+
 const dropping = ref(false)
 
 type Destination =
@@ -30,19 +55,23 @@ const TITLES = { copy: 'copyTo', move: 'moveTo', extract: 'extractTo' } as const
 
 const selectedZip = computed(() => {
   const [entry, ...others] = selection.value
-  return entry?.kind === 'file' && !others.length && isZip(entry) ? entry : null
+  return entry?.kind === 'file' && !others.length && isArchive(entry) ? entry : null
 })
 /** The zip sits directly in "Opened files", so saving also downloads the result. */
 const zipIsUpload = computed(
   () => !current.value?.onDisk && path.value.filter((level) => level.archive).length === 1,
 )
+const saveLabel = computed(() => {
+  if (!archive.value?.isZip) return t.value.saveAsZip
+  return zipIsUpload.value ? t.value.saveAndDownloadZip : t.value.saveZip
+})
 
 watch(here, () => (search.value = ''))
 
 watch(notice, (shown, _, onCleanup) => {
   // Problems stay until they are dismissed.
   if (shown?.kind !== 'done') return
-  const timer = setTimeout(() => (notice.value = null), 5000)
+  const timer = setTimeout(() => (notice.value = null), shown.action ? 12_000 : 5000)
   onCleanup(() => clearTimeout(timer))
 })
 
@@ -66,22 +95,18 @@ function dragLeave(event: DragEvent) {
   if (!event.relatedTarget) dropping.value = false
 }
 
-function drop(event: DragEvent) {
+async function drop(event: DragEvent) {
   if (!hasFiles(event)) return
   event.preventDefault()
   dropping.value = false
   if (job.value || document.querySelector('dialog[open]')) return
-  // A dropped folder looks like a file that can't be read, so leave it out.
-  const items = [...event.dataTransfer!.items]
-  const dropped = items
-    .filter((item) => item.webkitGetAsEntry()?.isFile)
-    .flatMap((item) => item.getAsFile() ?? [])
-  if (dropped.length < items.length) {
-    notice.value = { kind: 'problem', text: t.value.noFolderDrop }
+  try {
+    const dropped = await droppedEntries(event.dataTransfer!)
+    if (here.value) await files.addEntries(dropped)
+    else await files.openUploads(dropped)
+  } catch (error) {
+    notice.value = { kind: 'problem', text: explainError(error) }
   }
-  if (!dropped.length) return
-  if (here.value) files.addFiles(dropped)
-  else files.openUploads(dropped)
 }
 
 // --- Browser events ------------------------------------------------------
@@ -114,7 +139,7 @@ onBeforeUnmount(() => {
     @dragleave="dragLeave"
     @drop="drop"
   >
-    <LocationList />
+    <LocationList :inert="!!job" />
 
     <main :inert="!!job">
       <template v-if="here">
@@ -137,17 +162,27 @@ onBeforeUnmount(() => {
         </nav>
 
         <div v-if="archive" class="zip">
-          <span>{{ archiveChanged ? t.zipChanged : t.insideZip }}</span>
+          <span>{{ archiveChanged ? t.zipChanged : archive.isZip ? t.insideZip : t.insideArchive }}</span>
           <button type="button" class="button" @click="destination = { action: 'extract', zip: null }">
             <Archive aria-hidden="true" />{{ t.extractAll }}
           </button>
-          <button type="button" class="button primary" :disabled="!archiveChanged" @click="files.saveZip">
-            <Save aria-hidden="true" />{{ zipIsUpload ? t.saveAndDownloadZip : t.saveZip }}
+          <button type="button" class="button primary" :disabled="!archiveChanged && archive.isZip" @click="files.saveZip">
+            <Save aria-hidden="true" />{{ saveLabel }}
           </button>
         </div>
         <p v-else-if="!current?.onDisk" class="zip">
           {{ t.workingCopyHelp }}
         </p>
+        <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
+
+        <div v-if="archive && archiveRisks.length" class="risks">
+          <TriangleAlert aria-hidden="true" />
+          <p>
+            {{ t.risksInArchive(archiveRisks.length) }}
+            <strong>{{ archiveRisks.slice(0, 3).map(({ path: file }) => file).join(', ') }}</strong>
+            <template v-if="archiveRisks.length > 3">&hellip;</template>
+          </p>
+        </div>
 
         <div class="tools">
           <template v-if="selection.length">
@@ -158,17 +193,20 @@ onBeforeUnmount(() => {
             <button type="button" class="button" @click="files.downloadItems(selection)">
               <Download aria-hidden="true" />{{ selection.length > 1 ? t.downloadAsZip : t.download }}
             </button>
+            <button type="button" class="button" @click="files.createZip(selection)">
+              <PackagePlus aria-hidden="true" />{{ t.createZip }}
+            </button>
             <button type="button" class="button" @click="destination = { action: 'copy', items: selection }">
               <Copy aria-hidden="true" />{{ t.copyTo }}
             </button>
             <button type="button" class="button" @click="destination = { action: 'move', items: selection }">
               <FolderInput aria-hidden="true" />{{ t.moveTo }}
             </button>
-            <button v-if="selection.length === 1" type="button" class="button" @click="files.rename(selection[0]!)">
+            <button v-if="selection.length === 1" type="button" class="button" title="F2" @click="files.rename(selection[0]!)">
               <Pencil aria-hidden="true" />{{ t.rename }}
             </button>
-            <button type="button" class="button" @click="files.remove(selection)">
-              <Trash2 aria-hidden="true" />{{ t.delete }}
+            <button type="button" class="button" title="Delete" @click="files.remove(selection)">
+              <Trash2 aria-hidden="true" />{{ inTrash ? t.deleteForGood : t.delete }}
             </button>
             <button type="button" class="icon-button" :title="t.clearSelection" :aria-label="t.clearSelection" @click="selected = new Set()">
               <X aria-hidden="true" />
@@ -176,14 +214,26 @@ onBeforeUnmount(() => {
           </template>
           <template v-else>
             <input v-model="search" class="field" type="search" :placeholder="t.search" :aria-label="t.search" />
-            <FilePicker @pick="files.addFiles"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
+            <FilePicker @pick="(picked) => files.addEntries(picked.map((file) => fileEntry(file)))"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
             <button type="button" class="button" @click="files.createFolder">
               <FolderPlus aria-hidden="true" />{{ t.newFolder }}
             </button>
+            <span class="view" role="group" :aria-label="t.view">
+              <button type="button" class="icon-button" :title="t.listView" :aria-label="t.listView" :aria-pressed="!grid" @click="showGrid(false)">
+                <List aria-hidden="true" />
+              </button>
+              <button type="button" class="icon-button" :title="t.gridView" :aria-label="t.gridView" :aria-pressed="grid" @click="showGrid(true)">
+                <LayoutGrid aria-hidden="true" />
+              </button>
+            </span>
+            <label v-if="search.trim()" class="below">
+              <input v-model="below" type="checkbox" />{{ t.searchBelow }}
+            </label>
           </template>
         </div>
 
-        <FileList :search="search" />
+        <SearchResults v-if="below && search.trim() && !selection.length" :search="search" />
+        <FileList v-else :search="search" :grid="grid" />
       </template>
 
       <div v-else class="welcome">
@@ -221,6 +271,9 @@ onBeforeUnmount(() => {
             </li>
           </ul>
         </div>
+        <button v-if="notice.action" type="button" class="button" @click="notice.action.run">
+          {{ notice.action.label }}
+        </button>
         <button type="button" class="icon-button" :aria-label="t.dismiss" @click="notice = null">
           <X aria-hidden="true" />
         </button>
@@ -317,6 +370,42 @@ main {
   flex: 1 1 14rem;
 }
 
+.risks {
+  display: flex;
+  gap: 0.625rem;
+  margin: 0 1rem 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--caution);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+
+.risks svg {
+  flex: none;
+  width: 1.125rem;
+  color: var(--caution);
+}
+
+.risks strong {
+  font-weight: 600;
+}
+
+.view {
+  display: flex;
+}
+
+.view [aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.below {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .tools {
   display: flex;
   flex-wrap: wrap;
@@ -378,6 +467,7 @@ dd {
 }
 
 .toast > div {
+  flex: 1;
   min-width: 0;
   padding-block: 0.375rem;
 }

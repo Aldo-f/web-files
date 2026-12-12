@@ -1,0 +1,298 @@
+<script setup lang="ts">
+import { Crop, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
+import { onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
+import { t } from '@/i18n'
+
+/** Formats the browser can write. Animated and vector images would lose what makes them special. */
+const EDITABLE = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const QUALITY = 0.92
+const MAX_SIDE = 16_384
+
+const props = defineProps<{ name: string; url: string; mime: string; changed: boolean; saving: boolean }>()
+const emit = defineEmits<{ change: [changed: boolean]; save: [file: File]; failed: [] }>()
+
+const image = useTemplateRef('image')
+const canvas = useTemplateRef('canvas')
+const stage = useTemplateRef('stage')
+const edited = ref(false)
+const problem = ref(false)
+const tool = ref<'crop' | 'resize' | null>(null)
+const size = reactive({ width: 0, height: 0 })
+const area = reactive({ left: 0, top: 0, width: 0, height: 0 })
+/** Where the picture is on screen, so the crop frame can be drawn over it. */
+const shown = reactive({ left: 0, top: 0, scale: 1 })
+
+const picture = () => (edited.value ? canvas.value! : image.value!)
+const naturalSize = () =>
+  edited.value
+    ? { width: canvas.value!.width, height: canvas.value!.height }
+    : { width: image.value!.naturalWidth, height: image.value!.naturalHeight }
+
+/** Draws the current picture in a new size, and continues with the result. */
+function change(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void) {
+  const next = document.createElement('canvas')
+  next.width = width
+  next.height = height
+  const context = next.getContext('2d')
+  if (!context || width > MAX_SIDE || height > MAX_SIDE) {
+    problem.value = true
+    return
+  }
+  context.imageSmoothingQuality = 'high'
+  draw(context)
+  const view = canvas.value!
+  view.width = width
+  view.height = height
+  view.getContext('2d')!.drawImage(next, 0, 0)
+  edited.value = true
+  problem.value = false
+  tool.value = null
+  emit('change', true)
+}
+
+function rotate(direction: 1 | -1) {
+  const source = picture()
+  const { width, height } = naturalSize()
+  change(height, width, (context) => {
+    context.translate(height / 2, width / 2)
+    context.rotate((direction * Math.PI) / 2)
+    context.drawImage(source, -width / 2, -height / 2)
+  })
+}
+
+function measure() {
+  if (!stage.value || !image.value) return
+  const outer = stage.value.getBoundingClientRect()
+  const inner = picture().getBoundingClientRect()
+  shown.left = inner.left - outer.left
+  shown.top = inner.top - outer.top
+  shown.scale = inner.width / naturalSize().width || 1
+}
+
+function open(next: 'crop' | 'resize') {
+  tool.value = tool.value === next ? null : next
+  const { width, height } = naturalSize()
+  Object.assign(size, { width, height })
+  Object.assign(area, { left: 0, top: 0, width, height })
+  measure()
+}
+
+/** Keeps the other side in proportion. */
+function keepRatio(from: 'width' | 'height') {
+  const { width, height } = naturalSize()
+  if (from === 'width') size.height = Math.max(1, Math.round((size.width * height) / width))
+  else size.width = Math.max(1, Math.round((size.height * width) / height))
+}
+
+function applySize() {
+  const source = picture()
+  const [width, height] = [Math.round(size.width), Math.round(size.height)]
+  if (width < 1 || height < 1) return
+  change(width, height, (context) => context.drawImage(source, 0, 0, width, height))
+}
+
+const clamp = (value: number, low: number, high: number) =>
+  Math.round(Math.min(Math.max(value || 0, low), high))
+
+function keepInside() {
+  const { width, height } = naturalSize()
+  area.left = clamp(area.left, 0, width - 1)
+  area.top = clamp(area.top, 0, height - 1)
+  area.width = clamp(area.width, 1, width - area.left)
+  area.height = clamp(area.height, 1, height - area.top)
+}
+
+function applyCrop() {
+  keepInside()
+  const source = picture()
+  const { left, top, width, height } = area
+  change(width, height, (context) =>
+    context.drawImage(source, left, top, width, height, 0, 0, width, height),
+  )
+}
+
+function drag(event: PointerEvent) {
+  const target = event.currentTarget as HTMLElement
+  const bounds = stage.value!.getBoundingClientRect()
+  const natural = naturalSize()
+  const point = ({ clientX, clientY }: PointerEvent) => ({
+    x: clamp((clientX - bounds.left - shown.left) / shown.scale, 0, natural.width),
+    y: clamp((clientY - bounds.top - shown.top) / shown.scale, 0, natural.height),
+  })
+  const start = point(event)
+  const move = (moved: PointerEvent) => {
+    const end = point(moved)
+    area.left = Math.min(start.x, end.x)
+    area.top = Math.min(start.y, end.y)
+    area.width = Math.abs(start.x - end.x)
+    area.height = Math.abs(start.y - end.y)
+  }
+  target.setPointerCapture(event.pointerId)
+  target.addEventListener('pointermove', move)
+  target.addEventListener('lostpointercapture', () => {
+    target.removeEventListener('pointermove', move)
+    keepInside()
+  }, { once: true })
+}
+
+function startOver() {
+  edited.value = false
+  problem.value = false
+  tool.value = null
+  emit('change', false)
+}
+
+function save() {
+  canvas.value!.toBlob(
+    (blob) => {
+      // The browser falls back to PNG for formats it can't write.
+      if (blob?.type === props.mime) emit('save', new File([blob], props.name, { type: props.mime }))
+      else problem.value = true
+    },
+    props.mime,
+    QUALITY,
+  )
+}
+
+const observer = new ResizeObserver(measure)
+onMounted(() => observer.observe(stage.value!))
+onBeforeUnmount(() => observer.disconnect())
+</script>
+
+<template>
+  <div class="editor">
+    <div ref="stage" class="stage">
+      <img v-show="!edited" ref="image" :src="url" :alt="name" @load="measure" @error="emit('failed')" />
+      <canvas v-show="edited" ref="canvas" role="img" :aria-label="name"></canvas>
+      <div v-if="tool === 'crop'" class="crop" @pointerdown.prevent="drag">
+        <div
+          :style="{
+            left: `${shown.left + area.left * shown.scale}px`,
+            top: `${shown.top + area.top * shown.scale}px`,
+            width: `${area.width * shown.scale}px`,
+            height: `${area.height * shown.scale}px`,
+          }"
+        ></div>
+      </div>
+    </div>
+
+    <template v-if="EDITABLE.has(mime)">
+      <form v-if="tool === 'crop'" class="numbers" @submit.prevent="applyCrop">
+        <p>{{ t.cropHelp }}</p>
+        <label v-for="side in ['left', 'top', 'width', 'height'] as const" :key="side">
+          {{ t[side] }}
+          <input v-model.number="area[side]" class="field" type="number" min="0" @change="keepInside" />
+        </label>
+        <button class="button primary">{{ t.apply }}</button>
+      </form>
+      <form v-else-if="tool === 'resize'" class="numbers" @submit.prevent="applySize">
+        <label v-for="side in ['width', 'height'] as const" :key="side">
+          {{ t[side] }}
+          <input v-model.number="size[side]" class="field" type="number" min="1" :max="MAX_SIDE" @input="keepRatio(side)" />
+        </label>
+        <button class="button primary">{{ t.apply }}</button>
+      </form>
+      <p v-if="problem" class="problem" role="alert">{{ t.imageFailed }}</p>
+
+      <footer>
+        <button type="button" class="icon-button" :title="t.rotateLeft" :aria-label="t.rotateLeft" @click="rotate(-1)">
+          <RotateCcw aria-hidden="true" />
+        </button>
+        <button type="button" class="icon-button" :title="t.rotateRight" :aria-label="t.rotateRight" @click="rotate(1)">
+          <RotateCw aria-hidden="true" />
+        </button>
+        <button type="button" class="icon-button" :title="t.crop" :aria-label="t.crop" :aria-pressed="tool === 'crop'" @click="open('crop')">
+          <Crop aria-hidden="true" />
+        </button>
+        <button type="button" class="icon-button" :title="t.resize" :aria-label="t.resize" :aria-pressed="tool === 'resize'" @click="open('resize')">
+          <Scaling aria-hidden="true" />
+        </button>
+        <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!edited" @click="startOver">
+          <Undo2 aria-hidden="true" />
+        </button>
+        <button type="button" class="button primary" :disabled="!changed || saving" @click="save">
+          <Save aria-hidden="true" />{{ t.save }}
+        </button>
+      </footer>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  min-height: 8rem;
+  margin: 0 1rem 1rem;
+}
+
+img,
+canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.crop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.crop div {
+  position: absolute;
+  outline: 2px solid #fff;
+  box-shadow: 0 0 0 200rem rgb(0 0 0 / 0.5);
+}
+
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0 1rem 0.75rem;
+}
+
+.numbers p {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+
+.numbers label {
+  flex: 1 1 4.5rem;
+}
+
+.problem {
+  padding: 0 1rem 0.75rem;
+  color: var(--danger);
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.625rem 1rem 0.625rem 0.5rem;
+  border-block-start: 1px solid var(--line);
+}
+
+footer .primary {
+  margin-inline-start: auto;
+}
+
+[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--text);
+}
+</style>

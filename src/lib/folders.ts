@@ -30,7 +30,14 @@ export interface Folder {
   createFolder(name: string): Promise<Folder>
   /** Writes a file, replacing the contents when the name already exists. */
   put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void>
+  /** Removes a file, or a folder with everything in it. */
   remove(name: string): Promise<void>
+  /**
+   * Removes a file or an empty folder, and fails for a folder that still has something in it.
+   * The browser leaves some files out of `list`, such as .dll and .ini, so a folder can hold
+   * more than this app knows about.
+   */
+  removeSingle(name: string): Promise<void>
   /** True for the folder itself and for everything below it. */
   contains(other: Folder): Promise<boolean>
 }
@@ -111,6 +118,10 @@ export class DiskFolder implements Folder {
     await this.handle.removeEntry(name, { recursive: true })
   }
 
+  async removeSingle(name: string): Promise<void> {
+    await this.handle.removeEntry(name)
+  }
+
   async contains(other: Folder): Promise<boolean> {
     return other instanceof DiskFolder && (await this.handle.resolve(other.handle)) !== null
   }
@@ -181,6 +192,14 @@ export class MemoryFolder implements Folder {
   async remove(name: string): Promise<void> {
     this.folders.delete(name)
     this.files.delete(name)
+  }
+
+  async removeSingle(name: string): Promise<void> {
+    const folder = this.folders.get(name)
+    if (folder && (await folder.names()).length) {
+      throw new DOMException('Not empty', 'InvalidModificationError')
+    }
+    await this.remove(name)
   }
 
   async contains(other: Folder): Promise<boolean> {

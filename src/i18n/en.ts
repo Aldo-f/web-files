@@ -50,7 +50,6 @@ export const en = {
   filesDone: (count: number) => `${count} done`,
   dropToAdd: (folder: string) => `Drop to add to ${folder}`,
   dropToOpen: 'Drop to open',
-  noFolderDrop: 'Folders can’t be dropped. Use Add folder instead.',
 
   // File list
   name: 'Name',
@@ -73,7 +72,7 @@ export const en = {
   contentsOf: (name: string) => `Contents of ${name}`,
   loadingPreview: 'Loading preview…',
   noPreview: 'There is no preview for this kind of file. You can still download, copy or move it.',
-  tooLargeInZip: 'This file is too large to view inside the zip. Extract it first.',
+  tooLargeInZip: 'This file is too large to view inside the archive. Extract it first.',
   cantShow: (reason: string) => `Can’t show this file. ${reason}`,
   previewFailed: 'The browser can’t show this file. It may be damaged or in another format.',
   viewOnly: {
@@ -102,6 +101,7 @@ export const en = {
   password: 'Password',
   unlock: 'Unlock',
   wrongPassword: 'This password is wrong.',
+  wrongPasswordOrDamaged: 'This password is wrong, or the archive is damaged.',
   closeTitle: (name: string) => `Close ${name}?`,
   closeBody: 'It has edited files that you have not downloaded. Those edits will be lost.',
   closeConfirm: 'Close and lose edits',
@@ -109,8 +109,7 @@ export const en = {
   renameTitle: (name: string) => `Rename ${name}`,
   newName: 'New name',
   deleteTitle: (what: string) => `Delete ${what}?`,
-  deleteFromDisk: 'This permanently deletes it from this PC. It does not go to the recycle bin.',
-  deleteFromCopy: 'This removes it from the working copy. The original on this PC stays.',
+  deleteFromDisk: 'This permanently deletes the selection from this PC. You can\u2019t undo it.',
 
   // Jobs
   items: (count: number) => `${count} items`,
@@ -143,10 +142,12 @@ export const en = {
   cantSave: (name: string, reason: string) => `Can’t save ${name}. ${reason}`,
   allowOpen: (name: string) => `Allow access to open “${name}”.`,
   allowChanges: (name: string) => `Allow changes to “${name}” to do this.`,
-  zipDamaged: 'The zip may be damaged.',
+  zipDamaged: 'The archive may be damaged.',
   emptyPick: 'That folder is empty.',
   insideItself: 'A folder can’t go inside itself.',
   originalStays: (reason: string) => `Copied, but the original is still there. ${reason}`,
+  hiddenFilesStay:
+    'This folder contains files that the browser hides from this site, such as .dll, .ini or .lnk. The rest was moved, and those stayed where they were.',
   nameTaken: 'This name is already used here.',
   nameMissing: 'Enter a name.',
   nameCharacters: 'A name can’t contain < > : " / \\ | ? *',
@@ -163,6 +164,91 @@ export const en = {
     badName: 'The browser doesn’t allow this file name or file type.',
     unsafe: 'The browser blocked this file as unsafe.',
   },
+
+  // Suspicious files
+  risks: {
+    hiddenDirection: () => 'The name uses hidden characters to look like another kind of file. Don’t open it.',
+    doubleExtension: () => 'A program that pretends to be a document or picture. Don’t open it.',
+    hiddenProgram: () => 'The contents are a program, but the name says otherwise. Don’t open it.',
+    program: () => 'This is a program. Only run it if you trust where it came from.',
+    script: () => 'This is a script that can change your PC. Only run it if you trust where it came from.',
+    shortcut: () => 'This is a shortcut. It can open something other than what it says.',
+    macros: () => 'This document can contain macros, which are small programs.',
+    mismatch: (actual?: string) => `The contents are ${actual}, which doesn’t match the name.`,
+  },
+  riskLevels: { danger: 'Dangerous', caution: 'Be careful' },
+  risksTitle: (count: number) => (count === 1 ? '1 suspicious file' : `${count} suspicious files`),
+  risksBody: 'This is a quick check of names and file types, not a virus scan.',
+  risksInArchive: (count: number) =>
+    count === 1 ? '1 file in here looks suspicious:' : `${count} files in here look suspicious:`,
+  continueAnyway: 'Continue anyway',
+  andMore: (count: number) => `And ${count} more`,
+
+  // Deleting with undo
+  undo: 'Undo',
+  restoring: 'Restoring',
+  restored: (what: string) => `Restored ${what}.`,
+  movedToTrash: (what: string, folder: string) => `Moved ${what} to “${folder}”.`,
+  deleteForGood: 'Delete permanently',
+  inTrash: 'These are deleted files. Deleting them here is permanent.',
+
+  // Archives
+  archiveLarge: 'It is too large to open here.',
+  insideArchive: 'You are inside an archive. Edits are saved as a new zip.',
+  saveAsZip: 'Save as zip',
+  createZip: 'Create zip',
+  creatingZip: 'Creating zip',
+
+  // Views and search
+  listView: 'List',
+  gridView: 'Thumbnails',
+  view: 'View',
+  sortBy: 'Sort by',
+  searchBelow: 'Also in subfolders and zips',
+  searching: 'Searching…',
+  resultCount: (count: number) => (count === 1 ? '1 result' : `${count} results`),
+  tooManyResults: (count: number) => `Showing the first ${count} results. Type more to narrow it down.`,
+  searchResults: 'Search results',
+
+  // Office files
+  officeNote: 'Simple view: the layout can differ from the real file.',
+  officeLarge: 'This file is too large to show here.',
+  sheetCut: 'Only the first 500 rows and 50 columns are shown.',
+  emptySheet: 'This sheet is empty.',
+  sheets: 'Sheets',
+
+  // Editing text
+  findAndReplace: 'Find and replace',
+  find: 'Find',
+  replaceWith: 'Replace with',
+  findNext: 'Find next',
+  replace: 'Replace',
+  replaceAll: 'Replace all',
+  matchCase: 'Match case',
+  matchCount: (count: number) => (count === 1 ? '1 match' : `${count} matches`),
+
+  // Editing images
+  rotateLeft: 'Rotate left',
+  rotateRight: 'Rotate right',
+  crop: 'Crop',
+  resize: 'Resize',
+  apply: 'Apply',
+  startOver: 'Undo all changes',
+  cropHelp: 'Drag over the image, or fill in the numbers.',
+  left: 'Left',
+  top: 'Top',
+  width: 'Width',
+  height: 'Height',
+  imageFailed: 'This image can’t be changed. It may be too large.',
+
+  // Checksum
+  checksum: 'Checksum',
+  calculate: 'Calculate SHA-256',
+  calculating: 'Calculating…',
+  expectedChecksum: 'Compare with the checksum from the website',
+  checksumMatches: 'They match. The download is intact.',
+  checksumDiffers: 'They don’t match. The file is damaged or not the one you expected.',
+  checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256 or SHA-512 checksum.',
 }
 
 export type Messages = typeof en

@@ -2,10 +2,16 @@
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { describe, expect, it } from 'vitest'
 import { pickLanguage } from '@/i18n'
+import { checksum, parseChecksum } from '../checksum'
 import { fileEntry, MemoryFolder, type Entry, type FileEntry, type Folder } from '../folders'
 import { formatSize, nameProblem, NameSet, safeName } from '../names'
 import { copyEntries, moveEntries, renameEntry } from '../operations'
+import { sheetIsTooLarge } from '../office'
 import { previewType, readText } from '../preview'
+import { readHead } from '../head'
+import { contentRisk, findRisks, nameRisk, riskOf } from '../risk'
+import { searchBelow } from '../search'
+import { MemoryTrash } from '../trash'
 import { ZipArchive, zipPath } from '../zip'
 
 const text = (name: string, content: string) => fileEntry(new File([content], name))
@@ -97,6 +103,16 @@ describe('zips', () => {
     expect(zipPath('C:\\Windows\\a.txt')).toEqual(['C_', 'Windows', 'a.txt'])
   })
 
+  it('opens a zip with unsafe paths, inside its own folder', async () => {
+    const good = await makeZip({ 'xx/evil.txt': 'e', 'dir_b.txt': 'b' })
+    // Same length, so the rest of the file stays valid.
+    const bytes = Buffer.from(await good.arrayBuffer()).toString('latin1')
+    const bad = bytes.replaceAll('xx/evil.txt', '../evil.txt').replaceAll('dir_b.txt', 'dir\\b.txt')
+    const zip = await ZipArchive.open(new File([Buffer.from(bad, 'latin1')], 'bad.zip'))
+    expect((await zip.root.names()).sort()).toEqual(['dir', 'evil.txt'])
+    expect(await contents(zip.root, 'evil.txt')).toBe('e')
+  })
+
   it('saves edits and keeps the rest', async () => {
     const zip = await ZipArchive.open(await makeZip({ 'a.txt': 'a', 'docs/b.txt': 'b' }))
     await zip.root.put('a.txt', text('a.txt', 'edited'))
@@ -157,5 +173,124 @@ describe('language', () => {
     expect(pickLanguage('en', ['nl-BE'])).toBe('en')
     expect(pickLanguage(null, ['fr-BE', 'nl-BE', 'en'])).toBe('nl')
     expect(pickLanguage('xx', ['fr'])).toBe('en')
+  })
+})
+
+describe('suspicious files', () => {
+  it.each([
+    ['invoice.pdf.exe', 'doubleExtension', 'danger'],
+    ['photo.jpg          .scr', 'doubleExtension', 'danger'],
+    ['gpj.\u202excod.exe', 'hiddenDirection', 'danger'],
+    ['setup.exe', 'program', 'caution'],
+    ['run.BAT', 'script', 'caution'],
+    ['report.docm', 'macros', 'caution'],
+  ])('flags %s', (name, reason, level) => {
+    expect(nameRisk(name)).toEqual({ reason, level })
+  })
+
+  it('leaves normal names alone', () => {
+    for (const name of ['report.v2.pdf', 'my.photo.jpg', 'notes', 'backup.tar.gz']) {
+      expect(nameRisk(name), name).toBeNull()
+    }
+  })
+
+  it('compares contents with the name', () => {
+    const exe = new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03])
+    const zip = new Uint8Array([0x50, 0x4b, 0x03, 0x04])
+    const ascii = (text: string) => new TextEncoder().encode(text)
+    expect(contentRisk('invoice.pdf', exe)?.reason).toBe('hiddenProgram')
+    expect(contentRisk('notes.txt', ascii('MZ is a country code'))).toBeNull()
+    expect(contentRisk('report.docx', zip)).toBeNull()
+    expect(contentRisk('photo.jpg', zip)).toMatchObject({ reason: 'mismatch', actual: 'ZIP' })
+    expect(contentRisk('invoice.pdf', ascii('  <!DOCTYPE html><html>'))?.actual).toBe('HTML')
+  })
+
+  it('reads only the start of a file in a zip', async () => {
+    const zip = await ZipArchive.open(await makeZip({ 'a.pdf': 'MZ\0' + 'x'.repeat(5_000_000), 'b.txt': 'b' }))
+    const entry = (await find(zip.root, 'a.pdf')) as FileEntry
+    expect((await readHead(entry, 10)).length).toBe(10)
+    expect((await riskOf(entry))?.reason).toBe('hiddenProgram')
+    expect(await contents(zip.root, 'b.txt')).toBe('b')
+    expect((await findRisks(await zip.root.list(), true)).map(({ path }) => path)).toEqual(['a.pdf'])
+  })
+})
+
+describe('search', () => {
+  it('looks in subfolders, zips and zips in zips', async () => {
+    const inner = await makeZip({ 'deep/Report.txt': 'x' })
+    const outer = new MemoryFolder('outer.zip')
+    await outer.put('inner.zip', fileEntry(inner, 'inner.zip'))
+    const { zipFile } = await import('../zip')
+    const root = new MemoryFolder('root')
+    await root.put('outer.zip', fileEntry(await zipFile('outer.zip', await outer.list()).read()))
+    await root.put('broken.zip', text('broken.zip', 'not a zip'))
+    await root.descend(['sub']).put('my report.txt', text('my report.txt', 'y'))
+
+    const found: string[] = []
+    const signal = new AbortController().signal
+    for await (const { entry, levels } of searchBelow([{ folder: root }], 'REPORT', signal)) {
+      found.push([...levels.map((level) => level.folder.name), entry.name].join('/'))
+    }
+    expect(found).toEqual(['root/sub/my report.txt', 'root/outer.zip/inner.zip/deep/Report.txt'])
+  })
+})
+
+describe('undo delete', () => {
+  it('puts items back, next to anything new with the same name', async () => {
+    const folder = new MemoryFolder('folder')
+    await folder.put('a.txt', text('a.txt', 'old'))
+    const trash = new MemoryTrash()
+    await trash.take(await folder.list(), folder, {})
+    expect(await folder.names()).toEqual([])
+    await folder.put('a.txt', text('a.txt', 'new'))
+    await trash.restore(folder, {})
+    expect(await contents(folder, 'a.txt')).toBe('new')
+    expect(await contents(folder, 'a (2).txt')).toBe('old')
+  })
+})
+
+describe('checksum', () => {
+  it('calculates and recognizes checksums', async () => {
+    const sha256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    expect(await checksum(text('a', 'abc'), 'SHA-256')).toBe(sha256)
+    expect(await checksum(text('a', 'abc'), 'MD5')).toBe('900150983cd24fb0d6963f7d28e17f72')
+    expect(parseChecksum(`SHA256: ${sha256.toUpperCase()}  file.zip`)).toEqual({ algorithm: 'SHA-256', value: sha256 })
+    expect(parseChecksum('abc123')).toBeNull()
+  })
+})
+
+describe('files the browser hides', () => {
+  /** Like a folder on disk with a .dll: it is there, but not in the list. */
+  async function folderWithHiddenFile() {
+    const root = new MemoryFolder('root')
+    const program = root.descend(['program'])
+    await program.put('readme.txt', text('readme.txt', 'r'))
+    await program.put('hidden.dll', text('hidden.dll', 'h'))
+    const list = program.list.bind(program)
+    program.list = async () => (await list()).filter((entry) => entry.name !== 'hidden.dll')
+    return { root, program }
+  }
+
+  it('stay in place when their folder is moved or deleted', async () => {
+    const { root, program } = await folderWithHiddenFile()
+    const trash = new MemoryTrash()
+    expect(await trash.take(await root.list(), root, {})).toHaveLength(1)
+    expect(await root.names()).toEqual(['program'])
+    expect(await program.names()).toEqual(['hidden.dll'])
+  })
+
+  it('stay in place when their folder is renamed', async () => {
+    const { root, program } = await folderWithHiddenFile()
+    expect(await renameEntry(await find(root, 'program'), 'new', root)).toHaveLength(1)
+    expect((await root.names()).sort()).toEqual(['new', 'program'])
+    expect(await program.names()).toEqual(['hidden.dll'])
+  })
+})
+
+describe('Excel sizes', () => {
+  it('refuses a sheet with a cell in the far corner', () => {
+    expect(sheetIsTooLarge('<row r="1"><c r="A1"/><c r="C1"/></row>')).toBe(false)
+    expect(sheetIsTooLarge('<row r="1"><c r="A1"/></row><row><c r="XFD1048576"/></row>')).toBe(true)
+    expect(sheetIsTooLarge('<c r="&#88;FD1048576"/>')).toBe(true)
   })
 })

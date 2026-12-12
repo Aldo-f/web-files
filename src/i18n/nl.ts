@@ -30,7 +30,7 @@ export const nl: Messages = {
   path: 'Pad',
   refresh: 'Vernieuwen',
   zipChanged: 'Deze zip heeft wijzigingen die nog niet zijn opgeslagen.',
-  insideZip: 'Je bent in een zip. Je kunt die bewerken als een map.',
+  insideZip: 'Je bent in een zip. Je kunt hem bewerken zoals een map.',
   extractAll: 'Alles uitpakken',
   saveZip: 'Zip opslaan',
   saveAndDownloadZip: 'Zip opslaan en downloaden',
@@ -54,7 +54,6 @@ export const nl: Messages = {
   filesDone: (count) => `${count} klaar`,
   dropToAdd: (folder) => `Laat los om toe te voegen aan ${folder}`,
   dropToOpen: 'Laat los om te openen',
-  noFolderDrop: 'Je kunt geen mappen hierheen slepen. Gebruik Map toevoegen.',
 
   // File list
   name: 'Naam',
@@ -78,7 +77,7 @@ export const nl: Messages = {
   loadingPreview: 'Voorbeeld laden…',
   noPreview:
     'Voor dit soort bestand is er geen voorbeeld. Je kunt het wel downloaden, kopiëren of verplaatsen.',
-  tooLargeInZip: 'Dit bestand is te groot om in de zip te bekijken. Pak het eerst uit.',
+  tooLargeInZip: 'Dit bestand is te groot om in het archief te bekijken. Pak het eerst uit.',
   cantShow: (reason) => `Dit bestand kan niet worden getoond. ${reason}`,
   previewFailed:
     'De browser kan dit bestand niet tonen. Misschien is het beschadigd of heeft het een andere indeling.',
@@ -94,7 +93,7 @@ export const nl: Messages = {
   destination: 'Bestemming',
   folders: 'Mappen',
   noSubfolders: 'Er zitten geen mappen in deze map.',
-  noDestinations: 'Voeg een map op deze pc toe om de bestanden in te zetten.',
+  noDestinations: 'Voeg een map op deze pc toe waar de bestanden in komen.',
   allowUse: (name) => `Sta wijzigingen in ‘${name}’ toe om deze map te gebruiken.`,
 
   // Questions
@@ -108,15 +107,15 @@ export const nl: Messages = {
   password: 'Wachtwoord',
   unlock: 'Ontgrendelen',
   wrongPassword: 'Dit wachtwoord klopt niet.',
+  wrongPasswordOrDamaged: 'Dit wachtwoord klopt niet, of het archief is beschadigd.',
   closeTitle: (name) => `${name} sluiten?`,
   closeBody: 'Er zijn bewerkte bestanden die je niet hebt gedownload. Die wijzigingen gaan verloren.',
-  closeConfirm: 'Sluiten zonder te bewaren',
+  closeConfirm: 'Sluiten zonder opslaan',
   createFolder: 'Map maken',
   renameTitle: (name) => `Naam van ${name} wijzigen`,
   newName: 'Nieuwe naam',
   deleteTitle: (what) => `${what} verwijderen?`,
-  deleteFromDisk: 'Dit wordt definitief van deze pc verwijderd en gaat niet naar de prullenbak.',
-  deleteFromCopy: 'Dit verdwijnt uit de werkkopie. Het origineel op deze pc blijft.',
+  deleteFromDisk: 'De selectie wordt definitief van deze pc verwijderd. Je kunt dit niet ongedaan maken.',
 
   // Jobs
   items: (count) => `${count} items`,
@@ -149,10 +148,12 @@ export const nl: Messages = {
   cantSave: (name, reason) => `${name} kan niet worden opgeslagen. ${reason}`,
   allowOpen: (name) => `Geef toegang om ‘${name}’ te openen.`,
   allowChanges: (name) => `Sta hiervoor wijzigingen in ‘${name}’ toe.`,
-  zipDamaged: 'Misschien is de zip beschadigd.',
+  zipDamaged: 'Misschien is het archief beschadigd.',
   emptyPick: 'Die map is leeg.',
   insideItself: 'Een map kan niet in zichzelf staan.',
   originalStays: (reason) => `Gekopieerd, maar het origineel staat er nog. ${reason}`,
+  hiddenFilesStay:
+    'Deze map bevat bestanden die de browser voor deze site verbergt, zoals .dll, .ini of .lnk. De rest is verplaatst, maar die bestanden zijn blijven staan.',
   nameTaken: 'Deze naam bestaat hier al.',
   nameMissing: 'Vul een naam in.',
   nameCharacters: 'Deze tekens mogen niet in een naam: < > : " / \\ | ? *',
@@ -169,4 +170,89 @@ export const nl: Messages = {
     badName: 'De browser staat deze bestandsnaam of dit bestandstype niet toe.',
     unsafe: 'De browser heeft dit bestand geblokkeerd omdat het onveilig kan zijn.',
   },
+
+  // Suspicious files
+  risks: {
+    hiddenDirection: () => 'Door verborgen tekens in de naam lijkt dit een ander soort bestand. Open dit niet.',
+    doubleExtension: () => 'Een programma dat zich voordoet als document of afbeelding. Open dit niet.',
+    hiddenProgram: () => 'De inhoud is een programma, maar de naam zegt iets anders. Open dit niet.',
+    program: () => 'Dit is een programma. Start het alleen als je de bron vertrouwt.',
+    script: () => 'Dit is een script dat je pc kan wijzigen. Start het alleen als je de bron vertrouwt.',
+    shortcut: () => 'Dit is een snelkoppeling. Die kan iets anders starten dan er staat.',
+    macros: () => 'Dit document kan macro’s bevatten. Dat zijn kleine programma’s.',
+    mismatch: (actual) => `De inhoud is van het type ${actual}. Dat past niet bij de naam.`,
+  },
+  riskLevels: { danger: 'Gevaarlijk', caution: 'Let op' },
+  risksTitle: (count) => (count === 1 ? '1 verdacht bestand' : `${count} verdachte bestanden`),
+  risksBody: 'Dit is een snelle controle van namen en bestandstypes, geen virusscan.',
+  risksInArchive: (count) =>
+    count === 1 ? '1 bestand hierin lijkt verdacht:' : `${count} bestanden hierin lijken verdacht:`,
+  continueAnyway: 'Toch doorgaan',
+  andMore: (count) => `En nog ${count}`,
+
+  // Deleting with undo
+  undo: 'Ongedaan maken',
+  restoring: 'Terugzetten',
+  restored: (what) => `Teruggezet: ${what}.`,
+  movedToTrash: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
+  deleteForGood: 'Definitief verwijderen',
+  inTrash: 'Dit zijn verwijderde bestanden. Als je ze hier verwijdert, is dat definitief.',
+
+  // Archives
+  archiveLarge: 'Het is te groot om hier te openen.',
+  insideArchive: 'Je bent in een archief. Wijzigingen worden opgeslagen als nieuwe zip.',
+  saveAsZip: 'Opslaan als zip',
+  createZip: 'Zip maken',
+  creatingZip: 'Zip maken',
+
+  // Views and search
+  listView: 'Lijst',
+  gridView: 'Miniaturen',
+  view: 'Weergave',
+  sortBy: 'Sorteren op',
+  searchBelow: 'Ook in submappen en zips',
+  searching: 'Zoeken…',
+  resultCount: (count) => (count === 1 ? '1 resultaat' : `${count} resultaten`),
+  tooManyResults: (count) => `Dit zijn de eerste ${count} resultaten. Typ meer om gerichter te zoeken.`,
+  searchResults: 'Zoekresultaten',
+
+  // Office files
+  officeNote: 'Eenvoudige weergave: de opmaak kan afwijken van het echte bestand.',
+  officeLarge: 'Dit bestand is te groot om hier te tonen.',
+  sheetCut: 'Alleen de eerste 500 rijen en 50 kolommen worden getoond.',
+  emptySheet: 'Dit werkblad is leeg.',
+  sheets: 'Werkbladen',
+
+  // Editing text
+  findAndReplace: 'Zoeken en vervangen',
+  find: 'Zoeken',
+  replaceWith: 'Vervangen door',
+  findNext: 'Volgende zoeken',
+  replace: 'Vervangen',
+  replaceAll: 'Alles vervangen',
+  matchCase: 'Hoofdlettergevoelig',
+  matchCount: (count) => (count === 1 ? '1 keer gevonden' : `${count} keer gevonden`),
+
+  // Editing images
+  rotateLeft: 'Linksom draaien',
+  rotateRight: 'Rechtsom draaien',
+  crop: 'Bijsnijden',
+  resize: 'Formaat wijzigen',
+  apply: 'Toepassen',
+  startOver: 'Alle wijzigingen ongedaan maken',
+  cropHelp: 'Sleep over de afbeelding of vul de getallen in.',
+  left: 'Links',
+  top: 'Boven',
+  width: 'Breedte',
+  height: 'Hoogte',
+  imageFailed: 'Deze afbeelding kan niet worden gewijzigd. Misschien is het bestand te groot.',
+
+  // Checksum
+  checksum: 'Controlesom',
+  calculate: 'SHA-256 berekenen',
+  calculating: 'Berekenen…',
+  expectedChecksum: 'Vergelijken met de controlesom van de website',
+  checksumMatches: 'Ze komen overeen. De download is in orde.',
+  checksumDiffers: 'Ze komen niet overeen. Het bestand is beschadigd of niet het verwachte bestand.',
+  checksumUnknown: 'Dit is geen volledige controlesom van het type MD5, SHA-1, SHA-256 of SHA-512.',
 }
