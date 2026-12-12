@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
+import { t } from '@/i18n'
 import { splitName } from '@/lib/names'
 
 const { question } = useDialogs()
@@ -60,7 +61,7 @@ async function submit() {
       </div>
       <div class="dialog-actions">
         <button type="button" class="button" @click="question.answer(null)">
-          {{ question.cancel ?? 'Cancel' }}
+          {{ question.cancel ?? t.cancel }}
         </button>
         <button class="button" :class="question.danger ? 'danger' : 'primary'" :disabled="checking">
           {{ question.confirm }}

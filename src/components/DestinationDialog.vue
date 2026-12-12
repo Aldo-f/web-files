@@ -2,6 +2,7 @@
 import { ChevronRight, Folder as FolderIcon, FolderPlus } from '@lucide/vue'
 import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { useFiles, type Level } from '@/composables/useFiles'
+import { t } from '@/i18n'
 import { DiskFolder, type Folder, type FolderEntry } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
 
@@ -54,7 +55,7 @@ async function begin(choice: Start) {
   const { folder } = choice.level
   problem.value = null
   if (!(await folder.allowChanges().catch(() => false))) {
-    problem.value = `Allow changes to “${choice.name}” to use it.`
+    problem.value = t.value.allowUse(choice.name)
     return
   }
   start.value = choice
@@ -79,8 +80,8 @@ onMounted(() => dialog.value?.showModal())
   <dialog ref="dialog" aria-labelledby="destination-title" @close="emit('close')">
     <h2 id="destination-title">{{ title }}</h2>
 
-    <nav v-if="start" class="path" aria-label="Destination">
-      <button type="button" @click="backToStart">Folders</button>
+    <nav v-if="start" class="path" :aria-label="t.destination">
+      <button type="button" @click="backToStart">{{ t.folders }}</button>
       <template v-for="(folder, index) in path" :key="index">
         <ChevronRight aria-hidden="true" />
         <button type="button" @click="show(path.slice(0, index + 1))">{{ folder.name }}</button>
@@ -94,7 +95,7 @@ onMounted(() => dialog.value?.showModal())
             <FolderIcon aria-hidden="true" />{{ folder.name }}
           </button>
         </li>
-        <li v-if="!folders.length" class="empty">No folders inside this one.</li>
+        <li v-if="!folders.length" class="empty">{{ t.noSubfolders }}</li>
       </template>
       <template v-else>
         <li v-for="choice in starts" :key="choice.name">
@@ -102,16 +103,16 @@ onMounted(() => dialog.value?.showModal())
             <FolderIcon aria-hidden="true" />{{ choice.name }}
           </button>
         </li>
-        <li v-if="!starts.length" class="empty">Add a folder on this PC to put the files in.</li>
+        <li v-if="!starts.length" class="empty">{{ t.noDestinations }}</li>
       </template>
     </ul>
 
     <p class="problem" role="alert">{{ problem }}</p>
     <div class="dialog-actions">
       <button v-if="supportsDisk && !start" type="button" class="button add" @click="addFolder">
-        <FolderPlus aria-hidden="true" />Add folder
+        <FolderPlus aria-hidden="true" />{{ t.addFolder }}
       </button>
-      <button type="button" class="button" @click="dialog?.close()">Cancel</button>
+      <button type="button" class="button" @click="dialog?.close()">{{ t.cancel }}</button>
       <button
         type="button"
         class="button primary"

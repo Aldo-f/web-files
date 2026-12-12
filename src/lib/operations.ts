@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import type { Entry, Folder } from './folders'
 import { NameSet, sameName } from './names'
 
@@ -17,22 +18,22 @@ export interface JobOptions {
 }
 
 export function explainError(error: unknown): string {
-  if (!(error instanceof Error)) return 'Something went wrong.'
+  if (!(error instanceof Error)) return t.value.errors.unknown
   switch (error.name) {
     case 'NotAllowedError':
-      return 'The browser has no permission for this. Reconnect the folder and allow access.'
+      return t.value.errors.notAllowed
     case 'NotFoundError':
-      return 'It no longer exists. Refresh the list.'
+      return t.value.errors.notFound
     case 'NotReadableError':
-      return 'It can’t be read. It may have changed, or another program is using it.'
+      return t.value.errors.notReadable
     case 'NoModificationAllowedError':
-      return 'Another program is using it. Close that program and try again.'
+      return t.value.errors.inUse
     case 'QuotaExceededError':
-      return 'There is not enough free space.'
+      return t.value.errors.noSpace
     case 'TypeError':
-      return 'The browser doesn’t allow this file name or file type.'
+      return t.value.errors.badName
     case 'AbortError':
-      return 'The browser blocked this file as unsafe.'
+      return t.value.errors.unsafe
     default:
       return error.message
   }
@@ -101,7 +102,7 @@ async function transfer(
   const taken = new NameSet(await target.names())
   for (const entry of entries) {
     if (await isInside(entry, target)) {
-      job.failures.push({ name: entry.name, reason: 'A folder can’t go inside itself.' })
+      job.failures.push({ name: entry.name, reason: t.value.insideItself })
       continue
     }
     const name = taken.claim(entry.name)
@@ -113,7 +114,7 @@ async function transfer(
       } catch (error) {
         job.failures.push({
           name: entry.name,
-          reason: `Copied, but the original is still there. ${explainError(error)}`,
+          reason: t.value.originalStays(explainError(error)),
         })
       }
     }
@@ -131,7 +132,7 @@ export async function renameEntry(
   const taken = new NameSet(await folder.names())
   const onlyCaseChanges = sameName(entry.name, newName)
   if (!onlyCaseChanges && taken.has(newName)) {
-    return [{ name: newName, reason: 'This name is already used here.' }]
+    return [{ name: newName, reason: t.value.nameTaken }]
   }
 
   // "a.txt" and "A.txt" are one file on Windows, so go through a temporary name.

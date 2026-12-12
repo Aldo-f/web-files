@@ -65,6 +65,7 @@ h2 {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
   color: inherit;

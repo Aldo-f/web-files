@@ -144,7 +144,12 @@ export class MemoryFolder implements Folder {
   private readonly folders = new Map<string, MemoryFolder>()
   private readonly files = new Map<string, FileEntry>()
 
-  constructor(readonly name: string) {}
+  /** Pass a function for a name that follows the language of the app. */
+  constructor(private readonly label: string | (() => string)) {}
+
+  get name(): string {
+    return typeof this.label === 'string' ? this.label : this.label()
+  }
 
   async list(): Promise<Entry[]> {
     const folders = [...this.folders.values()].map(

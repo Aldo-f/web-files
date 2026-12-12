@@ -48,7 +48,7 @@ export function previewType(name: string): { kind: PreviewKind; mime: string } |
 export interface TextContent {
   text: string
   /** Why the text can be viewed but not edited, or null when it can be edited. */
-  viewOnly: string | null
+  viewOnly: 'large' | 'encoding' | null
   /** Turns edited text back into a file with the same line endings and byte order mark. */
   encode(text: string, name: string): File
 }
@@ -76,9 +76,9 @@ export async function readText(file: File): Promise<TextContent> {
   const mark = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? '\ufeff' : ''
   const windowsLines = text.includes('\r\n')
 
-  let viewOnly: string | null = null
-  if (cut) viewOnly = 'This file is large, so only the first 512 KB is shown.'
-  else if (!utf8) viewOnly = 'This file isn\u2019t saved as UTF-8, so it can only be viewed.'
+  let viewOnly: TextContent['viewOnly'] = null
+  if (cut) viewOnly = 'large'
+  else if (!utf8) viewOnly = 'encoding'
 
   return {
     text,

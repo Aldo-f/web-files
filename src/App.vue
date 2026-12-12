@@ -10,6 +10,7 @@ import FilePicker from '@/components/FilePicker.vue'
 import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
 import { useFiles, type Level } from '@/composables/useFiles'
+import { t } from '@/i18n'
 import type { Entry, FileEntry, Folder } from '@/lib/folders'
 import { isZip } from '@/lib/zip'
 
@@ -24,8 +25,8 @@ type Destination =
   | { action: 'extract'; zip: FileEntry | null }
 const destination = shallowRef<Destination | null>(null)
 
-const LABELS = { copy: 'Copy here', move: 'Move here', extract: 'Extract here' }
-const TITLES = { copy: 'Copy to', move: 'Move to', extract: 'Extract to' }
+const LABELS = { copy: 'copyHere', move: 'moveHere', extract: 'extractHere' } as const
+const TITLES = { copy: 'copyTo', move: 'moveTo', extract: 'extractTo' } as const
 
 const selectedZip = computed(() => {
   const [entry, ...others] = selection.value
@@ -76,7 +77,7 @@ function drop(event: DragEvent) {
     .filter((item) => item.webkitGetAsEntry()?.isFile)
     .flatMap((item) => item.getAsFile() ?? [])
   if (dropped.length < items.length) {
-    notice.value = { kind: 'problem', text: 'Folders can’t be dropped. Use Add folder instead.' }
+    notice.value = { kind: 'problem', text: t.value.noFolderDrop }
   }
   if (!dropped.length) return
   if (here.value) files.addFiles(dropped)
@@ -117,7 +118,7 @@ onBeforeUnmount(() => {
 
     <main :inert="!!job">
       <template v-if="here">
-        <nav class="path" aria-label="Path">
+        <nav class="path" :aria-label="t.path">
           <ol>
             <li v-for="(level, index) in path" :key="index">
               <ChevronRight v-if="index" aria-hidden="true" />
@@ -130,54 +131,54 @@ onBeforeUnmount(() => {
               </button>
             </li>
           </ol>
-          <button type="button" class="icon-button" title="Refresh" aria-label="Refresh" @click="files.refresh">
+          <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="files.refresh">
             <RefreshCw aria-hidden="true" />
           </button>
         </nav>
 
         <div v-if="archive" class="zip">
-          <span>{{ archiveChanged ? 'This zip has edits that are not saved yet.' : 'You are inside a zip. You can edit it like a folder.' }}</span>
+          <span>{{ archiveChanged ? t.zipChanged : t.insideZip }}</span>
           <button type="button" class="button" @click="destination = { action: 'extract', zip: null }">
-            <Archive aria-hidden="true" />Extract all
+            <Archive aria-hidden="true" />{{ t.extractAll }}
           </button>
           <button type="button" class="button primary" :disabled="!archiveChanged" @click="files.saveZip">
-            <Save aria-hidden="true" />{{ zipIsUpload ? 'Save and download zip' : 'Save zip' }}
+            <Save aria-hidden="true" />{{ zipIsUpload ? t.saveAndDownloadZip : t.saveZip }}
           </button>
         </div>
         <p v-else-if="!current?.onDisk" class="zip">
-          This is a working copy. The originals don’t change. Download files to keep your edits.
+          {{ t.workingCopyHelp }}
         </p>
 
         <div class="tools">
           <template v-if="selection.length">
-            <span class="count">{{ selection.length }} selected</span>
+            <span class="count">{{ t.selectedCount(selection.length) }}</span>
             <button v-if="selectedZip" type="button" class="button" @click="destination = { action: 'extract', zip: selectedZip }">
-              <Archive aria-hidden="true" />Extract
+              <Archive aria-hidden="true" />{{ t.extract }}
             </button>
             <button type="button" class="button" @click="files.downloadItems(selection)">
-              <Download aria-hidden="true" />{{ selection.length > 1 ? 'Download as zip' : 'Download' }}
+              <Download aria-hidden="true" />{{ selection.length > 1 ? t.downloadAsZip : t.download }}
             </button>
             <button type="button" class="button" @click="destination = { action: 'copy', items: selection }">
-              <Copy aria-hidden="true" />Copy to
+              <Copy aria-hidden="true" />{{ t.copyTo }}
             </button>
             <button type="button" class="button" @click="destination = { action: 'move', items: selection }">
-              <FolderInput aria-hidden="true" />Move to
+              <FolderInput aria-hidden="true" />{{ t.moveTo }}
             </button>
             <button v-if="selection.length === 1" type="button" class="button" @click="files.rename(selection[0]!)">
-              <Pencil aria-hidden="true" />Rename
+              <Pencil aria-hidden="true" />{{ t.rename }}
             </button>
             <button type="button" class="button" @click="files.remove(selection)">
-              <Trash2 aria-hidden="true" />Delete
+              <Trash2 aria-hidden="true" />{{ t.delete }}
             </button>
-            <button type="button" class="icon-button" title="Clear selection" aria-label="Clear selection" @click="selected = new Set()">
+            <button type="button" class="icon-button" :title="t.clearSelection" :aria-label="t.clearSelection" @click="selected = new Set()">
               <X aria-hidden="true" />
             </button>
           </template>
           <template v-else>
-            <input v-model="search" class="field" type="search" placeholder="Search in this folder" aria-label="Search in this folder" />
-            <FilePicker @pick="files.addFiles"><FilePlus aria-hidden="true" />Add files</FilePicker>
+            <input v-model="search" class="field" type="search" :placeholder="t.search" :aria-label="t.search" />
+            <FilePicker @pick="files.addFiles"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
             <button type="button" class="button" @click="files.createFolder">
-              <FolderPlus aria-hidden="true" />New folder
+              <FolderPlus aria-hidden="true" />{{ t.newFolder }}
             </button>
           </template>
         </div>
@@ -186,15 +187,15 @@ onBeforeUnmount(() => {
       </template>
 
       <div v-else class="welcome">
-        <h2>Open a file, a zip or a folder</h2>
+        <h2>{{ t.welcomeTitle }}</h2>
         <dl>
-          <dt>Open files</dt>
-          <dd>View or edit files and zips, then download the result. You can also drop them here.</dd>
-          <dt>Check Downloads</dt>
-          <dd>Pick your Downloads folder to look through it. The browser calls this “upload”, but nothing leaves this PC.</dd>
+          <dt>{{ t.openFiles }}</dt>
+          <dd>{{ t.openFilesHelp }}</dd>
+          <dt>{{ t.checkDownloads }}</dt>
+          <dd>{{ t.checkDownloadsHelp }}</dd>
           <template v-if="files.supportsDisk">
-            <dt>Add folder</dt>
-            <dd>Work directly in a folder or on a USB drive. The browser doesn’t allow this for Downloads itself.</dd>
+            <dt>{{ t.addFolder }}</dt>
+            <dd>{{ t.addFolderHelp }}</dd>
           </template>
         </dl>
       </div>
@@ -207,9 +208,9 @@ onBeforeUnmount(() => {
         <div>
           <strong>{{ job.label }}</strong>
           <p class="progress">{{ job.progress.name }}</p>
-          <p v-if="job.progress.files">{{ job.progress.files }} done</p>
+          <p v-if="job.progress.files">{{ t.filesDone(job.progress.files) }}</p>
         </div>
-        <button type="button" class="button" @click="job.cancel">Stop</button>
+        <button type="button" class="button" @click="job.cancel">{{ t.stop }}</button>
       </div>
       <div v-else-if="notice" class="toast" :class="notice.kind">
         <div>
@@ -220,21 +221,21 @@ onBeforeUnmount(() => {
             </li>
           </ul>
         </div>
-        <button type="button" class="icon-button" aria-label="Dismiss" @click="notice = null">
+        <button type="button" class="icon-button" :aria-label="t.dismiss" @click="notice = null">
           <X aria-hidden="true" />
         </button>
       </div>
     </div>
 
     <div v-if="dropping" class="drop">
-      {{ here ? `Drop to add to ${here.name}` : 'Drop to open' }}
+      {{ here ? t.dropToAdd(here.name) : t.dropToOpen }}
     </div>
   </div>
 
   <DestinationDialog
     v-if="destination"
-    :title="TITLES[destination.action]"
-    :confirm="LABELS[destination.action]"
+    :title="t[TITLES[destination.action]]"
+    :confirm="t[LABELS[destination.action]]"
     :move="destination.action === 'move'"
     @choose="choose"
     @close="destination = null"

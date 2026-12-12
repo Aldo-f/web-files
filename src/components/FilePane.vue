@@ -2,6 +2,7 @@
 import { Download, Pencil, Save, X } from '@lucide/vue'
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
+import { t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
 import { formatSize } from '@/lib/names'
 import { explainError } from '@/lib/operations'
@@ -16,7 +17,8 @@ const kind = ref<PreviewKind | null>(null)
 const url = ref('')
 const content = shallowRef<TextContent | null>(null)
 const text = ref('')
-const message = ref('')
+/** A function, so the message follows the language. */
+const message = shallowRef<(() => string) | null>(null)
 const saving = ref(false)
 
 let request = 0
@@ -34,14 +36,14 @@ async function load(entry: FileEntry) {
   clear()
   const type = previewType(entry.name)
   if (!type) {
-    message.value = 'There is no preview for this kind of file. You can still download, copy or move it.'
+    message.value = () => t.value.noPreview
     return
   }
   if (archive.value && (entry.size ?? 0) > MEMORY_LIMIT) {
-    message.value = 'This file is too large to view inside the zip. Extract it first.'
+    message.value = () => t.value.tooLargeInZip
     return
   }
-  message.value = 'Loading preview…'
+  message.value = () => t.value.loadingPreview
   try {
     const file = await entry.read()
     const result = type.kind === 'text' ? await readText(file) : null
@@ -53,9 +55,9 @@ async function load(entry: FileEntry) {
       url.value = URL.createObjectURL(new File([file], entry.name, { type: type.mime }))
     }
     kind.value = type.kind
-    message.value = ''
+    message.value = null
   } catch (error) {
-    if (current === request) message.value = `Can’t show this file. ${explainError(error)}`
+    if (current === request) message.value = () => t.value.cantShow(explainError(error))
   }
 }
 
@@ -81,7 +83,7 @@ async function save() {
 
 function failed() {
   kind.value = null
-  message.value = 'The browser can’t show this file. It may be damaged or in another format.'
+  message.value = () => t.value.previewFailed
 }
 </script>
 
@@ -92,18 +94,18 @@ function failed() {
         {{ opened.name }}
         <small v-if="opened.size !== null">{{ formatSize(opened.size) }}</small>
       </h2>
-      <button type="button" class="icon-button" title="Rename" aria-label="Rename" @click="rename(opened)">
+      <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" @click="rename(opened)">
         <Pencil aria-hidden="true" />
       </button>
-      <button type="button" class="icon-button" title="Download" aria-label="Download" :disabled="editorChanged" @click="downloadItems([opened])">
+      <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" :disabled="editorChanged" @click="downloadItems([opened])">
         <Download aria-hidden="true" />
       </button>
-      <button type="button" class="icon-button" title="Close" aria-label="Close file" @click="closeFile">
+      <button type="button" class="icon-button" :title="t.close" :aria-label="t.closeFile" @click="closeFile">
         <X aria-hidden="true" />
       </button>
     </header>
 
-    <p v-if="message" class="message" role="status">{{ message }}</p>
+    <p v-if="message" class="message" role="status">{{ message() }}</p>
     <div v-else-if="kind === 'image'" class="media">
       <img :src="url" :alt="opened.name" @error="failed" />
     </div>
@@ -115,19 +117,19 @@ function failed() {
     </div>
     <iframe v-else-if="kind === 'pdf'" :src="`${url}#navpanes=0&view=FitH`" :title="opened.name"></iframe>
     <template v-else-if="content">
-      <p v-if="content.viewOnly" class="note">{{ content.viewOnly }}</p>
+      <p v-if="content.viewOnly" class="note">{{ t.viewOnly[content.viewOnly] }}</p>
       <textarea
         v-model="text"
-        :aria-label="`Contents of ${opened.name}`"
+        :aria-label="t.contentsOf(opened.name)"
         :readonly="!!content.viewOnly"
         spellcheck="false"
         @input="editorChanged = true"
         @keydown.ctrl.s.prevent="editorChanged && save()"
       ></textarea>
       <footer v-if="!content.viewOnly">
-        <span role="status">{{ editorChanged ? 'Not saved yet' : '' }}</span>
+        <span role="status">{{ editorChanged ? t.notSaved : '' }}</span>
         <button type="button" class="button primary" :disabled="!editorChanged || saving" @click="save">
-          <Save aria-hidden="true" />Save
+          <Save aria-hidden="true" />{{ t.save }}
         </button>
       </footer>
     </template>

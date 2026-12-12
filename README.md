@@ -11,6 +11,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Add folder:** work directly in a folder or on a USB drive. The browser remembers added folders.
 - **Zips:** open them like folders, add, rename, move, delete and edit what's inside, save, or extract. Password-protected zips work and keep their password.
 - **Preview:** images, video, audio, PDF and text. Text files saved as UTF-8 can be edited, up to 512 KB.
+- **Languages:** English and Dutch. The texts are in `src/i18n`.
 
 ## Good to know
 

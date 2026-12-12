@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { FileUp, FolderInput, FolderPlus, HardDrive, Files, X } from '@lucide/vue'
+import { FileUp, FolderInput, FolderPlus, HardDrive, Files, Languages, X } from '@lucide/vue'
 import { useFiles } from '@/composables/useFiles'
+import { currentLanguage, LANGUAGES, t } from '@/i18n'
 import FilePicker from './FilePicker.vue'
 
 const { locations, current, supportsDisk, goTo, addDiskFolder, removeLocation, openUploads, openFolderCopy } =
@@ -16,7 +17,7 @@ async function add() {
   <aside>
     <h1><img src="/favicon.svg" alt="" width="24" height="24" />Web Files</h1>
 
-    <nav v-if="locations.length" aria-label="Locations">
+    <nav v-if="locations.length" :aria-label="t.locations">
       <ul>
         <li v-for="location in locations" :key="location.id" :class="{ current: location === current }">
           <button
@@ -28,14 +29,14 @@ async function add() {
             <component :is="location.onDisk ? HardDrive : Files" aria-hidden="true" />
             <span>
               {{ location.name }}
-              <small>{{ location.onDisk ? 'On this PC' : 'Working copy' }}</small>
+              <small>{{ location.onDisk ? t.onThisPc : t.workingCopy }}</small>
             </span>
           </button>
           <button
             type="button"
             class="icon-button"
-            :aria-label="`Remove ${location.name} from this list`"
-            :title="location.onDisk ? 'Remove from list (keeps the files)' : 'Close working copy'"
+            :aria-label="t.removeLocation(location.name)"
+            :title="location.onDisk ? t.removeFromList : t.closeWorkingCopy"
             @click="removeLocation(location)"
           >
             <X aria-hidden="true" />
@@ -45,16 +46,27 @@ async function add() {
     </nav>
 
     <div class="add">
-      <FilePicker @pick="openUploads"><FileUp aria-hidden="true" />Open files</FilePicker>
+      <FilePicker @pick="openUploads"><FileUp aria-hidden="true" />{{ t.openFiles }}</FilePicker>
       <FilePicker folder @pick="openFolderCopy">
-        <FolderInput aria-hidden="true" />Check Downloads
+        <FolderInput aria-hidden="true" />{{ t.checkDownloads }}
       </FilePicker>
       <button v-if="supportsDisk" type="button" class="button" @click="add">
-        <FolderPlus aria-hidden="true" />Add folder
+        <FolderPlus aria-hidden="true" />{{ t.addFolder }}
       </button>
     </div>
 
-    <p class="privacy">Your files stay on this PC. Nothing is sent to a server.</p>
+    <div class="bottom">
+      <label>
+        <Languages aria-hidden="true" />
+        <span class="visually-hidden">{{ t.language }}</span>
+        <select v-model="currentLanguage" class="field">
+          <option v-for="(label, code) in LANGUAGES" :key="code" :value="code" :lang="code">
+            {{ label }}
+          </option>
+        </select>
+      </label>
+      <p>{{ t.privacy }}</p>
+    </div>
   </aside>
 </template>
 
@@ -130,11 +142,25 @@ small {
   justify-content: flex-start;
 }
 
-.privacy {
+.bottom {
+  display: grid;
+  gap: 0.75rem;
   margin-top: auto;
   padding-inline: 0.25rem;
   font-size: 0.8125rem;
   color: var(--muted);
+}
+
+.bottom label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 14rem;
+}
+
+.bottom svg {
+  flex: none;
+  width: 1.125rem;
 }
 
 @media (max-width: 48rem) {

@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef } from 'vue'
+import { t } from '@/i18n'
 import { download } from '@/lib/download'
 import {
   DiskFolder,
@@ -116,7 +117,7 @@ async function refresh() {
   } catch (error) {
     if (request !== listing) return
     entries.value = []
-    problem(`Can’t open “${folder.name}”. ${explainError(error)}`)
+    problem(t.value.cantOpen(folder.name, explainError(error)))
   } finally {
     if (request === listing) loading.value = false
   }
@@ -134,10 +135,10 @@ async function show(levels: Level[]) {
 async function mayCloseEditor(): Promise<boolean> {
   if (!editorChanged.value) return true
   const answer = await ask({
-    title: `Discard changes to ${opened.value?.name}?`,
-    body: 'The text you changed has not been saved.',
-    confirm: 'Discard changes',
-    cancel: 'Keep editing',
+    title: t.value.discardTitle(opened.value?.name ?? ''),
+    body: t.value.discardText,
+    confirm: t.value.discard,
+    cancel: t.value.keepEditing,
     danger: true,
   })
   if (answer === null) return false
@@ -154,10 +155,10 @@ async function mayLeaveFor(levels: Level[]): Promise<boolean> {
     .filter((zip) => changedZips.value.has(zip))
   if (!left.length) return true
   const answer = await ask({
-    title: `Discard changes to ${left.map((zip) => zip.name).join(', ')}?`,
-    body: 'Your edits are not saved in the zip yet.',
-    confirm: 'Discard changes',
-    cancel: 'Keep editing',
+    title: t.value.discardTitle(left.map((zip) => zip.name).join(', ')),
+    body: t.value.discardZip,
+    confirm: t.value.discard,
+    cancel: t.value.keepEditing,
     danger: true,
   })
   if (answer === null) return false
@@ -174,9 +175,9 @@ async function goTo(location: Location) {
       const granted =
         (await handle.queryPermission(options)) === 'granted' ||
         (await handle.requestPermission(options)) === 'granted'
-      if (!granted) return problem(`Allow access to open “${location.name}”.`)
+      if (!granted) return problem(t.value.allowOpen(location.name))
     } catch (error) {
-      return problem(`Can’t open “${location.name}”. ${explainError(error)}`)
+      return problem(t.value.cantOpen(location.name, explainError(error)))
     }
   }
   current.value = location
@@ -210,8 +211,8 @@ async function openZip(entry: FileEntry) {
     const zip = await ZipArchive.open(await entry.read())
     if (path.value === levels) await show([...levels, { folder: zip.root, archive: zip }])
   } catch (error) {
-    const reason = error instanceof DOMException ? explainError(error) : 'The zip may be damaged.'
-    problem(`Can’t open “${entry.name}”. ${reason}`)
+    const reason = error instanceof DOMException ? explainError(error) : t.value.zipDamaged
+    problem(t.value.cantOpen(entry.name, reason))
   } finally {
     loading.value = false
   }
@@ -224,14 +225,14 @@ async function closeFile() {
 async function unlocked(zip: ZipArchive | null): Promise<boolean> {
   if (!zip?.locked) return true
   const answer = await ask({
-    title: `${zip.name} has a password`,
-    confirm: 'Unlock',
+    title: t.value.hasPassword(zip.name),
+    confirm: t.value.unlock,
     input: {
-      label: 'Password',
+      label: t.value.password,
       type: 'password',
       check: async (value) => {
         try {
-          return (await zip.unlock(value)) ? null : 'This password is wrong.'
+          return (await zip.unlock(value)) ? null : t.value.wrongPassword
         } catch (error) {
           return explainError(error)
         }
@@ -255,7 +256,7 @@ async function restoreLocations() {
 
 const diskLocation = (id: string, handle: FileSystemDirectoryHandle): Location => ({
   id,
-  name: handle.name || 'Drive',
+  name: handle.name || t.value.drive,
   folder: new DiskFolder(handle),
   onDisk: true,
 })
@@ -266,7 +267,7 @@ async function addDiskFolder(): Promise<Location | null> {
     handle = await window.showDirectoryPicker!({ id: 'web-files', mode: 'read' })
   } catch (error) {
     if (!(error instanceof DOMException && error.name === 'AbortError')) {
-      problem(`Can’t add this folder. ${explainError(error)}`)
+      problem(t.value.cantAddFolder(explainError(error)))
     }
     return null
   }
@@ -287,9 +288,9 @@ async function removeLocation(location: Location) {
   const lost = [...undownloaded.value].filter((key) => key.startsWith(`${location.id}/`))
   if (lost.length) {
     const answer = await ask({
-      title: `Close ${location.name}?`,
-      body: 'It has edited files that you have not downloaded. Those edits will be lost.',
-      confirm: 'Close and lose edits',
+      title: t.value.closeTitle(location.name),
+      body: t.value.closeBody,
+      confirm: t.value.closeConfirm,
       danger: true,
     })
     if (answer === null) return
@@ -308,8 +309,15 @@ async function openUploads(files: File[]) {
   if (!files.length || !(await mayLeaveFor([]))) return
   let location = locations.value.find((item) => item.id === UPLOADS)
   if (!location) {
-    const folder = new MemoryFolder('Opened files')
-    location = { id: UPLOADS, name: folder.name, folder, onDisk: false }
+    const folder = new MemoryFolder(() => t.value.openedFiles)
+    location = {
+      id: UPLOADS,
+      get name() {
+        return folder.name
+      },
+      folder,
+      onDisk: false,
+    }
     locations.value = [...locations.value, location]
   }
   const taken = new NameSet(await location.folder.names())
@@ -324,7 +332,7 @@ async function openUploads(files: File[]) {
 
 async function openFolderCopy(files: File[]) {
   const name = files[0]?.webkitRelativePath.split('/')[0]
-  if (!name) return problem('That folder is empty.')
+  if (!name) return problem(t.value.emptyPick)
   const folder = folderFromFiles(name, files)
   const location = { id: crypto.randomUUID(), name, folder, onDisk: false }
   locations.value = [...locations.value, location]
@@ -352,10 +360,10 @@ async function runJob(
       signal: controller.signal,
       onProgress: (progress) => (job.value = { label, progress, cancel }),
     })
-    if (failures.length) problem('Some items could not be finished.', failures)
+    if (failures.length) problem(t.value.someFailed, failures)
     else notice.value = { kind: 'done', text: done }
   } catch (error) {
-    if (controller.signal.aborted) problem('Stopped. Items that were already finished stay as they are.')
+    if (controller.signal.aborted) problem(t.value.stopped)
     else problem(explainError(error))
   } finally {
     job.value = null
@@ -367,30 +375,30 @@ async function canChange(folder: Folder | null): Promise<boolean> {
   if (!folder) return false
   try {
     if (await folder.allowChanges()) return true
-    problem(`Allow changes to “${folder.name}” to do this.`)
+    problem(t.value.allowChanges(folder.name))
   } catch (error) {
     problem(explainError(error))
   }
   return false
 }
 
-const count = (items: Entry[]) => (items.length === 1 ? items[0]!.name : `${items.length} items`)
+const count = (items: Entry[]) => (items.length === 1 ? items[0]!.name : t.value.items(items.length))
 
 async function createFolder() {
   const folder = here.value
   if (!folder) return
   const taken = new NameSet(await folder.names())
   const name = await ask({
-    title: 'New folder',
-    confirm: 'Create folder',
+    title: t.value.newFolder,
+    confirm: t.value.createFolder,
     input: {
-      label: 'Name',
-      check: (value) => nameProblem(value) ?? (taken.has(value) ? 'This name is already used here.' : null),
+      label: t.value.name,
+      check: (value) => nameProblem(value) ?? (taken.has(value) ? t.value.nameTaken : null),
     },
   })
   if (name === null || !(await canChange(folder))) return
   const level = container.value
-  await runJob('Creating folder', `Created ${name}.`, async () => {
+  await runJob(t.value.creatingFolder, t.value.created(name), async () => {
     await folder.createFolder(name)
     markChanged(level)
     return []
@@ -402,7 +410,7 @@ async function addFiles(files: File[]) {
   if (!folder || !files.length || !(await canChange(folder))) return
   const added = files.map((file) => fileEntry(file))
   const level = container.value
-  await runJob('Adding files', `Added ${count(added)}.`, (options) => {
+  await runJob(t.value.addingFiles, t.value.added(count(added)), (options) => {
     markChanged(level)
     return copyEntries(added, folder, options)
   })
@@ -414,12 +422,12 @@ async function rename(entry: Entry) {
   opened.value = null
   const taken = new NameSet((await folder.names()).filter((name) => name !== entry.name))
   const name = await ask({
-    title: `Rename ${entry.name}`,
-    confirm: 'Rename',
+    title: t.value.renameTitle(entry.name),
+    confirm: t.value.rename,
     input: {
-      label: 'New name',
+      label: t.value.newName,
       value: entry.name,
-      check: (value) => nameProblem(value) ?? (taken.has(value) ? 'This name is already used here.' : null),
+      check: (value) => nameProblem(value) ?? (taken.has(value) ? t.value.nameTaken : null),
     },
   })
   if (name === null || name === entry.name) return
@@ -431,7 +439,7 @@ async function rename(entry: Entry) {
     ...edited.map((key) => newKey + key.slice(oldKey.length)),
   ])
   const level = container.value
-  await runJob('Renaming', `Renamed to ${name}.`, (options) => {
+  await runJob(t.value.renaming, t.value.renamed(name), (options) => {
     markChanged(level)
     return renameEntry(entry, name, folder, options)
   })
@@ -442,11 +450,11 @@ async function remove(items: Entry[]) {
   if (!folder || !items.length) return
   const onDisk = folder instanceof DiskFolder
   const answer = await ask({
-    title: `Delete ${count(items)}?`,
+    title: t.value.deleteTitle(count(items)),
     body: onDisk
-      ? 'This permanently deletes it from this PC. It does not go to the recycle bin.'
-      : 'This removes it from the working copy. The original on this PC stays.',
-    confirm: 'Delete',
+      ? t.value.deleteFromDisk
+      : t.value.deleteFromCopy,
+    confirm: t.value.delete,
     danger: true,
   })
   if (answer === null || !(await canChange(folder))) return
@@ -456,7 +464,7 @@ async function remove(items: Entry[]) {
   }
   undownloaded.value = without(undownloaded.value, ...undownloadedIn(items))
   const level = container.value
-  await runJob('Deleting', `Deleted ${count(items)}.`, (options) => {
+  await runJob(t.value.deleting, t.value.deleted(count(items)), (options) => {
     markChanged(level)
     return deleteEntries(items, folder, options)
   })
@@ -468,14 +476,13 @@ async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder,
   if (!source || !(await mayCloseEditor()) || !(await unlocked(archive.value))) return
   if (!(await canChange(target)) || (action === 'move' && !(await canChange(source)))) return
   opened.value = null
-  const place = `“${target.name}”`
   if (action === 'move') {
-    await runJob('Moving', `Moved ${count(items)} to ${place}.`, (options) => {
+    await runJob(t.value.moving, t.value.moved(count(items), target.name), (options) => {
       markChanged(level)
       return moveEntries(items, source, target, options)
     })
   } else {
-    await runJob('Copying', `Copied ${count(items)} to ${place}.`, (options) => {
+    await runJob(t.value.copying, t.value.copied(count(items), target.name), (options) => {
       markChanged(level)
       return copyEntries(items, target, options)
     })
@@ -489,12 +496,12 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   try {
     if (entry) zip = await ZipArchive.open(await entry.read())
   } catch {
-    return problem(`Can’t open “${entry?.name}”. The zip may be damaged.`)
+    return problem(t.value.cantOpen(entry?.name ?? '', t.value.zipDamaged))
   }
   if (!zip || !(await unlocked(zip)) || !(await canChange(target))) return
   const root = zip.root
-  const folderName = zip.name.replace(/\.zip$/i, '') || 'Extracted'
-  await runJob('Extracting', `Extracted to “${folderName}”.`, (options) => {
+  const folderName = zip.name.replace(/\.zip$/i, '') || t.value.extractedFolder
+  await runJob(t.value.extracting, t.value.extracted(folderName), (options) => {
     markChanged(level)
     const folder: Entry = { kind: 'directory', name: folderName, open: async () => root }
     return copyEntries([folder], target, options)
@@ -508,7 +515,7 @@ async function saveText(file: File) {
   try {
     await folder.put(name, fileEntry(file))
   } catch (error) {
-    problem(`Can’t save ${name}. ${explainError(error)}`)
+    problem(t.value.cantSave(name, explainError(error)))
     return false
   }
   editorChanged.value = false
@@ -516,7 +523,7 @@ async function saveText(file: File) {
   if (!archive.value && !current.value?.onDisk) {
     undownloaded.value = new Set([...undownloaded.value, uploadKey(name)])
   }
-  notice.value = { kind: 'done', text: `Saved ${name}.` }
+  notice.value = { kind: 'done', text: t.value.saved(name) }
   await refresh()
   // Point at the saved version, so a download or copy doesn't use the old contents.
   const saved = entries.value.find((entry) => entry.name === name)
@@ -535,7 +542,7 @@ async function saveZip() {
   const inside = path.value.slice(index + 1).map((level) => level.folder.name)
   const isUpload = !outer && !current.value?.onDisk
 
-  await runJob('Saving zip', `Saved ${zip.name}.`, async ({ signal }) => {
+  await runJob(t.value.savingZip, t.value.saved(zip.name), async ({ signal }) => {
     const result = await zip.toFile()
     // In memory the new zip must not depend on the old one, so build it right away.
     const isMemory = parent instanceof MemoryFolder
@@ -563,8 +570,8 @@ async function downloadItems(items: Entry[]) {
   if (!items.length || !(await unlocked(archive.value))) return
   const only = items.length === 1 ? items[0]! : null
   const downloaded = undownloadedIn(items)
-  const zipName = `${only?.name ?? here.value?.name.replace(/\.zip$/i, '') ?? 'Files'}.zip`
-  await runJob('Preparing download', `Downloading ${count(items)}.`, async ({ signal }) => {
+  const zipName = `${only?.name ?? here.value?.name.replace(/\.zip$/i, '') ?? t.value.downloadName}.zip`
+  await runJob(t.value.preparingDownload, t.value.downloading(count(items)), async ({ signal }) => {
     const entry = only?.kind === 'file' ? only : zipFile(zipName, items)
     const file = await entry.read(signal)
     download(new File([file], entry.name, { type: 'application/octet-stream' }))

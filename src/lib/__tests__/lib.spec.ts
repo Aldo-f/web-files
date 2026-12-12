@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { describe, expect, it } from 'vitest'
+import { pickLanguage } from '@/i18n'
 import { fileEntry, MemoryFolder, type Entry, type FileEntry, type Folder } from '../folders'
 import { formatSize, nameProblem, NameSet, safeName } from '../names'
 import { copyEntries, moveEntries, renameEntry } from '../operations'
@@ -148,5 +149,13 @@ describe('text', () => {
     expect(previewType('page.html')).toEqual({ kind: 'text', mime: 'text/plain' })
     expect(previewType('constructor')).toBeNull()
     expect(previewType('a.constructor')).toBeNull()
+  })
+})
+
+describe('language', () => {
+  it('prefers the saved choice, then the browser, then English', () => {
+    expect(pickLanguage('en', ['nl-BE'])).toBe('en')
+    expect(pickLanguage(null, ['fr-BE', 'nl-BE', 'en'])).toBe('nl')
+    expect(pickLanguage('xx', ['fr'])).toBe('en')
   })
 })

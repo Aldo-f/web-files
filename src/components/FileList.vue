@@ -4,6 +4,7 @@ import {
 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
+import { t } from '@/i18n'
 import type { Entry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize } from '@/lib/names'
 import { previewType } from '@/lib/preview'
@@ -12,11 +13,11 @@ import { isZip } from '@/lib/zip'
 type Column = 'name' | 'modified' | 'size'
 
 const PAGE = 300
-const COLUMNS: { key: Column; label: string }[] = [
-  { key: 'name', label: 'Name' },
-  { key: 'modified', label: 'Changed' },
-  { key: 'size', label: 'Size' },
-]
+const COLUMNS = [
+  { key: 'name', label: 'name' },
+  { key: 'modified', label: 'changed' },
+  { key: 'size', label: 'size' },
+] as const
 const ICONS = { image: FileImage, video: FileVideo, audio: FileMusic, pdf: FileText, text: FileText }
 
 const props = defineProps<{ search: string }>()
@@ -74,7 +75,7 @@ function iconOf(entry: Entry) {
 }
 
 const typeOf = (entry: Entry) =>
-  entry.kind === 'directory' ? 'Folder' : extensionOf(entry.name).toUpperCase() || 'File'
+  entry.kind === 'directory' ? t.value.folder : extensionOf(entry.name).toUpperCase() || t.value.file
 </script>
 
 <template>
@@ -83,7 +84,7 @@ const typeOf = (entry: Entry) =>
       <thead>
         <tr>
           <th class="check">
-            <input type="checkbox" aria-label="Select all" :checked="allSelected" @change="toggleAll" />
+            <input type="checkbox" :aria-label="t.selectAll" :checked="allSelected" @change="toggleAll" />
           </th>
           <th
             v-for="{ key, label } in COLUMNS"
@@ -92,7 +93,7 @@ const typeOf = (entry: Entry) =>
             :aria-sort="column === key ? (descending ? 'descending' : 'ascending') : undefined"
           >
             <button type="button" @click="sortBy(key)">
-              {{ label }}
+              {{ t[label] }}
               <component :is="descending ? ArrowDown : ArrowUp" v-if="column === key" aria-hidden="true" />
             </button>
           </th>
@@ -107,7 +108,7 @@ const typeOf = (entry: Entry) =>
           <td class="check">
             <input
               type="checkbox"
-              :aria-label="`Select ${entry.name}`"
+              :aria-label="t.select(entry.name)"
               :checked="selected.has(entry.name)"
               @change="toggle(entry.name)"
             />
@@ -128,12 +129,12 @@ const typeOf = (entry: Entry) =>
       </tbody>
     </table>
 
-    <p v-else-if="loading" class="state">Loading files…</p>
-    <p v-else-if="search" class="state">No names here contain “{{ search }}”.</p>
-    <p v-else class="state">This folder is empty. Drop files here to add them.</p>
+    <p v-else-if="loading" class="state">{{ t.loadingFiles }}</p>
+    <p v-else-if="search" class="state">{{ t.noMatches(search) }}</p>
+    <p v-else class="state">{{ t.emptyFolder }}</p>
 
     <button v-if="matches.length > limit" type="button" class="button more" @click="limit += PAGE">
-      Show more ({{ matches.length - limit }} left)
+      {{ t.showMore(matches.length - limit) }}
     </button>
   </div>
 </template>

@@ -1,3 +1,6 @@
+import { computed } from 'vue'
+import { locale, t } from '@/i18n'
+
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f]/
 
@@ -14,11 +17,11 @@ export const extensionOf = (name: string) => splitName(name).extension.slice(1).
 
 /** Returns why a name cannot be used, or null when it is fine. */
 export function nameProblem(name: string): string | null {
-  if (!name.trim()) return 'Enter a name.'
-  if (FORBIDDEN.test(name)) return 'A name can’t contain < > : " / \\ | ? *'
-  if (/[. ]$/.test(name)) return 'A name can’t end with a dot or a space.'
-  if (WINDOWS_RESERVED.test(name)) return 'Windows reserves this name. Choose another one.'
-  if (name.length > 255) return 'This name is too long.'
+  if (!name.trim()) return t.value.nameMissing
+  if (FORBIDDEN.test(name)) return t.value.nameCharacters
+  if (/[. ]$/.test(name)) return t.value.nameEnd
+  if (WINDOWS_RESERVED.test(name)) return t.value.nameReserved
+  if (name.length > 255) return t.value.nameTooLong
   return null
 }
 
@@ -57,8 +60,15 @@ export function formatSize(bytes: number): string {
     value /= 1024
     unit++
   } while (value >= 1023.95 && unit < units.length - 1)
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`
+  const digits = value < 10 ? 1 : 0
+  const number = value.toLocaleString(locale.value, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })
+  return `${number} ${units[unit]}`
 }
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-export const formatDate = (date: Date) => dateFormat.format(date)
+const dateFormat = computed(
+  () => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }),
+)
+export const formatDate = (date: Date) => dateFormat.value.format(date)
