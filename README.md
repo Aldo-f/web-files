@@ -35,3 +35,7 @@ npm run build      # check types and build the site into dist/
 ```
 
 Every push to `main` is tested and published to GitHub Pages. The contents of `dist/` also work on any other static web host. The build adds a content security policy that blocks the page from sending requests.
+
+## License
+
+[MIT](LICENSE)
