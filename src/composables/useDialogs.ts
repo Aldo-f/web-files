@@ -1,0 +1,38 @@
+import { shallowRef } from 'vue'
+
+export interface Question {
+  title: string
+  body?: string
+  confirm: string
+  cancel?: string
+  danger?: boolean
+  input?: {
+    label: string
+    value?: string
+    type?: 'text' | 'password'
+    /** Returns what is wrong with the value, or null when it is fine. */
+    check?(value: string): string | null | Promise<string | null>
+  }
+}
+
+interface OpenQuestion extends Question {
+  answer(value: string | null): void
+}
+
+const question = shallowRef<OpenQuestion | null>(null)
+
+/** Resolves to the typed value ('' without an input), or null when cancelled. */
+function ask(options: Question): Promise<string | null> {
+  question.value?.answer(null)
+  return new Promise((resolve) => {
+    question.value = {
+      ...options,
+      answer: (value) => {
+        question.value = null
+        resolve(value)
+      },
+    }
+  })
+}
+
+export const useDialogs = () => ({ question, ask })
