@@ -13,18 +13,21 @@ export const nl: Messages = {
   openFiles: 'Bestanden openen',
   checkDownloads: 'Downloads bekijken',
   addFolder: 'Map toevoegen',
-  privacy: 'Je bestanden blijven op deze pc. Er gaat niets naar een server.',
+  privacy:
+    'Je bestanden worden nooit naar een server gestuurd. De browser noemt het openen soms ‘uploaden’, maar ze blijven op deze pc.',
   language: 'Taal',
   sourceCode: 'Broncode op GitHub',
 
   // Welcome
   welcomeTitle: 'Open een bestand, een zip of een map',
   openFilesHelp:
-    'Bekijk of bewerk bestanden en zips en download daarna het resultaat. Je kunt ze ook hierheen slepen.',
+    'Bekijk of bewerk kopieën van bestanden en zips. De originelen veranderen nooit, ook niet als je hier iets verwijdert. Download het resultaat om je wijzigingen te bewaren. Je kunt bestanden ook hierheen slepen.',
   checkDownloadsHelp:
-    'Kies je map Downloads om erin te kijken. De browser noemt dit ‘uploaden’, maar er verlaat niets deze pc.',
+    'Kies je map Downloads om een kopie ervan te bekijken. Als je hier iets verwijdert of bewerkt, verandert de echte map niet. De browser noemt dit ‘uploaden’, maar je bestanden blijven op deze pc.',
   addFolderHelp:
-    'Werk rechtstreeks in een map of op een usb-stick. Voor de map Downloads zelf staat de browser dit niet toe.',
+    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt op deze pc zelf. De browser onthoudt de map. Voor de map Downloads zelf staat de browser dit niet toe.',
+  addFolderUnsupported:
+    'Deze browser kan niet rechtstreeks in een map werken. Gebruik daarvoor Edge of Chrome op een computer.',
 
   // Toolbar
   path: 'Pad',
@@ -36,6 +39,8 @@ export const nl: Messages = {
   saveAndDownloadZip: 'Zip opslaan en downloaden',
   workingCopyHelp:
     'Dit is een werkkopie. De originelen veranderen niet. Download bestanden om je wijzigingen te bewaren.',
+  onDiskHelp: (trash) =>
+    `Dit zijn de echte bestanden op deze pc. Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
   selectedCount: (count) => `${count} geselecteerd`,
   extract: 'Uitpakken',
   download: 'Downloaden',

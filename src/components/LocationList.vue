@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CodeXml, FileUp, FolderInput, FolderPlus, HardDrive, Files, Languages, X } from '@lucide/vue'
+import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, X } from '@lucide/vue'
 import { useFiles } from '@/composables/useFiles'
 import { currentLanguage, LANGUAGES, t } from '@/i18n'
 import { fileEntry } from '@/lib/folders'
@@ -47,7 +47,7 @@ async function add() {
     </nav>
 
     <div class="add">
-      <FilePicker @pick="(files) => openUploads(files.map((file) => fileEntry(file)))"><FileUp aria-hidden="true" />{{ t.openFiles }}</FilePicker>
+      <FilePicker @pick="(files) => openUploads(files.map((file) => fileEntry(file)))"><FileText aria-hidden="true" />{{ t.openFiles }}</FilePicker>
       <FilePicker folder @pick="openFolderCopy">
         <FolderInput aria-hidden="true" />{{ t.checkDownloads }}
       </FilePicker>

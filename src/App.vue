@@ -17,6 +17,7 @@ import { isArchive } from '@/lib/archives'
 import { droppedEntries } from '@/lib/drop'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
+import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
 const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved, inTrash, archiveRisks } = files
@@ -186,6 +187,7 @@ onBeforeUnmount(() => {
           {{ t.workingCopyHelp }}
         </p>
         <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
+        <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
 
         <div v-if="archive && archiveRisks.length" class="risks">
           <TriangleAlert aria-hidden="true" />
@@ -255,10 +257,8 @@ onBeforeUnmount(() => {
           <dd>{{ t.openFilesHelp }}</dd>
           <dt>{{ t.checkDownloads }}</dt>
           <dd>{{ t.checkDownloadsHelp }}</dd>
-          <template v-if="files.supportsDisk">
-            <dt>{{ t.addFolder }}</dt>
-            <dd>{{ t.addFolderHelp }}</dd>
-          </template>
+          <dt>{{ t.addFolder }}</dt>
+          <dd>{{ files.supportsDisk ? t.addFolderHelp : t.addFolderUnsupported }}</dd>
         </dl>
       </div>
     </main>

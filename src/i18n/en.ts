@@ -11,17 +11,21 @@ export const en = {
   openFiles: 'Open files',
   checkDownloads: 'Check Downloads',
   addFolder: 'Add folder',
-  privacy: 'Your files stay on this PC. Nothing is sent to a server.',
+  privacy:
+    'Your files are never sent to a server. The browser may call opening them “upload”, but they stay on this PC.',
   language: 'Language',
   sourceCode: 'Source code on GitHub',
 
   // Welcome
   welcomeTitle: 'Open a file, a zip or a folder',
-  openFilesHelp: 'View or edit files and zips, then download the result. You can also drop them here.',
+  openFilesHelp:
+    'View or edit copies of files and zips. The originals never change, even when you delete something here. Download the result to keep your edits. You can also drop files here.',
   checkDownloadsHelp:
-    'Pick your Downloads folder to look through it. The browser calls this “upload”, but nothing leaves this PC.',
+    'Pick your Downloads folder to look through a copy of it. Deleting or editing here doesn’t change the real folder. The browser calls this “upload”, but your files stay on this PC.',
   addFolderHelp:
-    'Work directly in a folder or on a USB drive. The browser doesn’t allow this for Downloads itself.',
+    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser remembers the folder, and doesn’t allow this for Downloads itself.',
+  addFolderUnsupported:
+    'This browser can’t work directly in a folder. Use Edge or Chrome on a computer for that.',
 
   // Toolbar
   path: 'Path',
@@ -32,6 +36,8 @@ export const en = {
   saveZip: 'Save zip',
   saveAndDownloadZip: 'Save and download zip',
   workingCopyHelp: 'This is a working copy. The originals don’t change. Download files to keep your edits.',
+  onDiskHelp: (trash: string) =>
+    `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
   extract: 'Extract',
   download: 'Download',
