@@ -63,7 +63,8 @@ async function unpack({ file, name, password, limit }: UnpackRequest): Promise<U
 
     // Stays empty when there is nothing in the archive.
     FS.mkdir(output)
-    const result = run('x', input, `-o${output}`)
+    // `-aou` numbers files with the same name. Otherwise the last one replaces the others.
+    const result = run('x', input, `-o${output}`, '-aou')
     if (/wrong password/i.test(result.text)) return { status: 'password' }
     if (result.code > 1) return { status: 'damaged' }
     FS.unlink(input)
