@@ -3,7 +3,7 @@ import {
   Archive, ChevronRight, Copy, Download, FilePlus, FolderInput, FolderPlus, LayoutGrid, List,
   PackagePlus, Pencil, RefreshCw, Save, Trash2, TriangleAlert, X,
 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
 import FilePane from '@/components/FilePane.vue'
@@ -43,8 +43,6 @@ function showGrid(value: boolean) {
   }
 }
 
-const dropping = ref(false)
-
 type Destination =
   | { action: 'copy' | 'move'; items: Entry[] }
   | { action: 'extract'; zip: FileEntry | null }
@@ -83,23 +81,36 @@ function choose(target: Folder, level: Level) {
 
 // --- Dropping files ------------------------------------------------------
 
+type DropState = 'ready' | 'job' | 'dialog'
+const dropping = ref<DropState | null>(null)
+const dropMessage = useTemplateRef('dropMessage')
+
+const dropState = (): DropState => {
+  if (job.value) return 'job'
+  return document.querySelector('dialog[open]') ? 'dialog' : 'ready'
+}
+
+// As a popover it also shows above an open dialog.
+watch(dropMessage, (element) => element?.showPopover(), { flush: 'post' })
+
 const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files')
 
 function dragOver(event: DragEvent) {
   if (!hasFiles(event)) return
   event.preventDefault()
-  dropping.value = true
+  dropping.value = dropState()
+  if (dropping.value !== 'ready') event.dataTransfer!.dropEffect = 'none'
 }
 
 function dragLeave(event: DragEvent) {
-  if (!event.relatedTarget) dropping.value = false
+  if (!event.relatedTarget) dropping.value = null
 }
 
 async function drop(event: DragEvent) {
   if (!hasFiles(event)) return
   event.preventDefault()
-  dropping.value = false
-  if (job.value || document.querySelector('dialog[open]')) return
+  dropping.value = null
+  if (dropState() !== 'ready') return
   try {
     const dropped = await droppedEntries(event.dataTransfer!)
     if (here.value) await files.addEntries(dropped)
@@ -122,23 +133,24 @@ function warnBeforeClosing(event: BeforeUnloadEvent) {
 
 onMounted(() => {
   files.restoreLocations()
+  // On the window, because dialogs are outside the app element.
+  window.addEventListener('dragover', dragOver)
+  window.addEventListener('dragleave', dragLeave)
+  window.addEventListener('drop', drop)
   window.addEventListener('focus', comeBack)
   window.addEventListener('beforeunload', warnBeforeClosing)
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('dragover', dragOver)
+  window.removeEventListener('dragleave', dragLeave)
+  window.removeEventListener('drop', drop)
   window.removeEventListener('focus', comeBack)
   window.removeEventListener('beforeunload', warnBeforeClosing)
 })
 </script>
 
 <template>
-  <div
-    class="app"
-    :class="{ 'with-pane': opened }"
-    @dragover="dragOver"
-    @dragleave="dragLeave"
-    @drop="drop"
-  >
+  <div class="app" :class="{ 'with-pane': opened }">
     <LocationList :inert="!!job" />
 
     <main :inert="!!job">
@@ -280,8 +292,10 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="dropping" class="drop">
-      {{ here ? t.dropToAdd(here.name) : t.dropToOpen }}
+    <div v-if="dropping" ref="dropMessage" class="drop" popover="manual">
+      <template v-if="dropping === 'job'">{{ t.dropDuringJob }}</template>
+      <template v-else-if="dropping === 'dialog'">{{ t.dropDuringDialog }}</template>
+      <template v-else>{{ here ? t.dropToAdd(here.name) : t.dropToOpen }}</template>
     </div>
   </div>
 
@@ -496,6 +510,12 @@ dd {
   inset: 0.75rem;
   display: grid;
   place-items: center;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 1rem;
+  color: var(--text);
+  text-align: center;
   border: 2px dashed var(--accent);
   border-radius: 10px;
   background: color-mix(in oklab, var(--selected) 92%, transparent);

@@ -54,6 +54,8 @@ export const nl: Messages = {
   filesDone: (count) => `${count} klaar`,
   dropToAdd: (folder) => `Laat los om toe te voegen aan ${folder}`,
   dropToOpen: 'Laat los om te openen',
+  dropDuringJob: 'Wacht tot de huidige taak klaar is en sleep de bestanden dan hierheen.',
+  dropDuringDialog: 'Sluit eerst het open venster en sleep de bestanden dan hierheen.',
 
   // File list
   name: 'Naam',

@@ -50,6 +50,8 @@ export const en = {
   filesDone: (count: number) => `${count} done`,
   dropToAdd: (folder: string) => `Drop to add to ${folder}`,
   dropToOpen: 'Drop to open',
+  dropDuringJob: 'Wait until the current task is done, then drop the files.',
+  dropDuringDialog: 'Close the open window first, then drop the files.',
 
   // File list
   name: 'Name',
