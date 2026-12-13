@@ -14,9 +14,9 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 ### Open and organize
 
-- **Open files:** view or edit files and zips, then download the result.
-- **Check Downloads:** look through your Downloads folder as a working copy. The originals don't change.
-- **Add folder:** work directly in a folder or on a USB drive. The browser remembers added folders.
+- **Open files:** view or edit copies of files and zips, then download the result. The originals don't change.
+- **Check Downloads:** look through your Downloads folder as a working copy. Editing or deleting here doesn't change the originals.
+- **Add folder:** work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on the PC itself. The browser remembers added folders.
 - **Drop files and folders** on the page to open them, or to add them to the folder you're in.
 - **Search** in the current folder, or also in its subfolders and zips.
 - **Thumbnails:** switch between a list and a grid with small previews of your images.
