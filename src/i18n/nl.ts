@@ -150,6 +150,7 @@ export const nl: Messages = {
   allowChanges: (name) => `Sta hiervoor wijzigingen in ‘${name}’ toe.`,
   zipDamaged: 'Misschien is het archief beschadigd.',
   emptyPick: 'Die map is leeg.',
+  noFolderPick: 'Deze browser kan hier geen hele map openen, alleen losse bestanden.',
   insideItself: 'Een map kan niet in zichzelf staan.',
   originalStays: (reason) => `Gekopieerd, maar het origineel staat er nog. ${reason}`,
   hiddenFilesStay:

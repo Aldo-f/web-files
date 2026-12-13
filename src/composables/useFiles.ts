@@ -392,8 +392,13 @@ async function openUploads(items: Entry[]) {
 }
 
 async function openFolderCopy(files: File[]) {
-  const name = files[0]?.webkitRelativePath.split('/')[0]
-  if (!name) return problem(t.value.emptyPick)
+  if (!files.length) return problem(t.value.emptyPick)
+  const name = files[0]!.webkitRelativePath.split('/')[0]
+  if (!name) {
+    // Some browsers, mostly on phones, let you pick separate files instead of a folder.
+    problem(t.value.noFolderPick)
+    return openUploads(files.map((file) => fileEntry(file)))
+  }
   const folder = folderFromFiles(name, files)
   const location = { id: crypto.randomUUID(), name, folder, onDisk: false }
   locations.value = [...locations.value, location]

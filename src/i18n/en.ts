@@ -144,6 +144,7 @@ export const en = {
   allowChanges: (name: string) => `Allow changes to “${name}” to do this.`,
   zipDamaged: 'The archive may be damaged.',
   emptyPick: 'That folder is empty.',
+  noFolderPick: 'This browser can’t open a whole folder here, only separate files.',
   insideItself: 'A folder can’t go inside itself.',
   originalStays: (reason: string) => `Copied, but the original is still there. ${reason}`,
   hiddenFilesStay:
