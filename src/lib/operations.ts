@@ -35,7 +35,9 @@ export function explainError(error: unknown): string {
     case 'AbortError':
       return t.value.errors.unsafe
     default:
-      return error.message
+      // Other messages are technical and always in English, so they are only logged.
+      console.error(error)
+      return t.value.errors.unknown
   }
 }
 

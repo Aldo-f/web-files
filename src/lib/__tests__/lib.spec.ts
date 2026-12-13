@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { pickLanguage } from '@/i18n'
 import { checksum, parseChecksum } from '../checksum'
 import { fileEntry, MemoryFolder, type Entry, type FileEntry, type Folder } from '../folders'
 import { formatSize, nameProblem, NameSet, safeName } from '../names'
-import { copyEntries, moveEntries, renameEntry } from '../operations'
+import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
 import { previewType, readText } from '../preview'
 import { readHead } from '../head'
@@ -97,7 +97,24 @@ describe('operations', () => {
   })
 })
 
+describe('errors', () => {
+  it('hides technical messages', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(explainError(new Error('Invalid signature'))).not.toContain('signature')
+    expect(log).toHaveBeenCalledOnce()
+    log.mockRestore()
+  })
+})
+
 describe('zips', () => {
+  it('keeps both files when a zip has the same name twice', async () => {
+    const file = await makeZip({ 'aa.txt': 'first', 'bb.txt': 'second' })
+    const bytes = Buffer.from(await file.arrayBuffer()).toString('latin1').replaceAll('bb.txt', 'aa.txt')
+    const zip = await ZipArchive.open(new File([Buffer.from(bytes, 'latin1')], 'twice.zip'))
+    expect(await contents(zip.root, 'aa.txt')).toBe('first')
+    expect(await contents(zip.root, 'aa (2).txt')).toBe('second')
+  })
+
   it('removes path tricks', () => {
     expect(zipPath('../../evil/./x.txt')).toEqual(['evil', 'x.txt'])
     expect(zipPath('C:\\Windows\\a.txt')).toEqual(['C_', 'Windows', 'a.txt'])
