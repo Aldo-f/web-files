@@ -23,6 +23,8 @@ export async function* searchBelow(
   levels: Level[],
   text: string,
   signal: AbortSignal,
+  /** Called for each folder or zip that is left out. */
+  onSkipped?: () => void,
 ): AsyncGenerator<SearchResult> {
   const wanted = text.trim().toLowerCase()
   // Level by level, so the closest results come first.
@@ -33,7 +35,10 @@ export async function* searchBelow(
     const found = await next()
       .then(async (inner) => ({ inner, entries: await inner.at(-1)!.folder.list() }))
       .catch(() => null)
-    if (!found) continue
+    if (!found) {
+      if (!signal.aborted) onSkipped?.()
+      continue
+    }
     const { inner, entries } = found
     const isInZip = inner.some((level) => level.archive)
     for (const entry of entries) {
@@ -41,11 +46,11 @@ export async function* searchBelow(
       if (entry.name.toLowerCase().includes(wanted)) yield { entry, levels: inner }
       if (entry.kind === 'directory') {
         queue.push(async () => [...inner, { folder: await entry.open() }])
-      } else if (
-        isArchive(entry) &&
-        extensionOf(entry.name) === 'zip' &&
-        (!isInZip || (entry.size ?? 0) <= NESTED_LIMIT)
-      ) {
+      } else if (isArchive(entry) && extensionOf(entry.name) === 'zip') {
+        if (isInZip && (entry.size ?? 0) > NESTED_LIMIT) {
+          onSkipped?.()
+          continue
+        }
         queue.push(async () => {
           const archive = await openArchive(await entry.read(signal), entry.name)
           return [...inner, { folder: archive.root, archive }]

@@ -245,10 +245,13 @@ describe('search', () => {
 
     const found: string[] = []
     const signal = new AbortController().signal
-    for await (const { entry, levels } of searchBelow([{ folder: root }], 'REPORT', signal)) {
+    const onSkipped = vi.fn()
+    for await (const { entry, levels } of searchBelow([{ folder: root }], 'REPORT', signal, onSkipped)) {
       found.push([...levels.map((level) => level.folder.name), entry.name].join('/'))
     }
     expect(found).toEqual(['root/sub/my report.txt', 'root/outer.zip/inner.zip/deep/Report.txt'])
+    // broken.zip
+    expect(onSkipped).toHaveBeenCalledOnce()
   })
 })
 

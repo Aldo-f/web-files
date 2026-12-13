@@ -16,6 +16,8 @@ const { path, openResult } = useFiles()
 
 const results = shallowRef<SearchResult[]>([])
 const searching = ref(false)
+/** Folders and zips that could not be read. */
+const skipped = ref(0)
 
 watch(
   () => props.search,
@@ -27,7 +29,8 @@ watch(
     await new Promise((resolve) => setTimeout(resolve, DELAY))
     if (signal.aborted) return
     results.value = []
-    for await (const result of searchBelow(path.value, search, signal)) {
+    skipped.value = 0
+    for await (const result of searchBelow(path.value, search, signal, () => skipped.value++)) {
       if (signal.aborted) return
       results.value = [...results.value, result]
       if (results.value.length >= MAX_RESULTS) break
@@ -47,6 +50,7 @@ const placeOf = ({ levels }: SearchResult) =>
   <section :aria-label="t.searchResults" :aria-busy="searching">
     <p class="summary" role="status">
       {{ searching ? t.searching : results.length >= MAX_RESULTS ? t.tooManyResults(MAX_RESULTS) : t.resultCount(results.length) }}
+      <span v-if="!searching && skipped" class="skipped">{{ t.searchSkipped(skipped) }}</span>
     </p>
     <ul>
       <li v-for="(result, index) in results" :key="index">
@@ -76,6 +80,10 @@ section {
 .summary {
   padding: 0.25rem 1rem 0.5rem;
   color: var(--muted);
+}
+
+.skipped {
+  display: block;
 }
 
 li {

@@ -214,6 +214,10 @@ export const nl: Messages = {
   searching: 'Zoeken…',
   resultCount: (count) => (count === 1 ? '1 resultaat' : `${count} resultaten`),
   tooManyResults: (count) => `Dit zijn de eerste ${count} resultaten. Typ meer om gerichter te zoeken.`,
+  searchSkipped: (count) =>
+    count === 1
+      ? '1 map of zip kon niet worden doorzocht. Er kunnen dus resultaten ontbreken.'
+      : `${count} mappen of zips konden niet worden doorzocht. Er kunnen dus resultaten ontbreken.`,
   searchResults: 'Zoekresultaten',
 
   // Office files

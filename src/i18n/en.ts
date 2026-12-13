@@ -208,6 +208,10 @@ export const en = {
   searching: 'Searching…',
   resultCount: (count: number) => (count === 1 ? '1 result' : `${count} results`),
   tooManyResults: (count: number) => `Showing the first ${count} results. Type more to narrow it down.`,
+  searchSkipped: (count: number) =>
+    count === 1
+      ? '1 folder or zip could not be searched, so results may be missing.'
+      : `${count} folders or zips could not be searched, so results may be missing.`,
   searchResults: 'Search results',
 
   // Office files
