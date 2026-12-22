@@ -22,6 +22,7 @@ import {
   type JobOptions,
   type Progress,
 } from '@/lib/operations'
+import { combine, PdfError } from '@/lib/pdf'
 import { findRisks, type Finding } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
 import { DiskTrash, MemoryTrash, TRASH } from '@/lib/trash'
@@ -660,6 +661,55 @@ async function createZip(items: Entry[]) {
   })
 }
 
+const withPdfEnding = (name: string) => (/\.pdf$/i.test(name) ? name : `${name}.pdf`)
+
+/** Returns why a new PDF can't have this name here, or null when it can. */
+const newPdfProblem = (name: string, taken: NameSet) =>
+  nameProblem(name) ?? (taken.has(withPdfEnding(name)) ? t.value.nameTaken : null)
+
+/** Puts a new PDF in the open folder. */
+async function addPdf(typed: string, make: (name: string, options: JobOptions) => Promise<File>) {
+  const folder = here.value
+  if (!folder || !(await canChange(folder))) return
+  const name = withPdfEnding(typed)
+  const level = container.value
+  const uploadName = !archive.value && !current.value?.onDisk ? uploadKey(name) : null
+  await runJob(t.value.creatingPdf, t.value.created(name), async (options) => {
+    try {
+      await folder.put(name, fileEntry(await make(name, options)), options.signal)
+    } catch (error) {
+      if (error instanceof PdfError && error.file) return [{ name: error.file, reason: explainError(error) }]
+      throw error
+    }
+    markChanged(level)
+    if (uploadName) undownloaded.value = new Set([...undownloaded.value, uploadName])
+    return []
+  })
+}
+
+/** Makes one PDF from PDFs and images, in this order. */
+async function combinePdfs(items: FileEntry[], name: string) {
+  if (!(await mayCloseEditor()) || !(await unlocked(archive.value))) return
+  await addPdf(name, (fullName, options) => combine(items, fullName, options))
+}
+
+/** Asks for a name, and saves a PDF made from the open file next to it. */
+async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>) {
+  const folder = here.value
+  if (!folder) return
+  const taken = new NameSet(await folder.names())
+  const name = await ask({
+    title: t.value.extractPages,
+    confirm: t.value.save,
+    input: {
+      label: t.value.name,
+      value: new NameSet(await folder.names()).claim(suggestion),
+      check: (value) => newPdfProblem(value, taken),
+    },
+  })
+  if (name !== null) await addPdf(name, make)
+}
+
 /** Saved versions that the editor already shows. */
 const justSaved = new WeakSet<FileEntry>()
 /** True once for each saved version, when it takes the place of the old one. */
@@ -750,7 +800,7 @@ async function downloadItems(items: Entry[]) {
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, job, notice, editorChanged,
   here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks,
-  refresh, goTo, goUp, open, openResult, closeFile,
+  refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, rename, remove, transfer, extract, createZip, saveFile, isJustSaved, saveZip, downloadItems,
+  createFolder, addEntries, rename, remove, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems,
 })

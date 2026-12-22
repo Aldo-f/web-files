@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import {
-  Archive, ChevronRight, Copy, Download, FilePlus, FolderInput, FolderPlus, LayoutGrid, List,
+  Archive, ChevronRight, Copy, Download, FilePlus, Files, FolderInput, FolderPlus, LayoutGrid, List,
   PackagePlus, Pencil, RefreshCw, Save, Trash2, TriangleAlert, X,
 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
 import FilePane from '@/components/FilePane.vue'
@@ -17,6 +18,7 @@ import { isArchive } from '@/lib/archives'
 import { droppedEntries } from '@/lib/drop'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
+import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
@@ -56,6 +58,16 @@ const selectedZip = computed(() => {
   const [entry, ...others] = selection.value
   return entry?.kind === 'file' && !others.length && isArchive(entry) ? entry : null
 })
+/** What can become one PDF: several PDFs and images, or a single image. */
+const pdfSources = computed(() => {
+  const items = selection.value.filter((entry) => entry.kind === 'file' && fitsInPdf(entry.name)) as FileEntry[]
+  const isUseful = items.length > 1 || (items.length === 1 && !isPdf(items[0]!.name))
+  return isUseful && items.length === selection.value.length ? items : null
+})
+const pdfLabel = computed(() =>
+  pdfSources.value?.some(({ name }) => isPdf(name)) ? t.value.combinePdfs : t.value.createPdf,
+)
+const combining = shallowRef<{ items: FileEntry[]; title: string } | null>(null)
 /** The zip sits directly in "Opened files", so saving also downloads the result. */
 const zipIsUpload = computed(
   () => !current.value?.onDisk && path.value.filter((level) => level.archive).length === 1,
@@ -210,6 +222,9 @@ onBeforeUnmount(() => {
             <button type="button" class="button" @click="files.createZip(selection)">
               <PackagePlus aria-hidden="true" />{{ t.createZip }}
             </button>
+            <button v-if="pdfSources" type="button" class="button" @click="combining = { items: pdfSources, title: pdfLabel }">
+              <Files aria-hidden="true" />{{ pdfLabel }}
+            </button>
             <button type="button" class="button" @click="destination = { action: 'copy', items: selection }">
               <Copy aria-hidden="true" />{{ t.copyTo }}
             </button>
@@ -306,6 +321,13 @@ onBeforeUnmount(() => {
     :move="destination.action === 'move'"
     @choose="choose"
     @close="destination = null"
+  />
+  <CombineDialog
+    v-if="combining"
+    :items="combining.items"
+    :title="combining.title"
+    @combine="files.combinePdfs"
+    @close="combining = null"
   />
   <QuestionDialog />
 </template>

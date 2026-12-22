@@ -1,6 +1,7 @@
 import { t } from '@/i18n'
 import type { Entry, Folder } from './folders'
 import { NameSet, sameName } from './names'
+import { PdfError } from './pdf'
 
 export interface Progress {
   name: string
@@ -19,6 +20,7 @@ export interface JobOptions {
 
 export function explainError(error: unknown): string {
   if (!(error instanceof Error)) return t.value.errors.unknown
+  if (error instanceof PdfError) return t.value.pdfProblems[error.problem]
   switch (error.name) {
     case 'NotAllowedError':
       return t.value.errors.notAllowed
