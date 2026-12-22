@@ -47,7 +47,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Suspicious files:** warns about programs, scripts and files that pretend to be something else, such as `invoice.pdf.exe`. This is a quick check of names and file types, **not a virus scanner**.
 - **Checksums:** compare a file with the MD5, SHA-1, SHA-256 or SHA-512 checksum from a website.
 
-The site also works offline after the first visit, and is available in English and Dutch. The texts are in `src/i18n`.
+The site also works offline after the first visit, and is available in English, Dutch, French and German. The texts are in `src/i18n`.
 
 ## Keyboard shortcuts
 
