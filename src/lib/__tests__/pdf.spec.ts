@@ -1,0 +1,214 @@
+// @vitest-environment node
+import { inflateSync } from 'node:zlib'
+import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFString } from 'pdf-lib'
+import { describe, expect, it } from 'vitest'
+import { imageTurn } from '../imageHead'
+import {
+  changePages, checkPdf, combine, extractPages, fitsInPdf, formatPages, moveItems, parsePages,
+  unsupportedCharacters, type PageChoice, type Stamp,
+} from '../pdf'
+
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+const bytesOf = (base64: string) => Uint8Array.from(Buffer.from(base64, 'base64'))
+const asFile = (bytes: Uint8Array, name = 'test.pdf') => new File([bytes as Uint8Array<ArrayBuffer>], name)
+const source = (file: File) => ({ name: file.name, read: async () => file })
+const keep = (...pages: number[]): PageChoice[] => pages.map((index) => ({ index, turn: 0 }))
+
+/** Every page has its own width, so it can be recognized: 101, 102 and so on. */
+async function makePdf(count: number, name = 'test.pdf', first = 101): Promise<File> {
+  const doc = await PDFDocument.create()
+  for (let index = 0; index < count; index++) {
+    doc.addPage([first + index, 200]).drawText(`Secret ${first + index}`, { x: 5, y: 100, size: 10 })
+  }
+  return asFile(await doc.save(), name)
+}
+
+const load = async (file: Blob) => PDFDocument.load(await file.arrayBuffer())
+const widths = async (file: Blob) => (await load(file)).getPages().map((page) => page.getWidth())
+
+/** All drawing instructions in the file, also those that no page uses. */
+async function drawings(file: Blob): Promise<string> {
+  const doc = await load(file)
+  return doc.context
+    .enumerateIndirectObjects()
+    .flatMap(([, object]) => (object instanceof PDFRawStream ? [Buffer.from(object.contents)] : []))
+    .map((contents) => {
+      try {
+        return inflateSync(contents).toString('latin1')
+      } catch {
+        return contents.toString('latin1')
+      }
+    })
+    .join('\n')
+}
+const hex = (text: string) => Buffer.from(text, 'latin1').toString('hex').toUpperCase()
+
+/** Links the first page to the last one. */
+async function linkedPdf(): Promise<File> {
+  const doc = await load(await makePdf(3))
+  const [first, , last] = doc.getPages()
+  const link = doc.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9], Dest: [last!.ref, 'Fit'] })
+  first!.node.addAnnot(doc.context.register(link))
+  return asFile(await doc.save())
+}
+
+describe('combining', () => {
+  it('keeps the order of the files', async () => {
+    const files = [await makePdf(2, 'b.pdf', 301), await makePdf(1, 'a.pdf', 101)]
+    const result = await combine(files.map(source), 'all.pdf')
+    expect(result.name).toBe('all.pdf')
+    expect(await widths(result)).toEqual([301, 302, 101])
+  })
+
+  it('gives every image its own page', async () => {
+    const image = asFile(bytesOf(PNG), 'photo.png')
+    const result = await combine([source(image), source(await makePdf(1))], 'all.pdf')
+    expect(await widths(result)).toEqual([0.75, 101])
+  })
+
+  it('keeps links between pages working', async () => {
+    const doc = await load(await combine([source(await makePdf(1)), source(await linkedPdf())], 'all.pdf'))
+    const pages = doc.getPages()
+    const link = pages[1]!.node.Annots()!.lookup(0, PDFDict)
+    expect(link.lookup(PDFName.of('Dest'), PDFArray).get(0)).toBe(pages[3]!.ref)
+  })
+
+  it('tells which file is the problem', async () => {
+    const good = source(await makePdf(1))
+    const broken = source(asFile(new TextEncoder().encode('not a pdf'), 'broken.pdf'))
+    const image = source(asFile(new TextEncoder().encode('not an image'), 'broken.jpg'))
+    await expect(combine([good, broken], 'a.pdf')).rejects.toMatchObject({ problem: 'damaged', file: 'broken.pdf' })
+    await expect(combine([good, image], 'a.pdf')).rejects.toMatchObject({ problem: 'image', file: 'broken.jpg' })
+  })
+
+  it('stops when asked', async () => {
+    const signal = AbortSignal.abort()
+    await expect(combine([source(await makePdf(1))], 'a.pdf', { signal })).rejects.toThrow()
+  })
+
+  it('accepts only PDF, JPG and PNG', () => {
+    expect(['a.PDF', 'b.jpg', 'c.jpeg', 'd.png'].every(fitsInPdf)).toBe(true)
+    expect(['a.webp', 'b.docx', 'pdf'].some(fitsInPdf)).toBe(false)
+  })
+})
+
+describe('changing pages', () => {
+  it('reorders and deletes', async () => {
+    expect(await widths(await changePages(await makePdf(4), 'a.pdf', keep(3, 0, 2)))).toEqual([104, 101, 103])
+  })
+
+  it('adds a turn to the turn a page already has', async () => {
+    const doc = await load(await makePdf(2))
+    doc.getPage(0).setRotation(degrees(270))
+    const choices = [{ index: 0, turn: 2 }, { index: 1, turn: -1 }]
+    const result = await load(await changePages(asFile(await doc.save()), 'a.pdf', choices))
+    expect(result.getPages().map((page) => page.getRotation().angle)).toEqual([90, 270])
+  })
+
+  it('removes the contents of deleted pages from the file, also when linked', async () => {
+    const file = await linkedPdf()
+    expect(await drawings(file)).toContain(hex('Secret 103'))
+    for (const change of [changePages, extractPages]) {
+      const result = await drawings(await change(file, 'a.pdf', keep(0, 1)))
+      expect(result).toContain(hex('Secret 101'))
+      expect(result).not.toContain(hex('Secret 103'))
+    }
+  })
+
+  it('keeps sizes that pages inherit from a group', async () => {
+    const doc = await load(await makePdf(2))
+    const [page] = doc.getPages()
+    const box = page!.node.MediaBox()
+    page!.node.delete(PDFName.of('MediaBox'))
+    const group = doc.context.obj({ Type: 'Pages', Kids: [page!.ref], Count: 1, MediaBox: box })
+    const groupRef = doc.context.register(group)
+    const root = doc.catalog.Pages()
+    group.set(PDFName.of('Parent'), doc.catalog.get(PDFName.of('Pages')) as PDFRef)
+    root.Kids().set(0, groupRef)
+    page!.node.setParent(groupRef)
+    expect(await widths(await changePages(asFile(await doc.save()), 'a.pdf', keep(1, 0)))).toEqual([102, 101])
+  })
+
+  it('extracts pages into a new file', async () => {
+    expect(await widths(await extractPages(await makePdf(5), 'a.pdf', keep(1, 3)))).toEqual([102, 104])
+  })
+
+  it('refuses files with a password and finds digital signatures', async () => {
+    const doc = await load(await makePdf(1))
+    doc.context.register(doc.context.obj({ Type: 'Sig', ByteRange: [0, 1, 2, 3] }))
+    expect(await checkPdf(asFile(await doc.save()))).toEqual({ signed: true })
+    expect(await checkPdf(await makePdf(1))).toEqual({ signed: false })
+    doc.context.trailerInfo.Encrypt = doc.context.register(doc.context.obj({ Filter: 'Standard', O: PDFString.of('x') }))
+    const locked = asFile(await doc.save({ useObjectStreams: false }))
+    await expect(checkPdf(locked)).rejects.toMatchObject({ problem: 'password' })
+    await expect(changePages(locked, 'a.pdf', keep(0))).rejects.toMatchObject({ problem: 'password' })
+  })
+})
+
+describe('text and signatures', () => {
+  const place = { id: 1, page: 0, turn: 0, x: 0.1, y: 0.5 }
+  const text: Stamp = { ...place, kind: 'text', text: 'Caf\u00e9\nline', size: 10 }
+
+  it('puts them on the page', async () => {
+    const signature: Stamp = { ...place, kind: 'signature', image: `data:image/png;base64,${PNG}`, width: 0.5, ratio: 0.4 }
+    const result = await drawings(await changePages(await makePdf(1), 'a.pdf', keep(0), [text, signature]))
+    expect(result).toContain(hex('Caf\u00e9'))
+    expect(result).toContain(hex('line'))
+    expect(result).toMatch(/\/Image\S* Do/)
+  })
+
+  it.each([0, 1, 2, 3])('stands upright at the right place after %i quarter turns', async (turn) => {
+    // The page is 101 by 200 points.
+    const stamp: Stamp = { ...place, turn, kind: 'text', text: 'X', size: 10 }
+    const result = await drawings(await changePages(await makePdf(1), 'a.pdf', [{ index: 0, turn }], [stamp]))
+    const [, a, b, , , x, y] = /(\S+) (\S+) (\S+) (\S+) (\S+) (\S+) Tm\s*<58> Tj/.exec(result)!.map(Number)
+    const onItsSide = turn % 2 === 1
+    const right = 0.1 * (onItsSide ? 200 : 101)
+    const down = 0.5 * (onItsSide ? 101 : 200) + 9.465
+    const expected = [[right, 200 - down], [down, right], [101 - right, down], [101 - down, 200 - right]][turn]!
+    expect(x).toBeCloseTo(expected[0]!, 3)
+    expect(y).toBeCloseTo(expected[1]!, 3)
+    expect([a, b].map((value) => Math.round(value!) + 0)).toEqual([[1, 0], [0, 1], [-1, 0], [0, -1]][turn])
+  })
+
+  it('leaves out what is on pages that are not chosen', async () => {
+    const result = await extractPages(await makePdf(2), 'a.pdf', keep(1), [text])
+    expect(await drawings(result)).not.toContain(hex('line'))
+  })
+
+  it('refuses characters the font does not have', async () => {
+    expect(await unsupportedCharacters('Caf\u00e9 \u20ac\t5\n\u4f60\u{1f600}')).toEqual(['\u4f60', '\u{1f600}'])
+    const stamp = { ...text, text: '\u4f60' }
+    await expect(changePages(await makePdf(1), 'a.pdf', keep(0), [stamp])).rejects.toMatchObject({ problem: 'characters' })
+  })
+})
+
+describe('choosing pages', () => {
+  it('reads and writes page ranges', () => {
+    expect(parsePages('1-3, 5', 5)).toEqual([0, 1, 2, 4])
+    expect(parsePages('4,2', 5)).toEqual([3, 1])
+    for (const wrong of ['', '0', '6', '3-1', '1-', 'a', '1,,2']) expect(parsePages(wrong, 5), wrong).toBeNull()
+    expect(formatPages([4, 0, 2, 1])).toBe('1-3, 5')
+  })
+
+  it('moves items together', () => {
+    const moving = (item: string) => 'bd'.includes(item)
+    expect(moveItems([...'abcde'], moving, 0).join('')).toBe('bdace')
+    expect(moveItems([...'abcde'], moving, 5).join('')).toBe('acebd')
+    expect(moveItems([...'abcde'], moving, 3).join('')).toBe('acbde')
+  })
+})
+
+describe('photo orientation', () => {
+  const photo = (value: number) => {
+    const exif = [0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0]
+    return Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, exif.length + 2, ...exif, 0xff, 0xda])
+  }
+
+  it('turns photos upright', () => {
+    expect([1, 3, 6, 8, 9].map((value) => imageTurn(photo(value)))).toEqual([0, 2, 1, 3, 0])
+    expect(imageTurn(photo(6).slice(0, 20))).toBe(0)
+    expect(imageTurn(bytesOf(PNG))).toBe(0)
+  })
+})

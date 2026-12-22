@@ -1,0 +1,362 @@
+import type { PDFContext, PDFDocument, PDFFont, PDFObject, PDFPage, PDFRef } from 'pdf-lib'
+import { imageTurn, isPng } from './imageHead'
+import { extensionOf } from './names'
+
+export type PdfProblem = 'password' | 'damaged' | 'characters' | 'image'
+
+export class PdfError extends Error {
+  constructor(
+    readonly problem: PdfProblem,
+    /** The file that caused it, when there are several. */
+    readonly file?: string,
+  ) {
+    super(problem)
+  }
+}
+
+/** A page of the original file, with the quarter turns clockwise that were added to it. */
+export interface PageChoice {
+  index: number
+  turn: number
+}
+
+/** Something placed on a page. The position is a fraction of the page as it was shown. */
+export interface StampPlace {
+  id: number
+  /** The page in the original file. */
+  page: number
+  /** The added quarter turns of the page when this was placed. */
+  turn: number
+  x: number
+  y: number
+}
+
+export interface TextStamp extends StampPlace {
+  kind: 'text'
+  text: string
+  /** In points. */
+  size: number
+}
+
+export interface SignatureStamp extends StampPlace {
+  kind: 'signature'
+  /** A PNG as a data address. */
+  image: string
+  /** A fraction of the page width. */
+  width: number
+  /** Height divided by width. */
+  ratio: number
+}
+
+export type Stamp = TextStamp | SignatureStamp
+
+/** Shared with the preview of a stamp, so the saved text ends up in the same place. */
+export const LINE_HEIGHT = 1.2
+/** Where letters stand in a line of Helvetica or Arial, from the top, in font sizes. */
+const BASELINE = 0.9465
+
+const PDF_TYPE = 'application/pdf'
+/** Images are shown at 96 pixels per inch, and a PDF has 72 points per inch. */
+const POINTS_PER_PIXEL = 72 / 96
+const MAX_PAGE_SIDE = 14_400
+
+const PICTURES = new Set(['jpg', 'jpeg', 'png'])
+export const isPdf = (name: string) => extensionOf(name) === 'pdf'
+export const fitsInPdf = (name: string) => isPdf(name) || PICTURES.has(extensionOf(name))
+
+/** Loaded only when needed, because it is large. */
+const loadLibrary = () => import('pdf-lib')
+type Library = Awaited<ReturnType<typeof loadLibrary>>
+
+const toFile = async (doc: PDFDocument, name: string) => {
+  const bytes = (await doc.save({ updateFieldAppearances: false })) as Uint8Array<ArrayBuffer>
+  return new File([bytes], name, { type: PDF_TYPE })
+}
+
+async function openPdf(lib: Library, file: Blob): Promise<PDFDocument> {
+  // Outside the try, because failing to read a file is another problem than a damaged one.
+  const bytes = await file.arrayBuffer()
+  let doc: PDFDocument
+  try {
+    doc = await lib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+    if (!doc.isEncrypted && !doc.getPages().length) throw new PdfError('damaged')
+  } catch {
+    throw new PdfError('damaged')
+  }
+  if (doc.isEncrypted) throw new PdfError('password')
+  return doc
+}
+
+/** Fails when the file can't be edited, and tells whether it has a digital signature. */
+export async function checkPdf(file: Blob): Promise<{ signed: boolean }> {
+  const lib = await loadLibrary()
+  const doc = await openPdf(lib, file)
+  const range = lib.PDFName.of('ByteRange')
+  const signed = doc.context
+    .enumerateIndirectObjects()
+    .some(([, object]) => object instanceof lib.PDFDict && object.has(range))
+  return { signed }
+}
+
+// --- Combining -----------------------------------------------------------
+
+/**
+ * Adds all pages of another document. Copying by reference, instead of with `copyPages`,
+ * keeps links between the pages working.
+ */
+function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
+  const copier = lib.PDFObjectCopier.for(source.context, target.context)
+  for (const { ref } of source.getPages()) {
+    const copy = copier.copy(ref)
+    const node = target.context.lookup(copy) as PDFPage['node']
+    target.addPage(lib.PDFPage.of(node, copy, target))
+  }
+}
+
+async function appendImage(lib: Library, target: PDFDocument, file: Blob) {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  // The contents decide, because names are sometimes wrong.
+  const image = await (isPng(bytes) ? target.embedPng(bytes) : target.embedJpg(bytes)).catch(() => {
+    throw new PdfError('image')
+  })
+  const scale = Math.min(POINTS_PER_PIXEL, MAX_PAGE_SIDE / Math.max(image.width, image.height))
+  const { width, height } = image.scale(scale)
+  const page = target.addPage([width, height])
+  page.drawImage(image, { x: 0, y: 0, width, height })
+  page.setRotation(lib.degrees(imageTurn(bytes) * 90))
+}
+
+export interface PdfSource {
+  name: string
+  read(signal?: AbortSignal): Promise<Blob>
+}
+
+/** Puts PDFs and images after each other. Every image becomes a page of its own size. */
+export async function combine(
+  sources: PdfSource[],
+  name: string,
+  { signal, onProgress }: { signal?: AbortSignal; onProgress?(progress: { name: string; files: number }): void } = {},
+): Promise<File> {
+  const lib = await loadLibrary()
+  const target = await lib.PDFDocument.create()
+  for (const [files, source] of sources.entries()) {
+    signal?.throwIfAborted()
+    onProgress?.({ name: source.name, files })
+    try {
+      const file = await source.read(signal)
+      if (isPdf(source.name)) appendPages(lib, target, await openPdf(lib, file))
+      else await appendImage(lib, target, file)
+    } catch (error) {
+      throw error instanceof PdfError ? new PdfError(error.problem, source.name) : error
+    }
+  }
+  signal?.throwIfAborted()
+  return toFile(target, name)
+}
+
+// --- Changing pages ------------------------------------------------------
+
+/** Removes everything that nothing refers to any more, so deleted pages are really gone. */
+function dropUnused(lib: Library, context: PDFContext) {
+  const used = new Set<PDFRef>()
+  const waiting: (PDFObject | undefined)[] = Object.values(context.trailerInfo)
+  while (waiting.length) {
+    const object = waiting.pop()
+    if (object instanceof lib.PDFRef) {
+      if (used.has(object)) continue
+      used.add(object)
+      waiting.push(context.lookup(object))
+    } else if (object instanceof lib.PDFDict) waiting.push(...object.values())
+    else if (object instanceof lib.PDFArray) waiting.push(...object.asArray())
+    else if (object instanceof lib.PDFStream) waiting.push(object.dict)
+  }
+  for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref)
+}
+
+/** Pages can inherit their size and fonts from a group, which they lose when they move. */
+function keepInherited(lib: Library, { node }: PDFPage) {
+  for (const entry of lib.PDFPageLeaf.InheritableEntries) {
+    const key = lib.PDFName.of(entry)
+    const value = node.getInheritableAttribute(key)
+    if (value) node.set(key, value)
+  }
+}
+
+/** Deletes the page itself and its notes and links, so nothing can lead to its contents. */
+function erasePage(lib: Library, { doc, node, ref }: PDFPage) {
+  for (const note of node.Annots()?.asArray() ?? []) {
+    if (note instanceof lib.PDFRef) doc.context.delete(note)
+  }
+  doc.context.delete(ref)
+}
+
+function arrangePages(lib: Library, doc: PDFDocument, choices: PageChoice[]) {
+  const pages = doc.getPages()
+  const isSameOrder =
+    choices.length === pages.length && choices.every(({ index }, position) => index === position)
+  if (isSameOrder) return
+  for (const page of pages) keepInherited(lib, page)
+  for (let index = pages.length - 1; index >= 0; index--) doc.removePage(index)
+  for (const { index } of choices) doc.addPage(pages[index]!)
+
+  const kept = new Set(choices.map(({ index }) => index))
+  const removed = pages.filter((_, index) => !kept.has(index))
+  for (const page of removed) erasePage(lib, page)
+  if (removed.length) dropUnused(lib, doc.context)
+}
+
+/** A whole number of quarter turns, from 0 to 3. */
+export const quarterTurns = (turns: number) => ((Math.round(turns) % 4) + 4) % 4
+
+interface Frame {
+  /** The size of the page as it is shown, in points. */
+  width: number
+  height: number
+  /** How far things are turned to stand upright on the shown page, in degrees. */
+  angle: number
+  /** From points right of and below the top left corner, to a position in the PDF. */
+  place(right: number, down: number): { x: number; y: number }
+}
+
+function frameOf(page: PDFPage, turn: number): Frame {
+  const { x, y, width, height } = page.getCropBox()
+  const turns = quarterTurns(page.getRotation().angle / 90 + turn)
+  const places: Frame['place'][] = [
+    (right, down) => ({ x: x + right, y: y + height - down }),
+    (right, down) => ({ x: x + down, y: y + right }),
+    (right, down) => ({ x: x + width - right, y: y + down }),
+    (right, down) => ({ x: x + width - down, y: y + height - right }),
+  ]
+  const onItsSide = turns % 2 === 1
+  return {
+    width: onItsSide ? height : width,
+    height: onItsSide ? width : height,
+    angle: turns * 90,
+    place: places[turns]!,
+  }
+}
+
+/** Splits text the way it is drawn. The font has no tabs. */
+const linesOf = (text: string) => text.replace(/\t/g, '    ').split(/\r\n?|\n/)
+
+function canDraw(font: PDFFont, text: string) {
+  try {
+    font.encodeText(text)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Returns the characters that can't be put in a PDF with its built-in font. */
+export async function unsupportedCharacters(text: string): Promise<string[]> {
+  const lib = await loadLibrary()
+  const font = await (await lib.PDFDocument.create()).embedFont(lib.StandardFonts.Helvetica)
+  return [...new Set(linesOf(text).join(''))].filter((character) => !canDraw(font, character))
+}
+
+function drawText(lib: Library, page: PDFPage, stamp: TextStamp, font: PDFFont) {
+  const frame = frameOf(page, stamp.turn)
+  const rotate = lib.degrees(frame.angle)
+  for (const [index, line] of linesOf(stamp.text).entries()) {
+    if (!canDraw(font, line)) throw new PdfError('characters')
+    const down = stamp.y * frame.height + (index * LINE_HEIGHT + BASELINE) * stamp.size
+    page.drawText(line, { ...frame.place(stamp.x * frame.width, down), size: stamp.size, font, rotate })
+  }
+}
+
+async function drawSignature(lib: Library, page: PDFPage, stamp: SignatureStamp) {
+  const frame = frameOf(page, stamp.turn)
+  const width = stamp.width * frame.width
+  const height = width * stamp.ratio
+  const corner = frame.place(stamp.x * frame.width, stamp.y * frame.height + height)
+  const image = await page.doc.embedPng(stamp.image)
+  page.drawImage(image, { ...corner, width, height, rotate: lib.degrees(frame.angle) })
+}
+
+async function drawStamps(lib: Library, doc: PDFDocument, stamps: Stamp[]) {
+  if (!stamps.length) return
+  const pages = doc.getPages()
+  const font = await doc.embedFont(lib.StandardFonts.Helvetica)
+  for (const stamp of stamps) {
+    const page = pages[stamp.page]!
+    if (stamp.kind === 'text') drawText(lib, page, stamp, font)
+    else await drawSignature(lib, page, stamp)
+  }
+}
+
+async function changedDocument(lib: Library, file: Blob, choices: PageChoice[], stamps: Stamp[]) {
+  const doc = await openPdf(lib, file)
+  const pages = doc.getPages()
+  const chosen = new Set(choices.map(({ index }) => index))
+  await drawStamps(lib, doc, stamps.filter(({ page }) => chosen.has(page)))
+  // Writes the font and images into the document, so they count as used.
+  await doc.flush()
+  for (const { index, turn } of choices) {
+    const page = pages[index]!
+    page.setRotation(lib.degrees(quarterTurns(page.getRotation().angle / 90 + turn) * 90))
+  }
+  arrangePages(lib, doc, choices)
+  return doc
+}
+
+/** Saves a PDF with these pages in this order. Bookmarks and forms stay. */
+export async function changePages(
+  file: Blob,
+  name: string,
+  choices: PageChoice[],
+  stamps: Stamp[] = [],
+): Promise<File> {
+  const lib = await loadLibrary()
+  return toFile(await changedDocument(lib, file, choices, stamps), name)
+}
+
+/** Makes a new PDF with only these pages, without anything else from the original. */
+export async function extractPages(
+  file: Blob,
+  name: string,
+  choices: PageChoice[],
+  stamps: Stamp[] = [],
+): Promise<File> {
+  const lib = await loadLibrary()
+  const target = await lib.PDFDocument.create()
+  appendPages(lib, target, await changedDocument(lib, file, choices, stamps))
+  return toFile(target, name)
+}
+
+// --- Choosing pages ------------------------------------------------------
+
+/** Reads "1-3, 5" as positions starting at 0, or returns null when it isn't valid. */
+export function parsePages(text: string, count: number): number[] | null {
+  const positions = new Set<number>()
+  for (const part of text.split(/[,;]/)) {
+    const match = /^\s*(\d+)\s*(?:[-\u2013]\s*(\d+)\s*)?$/.exec(part)
+    if (!match) return null
+    const first = Number(match[1])
+    const last = Number(match[2] ?? first)
+    if (first < 1 || last > count || first > last) return null
+    for (let page = first; page <= last; page++) positions.add(page - 1)
+  }
+  return [...positions]
+}
+
+/** Writes positions starting at 0 as "1-3, 5". */
+export function formatPages(positions: number[]): string {
+  const ranges: [number, number][] = []
+  for (const position of positions.toSorted((a, b) => a - b)) {
+    const range = ranges.at(-1)
+    if (range && position === range[1] + 1) range[1] = position
+    else ranges.push([position, position])
+  }
+  return ranges.map(([from, to]) => (from === to ? `${from + 1}` : `${from + 1}-${to + 1}`)).join(', ')
+}
+
+/** Moves the matching items together, to just before the item that is now at `position`. */
+export function moveItems<T>(items: T[], isMoving: (item: T) => boolean, position: number): T[] {
+  const staying = (item: T) => !isMoving(item)
+  return [
+    ...items.slice(0, position).filter(staying),
+    ...items.filter(isMoving),
+    ...items.slice(position).filter(staying),
+  ]
+}
