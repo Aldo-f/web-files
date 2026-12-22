@@ -188,8 +188,10 @@ describe('text', () => {
 describe('language', () => {
   it('prefers the saved choice, then the browser, then English', () => {
     expect(pickLanguage('en', ['nl-BE'])).toBe('en')
-    expect(pickLanguage(null, ['fr-BE', 'nl-BE', 'en'])).toBe('nl')
-    expect(pickLanguage('xx', ['fr'])).toBe('en')
+    expect(pickLanguage(null, ['es-ES', 'nl-BE', 'en'])).toBe('nl')
+    expect(pickLanguage(null, ['fr-BE', 'nl-BE'])).toBe('fr')
+    expect(pickLanguage(null, ['de-AT', 'en'])).toBe('de')
+    expect(pickLanguage('xx', ['es'])).toBe('en')
   })
 })
 

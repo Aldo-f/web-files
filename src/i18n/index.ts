@@ -1,11 +1,13 @@
 import { computed, ref, watchEffect } from 'vue'
 import { en, type Messages } from './en'
 import { nl } from './nl'
+import { fr } from './fr'
+import { de } from './de'
 
-export const LANGUAGES = { en: 'English', nl: 'Nederlands' }
+export const LANGUAGES = { en: 'English', nl: 'Nederlands', fr: 'Français', de: 'Deutsch' }
 export type Language = keyof typeof LANGUAGES
 
-const MESSAGES: Record<Language, Messages> = { en, nl }
+const MESSAGES: Record<Language, Messages> = { en, nl, fr, de }
 const STORAGE_KEY = 'web-files-language'
 
 const isLanguage = (value: unknown): value is Language =>
