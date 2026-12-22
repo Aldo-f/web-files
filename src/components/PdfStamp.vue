@@ -1,0 +1,233 @@
+<script setup lang="ts">
+import { Check, PenLine, Trash2, Type, ZoomIn, ZoomOut } from '@lucide/vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { t } from '@/i18n'
+import { unsupportedCharacters, type Stamp } from '@/lib/pdf'
+import type { PdfPages } from '@/lib/pdfPages'
+import PdfPage from './PdfPage.vue'
+import PdfStampLayer from './PdfStampLayer.vue'
+import SignaturePad from './SignaturePad.vue'
+
+const DRAW_WIDTH = 1400
+const TEXT_SIZE = 14
+const GROW = 1.15
+
+const props = defineProps<{ pages: PdfPages; index: number; turn: number; number: number }>()
+const emit = defineEmits<{ done: [] }>()
+/** What is on this page. */
+const stamps = defineModel<Stamp[]>({ required: true })
+
+const activeId = ref<number | null>(null)
+const signing = ref(false)
+const wrong = ref('')
+const field = useTemplateRef('field')
+const layers = useTemplateRef('layers')
+const active = computed(() => stamps.value.find(({ id }) => id === activeId.value) ?? null)
+
+const replace = (stamp: Stamp) =>
+  (stamps.value = stamps.value.map((item) => (item.id === stamp.id ? stamp : item)))
+
+function add(stamp: Stamp) {
+  stamps.value = [...stamps.value, stamp]
+  activeId.value = stamp.id
+}
+
+const place = (x: number, y: number) => ({
+  id: Date.now() + Math.random(),
+  page: props.index,
+  turn: props.turn,
+  x,
+  y,
+})
+
+async function addText() {
+  signing.value = false
+  add({ ...place(0.1, 0.1), kind: 'text', text: t.value.text, size: TEXT_SIZE })
+  await nextTick()
+  field.value?.focus()
+  field.value?.select()
+}
+
+function addSignature(image: string, ratio: number) {
+  signing.value = false
+  add({ ...place(0.55, 0.75), kind: 'signature', image, ratio, width: 0.3 })
+}
+
+function write(event: Event) {
+  const { value } = event.target as HTMLTextAreaElement
+  if (active.value?.kind === 'text') replace({ ...active.value, text: value })
+}
+
+function setSize(event: Event) {
+  const size = Number((event.target as HTMLInputElement).value)
+  if (active.value?.kind === 'text' && size >= 4 && size <= 200) replace({ ...active.value, size })
+}
+
+function remove(id: number) {
+  stamps.value = stamps.value.filter((stamp) => stamp.id !== id)
+  activeId.value = null
+}
+
+const scale = (factor: number) =>
+  layers.value?.[stamps.value.findIndex(({ id }) => id === activeId.value)]?.scale(factor)
+
+const labelOf = (stamp: Stamp) => (stamp.kind === 'text' ? `${t.value.text}: ${stamp.text}` : t.value.signature)
+
+function done() {
+  stamps.value = stamps.value.filter((stamp) => stamp.kind !== 'text' || stamp.text.trim())
+  emit('done')
+}
+
+watch(
+  () => (active.value?.kind === 'text' ? active.value.text : ''),
+  async (text, _, onCleanup) => {
+    let stopped = false
+    onCleanup(() => (stopped = true))
+    const found = text ? await unsupportedCharacters(text) : []
+    if (!stopped) wrong.value = found.join(' ')
+  },
+)
+</script>
+
+<template>
+  <div class="stamp-editor">
+    <div class="bar">
+      <button type="button" class="button" @click="addText"><Type aria-hidden="true" />{{ t.addText }}</button>
+      <button type="button" class="button" :aria-pressed="signing" @click="signing = !signing">
+        <PenLine aria-hidden="true" />{{ t.addSignature }}
+      </button>
+      <button type="button" class="button primary" @click="done"><Check aria-hidden="true" />{{ t.done }}</button>
+    </div>
+
+    <div class="tools">
+      <SignaturePad v-if="signing" @place="addSignature" @cancel="signing = false" />
+      <template v-else-if="active">
+        <div v-if="active.kind === 'text'" class="text">
+          <label class="words">
+            {{ t.text }}
+            <textarea ref="field" class="field" rows="2" :value="active.text" @input="write"></textarea>
+          </label>
+          <label>
+            {{ t.textSize }}
+            <input class="field" type="number" min="4" max="200" step="0.5" :value="active.size" @change="setSize" />
+          </label>
+        </div>
+        <p v-if="wrong && active.kind === 'text'" class="problem" role="alert">{{ t.unsupportedCharacters(wrong) }}</p>
+        <div class="row">
+          <p>{{ t.stampHelp }}</p>
+          <button type="button" class="icon-button" :title="t.smaller" :aria-label="t.smaller" @click="scale(1 / GROW)">
+            <ZoomOut aria-hidden="true" />
+          </button>
+          <button type="button" class="icon-button" :title="t.larger" :aria-label="t.larger" @click="scale(GROW)">
+            <ZoomIn aria-hidden="true" />
+          </button>
+          <button type="button" class="icon-button" :title="t.removeStamp" :aria-label="t.removeStamp" @click="remove(active.id)">
+            <Trash2 aria-hidden="true" />
+          </button>
+        </div>
+      </template>
+    </div>
+
+    <div class="stage">
+      <PdfPage v-slot="{ size }" class="sheet" :pages="pages" :index="index" :turn="turn" :width="DRAW_WIDTH" :stamps="[]" :label="t.page(number)">
+        <PdfStampLayer
+          v-for="stamp in stamps"
+          :key="stamp.id"
+          ref="layers"
+          :stamp="stamp"
+          :turn="turn"
+          :size="size"
+          editable
+          :active="stamp.id === activeId"
+          :label="labelOf(stamp)"
+          @activate="activeId = stamp.id"
+          @change="replace"
+          @remove="remove(stamp.id)"
+        />
+      </PdfPage>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.stamp-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+.bar,
+.row,
+.text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bar {
+  padding: 0 1rem 0.75rem;
+}
+
+.bar .primary {
+  margin-inline-start: auto;
+}
+
+[aria-pressed='true'].button {
+  background: var(--selected);
+}
+
+.tools {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0 1rem;
+}
+
+.tools:not(:empty) {
+  padding-block-end: 0.75rem;
+}
+
+.text {
+  align-items: flex-start;
+}
+
+.words {
+  flex: 1 1 12rem;
+}
+
+.text input {
+  width: 5.5rem;
+}
+
+.text label {
+  display: grid;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.row p {
+  flex: 1 1 12rem;
+  color: var(--muted);
+}
+
+.problem {
+  color: var(--danger);
+}
+
+.stage {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 16rem;
+  margin: 0.25rem 1rem 1rem;
+  container-type: size;
+}
+
+.sheet {
+  width: min(100cqw, 100cqh * var(--ratio));
+}
+</style>
