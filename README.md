@@ -35,6 +35,13 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
 - **Images:** rotate, crop and resize JPG, PNG and WebP.
 
+### Edit PDFs
+
+- **Combine** PDFs, JPGs and PNGs into one PDF, in the order you choose. You can also turn a single image into a PDF.
+- **Edit pages:** rotate, delete and reorder pages.
+- **Save pages as a new PDF**, such as `1-3, 5`.
+- **Add text or a drawn signature** to a page. The signature is a drawing, not a certified digital signature.
+
 ### Check downloads
 
 - **Suspicious files:** warns about programs, scripts and files that pretend to be something else, such as `invoice.pdf.exe`. This is a quick check of names and file types, **not a virus scanner**.
@@ -65,6 +72,10 @@ The site also works offline after the first visit, and is available in English a
 - Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there.
 - Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin.
 - The browser hides some files from sites, such as `.dll`, `.ini` and `.lnk`. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
+- PDFs with a password can't be edited or combined. Editing a PDF with a digital signature makes that signature invalid.
+- Combined PDFs and pages saved as a new PDF lose their bookmarks, and forms may no longer be fillable.
+- Text added to a PDF can only use Western European characters.
+- Page thumbnails of a PDF can miss some fonts or images. The saved PDF still has them.
 - Copying never replaces a file. A duplicate gets a number, like `photo (2).jpg`.
 
 ### Full access to downloads on a managed PC
