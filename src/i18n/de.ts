@@ -288,6 +288,7 @@ export const de: Messages = {
   backToPreview: 'Zurück zur Vorschau',
   fillForm: 'Formular ausfüllen',
   viewerHelp: 'Text und Zeichnungen, die Sie unten hinzufügen, werden nur mit der Download-Schaltfläche in der Anzeige gespeichert.',
+  noViewerHelp: 'Dieser Browser kann selbst keine PDF-Dateien anzeigen. Die Seiten unten sind daher Bilder. Links funktionieren nicht, und Text lässt sich nicht auswählen.',
   formScripts: 'Berechnungen und Prüfungen in diesem Formular funktionieren hier nicht.',
   formXfa: 'Dies ist eine ältere Art von Adobe-Formular (XFA), die hier nicht ausgefüllt werden kann.',
   formField: 'Feld',
