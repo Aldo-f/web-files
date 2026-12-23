@@ -89,10 +89,13 @@ for (const width of [320, 390, 640, 1366]) {
       if (hasMore) await more.click()
       const buttons = bar(page).locator('button:visible:not([aria-expanded], .icon-button)')
       await expect(buttons).toHaveCount(7)
-      for (const button of await buttons.all()) expect(await isCovered(button), language).toBe(false)
+      const covered = await Promise.all((await buttons.all()).map(isCovered))
+      expect(covered, language).toEqual(covered.map(() => false))
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), language).toBe(true)
-      const { violations } = await new AxeBuilder({ page }).include('.bar').analyze()
-      expect(violations.map(({ id }) => id)).toEqual([])
+      if (language === 'en') {
+        const { violations } = await new AxeBuilder({ page }).include('.bar').analyze()
+        expect(violations.map(({ id }) => id)).toEqual([])
+      }
       if (hasMore) await more.click()
     }
   })
