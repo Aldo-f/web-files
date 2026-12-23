@@ -137,3 +137,143 @@ describe('text for screen readers of deleted pages', () => {
     expect(running!.lookup(PDFName.of('K'), PDFArray).size()).toBe(1)
   })
 })
+
+/** Reads the file with the other library, as a check that is independent of the code that wrote it. */
+async function readBack(file: Blob) {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const task = getDocument({ data: await file.arrayBuffer(), verbosity: 0 })
+  const doc = await task.promise
+  type Item = { title: string; dest: unknown; count?: number; items: Item[] }
+  const describeItem = async ({ title, dest, items }: Item): Promise<unknown> => {
+    const place = typeof dest === 'string' ? await doc.getDestination(dest) : (dest as [never] | null)
+    const page = place && (await doc.getPageIndex(place[0]))
+    return [title, page, ...(await Promise.all(items.map(describeItem)))]
+  }
+  const bookmarks = await Promise.all((((await doc.getOutline()) ?? []) as Item[]).map(describeItem))
+  const result = {
+    bookmarks,
+    labels: await doc.getPageLabels(),
+    places: [...(await doc.getDestinations()).keys()].sort(),
+  }
+  await task.destroy()
+  return result
+}
+
+describe('bookmarks and names of deleted pages', () => {
+  interface Bookmark {
+    title: string
+    page?: number
+    name?: string
+    action?: boolean
+    closed?: boolean
+    below?: Bookmark[]
+  }
+
+  const text = (value: string) => PDFHexString.fromText(value)
+
+  function addBookmarks(doc: PDFDocument, items: Bookmark[], parent: PDFRef): PDFRef[] {
+    const refs = items.map(() => doc.context.nextRef())
+    for (const [index, { title, page, name, action, closed, below = [] }] of items.entries()) {
+      const place = name ? PDFString.of(name) : page && [doc.getPage(page - 1).ref, 'Fit']
+      const children = addBookmarks(doc, below, refs[index]!)
+      doc.context.assign(refs[index]!, doc.context.obj({
+        Title: text(title),
+        Parent: parent,
+        ...(place && (action ? { A: { S: 'GoTo', D: place } } : { Dest: place })),
+        ...(index > 0 && { Prev: refs[index - 1] }),
+        ...(refs[index + 1] && { Next: refs[index + 1] }),
+        ...(children.length && {
+          First: children[0], Last: children.at(-1), Count: closed ? -children.length : children.length,
+        }),
+      } as never))
+    }
+    return refs
+  }
+
+  /** Six pages, with labels i, ii, iii, 1, 2, 3 and a name for every page. */
+  async function makeBook() {
+    const doc = await makePages(6)
+    const { context, catalog } = doc
+    const place = (index: number) => context.obj([doc.getPage(index).ref, 'Fit'] as never)
+    const name = (index: number) => PDFString.of(`place${index + 1}`)
+    const branch = (indexes: number[]) =>
+      context.register(context.obj({
+        Names: indexes.flatMap((index) => [name(index), place(index)]),
+        Limits: [name(indexes[0]!), name(indexes.at(-1)!)],
+      } as never))
+    catalog.set(PDFName.of('Names'), context.obj({ Dests: { Kids: [branch([0, 1, 2]), branch([3, 4, 5])] } } as never))
+    catalog.set(PDFName.of('Dests'), context.obj({ old2: place(1), old4: place(3) } as never))
+    catalog.set(PDFName.of('OpenAction'), context.obj({ S: 'GoTo', D: name(1) } as never))
+    catalog.set(PDFName.of('PageLabels'), context.obj({ Nums: [0, { S: 'r' }, 3, { S: 'D' }] } as never))
+    const outlines = context.nextRef()
+    catalog.set(PDFName.of('Outlines'), outlines)
+    const items = addBookmarks(doc, [
+      { title: 'One', page: 1 },
+      { title: 'Two', name: 'place2', closed: true, below: [{ title: 'Four', page: 4, action: true }, { title: 'Two b', page: 2 }] },
+      { title: 'Heading', below: [{ title: 'Two c', name: 'place2', action: true }] },
+      { title: 'Five', name: 'place5', closed: true, below: [{ title: 'Six', page: 6 }, { title: 'Two d', page: 2 }] },
+    ], outlines)
+    context.assign(outlines, context.obj({ First: items[0], Last: items.at(-1), Count: 5 } as never))
+    const note = (entries: object) => context.register(context.obj({ Type: 'Annot', Rect: [0, 0, 9, 9], ...entries } as never))
+    const { node } = doc.getPage(0)
+    node.addAnnot(note({ Subtype: 'Link', Dest: name(1) }))
+    node.addAnnot(note({ Subtype: 'Link', Dest: name(4) }))
+    node.addAnnot(note({ Subtype: 'Widget', AA: { D: { S: 'GoTo', D: name(1) } } }))
+    return saveAs(doc)
+  }
+
+  const secrets = ['Two', 'Heading', 'place2', 'old2']
+
+  it('are gone, and the others still work', async () => {
+    const file = await makeBook()
+    expect(await found(file, secrets)).toEqual(secrets)
+    const result = await changePages(file, 'a.pdf', keep(0, 2, 3, 4, 5))
+    expect(await found(result, secrets)).toEqual([])
+    expect(await readBack(result)).toEqual({
+      bookmarks: [['One', 0], ['Four', 2], ['Five', 3, ['Six', 4]]],
+      labels: ['i', 'iii', '1', '2', '3'],
+      places: ['old4', 'place1', 'place3', 'place4', 'place5', 'place6'],
+    })
+  })
+
+  it('leave closed bookmarks closed, and the lists correct', async () => {
+    const doc = await load(await changePages(await makeBook(), 'a.pdf', keep(0, 3, 4, 5)))
+    const at = (dict: PDFDict, key: string) => dict.lookup(PDFName.of(key), PDFDict)
+    const count = (dict: PDFDict) => dict.lookup(PDFName.of('Count'))?.toString()
+    const outlines = at(doc.catalog, 'Outlines')
+    expect(count(outlines)).toBe('3')
+    expect(count(at(outlines, 'Last'))).toBe('-1')
+    expect(at(at(outlines, 'Last'), 'Prev')).toBe(at(at(outlines, 'First'), 'Next'))
+    const branches = at(at(doc.catalog, 'Names'), 'Dests').lookup(PDFName.of('Kids'), PDFArray)
+    const limits = branches.lookup(0, PDFDict).lookup(PDFName.of('Limits'), PDFArray)
+    expect(limits.toString()).toBe('[ (place1) (place1) ]')
+    expect(doc.catalog.has(PDFName.of('OpenAction'))).toBe(false)
+    expect(doc.getPage(0).node.Annots()!.size()).toBe(2)
+  })
+
+  it('are all gone when nothing is left of them', async () => {
+    const result = await changePages(await makeBook(), 'a.pdf', keep(2))
+    expect(await readBack(result)).toEqual({ bookmarks: [], labels: ['iii'], places: ['place3'] })
+  })
+
+  it('are not in extracted pages', async () => {
+    expect(await found(await extractPages(await makeBook(), 'a.pdf', keep(0, 4)), secrets)).toEqual([])
+  })
+
+  it('keep the label of a page that moves', async () => {
+    const file = await makeBook()
+    expect((await readBack(await changePages(file, 'a.pdf', keep(3, 4, 1, 0, 2, 5)))).labels).toEqual(
+      ['1', '2', 'ii', 'i', 'iii', '3'],
+    )
+    const turned = await changePages(file, 'a.pdf', [{ index: 0, turn: 1 }, ...keep(1, 2, 3, 4, 5)])
+    expect((await readBack(turned)).labels).toEqual(['i', 'ii', 'iii', '1', '2', '3'])
+  })
+
+  it('keep the text in front of a label', async () => {
+    const doc = await makePages(4)
+    const labels = { Nums: [1, { P: text('A-'), S: 'D', St: 5 }, 3, { P: text('Back') }] }
+    doc.catalog.set(PDFName.of('PageLabels'), doc.context.obj(labels as never))
+    const result = await changePages(await saveAs(doc), 'a.pdf', keep(3, 2, 0))
+    expect((await readBack(result)).labels).toEqual(['Back', 'A-6', '1'])
+  })
+})

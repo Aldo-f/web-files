@@ -4,6 +4,7 @@ import type {
 import { imageTurn, isPng } from './imageHead'
 import { extensionOf } from './names'
 import { removeFields, removeStructure, type Removed } from './pdfCleanup'
+import { moveLabels, removePlaces } from './pdfPlaces'
 
 export type PdfProblem = 'password' | 'damaged' | 'characters' | 'image'
 
@@ -271,17 +272,23 @@ function keepInherited(lib: Library, node: PDFPageLeaf) {
 const notesOf = ({ node }: PDFPage) => node.Annots()?.asArray() ?? []
 
 /** Deletes the pages, and everything in the file that belongs to them, so nothing can lead to their contents. */
-function erasePages(lib: Library, doc: PDFDocument, pages: PDFPage[], staying: PDFPage[]) {
+function erasePages(lib: Library, doc: PDFDocument, all: PDFPage[], kept: Set<number>) {
+  const pages = all.filter((_, index) => !kept.has(index))
+  const staying = all.filter((_, index) => kept.has(index))
   const stayingNotes = new Set(staying.flatMap(notesOf))
   const removed: Removed = {
     pages: new Set(pages.map(({ ref }) => ref)),
+    positions: new Set([...all.keys()].filter((index) => !kept.has(index))),
     notes: new Set(pages.flatMap(notesOf).filter((note) => !stayingNotes.has(note))),
   }
+  removePlaces(lib, doc, removed, staying)
   removeFields(lib, doc, removed, stayingNotes)
   removeStructure(lib, doc, removed)
   for (const object of [...removed.notes, ...removed.pages]) {
     if (object instanceof lib.PDFRef) doc.context.delete(object)
   }
+  for (const page of staying) claimNotes(lib, page)
+  dropUnused(lib, doc.context)
 }
 
 /** Notes that were on several pages can name a page that is gone. */
@@ -302,13 +309,9 @@ function arrangePages(lib: Library, doc: PDFDocument, choices: PageChoice[]) {
   for (let index = pages.length - 1; index >= 0; index--) doc.removePage(index)
   for (const { index } of choices) doc.addPage(pages[index]!)
 
+  moveLabels(lib, doc, choices.map(({ index }) => index))
   const kept = new Set(choices.map(({ index }) => index))
-  const removed = pages.filter((_, index) => !kept.has(index))
-  if (!removed.length) return
-  const staying = pages.filter((_, index) => kept.has(index))
-  erasePages(lib, doc, removed, staying)
-  for (const page of staying) claimNotes(lib, page)
-  dropUnused(lib, doc.context)
+  if (kept.size < pages.length) erasePages(lib, doc, pages, kept)
 }
 
 function countPages(lib: Library, doc: PDFDocument) {
