@@ -104,11 +104,10 @@ function stepWithEnter(event: KeyboardEvent) {
 
 function onKeydown(event: KeyboardEvent) {
   stepWithEnter(event)
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return
-  const key = event.key.toLowerCase()
-  if (key !== 'z' && key !== 'y') return
+  const isUndo = isShortcut(event, 'z')
+  if (event.isComposing || !(isUndo || isShortcut(event, 'y'))) return
   event.preventDefault()
-  if (key === 'z' && !event.shiftKey) undo()
+  if (isUndo && !event.shiftKey) undo()
   else redo()
 }
 

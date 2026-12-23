@@ -16,13 +16,13 @@ for (const modifier of ['Control', 'Meta']) {
 }
 
 const KEYBOARDS = {
-  Russian: { s: 'ы', f: 'а', a: 'ф' },
-  Greek: { s: 'σ', f: 'φ', a: 'α' },
-  Arabic: { s: 'س', f: 'ب', a: 'ش' },
+  Russian: { s: 'ы', f: 'а', a: 'ф', z: 'я', y: 'н' },
+  Greek: { s: 'σ', f: 'φ', a: 'α', z: 'ζ', y: 'υ' },
+  Arabic: { s: 'س', f: 'ب', a: 'ش', z: 'ئ', y: 'غ' },
 }
 
 for (const [language, letters] of Object.entries(KEYBOARDS)) {
-  test(`saves, finds and selects all with a ${language} keyboard`, async ({ page }) => {
+  test(`saves, finds, selects all and undoes with a ${language} keyboard`, async ({ page }) => {
     /** As a browser reports it on that keyboard. Returns whether the browser would do its own thing. */
     const press = (target: string, letter: keyof typeof letters) =>
       page.locator(target).evaluate(
@@ -37,10 +37,15 @@ for (const [language, letters] of Object.entries(KEYBOARDS)) {
     await expect(page.getByText('2 selected')).toBeVisible()
 
     await page.getByRole('button', { name: 'notes.txt', exact: true }).click()
-    await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('new')
-    expect(await press('section textarea', 's')).toBe(false)
+    const editor = page.getByRole('textbox', { name: 'Contents of notes.txt' })
+    await editor.fill('new')
+    expect(await press('.editor textarea', 'z')).toBe(false)
+    await expect(editor).toHaveValue('old')
+    expect(await press('.editor textarea', 'y')).toBe(false)
+    await expect(editor).toHaveValue('new')
+    expect(await press('.editor textarea', 's')).toBe(false)
     await expect(page.getByText('Saved notes.txt.')).toBeVisible()
-    expect(await press('section textarea', 'f')).toBe(false)
+    expect(await press('.editor textarea', 'f')).toBe(false)
     await expect(page.getByRole('textbox', { name: 'Find' })).toBeFocused()
   })
 }
