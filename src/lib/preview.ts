@@ -75,6 +75,19 @@ export interface TextContent {
   encode(text: string, name: string): File
 }
 
+/**
+ * In UTF-16, half of the bytes of Western text are 0. Which half tells the order.
+ * Returns null when the zeros mean something else.
+ */
+function wideEncoding(bytes: Uint8Array): string | null {
+  const zeros = [0, 0]
+  for (const [index, byte] of bytes.entries()) if (!byte) zeros[index % 2]!++
+  const [first, second] = zeros as [number, number]
+  const isMost = (count: number) => count > bytes.length / 4
+  if (isMost(first) === isMost(second)) return null
+  return isMost(second) ? 'utf-16le' : 'utf-16be'
+}
+
 function decode(bytes: Uint8Array, cut: boolean): { text: string; utf8: boolean } {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) {
     return { text: new TextDecoder('utf-16le').decode(bytes), utf8: false }
@@ -82,10 +95,14 @@ function decode(bytes: Uint8Array, cut: boolean): { text: string; utf8: boolean 
   if (bytes[0] === 0xfe && bytes[1] === 0xff) {
     return { text: new TextDecoder('utf-16be').decode(bytes), utf8: false }
   }
+  // Text never has zeros, so writing this back as text would break it for its own program.
+  const hasZeros = bytes.includes(0)
+  const wide = hasZeros && wideEncoding(bytes)
+  if (wide) return { text: new TextDecoder(wide).decode(bytes), utf8: false }
   try {
     // When streaming, a character cut in half at the end is not an error.
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: cut })
-    return { text, utf8: true }
+    return { text, utf8: !hasZeros }
   } catch {
     return { text: new TextDecoder('windows-1252').decode(bytes), utf8: false }
   }
