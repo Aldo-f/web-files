@@ -84,30 +84,32 @@ test('warns before closing a tab with a new zip, but not after only viewing', as
   await (await question).dismiss()
 })
 
-test('keeps warning after a blocked download, until the person says it is there', async ({ page }) => {
-  const browser = await page.context().newCDPSession(page)
-  await browser.send('Page.setDownloadBehavior', { behavior: 'deny' })
-  const wouldAsk = () =>
-    page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
-  await openFiles(page, testFile('doc.txt', 'old'))
-  await page.getByRole('textbox', { name: 'Contents of doc.txt' }).fill('new')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  const downloadButton = page.locator('section').getByRole('button', { name: 'Download', exact: true })
+test.describe('when the browser refuses downloads', () => {
+  test.use({ acceptDownloads: false })
 
-  const blocked = page.waitForEvent('download')
-  await downloadButton.click()
-  expect(await (await blocked).failure()).not.toBeNull()
-  await expect(page.getByText('The browser is saving doc.txt.')).toBeVisible()
-  expect(await wouldAsk()).toBe(true)
-  await page.getByRole('button', { name: 'No', exact: true }).click()
-  await expect(page.getByText('Downloads may be blocked on this PC.')).toBeVisible()
-  expect(await wouldAsk()).toBe(true)
+  test('keeps warning after a blocked download, until the person says it is there', async ({ page }) => {
+    const wouldAsk = () =>
+      page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+    await openFiles(page, testFile('doc.txt', 'old'))
+    await page.getByRole('textbox', { name: 'Contents of doc.txt' }).fill('new')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    const downloadButton = page.locator('section').getByRole('button', { name: 'Download', exact: true })
 
-  await page.getByRole('button', { name: 'Dismiss' }).click()
-  await downloadButton.click()
-  await page.getByRole('button', { name: 'Yes, it’s there' }).click()
-  await expect(page.getByText('The browser is saving doc.txt.')).toBeHidden()
-  expect(await wouldAsk()).toBe(false)
+    const blocked = page.waitForEvent('download')
+    await downloadButton.click()
+    expect(await (await blocked).failure()).not.toBeNull()
+    await expect(page.getByText('The browser is saving doc.txt.')).toBeVisible()
+    expect(await wouldAsk()).toBe(true)
+    await page.getByRole('button', { name: 'No', exact: true }).click()
+    await expect(page.getByText('Downloads may be blocked on this PC.')).toBeVisible()
+    expect(await wouldAsk()).toBe(true)
+
+    await page.getByRole('button', { name: 'Dismiss' }).click()
+    await downloadButton.click()
+    await page.getByRole('button', { name: 'Yes, it’s there' }).click()
+    await expect(page.getByText('The browser is saving doc.txt.')).toBeHidden()
+    expect(await wouldAsk()).toBe(false)
+  })
 })
 
 test('opens a .7z', async ({ page }) => {
