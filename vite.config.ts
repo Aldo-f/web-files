@@ -6,6 +6,9 @@ import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, type Plugin } from 'vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
+import { licenses } from './licenses/plugin.ts'
+
+const notices = licenses()
 
 /**
  * `connect-src 'none'` makes the browser enforce that files stay on this PC: the page
@@ -92,7 +95,9 @@ const offline: Plugin = {
 export default defineConfig({
   // Relative addresses, so the site also works in a subfolder such as GitHub Pages.
   base: './',
-  plugins: [vue(), vueDevTools(), contentSecurityPolicy, zipWithoutFetch, offline],
+  // The notices come first, so they are stored for use without a connection too.
+  plugins: [vue(), vueDevTools(), contentSecurityPolicy, zipWithoutFetch, notices.main, offline],
+  worker: { plugins: () => [notices.worker] },
   build: {
     // The same versions as under "Browsers" in the README.
     target: ['chrome111', 'edge111', 'firefox115', 'safari16.4'],
