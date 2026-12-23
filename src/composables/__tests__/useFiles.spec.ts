@@ -511,6 +511,61 @@ describe('deleting', () => {
   })
 })
 
+describe('a USB stick that is pulled out', () => {
+  /** What is on the stick after it was pulled out while the app wrote this file. */
+  async function interruptUndo() {
+    disk.write('big.bin', 'big')
+    await openDisk()
+    await files.remove([entry('big.bin')])
+    disk.fail('write', 'big.bin', 'NotFoundError')
+    disk.fail('remove', 'big.bin', 'NotFoundError')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(files.notice.value?.kind).toBe('problem'), { timeout: 3000 })
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+    disk.write('big.bin.crswap', 'b')
+    disk.repair()
+  }
+
+  it('gives the full file back with Undo, and never removes the empty one by itself', async () => {
+    await interruptUndo()
+    expect(disk.contents()).toMatchObject({ 'big.bin': '' })
+    files.notice.value!.otherAction!.run()
+    await vi.waitFor(() => expect(names()).toContain('big (2).bin'))
+    expect(disk.contents()).toEqual({ 'big.bin': '', 'big.bin.crswap': 'b', 'big (2).bin': 'big' })
+    expect(files.notice.value?.text).toContain('The new name is “big (2).bin”')
+  })
+
+  it('names the incomplete file when the folder is opened again, and removes it after a question', async () => {
+    await interruptUndo()
+    await files.goTo(files.current.value!)
+    expect(files.incomplete.value.map(({ name }) => name)).toEqual(['big.bin'])
+
+    const staying = files.removeIncomplete()
+    const { question } = await answer(null)
+    await staying
+    expect(question.list).toEqual([{ name: 'big.bin', text: '' }])
+    expect(disk.contents()).toMatchObject({ 'big.bin': '', 'big.bin.crswap': 'b' })
+
+    const removing = files.removeIncomplete()
+    await answer()
+    await removing
+    expect(names()).toEqual(['Web Files - Deleted'])
+    expect(files.incomplete.value).toEqual([])
+    // The full file is still there.
+    expect(Object.values(disk.contents())).toEqual(['big'])
+  })
+
+  it('shows nothing about it in another folder', async () => {
+    disk.write('big.bin', '')
+    disk.write('big.bin.crswap', 'b')
+    disk.write('sub/a.txt', '')
+    await openDisk()
+    expect(files.incomplete.value).toHaveLength(1)
+    await files.open(entry('sub'))
+    expect(files.incomplete.value).toEqual([])
+  })
+})
+
 describe('Undo for something that is closed', () => {
   it('is gone with the working copy, after a question about the edits it could bring back', async () => {
     await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])

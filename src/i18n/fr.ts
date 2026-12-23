@@ -123,6 +123,15 @@ export const fr: Messages = {
   renameTitle: (name) => `Renommer ${name}`,
   newName: 'Nouveau nom',
   deleteTitle: (what) => `Supprimer ${what} ?`,
+  incompleteFiles: (count) =>
+    count === 1
+      ? '1 fichier est incomplet ici, car son écriture a été interrompue :'
+      : `${count} fichiers sont incomplets ici, car leur écriture a été interrompue :`,
+  removeIncomplete: 'Supprimer les fichiers incomplets',
+  removeIncompleteTitle: 'Supprimer les fichiers incomplets ?',
+  removeIncompleteBody: (folder) =>
+    `Ces fichiers sont vides. La version complète se trouve peut-être encore à son ancien emplacement ou dans « ${folder} ». Vous ne pourrez pas revenir en arrière.`,
+  incompleteRemoved: 'Les fichiers incomplets ont été supprimés.',
   emptyTrash: 'Cette opération supprime définitivement tous les fichiers que vous avez déjà supprimés de ce dossier. Vous ne pourrez pas revenir en arrière.',
   deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Vous ne pourrez pas revenir en arrière.',
 

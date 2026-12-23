@@ -1,4 +1,4 @@
-import { withLock } from './locks'
+import { markInUse, withLock } from './locks'
 import { isGitName, NameSet } from './names'
 
 export type ByteSink = WritableStream<Uint8Array<ArrayBuffer>>
@@ -151,6 +151,9 @@ export async function removeMade(folder: Folder, name: string): Promise<boolean>
   return false
 }
 
+/** The lock for writing to a file with this name. */
+export const writing = (name: string) => `write ${name}`
+
 async function write(
   handle: FileSystemFileHandle,
   root: FileSystemDirectoryHandle,
@@ -160,6 +163,7 @@ async function write(
   const wait = <T>(step: Promise<T>) => answered(step, root, 'readwrite', signal)
   // The browser writes to a temporary file and swaps it in on close,
   // so an existing file stays intact when something goes wrong.
+  const release = await markInUse(writing(handle.name), signal)
   const opening = handle.createWritable()
   const abort = async () => (await opening).abort()
   try {
@@ -167,9 +171,11 @@ async function write(
     await wait(entry.writeTo(writable, signal))
     signal?.throwIfAborted()
     await wait(writable.close())
+    release()
   } catch (error) {
-    // This can wait for ever too, for the same write.
-    await Promise.race([abort().catch(() => {}), pause(ABORT_LIMIT)])
+    // This can wait for ever too, for the same write. Until then, the file stays in use.
+    const aborting = abort().catch(() => {}).then(release)
+    await Promise.race([aborting, pause(ABORT_LIMIT)])
     throw error
   }
 }
@@ -260,13 +266,19 @@ export class DiskFolder implements Folder {
   }
 
   /** Null when there is no file with this name. */
-  async versionOf(name: string): Promise<string | null> {
+  async fileNamed(name: string): Promise<File | null> {
     try {
-      return versionOf(await (await this.handle.getFileHandle(name)).getFile())
+      return await (await this.handle.getFileHandle(name)).getFile()
     } catch (error) {
       if (isError(error, 'NotFoundError')) return null
       throw error
     }
+  }
+
+  /** Null when there is no file with this name. */
+  async versionOf(name: string): Promise<string | null> {
+    const file = await this.fileNamed(name)
+    return file && versionOf(file)
   }
 
   async remove(name: string): Promise<void> {

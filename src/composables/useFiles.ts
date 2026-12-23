@@ -32,6 +32,7 @@ import {
 import { combine, PdfError, type MissingPages } from '@/lib/pdf'
 import { findRisks, type Finding } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
+import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
 import { DiskTrash, MemoryTrash, TRASH } from '@/lib/trash'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
 import { type ZipArchive, zipFile } from '@/lib/zip'
@@ -97,6 +98,8 @@ const editorChanged = ref(false)
 const changedZips = shallowRef<ReadonlySet<ZipArchive>>(new Set())
 /** Suspicious files in the opened archive. */
 const archiveRisks = shallowRef<Finding[]>([])
+/** Files in the open folder that were never written completely. */
+const incomplete = shallowRef<Leftover[]>([])
 /** Changed files in each working copy that have not been downloaded yet. */
 const undownloaded = shallowRef<ReadonlyMap<Location, FoundFile[]>>(new Map())
 /**
@@ -258,6 +261,8 @@ async function refresh() {
     entries.value = list
     const names = new Set(list.map((entry) => entry.name))
     selected.value = new Set([...selected.value].filter((name) => names.has(name)))
+    const found = folder instanceof DiskFolder ? await findLeftovers(folder, list) : []
+    if (request === listing) incomplete.value = found
   } catch (error) {
     if (request !== listing) return
     entries.value = []
@@ -270,6 +275,7 @@ async function refresh() {
 async function show(levels: Level[]) {
   path.value = levels
   entries.value = []
+  incomplete.value = []
   selected.value = new Set()
   opened.value = null
   editorChanged.value = false
@@ -771,6 +777,27 @@ async function copyToKeep(items: Entry[], target: Folder, options: JobOptions) {
   return failures
 }
 
+/** Removes the empty files that an interrupted copy left in the open folder. */
+async function removeIncomplete() {
+  const folder = here.value
+  const found = incomplete.value
+  if (!(folder instanceof DiskFolder) || !found.length) return
+  const answer = await ask({
+    title: t.value.removeIncompleteTitle,
+    body: t.value.removeIncompleteBody(TRASH),
+    list: found.slice(0, SHOWN_NAMES).map(({ name }) => ({ name, text: '' })),
+    more: found.length - SHOWN_NAMES,
+    confirm: t.value.removeIncomplete,
+    danger: true,
+  })
+  if (answer === null || !(await canChange(folder))) return
+  if (found.some(({ name }) => name === opened.value?.name)) {
+    if (!(await mayCloseEditor())) return
+    opened.value = null
+  }
+  await runJob(t.value.deleting, t.value.incompleteRemoved, () => removeLeftovers(folder, found))
+}
+
 /** `level` is the zip or location that `target` belongs to. */
 async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder, level: Level) {
   const source = here.value
@@ -1125,8 +1152,8 @@ async function sendItems(items: Entry[], baseName: string) {
 
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, downloadsToCheck, editedIn, editedHere,
+  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, editedIn, editedHere,
   refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, rename, remove, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
