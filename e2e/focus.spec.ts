@@ -55,6 +55,10 @@ test('keeps focus on a file that is renamed', async ({ page }) => {
   await page.getByRole('region', { name: /^z\.txt/ }).getByRole('button', { name: 'Rename' }).press('Enter')
   await page.getByRole('textbox', { name: 'New name' }).fill('y.txt')
   await press(page, 'Enter')
+  // The file is still open, so the focus stays with it.
+  const file = page.getByRole('region', { name: /^y\.txt/ })
+  await expect(file.locator(':focus')).toHaveCount(1)
+  await file.getByRole('button', { name: 'Close file' }).press('Enter')
   await expect(row(page, 'y.txt')).toBeFocused()
 })
 
