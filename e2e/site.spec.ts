@@ -312,6 +312,51 @@ test('downloads the text that is on screen', async ({ page }) => {
   await expect(page.getByText('Not saved yet')).toHaveCount(0)
 })
 
+test.describe('coming back with the Back button', () => {
+  /** Playwright turns off the cache behind Back, so this tells the page about it. */
+  async function goAwayFor(page: Page, time: string) {
+    const say = (type: string) =>
+      page.evaluate((name) => void window.dispatchEvent(new PageTransitionEvent(name, { persisted: true })), type)
+    await say('pagehide')
+    await expect(page.getByRole('button', { name: 'Open files' })).toBeHidden()
+    await page.clock.fastForward(time)
+    await say('pageshow')
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install()
+    await page.reload()
+    await openFiles(page, testFile('doc.txt', 'private'))
+  })
+  const field = (page: Page) => page.getByRole('textbox', { name: 'Contents of doc.txt' })
+
+  test('keeps the files after a short time', async ({ page }) => {
+    await goAwayFor(page, '00:30')
+    await expect(field(page)).toHaveValue('private')
+  })
+
+  test('shows the start screen after a longer time', async ({ page }) => {
+    await goAwayFor(page, '01:30')
+    await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+    await expect(page.getByText('doc.txt')).toHaveCount(0)
+  })
+
+  test('asks before changes are lost', async ({ page }) => {
+    await field(page).fill('typed')
+    await goAwayFor(page, '01:30')
+    const dialog = page.getByRole('dialog', { name: 'Continue with the files that were open?' })
+    await expect(dialog).toBeVisible()
+    await expect(field(page)).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(field(page)).toHaveValue('typed')
+
+    await goAwayFor(page, '01:30')
+    await dialog.getByRole('button', { name: 'Close everything' }).click()
+    await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+    await expect(page.getByText('doc.txt')).toHaveCount(0)
+  })
+})
+
 test('finds a name with accents from a Mac, in the list and below it', async ({ page }) => {
   const separate = 'résumé.txt'.normalize('NFD')
   const composed = 'résumé.txt'.normalize('NFC')
@@ -413,6 +458,36 @@ test('opens a .tar.gz and its copies', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'two.txt', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Opened files' }).first().click()
   }
+})
+
+test('hides a password without a field that the browser saves', async ({ page }) => {
+  // A browser remembers that a field was once for a password, so look at every field.
+  await page.addInitScript(() => {
+    const types: string[] = []
+    Object.assign(window, { fieldTypes: types })
+    new MutationObserver(() => {
+      for (const { type } of document.querySelectorAll('input')) types.push(type)
+    }).observe(document, { subtree: true, childList: true, attributes: true })
+  })
+  await page.reload()
+  const writer = new ZipWriter(new BlobWriter(), { password: 'Code 1', encryptionStrength: 3 })
+  await writer.add('secret.txt', new TextReader('payslip'))
+  const zip = new Uint8Array(await (await writer.close()).arrayBuffer())
+  await openFiles(page, testFile('locked.zip', zip))
+  await page.getByRole('button', { name: 'secret.txt' }).click()
+  const field = page.getByRole('dialog').getByRole('textbox', { name: 'Password' })
+  await expect(field).toHaveCSS('-webkit-text-security', 'disc')
+  await expect(field).toHaveAttribute('spellcheck', 'false')
+  await field.fill('Code 1')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Contents of secret.txt' })).toHaveValue('payslip')
+  const types = await page.evaluate(() => (window as unknown as { fieldTypes: string[] }).fieldTypes)
+  expect(types).toContain('text')
+  expect(types).not.toContain('password')
+
+  await page.getByRole('button', { name: 'Rename' }).click()
+  const name = page.getByRole('textbox', { name: 'New name' })
+  await expect(name).toHaveCSS('-webkit-text-security', 'none')
 })
 
 test('opens a .7z', async ({ page }) => {
