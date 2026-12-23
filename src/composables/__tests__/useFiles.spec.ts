@@ -474,6 +474,47 @@ describe('deleting', () => {
   })
 })
 
+describe('Undo for something that is closed', () => {
+  it('is gone with the working copy, after a question about the edits it could bring back', async () => {
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+    await files.open(entry('a.txt'))
+    await files.saveFile(new File(['edited'], 'a.txt'))
+    await files.remove([entry('a.txt')])
+
+    const staying = files.removeLocation(files.current.value!)
+    await answer(null)
+    await staying
+    expect(files.notice.value?.action?.label).toBe('Undo')
+
+    const closing = files.removeLocation(files.current.value!)
+    await answer()
+    await closing
+    expect(files.locations.value).toEqual([])
+    expect(files.notice.value).toBeNull()
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('is gone with the edits in a zip', async () => {
+    await files.openUploads([await makeZip('a.zip', { 'm.txt': 'm', 'n.txt': 'n' })])
+    await files.remove([entry('m.txt')])
+    const leaving = files.goUp(0)
+    await answer()
+    await leaving
+    expect(files.notice.value).toBeNull()
+  })
+
+  it('still works from another folder', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('sub/b.txt', 'b')
+    await openDisk()
+    await files.remove([entry('a.txt')])
+    await files.open(entry('sub'))
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(files.notice.value?.text).toBe('Restored a.txt.'))
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'sub/b.txt': 'b' })
+  })
+})
+
 describe('moving, renaming and extracting', () => {
   it('moves items to another folder', async () => {
     disk.write('a.txt', 'a')

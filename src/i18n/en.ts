@@ -194,6 +194,7 @@ export const en = {
   errors: {
     unknown: 'Something went wrong.',
     notAllowed: 'The browser has no permission for this. Reconnect the folder and allow access.',
+    notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
     refusedName: (name: string) => `The browser doesn’t let sites create “${name}”. Do this in your file manager.`,

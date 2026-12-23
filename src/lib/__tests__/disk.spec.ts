@@ -580,6 +580,28 @@ describe('deleted files on disk', () => {
     expect(disk.contents()).toEqual({ 'a.txt': 'a', [`${TRASH}/${path}`]: 'other' })
   })
 
+  it('say what is missing when another program removed them', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    const trash = new DiskTrash(disk.root)
+    await trash.take(await folder.list(), folder, {})
+    const deleted = await folder.openFolder(TRASH)
+    const [dated] = await deleted.names()
+    await (await deleted.openFolder(dated!)).remove('a.txt')
+    expect(await trash.restore(folder, {})).toMatchObject([{ name: 'a.txt', reason: expect.stringContaining('no longer in the deleted') }])
+    expect(disk.contents()).toEqual({ 'b.txt': 'b' })
+  })
+
+  it('are not made again when everything in them is gone', async () => {
+    disk.write('a.txt', 'a')
+    const trash = new DiskTrash(disk.root)
+    await trash.take(await folder.list(), folder, {})
+    await folder.remove(TRASH)
+    expect(await trash.restore(folder, {})).toMatchObject([{ name: 'a.txt' }])
+    expect(trash.canRestore).toBe(false)
+    expect(disk.contents()).toEqual({})
+  })
+
   it('are kept when they can not be put back', async () => {
     disk.write('a.txt', 'a')
     const trash = new DiskTrash(disk.root)
