@@ -110,6 +110,30 @@ test('keeps warning after a blocked download, until the person says it is there'
   expect(await wouldAsk()).toBe(false)
 })
 
+test('shows which files are not downloaded yet', async ({ page }) => {
+  await openFiles(page, testFile('a.txt', 'old'), testFile('b.txt', 'old'))
+  await page.getByRole('button', { name: 'a.txt', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Contents of a.txt' }).fill('new')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+  const row = page.getByRole('button', { name: 'a.txt Not downloaded', exact: true })
+  const banner = page.getByText('1 edited file is only in this browser tab.')
+  const sidebar = page.getByText('Working copy, 1 not downloaded')
+  for (const part of [row, banner, sidebar]) await expect(part).toBeVisible()
+  await expect(page.getByRole('button', { name: 'b.txt', exact: true })).toBeVisible()
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  expect(violations.map(({ id }) => id)).toEqual([])
+  await page.getByRole('button', { name: 'Thumbnails' }).click()
+  await expect(page.getByRole('button', { name: /^a\.txt Not downloaded/ })).toBeVisible()
+  await page.getByRole('button', { name: 'List', exact: true }).click()
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download edited files' }).click()
+  expect(await readFile(await (await download).path(), 'utf8')).toBe('new')
+  await page.getByRole('button', { name: 'Yes, it’s there' }).click()
+  for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
+})
+
 test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()

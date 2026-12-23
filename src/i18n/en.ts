@@ -2,7 +2,7 @@ export const en = {
   // Locations
   locations: 'Locations',
   onThisPc: 'On this PC',
-  workingCopy: 'Working copy',
+  workingCopyState: (count: number) => (count ? `Working copy, ${count} not downloaded` : 'Working copy'),
   openedFiles: 'Opened files',
   drive: 'Drive',
   removeFromList: 'Remove from list (keeps the files)',
@@ -143,6 +143,11 @@ export const en = {
   preparingDownload: 'Preparing download',
   downloading: (what: string) => `Downloading ${what}.`,
   downloadName: 'Files',
+  onlyInTab: (count: number) =>
+    `${count === 1 ? '1 edited file is' : `${count} edited files are`} only in this browser tab. Download ${count === 1 ? 'it' : 'them'} to keep your changes.`,
+  downloadEdited: 'Download edited files',
+  notDownloaded: 'Not downloaded',
+  notDownloadedHelp: 'You edited this copy. Download it to keep your changes.',
   checkDownload: (names: string[]) =>
     `The browser is saving ${names.join(', ')}. ${names.length === 1 ? 'Is it' : 'Are they'} in your Downloads folder?`,
   downloadArrived: (count: number): string => (count === 1 ? 'Yes, it’s there' : 'Yes, they’re there'),

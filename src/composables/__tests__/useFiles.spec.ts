@@ -528,6 +528,95 @@ describe('a download that may not have arrived', () => {
   })
 })
 
+describe('showing what is not downloaded', () => {
+  async function saveIn(name: string, content = 'edited') {
+    await files.open(entry(name))
+    await files.saveFile(new File([content], name))
+    await files.closeFile()
+  }
+
+  /** a.txt and sub/a.txt are edited, b.txt is not. */
+  async function openTree() {
+    const file = (path: string) =>
+      Object.defineProperty(new File(['old'], path.split('/').at(-1)!), 'webkitRelativePath', { value: path })
+    await files.openFolderCopy(['Docs/a.txt', 'Docs/b.txt', 'Docs/sub/a.txt'].map(file))
+    await saveIn('a.txt', 'top')
+    await files.open(entry('sub'))
+    await saveIn('a.txt', 'below')
+    await files.goUp(0)
+  }
+
+  it('marks edited files and the folders they are in', async () => {
+    await openTree()
+    expect([...files.editedHere.value].sort()).toEqual(['a.txt', 'sub'])
+    expect(files.editedIn(files.current.value)).toHaveLength(2)
+    await files.open(entry('sub'))
+    expect([...files.editedHere.value]).toEqual(['a.txt'])
+  })
+
+  it('downloads every edited file with its folder, and nothing else', async () => {
+    await openTree()
+    await files.downloadEdited()
+    expect(downloads.map(({ name }) => name)).toEqual(['Docs.zip'])
+    const zipped = await new ZipReader(new BlobReader(downloads[0]!)).getEntries()
+    const paths = zipped.filter(({ directory }) => !directory).map(({ filename }) => filename)
+    expect(paths.sort()).toEqual(['a.txt', 'sub/a.txt'])
+    expect(files.editedHere.value.size).toBe(2)
+    await files.confirmDownloads()
+    expect(files.editedHere.value.size).toBe(0)
+    expect(files.editedIn(files.current.value)).toEqual([])
+  })
+
+  it('downloads one edited file as itself, also from a folder', async () => {
+    await openTree()
+    await files.downloadItems([entry('a.txt')])
+    await files.confirmDownloads()
+    await files.downloadEdited()
+    expect(downloads[1]!.name).toBe('a.txt')
+    expect(await downloads[1]!.text()).toBe('below')
+  })
+
+  it('follows the file after renaming, moving, deleting and undo', async () => {
+    await openTree()
+    const renaming = files.rename(entry('a.txt'))
+    await answer('c.txt')
+    await renaming
+    expect([...files.editedHere.value].sort()).toEqual(['c.txt', 'sub'])
+    const sub = entry('sub')
+    if (sub.kind !== 'directory') throw new Error('Not a folder')
+    await files.transfer('move', [entry('c.txt'), entry('b.txt')], await sub.open(), files.path.value[0]!)
+    expect([...files.editedHere.value]).toEqual(['sub'])
+    await files.open(entry('sub'))
+    // b.txt only moved, so its contents are not new.
+    expect([...files.editedHere.value].sort()).toEqual(['a.txt', 'c.txt'])
+    await files.remove([entry('c.txt')])
+    expect([...files.editedHere.value]).toEqual(['a.txt'])
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect([...files.editedHere.value].sort()).toEqual(['a.txt', 'c.txt']))
+  })
+
+  it('is settled by a copy to a folder on this PC, unless that fails', async () => {
+    await openDisk()
+    const level = files.path.value[0]!
+    await openTree()
+    await files.transfer('copy', [entry('sub')], level.folder, level)
+    expect(disk.contents()).toEqual({ 'sub/a.txt': 'below' })
+    expect([...files.editedHere.value]).toEqual(['a.txt'])
+    disk.fail('write', 'a.txt', 'QuotaExceededError')
+    await files.transfer('copy', [entry('a.txt')], level.folder, level)
+    expect([...files.editedHere.value]).toEqual(['a.txt'])
+    expect(files.unsaved.value).toBe(true)
+  })
+
+  it('is not used for files on this PC', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    await saveIn('a.txt')
+    expect(files.editedHere.value.size).toBe(0)
+    expect(files.editedIn(files.current.value)).toEqual([])
+  })
+})
+
 // Remove `.fails` when the issue is solved.
 describe('known bugs', () => {
   it.fails('#8 does not overwrite what another program saved', async () => {

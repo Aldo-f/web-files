@@ -4,7 +4,7 @@ export const fr: Messages = {
   // Locations
   locations: 'Emplacements',
   onThisPc: 'Sur ce PC',
-  workingCopy: 'Copie de travail',
+  workingCopyState: (count) => (count ? `Copie de travail, ${count} non téléchargé${count === 1 ? '' : 's'}` : 'Copie de travail'),
   openedFiles: 'Fichiers ouverts',
   drive: 'Lecteur',
   removeFromList: 'Retirer de la liste (les fichiers sont conservés)',
@@ -145,6 +145,11 @@ export const fr: Messages = {
   preparingDownload: 'Préparation du téléchargement',
   downloading: (what) => `Téléchargement : ${what}.`,
   downloadName: 'Fichiers',
+  onlyInTab: (count) =>
+    `${count === 1 ? '1 fichier modifié existe' : `${count} fichiers modifiés existent`} uniquement dans cet onglet. Téléchargez-${count === 1 ? 'le' : 'les'} pour conserver vos modifications.`,
+  downloadEdited: 'Télécharger les fichiers modifiés',
+  notDownloaded: 'Non téléchargé',
+  notDownloadedHelp: 'Vous avez modifié cette copie. Téléchargez-la pour conserver vos modifications.',
   checkDownload: (names) =>
     `Le navigateur enregistre ${names.join(', ')}. ${names.length === 1 ? 'Le fichier est-il' : 'Les fichiers sont-ils'} dans votre dossier Téléchargements ?`,
   downloadArrived: (count) => (count === 1 ? 'Oui, il y est' : 'Oui, ils y sont'),
