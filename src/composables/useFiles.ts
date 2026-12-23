@@ -36,7 +36,11 @@ import { combine, PdfError, type MissingPages } from '@/lib/pdf'
 import { findRisks, type Finding } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
 import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
-import { DiskTrash, MemoryTrash, TRASH } from '@/lib/trash'
+import { restoreItems, splitByOrigin } from '@/lib/restore'
+import {
+  deletableIn, DiskTrash, emptyTrash, isTrashName, MemoryTrash, tidyTrash, TRASH, trashPlaceOf, withoutOrigin,
+  type TrashPlace,
+} from '@/lib/trash'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
 import { readable, type ZipArchive, zipFile } from '@/lib/zip'
 import { type CheckOptions, useDialogs } from './useDialogs'
@@ -141,9 +145,11 @@ const editedHere = computed(() => {
 })
 /** Names of the downloads to ask about. */
 const downloadsToCheck = computed(() => [...new Set(unconfirmed.value.map(({ name }) => name))])
-const inTrash = computed(
-  () => here.value instanceof DiskFolder && path.value.some((level) => level.folder.name === TRASH),
-)
+/** Where the open folder is in the deleted files. */
+const trashPlace = computed(() => trashPlaceOf(path.value.map(({ folder }) => folder)))
+const inTrash = computed(() => !!trashPlace.value)
+/** The folder that holds all deletions is open. */
+const atTrashTop = computed(() => trashPlace.value?.inside.length === 0)
 /** Another program changed the open file, so the pane shows old contents. */
 const openedIsOutdated = computed(() => {
   const entry = opened.value
@@ -285,7 +291,7 @@ async function refresh() {
   }
   loading.value = true
   try {
-    const list = await folder.list()
+    const list = await withoutOrigin(path.value.map((level) => level.folder), await folder.list())
     if (request !== listing) return
     entries.value = list
     const names = new Set(list.map((entry) => entry.name))
@@ -766,7 +772,7 @@ async function remove(
 ) {
   if (!folder || !chosen.length || !(await mayCloseEditor())) return
   const onDisk = folder instanceof DiskFolder
-  const isTrash = ({ name }: Entry) => onDisk && folder.handle === folder.root && name === TRASH
+  const isTrash = ({ name }: Entry) => onDisk && folder.handle === folder.root && isTrashName(name)
   const others = chosen.filter((item) => !isTrash(item))
   const permanent = onDisk && (forGood || inTrash.value || !others.length)
   // Select all includes the earlier deleted files. Those stay, so everything can still come back.
@@ -789,7 +795,7 @@ async function remove(
 
   if (permanent) {
     await runJob(t.value.deleting, t.value.deleted(count(items)), (options) =>
-      deleteEntries(items, folder, options),
+      removeForGood(items, folder, isTrash, options),
     )
     return
   }
@@ -829,6 +835,88 @@ async function remove(
       return trash.take(items, folder, options)
     },
     { ...offerUndo, failed: onDisk ? offerRest : undefined },
+  )
+}
+
+async function removeForGood(
+  items: Entry[],
+  folder: Folder,
+  isTrash: (entry: Entry) => boolean,
+  options: JobOptions,
+) {
+  const place = folder === here.value ? trashPlace.value : null
+  const failures: Failure[] = []
+  try {
+    for (const item of items.filter(isTrash)) {
+      const trash = item.kind === 'directory' && (await item.open())
+      if (!(trash instanceof DiskFolder) || !(folder instanceof DiskFolder)) continue
+      failures.push(...(await emptyTrash({ base: folder, trash, inside: [] }, options)))
+    }
+    const others = items.filter((item) => !isTrash(item))
+    failures.push(...(await deleteEntries(others, place ? deletableIn(place, folder) : folder, options)))
+    return failures
+  } finally {
+    if (place) await leaveTidied(place)
+  }
+}
+
+/** Removes what is empty in the deleted files, and goes up when that was the open folder. */
+async function leaveTidied(place: TrashPlace) {
+  const { base, trash, inside } = place
+  await tidyTrash(base, trash, inside[0]?.name).catch(() => {})
+  const levels = path.value
+  const isOpen = levels.at(-1)?.folder === (inside.at(-1) ?? trash)
+  const parents = base ? [base, trash, ...inside] : [trash, ...inside]
+  for (const [index, folder] of parents.slice(1).entries()) {
+    const names = await parents[index]!.names().catch(() => null)
+    if (!names || names.includes(folder.name)) continue
+    if (isOpen && path.value === levels) path.value = levels.slice(0, levels.findIndex((level) => level.folder === folder))
+    return
+  }
+}
+
+/**
+ * Puts deleted items back where they came from, or in `target`. Returns the items of older
+ * deletions, that only the user knows the place of.
+ */
+async function restore(items: Entry[], target?: Folder): Promise<Entry[]> {
+  const place = trashPlace.value
+  if (!place || !items.length || !(await mayCloseEditor())) return []
+  if (!(await canChange(place.trash)) || (target && !(await canChange(target)))) return []
+  opened.value = null
+  let known = items
+  let unknown: Entry[] = []
+  try {
+    if (!target) ({ known, unknown } = await splitByOrigin(items, place))
+  } catch (error) {
+    problem(explainError(error))
+    return []
+  }
+  const restored = (placed: Placed[], names: string[]) => {
+    const what = placed.length === 1 ? placed[0]!.to : t.value.items(placed.length)
+    return withNewNames(t.value.restored(what))(placed, names)
+  }
+  if (known.length) {
+    await runJob(t.value.restoring, restored, (options) =>
+      restoreItems(known, place, options, target).finally(() => leaveTidied(place)),
+    )
+  }
+  return unknown
+}
+
+async function emptyOpenTrash() {
+  const place = trashPlace.value
+  if (!place || !(await mayCloseEditor())) return
+  const answer = await ask({
+    title: t.value.emptyTrashTitle,
+    body: t.value.emptyTrash,
+    confirm: t.value.deleteForGood,
+    danger: true,
+  })
+  if (answer === null || !(await canChange(place.trash))) return
+  opened.value = null
+  await runJob(t.value.deleting, t.value.trashEmptied, (options) =>
+    emptyTrash(place, options).finally(() => leaveTidied(place)),
   )
 }
 
@@ -1268,8 +1356,8 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
 
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, editedIn, editedHere,
+  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, downloadsToCheck, editedIn, editedHere,
   offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, rename, remove, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

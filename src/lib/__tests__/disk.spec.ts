@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type Folder } from '../folders'
 import { copyEntries, deleteEntries, explainError, moveEntries, renameEntry, StoppedError } from '../operations'
 import { findLeftovers, removeLeftovers } from '../leftovers'
-import { DiskTrash, TRASH } from '../trash'
+import { DiskTrash, ORIGIN, TRASH } from '../trash'
 import { FakeDisk, goneFile } from './fakeDisk'
 import { fakeLocks } from './fakeLocks'
 
@@ -593,7 +593,8 @@ describe('deleted files on disk', () => {
     disk.write('a.txt', 'a')
     const trash = new DiskTrash(disk.root)
     expect(await trash.take(await folder.list(), folder, {})).toEqual([])
-    expect(disk.contents()).toEqual({ [`${TRASH}/2026-12-23 15.04.05/a.txt`]: 'a' })
+    const dated = `${TRASH}/2026-12-23 15.04.05`
+    expect(disk.contents()).toEqual({ [`${dated}/a.txt`]: 'a', [`${dated}/${ORIGIN}`]: '{"from":[]}' })
     expect(await trash.restore(folder, {})).toEqual([])
     expect(disk.contents()).toEqual({ 'a.txt': 'a' })
   })
@@ -604,9 +605,9 @@ describe('deleted files on disk', () => {
     disk.write('a.txt', 'second')
     const second = new DiskTrash(disk.root)
     await second.take([await find(folder, 'a.txt')], folder, {})
-    expect(Object.values(disk.contents())).toEqual(['first', 'second'])
+    expect(Object.values(disk.userContents())).toEqual(['first', 'second'])
     await second.restore(folder, {})
-    expect(disk.contents()).toEqual({ [`${TRASH}/2026-12-23 15.04.05/a.txt`]: 'first', 'a.txt': 'second' })
+    expect(disk.userContents()).toEqual({ [`${TRASH}/2026-12-23 15.04.05/a.txt`]: 'first', 'a.txt': 'second' })
   })
 
   it.each(['tool.dll', '2026-12-23 15.04.05/tool.dll'])('leave a hidden file in place: %s', async (path) => {
@@ -646,7 +647,7 @@ describe('deleted files on disk', () => {
     await trash.take(await folder.list(), folder, {})
     disk.fail('write', 'a.txt', 'QuotaExceededError')
     expect(await trash.restore(folder, {})).toHaveLength(1)
-    expect(Object.values(disk.contents())).toEqual(['a'])
+    expect(Object.values(disk.userContents())).toEqual(['a'])
   })
 
   it('leave the original alone when there is no room for a copy', async () => {

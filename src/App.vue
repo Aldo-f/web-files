@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {
   Archive, ChevronRight, Copy, Download, FilePlus, Files, FolderInput, FolderPlus, LayoutGrid, List,
-  PackagePlus, Pencil, RefreshCw, Save, Trash2, TriangleAlert, X,
+  PackagePlus, Pencil, RefreshCw, Save, Trash2, TriangleAlert, Undo2, X,
 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import CombineDialog from '@/components/CombineDialog.vue'
@@ -28,7 +28,7 @@ import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
 const { ask } = useDialogs()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, incomplete, downloadsToCheck } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, atTrashTop, archiveRisks, incomplete, downloadsToCheck } = files
 
 const search = ref('')
 const below = ref(false)
@@ -61,12 +61,12 @@ function showGrid(value: boolean) {
 }
 
 type Destination =
-  | { action: 'copy' | 'move'; items: Entry[] }
+  | { action: 'copy' | 'move' | 'restore'; items: Entry[] }
   | { action: 'extract'; zip: FileEntry | null }
 const destination = shallowRef<Destination | null>(null)
 
-const LABELS = { copy: 'copyHere', move: 'moveHere', extract: 'extractHere' } as const
-const TITLES = { copy: 'copyTo', move: 'moveTo', extract: 'extractTo' } as const
+const LABELS = { copy: 'copyHere', move: 'moveHere', restore: 'restoreHere', extract: 'extractHere' } as const
+const TITLES = { copy: 'copyTo', move: 'moveTo', restore: 'restoreTo', extract: 'extractTo' } as const
 
 const selectedZip = computed(() => {
   const [entry, ...others] = selection.value
@@ -103,7 +103,14 @@ watch(notice, (shown, _, onCleanup) => {
 function choose(target: Folder, level: Level) {
   const choice = destination.value
   if (choice?.action === 'extract') files.extract(choice.zip, target, level)
+  else if (choice?.action === 'restore') files.restore(choice.items, target)
   else if (choice) files.transfer(choice.action, choice.items, target, level)
+}
+
+/** Asks for a place for items that were deleted before the app remembered it. */
+async function restore(items: Entry[]) {
+  const unknown = await files.restore(items)
+  if (unknown.length) destination.value = { action: 'restore', items: unknown }
 }
 
 // --- Place on the page ---------------------------------------------------
@@ -317,7 +324,12 @@ onBeforeUnmount(() => {
             <p v-else-if="!current?.onDisk" class="zip">
               {{ t.workingCopyHelp }}
             </p>
-            <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
+            <div v-else-if="inTrash" class="zip">
+              <span>{{ t.inTrash }}</span>
+              <button v-if="atTrashTop" type="button" class="button" :disabled="!files.entries.value.length" @click="files.emptyOpenTrash">
+                <Trash2 aria-hidden="true" />{{ t.empty }}
+              </button>
+            </div>
             <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
 
             <div v-if="archive && archiveRisks.length" class="risks">
@@ -342,6 +354,9 @@ onBeforeUnmount(() => {
             <div class="tools">
               <template v-if="selection.length">
                 <span class="count">{{ t.selectedCount(selection.length) }}</span>
+                <button v-if="inTrash" type="button" class="button primary" @click="restore(selection)">
+                  <Undo2 aria-hidden="true" />{{ t.restore }}
+                </button>
                 <button v-if="selectedZip" type="button" class="button" @click="destination = { action: 'extract', zip: selectedZip }">
                   <Archive aria-hidden="true" />{{ t.extract }}
                 </button>
@@ -463,7 +478,7 @@ onBeforeUnmount(() => {
     v-if="destination"
     :title="t[TITLES[destination.action]]"
     :confirm="t[LABELS[destination.action]]"
-    :move="destination.action === 'move'"
+    :move="destination.action === 'move' || destination.action === 'restore'"
     @choose="choose"
     @close="destination = null"
   />

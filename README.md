@@ -20,7 +20,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Drop files and folders** on the page to open them, or to add them to the folder you're in.
 - **Search** in the current folder, or also in its subfolders and zips.
 - **Thumbnails:** switch between a list and a grid with small previews of your images.
-- **Undo delete:** the Undo button puts deleted files back. It shows for about 12 seconds, or until the next message. After that, files from an added folder are still in `Web Files - Deleted`, but files from a working copy or a zip can't be put back.
+- **Undo delete:** the Undo button puts deleted files back. It shows for about 12 seconds, or until the next message. After that, files from an added folder are still in `Web Files - Deleted`, where **Restore** puts them back where they came from, but files from a working copy or a zip can't be put back.
 
 ### Zips and other archives
 
@@ -87,7 +87,7 @@ On a Mac, Cmd works in place of Ctrl.
 
 - **Add folder** needs Edge or Chrome, and an `https` address or `localhost`.
 - Browsers don't let a site change the Downloads folder itself. Subfolders and most other folders are fine.
-- Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there. When you select everything and delete it, that folder stays. Each file is copied first, so deleting or putting back large files takes time and free space.
+- Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there, or use **Empty** to delete everything in it. A small file, `web-files-origin.json`, remembers for each deletion where the files came from. **Restore** asks where to put files that an older version deleted, because it didn't keep that. It never replaces a file: a name that is taken gets a number. When you select everything and delete it, that folder stays. Each file is copied first, so deleting or putting back large files takes time and free space.
 - Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin. In folders it also deletes the files that the browser hides from sites.
 - The browser hides some files from sites: shortcuts (`.lnk` and `.url`), `desktop.ini`, `Thumbs.db` and symbolic links. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message. Only deleting permanently removes them too, but not a folder with symbolic links.
 - Browsers don't let a site make a `.git` folder. A project folder that has one can't be moved, renamed or put in `Web Files - Deleted`, and a copy of it misses that part.
