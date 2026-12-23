@@ -14,7 +14,12 @@ export const fr: Messages = {
   checkDownloads: 'Voir Téléchargements',
   addFolder: 'Ajouter un dossier',
   privacy:
-    'Vos fichiers ne sont jamais envoyés vers un serveur. Le navigateur peut parler d’« importer » quand vous les ouvrez, mais ils restent sur ce PC.',
+    'Vos fichiers ne sont jamais envoyés vers un serveur. Le navigateur peut parler d’« importer » quand vous les ouvrez, mais ils restent sur ce PC. Sur un PC partagé, fermez cet onglet quand vous avez terminé.',
+  continueTitle: 'Continuer avec les fichiers qui étaient ouverts ?',
+  continueBody:
+    'Vous avez été absent un moment, et des modifications n’ont pas été téléchargées. Tout fermer les supprime.',
+  continue: 'Continuer',
+  closeEverything: 'Tout fermer',
   language: 'Langue',
   sourceCode: 'Code source sur GitHub',
   copyAddress: 'Copier l’adresse',
