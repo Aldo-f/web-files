@@ -3,8 +3,13 @@ import { expect, test } from './fixtures'
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chrome and Edge can add a folder')
 
+<<<<<<< HEAD
 const TRASH = 'Deleted files (Web Files)'
 const OLD_TRASH = 'Web Files - Deleted'
+=======
+const TRASH = 'Web Files - Deleted'
+const TRASH = 'Web Files - Deleted'
+>>>>>>> issue-82-restore-deleted
 
 /** The browser's private folder stands in for a picked one, because tests can't use the picker. */
 async function openDisk(page: Page) {
