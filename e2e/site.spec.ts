@@ -4,7 +4,7 @@ import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } 
 import SevenZip from '7z-wasm'
 import { PDFDocument } from 'pdf-lib'
 import type { Locator, Page } from '@playwright/test'
-import { expect, openFiles, test, testFile } from './fixtures'
+import { makeTar, expect, openFiles, test, testFile } from './fixtures'
 
 async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
   const writer = new ZipWriter(new BlobWriter())
@@ -227,6 +227,14 @@ test('opens no other page in a full screen window', async ({ page }) => {
   await page.getByRole('button', { name: 'Copy address' }).click()
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
   await expect(page).toHaveTitle('https://github.com/KobeBrandt/web-files')
+})
+
+test('opens a .tar with a file and a folder of the same name', async ({ page }) => {
+  await openFiles(page, testFile('box.tar', makeTar([['same', 'the file'], ['same/inner.txt', 'inside']])))
+  await expect(page.getByRole('button', { name: 'same_1', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'same', exact: true }).click()
+  await page.getByRole('button', { name: 'inner.txt', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Contents of inner.txt' })).toHaveValue('inside')
 })
 
 test('opens a .7z', async ({ page }) => {
