@@ -8,7 +8,7 @@ import { splitName } from '@/lib/names'
 import { explainError } from '@/lib/operations'
 import {
   changePages, checkPdf, extractPages, formatPages, moveItems, parsePages, quarterTurns,
-  type PageChoice, type Stamp,
+  PdfError, type PageChoice, type Stamp,
 } from '@/lib/pdf'
 import { openPages, type PdfPages } from '@/lib/pdfPages'
 import PdfPage from './PdfPage.vue'
@@ -56,9 +56,15 @@ const pageStamps = computed({
 
 onMounted(async () => {
   try {
-    signed = (await checkPdf(props.file)).signed
+    const checked = await checkPdf(props.file)
+    signed = checked.signed
     const opened = await openPages(props.file)
     if (!active) return opened.close()
+    if (opened.count !== checked.count) {
+      opened.close()
+      // The two libraries read a damaged file differently, so saving would drop or mix up pages.
+      throw new PdfError('damaged')
+    }
     pdf.value = opened
     choices.value = original()
   } catch (error) {
