@@ -101,6 +101,12 @@ export function explainError(error: unknown): string {
   }
 }
 
+/** For a changed PDF, which is made from its original file. */
+export function explainSaveError(error: unknown): string {
+  const isGone = error instanceof DOMException && ['NotReadableError', 'NotFoundError'].includes(error.name)
+  return isGone ? t.value.pdfSourceGone : explainError(error)
+}
+
 /**
  * Makes a new item, with the next free number when the name is taken, and a shorter name when the
  * browser can't write it. Returns its name.
