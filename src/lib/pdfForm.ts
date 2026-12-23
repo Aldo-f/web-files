@@ -81,7 +81,7 @@ function nameFields(layer: HTMLDivElement, fields: FieldData[], unnamed: string)
 }
 
 export async function openForm(file: File): Promise<PdfForm> {
-  const library = await import('pdfjs-dist')
+  const library = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const { doc, close } = await openDocument(file)
   const fieldObjects = (await doc.getFieldObjects()) as Map<string, object[]> | null
 
