@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
 import type { TextContent } from '@/lib/preview'
+import { isShortcut } from '@/lib/shortcut'
 import { TextHistory, type TextChange } from '@/lib/textHistory'
 
 const props = defineProps<{ name: string; content: TextContent; changed: boolean; saving: boolean }>()
@@ -103,11 +104,10 @@ function stepWithEnter(event: KeyboardEvent) {
 
 function onKeydown(event: KeyboardEvent) {
   stepWithEnter(event)
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return
-  const key = event.key.toLowerCase()
-  if (key !== 'z' && key !== 'y') return
+  const isUndo = isShortcut(event, 'z')
+  if (event.isComposing || !(isUndo || isShortcut(event, 'y'))) return
   event.preventDefault()
-  if (key === 'z' && !event.shiftKey) undo()
+  if (isUndo && !event.shiftKey) undo()
   else redo()
 }
 
@@ -150,16 +150,17 @@ function save() {
   // Save can't have focus while it is disabled.
   giveFocus(() => findButton.value)
 }
+
+function useShortcut(event: KeyboardEvent) {
+  if (isShortcut(event, 's')) save()
+  else if (isShortcut(event, 'f')) toggleFind()
+  else return
+  event.preventDefault()
+}
 </script>
 
 <template>
-  <div
-    class="editor"
-    @keydown.ctrl.s.prevent="save"
-    @keydown.meta.s.prevent="save"
-    @keydown.ctrl.f.prevent="toggleFind"
-    @keydown.meta.f.prevent="toggleFind"
-  >
+  <div class="editor" @keydown="useShortcut">
     <p v-if="content.viewOnly" class="note">{{ t.viewOnly[content.viewOnly] }}</p>
 
     <form v-if="finding" class="find" @submit.prevent="findNext" @keydown.esc="toggleFind">
