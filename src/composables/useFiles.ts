@@ -12,6 +12,7 @@ import {
   type FileEntry,
   type Folder,
 } from '@/lib/folders'
+import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
 import { nameProblem, NameSet } from '@/lib/names'
 import {
   copyEntries,
@@ -131,10 +132,20 @@ async function findUndownloaded() {
 
 const editsIn = async (items: Entry[]) => (await filesIn(items)).flatMap(({ file }) => editsOf(file))
 
+/** Everything that exists only here, except the edits in the zip that is being saved. */
+async function onlyHere(saving?: ZipArchive) {
+  const zips = [...changedZips.value].filter((zip) => zip !== saving)
+  const inZips = await Promise.all(zips.map(async (zip) => filesIn(await zip.root.list())))
+  return [...undownloaded.value.values(), ...inZips].flat().map(({ file }) => file)
+}
+
 /** Lets the person choose where to save, when the browser can do that. */
-async function chooseFor(file: File, signal?: AbortSignal): Promise<{ file: File; place: Place }> {
-  if (!canChoosePlace(file)) return { file, place: null }
-  const ready = new File([await file.arrayBuffer()], file.name, { type: file.type })
+async function chooseFor(file: File, signal?: AbortSignal, saving?: ZipArchive): Promise<{ file: File; place: Place }> {
+  // Picking an original replaces it, and work in this tab may still read from that original.
+  // A normal download doesn't replace a file by itself, so it is the way out.
+  const isSafe = await hold(await onlyHere(saving), signal)
+  if (!isSafe || !canChoosePlace(file)) return { file, place: null }
+  const ready = await holdFile(file)
   signal?.throwIfAborted()
   // The dialog only opens shortly after a click, and preparing the file can take longer.
   if (navigator.userActivation?.isActive === false) {
@@ -308,9 +319,13 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
     return null
   }
   try {
-    const file = await entry.read()
+    const found = await entry.read()
+    const isHeld = !current.value?.onDisk && fitsInMemory(found.size)
+    const file = isHeld ? await holdFile(found) : found
     try {
-      return await openArchive(file, entry.name)
+      const zip = await openArchive(file, entry.name)
+      if (isHeld) markHeld((await filesIn(await zip.root.list())).map((item) => item.file))
+      return zip
     } catch (error) {
       if (!(error instanceof ArchiveError && error.problem === 'password')) throw error
     }
@@ -846,6 +861,10 @@ async function saveFile(file: File) {
   return true
 }
 
+/** The zip on this PC, that the other files in it are read from, is not the one that was opened. */
+const isSourceGone = (error: unknown) =>
+  !(error instanceof DOMException) || ['NotReadableError', 'NotFoundError'].includes(error.name)
+
 /** Writes the edits back into the zip file itself, in the folder that holds it. */
 async function saveZip() {
   const zip = archive.value
@@ -866,9 +885,16 @@ async function saveZip() {
     // The save dialog shows the name, so it has to be known before that.
     if (isUpload && !zip.isZip) name = new NameSet(await parent.names()).claim(name)
     const zipped = await zip.toFile(name)
-    const chosen = isUpload ? await chooseFor(new File([await zipped.read(signal)], name), signal) : null
+    let contents: File | null = null
+    try {
+      if (!current.value?.onDisk) contents = await zipped.read(signal)
+    } catch (error) {
+      if (signal?.aborted || !isSourceGone(error)) throw error
+      return [{ name, reason: t.value.zipSourceGone }]
+    }
+    const chosen = isUpload && contents ? await chooseFor(new File([contents], name), signal, zip) : null
     if (chosen?.place === 'cancelled') return []
-    const file = chosen ? fileEntry(chosen.file) : zipped
+    const file = contents ? fileEntry(contents) : zipped
     const write = async () => {
       if (zip.isZip) return putZip(parent, name, file, signal)
       const taken = new NameSet(await parent.names())
@@ -880,8 +906,8 @@ async function saveZip() {
 
     // The old contents point at the replaced file, so continue in the new one.
     const saved = (await parent.list()).find((item) => item.name === name) as FileEntry
-    const contents = await saved.read()
-    const fresh = await openArchive(contents, name)
+    const written = await saved.read()
+    const fresh = await openArchive(written, name)
     fresh.unlockLike(zip)
     const levels: Level[] = [...before.slice(0, index), { folder: fresh.root, archive: fresh }]
     for (const depth of inside.keys()) {
