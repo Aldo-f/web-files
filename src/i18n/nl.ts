@@ -17,6 +17,8 @@ export const nl: Messages = {
     'Je bestanden worden nooit naar een server gestuurd. De browser noemt het openen soms ‘uploaden’, maar ze blijven op deze pc.',
   language: 'Taal',
   sourceCode: 'Broncode op GitHub',
+  copyAddress: 'Adres kopiëren',
+  addressCopied: 'Gekopieerd',
 
   // Welcome
   welcomeTitle: 'Open een bestand, een zip of een map',

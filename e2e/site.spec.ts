@@ -183,6 +183,28 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test('opens no other page in a full screen window', async ({ page }) => {
+  const link = page.getByRole('link', { name: 'Source code on GitHub' })
+  await expect(link).toHaveAttribute('target', '_blank')
+
+  // A kiosk window reports this display mode.
+  await page.addInitScript(() => {
+    const { matchMedia } = window
+    window.matchMedia = (query) =>
+      query.includes('fullscreen') ? Object.assign(new EventTarget(), { matches: true }) as MediaQueryList : matchMedia(query)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (text: string) => void (document.title = text) },
+    })
+  })
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+  await expect(page.locator('a[href]')).toHaveCount(0)
+  await expect(page.getByText('https://github.com/KobeBrandt/web-files')).toBeVisible()
+  await page.getByRole('button', { name: 'Copy address' }).click()
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
+  await expect(page).toHaveTitle('https://github.com/KobeBrandt/web-files')
+})
+
 test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()

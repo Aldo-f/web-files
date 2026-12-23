@@ -15,6 +15,8 @@ export const en = {
     'Your files are never sent to a server. The browser may call opening them “upload”, but they stay on this PC.',
   language: 'Language',
   sourceCode: 'Source code on GitHub',
+  copyAddress: 'Copy address',
+  addressCopied: 'Copied',
 
   // Welcome
   welcomeTitle: 'Open a file, a zip or a folder',

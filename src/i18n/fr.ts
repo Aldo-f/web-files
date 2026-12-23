@@ -17,6 +17,8 @@ export const fr: Messages = {
     'Vos fichiers ne sont jamais envoyés vers un serveur. Le navigateur peut parler d’« importer » quand vous les ouvrez, mais ils restent sur ce PC.',
   language: 'Langue',
   sourceCode: 'Code source sur GitHub',
+  copyAddress: 'Copier l’adresse',
+  addressCopied: 'Copié',
 
   // Welcome
   welcomeTitle: 'Ouvrez un fichier, un fichier ZIP ou un dossier',
