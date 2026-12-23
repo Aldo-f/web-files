@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, Download, FilePen, Pencil, X } from '@lucide/vue'
-import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
@@ -33,7 +33,9 @@ const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
 /** A function, so the message follows the language. */
 const message = shallowRef<(() => string) | null>(null)
+/** From the click on Save until the file is saved or failed. Making the file takes part of that time. */
 const saving = ref(false)
+const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
 const editingPages = ref(false)
 
 let request = 0
@@ -76,6 +78,7 @@ function brokenMessage() {
 async function load(entry: FileEntry) {
   const current = ++request
   clear()
+  saving.value = false
   risk.value = null
   riskOf(entry).then((found) => {
     if (current === request) risk.value = found
@@ -115,10 +118,12 @@ onBeforeUnmount(() => {
   clear()
 })
 
-async function save(file: File) {
+async function save() {
+  if (saving.value || !editor.value) return
+  const current = request
   saving.value = true
-  await saveFile(file)
-  saving.value = false
+  await saveFile(editor.value.makeFile)
+  if (current === request) saving.value = false
 }
 
 async function togglePages() {
@@ -161,6 +166,7 @@ function failed() {
     <template v-else-if="preview">
       <ImageEditor
         v-if="preview.kind === 'image'"
+        ref="editor"
         :key="preview.url"
         :name="opened.name"
         :url="preview.url"
@@ -187,6 +193,7 @@ function failed() {
         </div>
         <PdfEditor
           v-if="editingPages"
+          ref="editor"
           :key="preview.url"
           :file="preview.file"
           :saving="saving"
@@ -198,6 +205,7 @@ function failed() {
       </template>
       <TextEditor
         v-else-if="preview.kind === 'text'"
+        ref="editor"
         :key="request"
         :name="opened.name"
         :content="preview.content"

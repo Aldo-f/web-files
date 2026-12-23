@@ -79,6 +79,7 @@ export const nl: Messages = {
   close: 'Sluiten',
   closeFile: 'Bestand sluiten',
   save: 'Opslaan',
+  saving: 'Bezig met opslaan…',
   notSaved: 'Nog niet opgeslagen',
   contentsOf: (name) => `Inhoud van ${name}`,
   loadingPreview: 'Voorbeeld laden…',

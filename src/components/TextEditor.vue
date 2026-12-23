@@ -5,7 +5,7 @@ import { t } from '@/i18n'
 import type { TextContent } from '@/lib/preview'
 
 const props = defineProps<{ name: string; content: TextContent; changed: boolean; saving: boolean }>()
-const emit = defineEmits<{ change: []; save: [file: File] }>()
+const emit = defineEmits<{ change: []; save: [] }>()
 
 const area = useTemplateRef('area')
 const findField = useTemplateRef('findField')
@@ -82,8 +82,10 @@ function replaceAll() {
 }
 
 function save() {
-  if (props.changed && !props.saving) emit('save', props.content.encode(text.value, props.name))
+  if (props.changed && !props.saving) emit('save')
 }
+
+defineExpose({ makeFile: async () => props.content.encode(text.value, props.name) })
 </script>
 
 <template>

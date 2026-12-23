@@ -78,6 +78,7 @@ export const de: Messages = {
   close: 'Schließen',
   closeFile: 'Datei schließen',
   save: 'Speichern',
+  saving: 'Wird gespeichert…',
   notSaved: 'Noch nicht gespeichert',
   contentsOf: (name) => `Inhalt von ${name}`,
   loadingPreview: 'Vorschau wird geladen…',

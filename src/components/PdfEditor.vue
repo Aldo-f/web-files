@@ -17,7 +17,7 @@ import PdfStamp from './PdfStamp.vue'
 const THUMBNAIL_WIDTH = 280
 
 const props = defineProps<{ file: File; saving: boolean }>()
-const emit = defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
+const emit = defineEmits<{ change: [changed: boolean]; save: [] }>()
 const { ask } = useDialogs()
 const { savePdfCopy } = useFiles()
 
@@ -31,7 +31,6 @@ const range = ref<string | null>(null)
 const rangeProblem = ref(false)
 /** A function, so the message follows the language. */
 const problem = shallowRef<(() => string) | null>(null)
-const building = ref(false)
 let signed = false
 let active = true
 
@@ -164,22 +163,22 @@ async function mayBreakSignature() {
   return answer !== null
 }
 
-async function save() {
-  if (!(await mayBreakSignature())) return
-  building.value = true
+async function makeFile(): Promise<File | null> {
+  if (!(await mayBreakSignature())) return null
   problem.value = null
   try {
-    emit('save', await changePages(props.file, props.file.name, choices.value, stamps.value))
+    return await changePages(props.file, props.file.name, choices.value, stamps.value)
   } catch (error) {
     problem.value = () => explainError(error)
-  } finally {
-    building.value = false
+    return null
   }
 }
+
+defineExpose({ makeFile })
 </script>
 
 <template>
-  <div class="editor" :inert="building">
+  <div class="editor">
     <p v-if="problem" class="problem" role="alert">{{ problem() }}</p>
     <p v-else-if="!pdf" class="help" role="status">{{ t.loadingPreview }}</p>
 
@@ -257,8 +256,8 @@ async function save() {
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!changed" @click="startOver">
           <Undo2 aria-hidden="true" />
         </button>
-        <button type="button" class="button primary" :disabled="!changed || saving || building" @click="save">
-          <Save aria-hidden="true" />{{ t.save }}
+        <button type="button" class="button primary" :disabled="!changed || saving" @click="emit('save')">
+          <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
         </button>
       </footer>
     </template>

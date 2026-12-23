@@ -76,6 +76,7 @@ export const en = {
   close: 'Close',
   closeFile: 'Close file',
   save: 'Save',
+  saving: 'Saving…',
   notSaved: 'Not saved yet',
   contentsOf: (name: string) => `Contents of ${name}`,
   loadingPreview: 'Loading preview…',

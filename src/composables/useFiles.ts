@@ -828,15 +828,23 @@ const justSaved = new WeakSet<FileEntry>()
 /** True once for each saved version, when it takes the place of the old one. */
 const isJustSaved = (entry: FileEntry) => justSaved.delete(entry)
 
-async function saveFile(file: File) {
+/**
+ * `contents` can also make the file, which happens after access is given. It returns null when
+ * there is nothing to save, for example because a question was cancelled.
+ */
+async function saveFile(contents: File | (() => Promise<File | null>)) {
   const folder = here.value
   const entry = opened.value
   const name = entry?.name
   const level = container.value
-  const saving = isWorkingCopy() ? asEdited(fileEntry(file)) : fileEntry(file)
+  const inWorkingCopy = isWorkingCopy()
   if (!folder || !name || !(await canChange(folder))) return false
   try {
-    await folder.put(name, saving)
+    const file = contents instanceof File ? contents : await contents()
+    // Making the file can take a while, and its changes may be discarded by now.
+    const isDiscarded = !(contents instanceof File) && (opened.value !== entry || !editorChanged.value)
+    if (!file || isDiscarded) return false
+    await folder.put(name, inWorkingCopy ? asEdited(fileEntry(file)) : fileEntry(file))
   } catch (error) {
     problem(t.value.cantSave(name, explainError(error)))
     return false
