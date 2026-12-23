@@ -175,7 +175,8 @@ test('covers no file, no focus and no message on a phone', async ({ page }) => {
 
   await page.keyboard.press('Delete')
   await expect(page.locator('.toast')).toBeVisible()
-  await checkbox(page, '20.txt').check()
+  // The list only holds the rows near the visible ones, and the end of the list is visible here.
+  await checkbox(page, '45.txt').check()
   const message = (await page.locator('.toast').boundingBox())!
   expect(message.y + message.height).toBeLessThanOrEqual(await top(bar(page)))
   expect(await isCovered(page.getByRole('button', { name: 'Undo' }))).toBe(false)
