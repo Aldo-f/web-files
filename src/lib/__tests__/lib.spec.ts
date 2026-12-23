@@ -222,6 +222,43 @@ describe('zips', () => {
     expect(await contents(zip.root, 'empty.txt')).toBe('')
   })
 
+  it('checks an AES password without reading the whole file', async () => {
+    const file = await makeZip({ 'a.txt': 'x'.repeat(2_000_000) }, { password: 'pass', level: 0 })
+    const bytes = Buffer.from(await file.arrayBuffer())
+    // Reading this far would fail.
+    bytes[1_900_000]! ^= 1
+    const zip = await ZipArchive.open(new File([bytes], 'a.zip'))
+    expect(await zip.unlock('wrong')).toBe('wrong')
+    expect(await zip.unlock('pass')).toBe('open')
+    await expect(contents(zip.root, 'a.txt')).rejects.toThrow()
+  })
+
+  it('shows how far it is, and can stop checking a password', async () => {
+    const options = { password: 'pass', zipCrypto: true, level: 0 }
+    const zip = await ZipArchive.open(await makeZip({ 'a.txt': 'x'.repeat(2_000_000) }, options))
+    const controller = new AbortController()
+    const parts: number[] = []
+    const onProgress = (part: number) => {
+      parts.push(part)
+      if (part > 0) controller.abort()
+    }
+    await expect(zip.unlock('pass', { signal: controller.signal, onProgress })).rejects.toThrow(DOMException)
+    expect(zip.locked).toBe(true)
+    expect(parts.at(-1)).toBeGreaterThan(0)
+    expect(parts.at(-1)).toBeLessThan(1)
+    expect(await zip.unlock('pass')).toBe('open')
+  })
+
+  it('lets the page respond while it checks a password', async () => {
+    const options = { password: 'pass', zipCrypto: true, level: 0 }
+    const zip = await ZipArchive.open(await makeZip({ 'a.txt': 'x'.repeat(20_000_000) }, options))
+    const responses: boolean[] = []
+    const timer = setInterval(() => responses.push(zip.locked), 1)
+    expect(await zip.unlock('pass')).toBe('open')
+    clearInterval(timer)
+    expect(responses.length).toBeGreaterThan(1)
+  })
+
   it('does not blame the password when the zip can not be read', async () => {
     const file = await makeZip({ 'a.txt': 'secret' }, { password: 'pass', zipCrypto: true })
     const zip = await ZipArchive.open(file)

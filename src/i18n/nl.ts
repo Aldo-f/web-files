@@ -113,6 +113,8 @@ export const nl: Messages = {
   hasPassword: (name) => `${name} heeft een wachtwoord`,
   password: 'Wachtwoord',
   unlock: 'Ontgrendelen',
+  enterPassword: 'Vul een wachtwoord in.',
+  checkingPassword: 'Het wachtwoord wordt gecontroleerd…',
   wrongPassword: 'Dit wachtwoord klopt niet.',
   wrongPasswordOrDamaged: 'Dit wachtwoord klopt niet, of het archief is beschadigd.',
   closeTitle: (name) => `${name} sluiten?`,

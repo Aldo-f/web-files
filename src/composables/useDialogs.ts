@@ -1,5 +1,12 @@
 import { shallowRef } from 'vue'
 
+export interface CheckOptions {
+  /** Stops the check when the question is cancelled. */
+  signal?: AbortSignal
+  /** Gets a number from 0 to 1. */
+  onProgress?(part: number): void
+}
+
 export interface Question {
   title: string
   body?: string
@@ -14,7 +21,9 @@ export interface Question {
     value?: string
     type?: 'text' | 'password'
     /** Returns what is wrong with the value, or null when it is fine. */
-    check?(value: string): string | null | Promise<string | null>
+    check?(value: string, options?: CheckOptions): string | null | Promise<string | null>
+    /** Shown when the check takes a while. */
+    checking?: string
   }
 }
 

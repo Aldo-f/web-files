@@ -152,6 +152,15 @@ describe('saving', () => {
 })
 
 describe('unlocking', () => {
+  it('asks for a password when the field is empty', async () => {
+    await files.openUploads([await makeZip('a.zip', { 'a.txt': 'a' }, { password: 'pass' })])
+    const opening = files.open(entry('a.txt'))
+    expect((await answer('')).problem).toBe('Enter a password.')
+    await answer(null)
+    await opening
+    expect(files.opened.value).toBeNull()
+  })
+
   it('always blames the password when it is wrong', async () => {
     const contents = { 'a.txt': 'secret' }
     await files.openUploads([await makeZip('a.zip', contents, { password: 'pass', zipCrypto: true })])
