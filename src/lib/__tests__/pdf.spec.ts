@@ -2,7 +2,7 @@
 import { inflateSync } from 'node:zlib'
 import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFString } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { imageTurn } from '../imageHead'
+import { imageTurn, withoutDetails } from '../imageHead'
 import {
   changePages, checkPdf, combine, extractPages, fitsInPdf, formatPages, moveItems, parsePages,
   unsupportedCharacters, type MissingPages, type PageChoice, type Stamp,
@@ -330,6 +330,40 @@ describe('photo orientation', () => {
     const exif = [0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0]
     return Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, exif.length + 2, ...exif, 0xff, 0xda])
   }
+
+  const part = (marker: number, text: string) => {
+    const bytes = Buffer.from(text, 'latin1')
+    return Buffer.from([0xff, marker, 0, bytes.length + 2, ...bytes])
+  }
+  const orientation = Buffer.from(photo(6)).subarray(2, -2)
+  const size = Buffer.from([0xff, 0xc0, 0, 11, 8, 0, 20, 0, 10, 1, 1, 0x11, 0])
+  // With an ordinary 255, a divider, and a comment between two passes over the picture.
+  const firstScan = Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0, 0x12, 0xff, 0, 0xff, 0xd0, 0x34])
+  const secondScan = Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0, 0x56])
+  const end = Buffer.from([0xff, 0xd9])
+  const colours = [part(0xe0, 'JFIF\0'), part(0xe2, 'ICC_PROFILE\0'), part(0xee, 'Adobe\0')]
+  const picture = [size, firstScan, secondScan, end]
+  const start = Buffer.from([0xff, 0xd8])
+  const detailed = Buffer.concat([
+    start, colours[0]!, orientation, part(0xe1, 'http://ns.adobe.com/xap GPS'), part(0xe2, 'MPF\0'), ...colours.slice(1),
+    part(0xed, 'Photoshop AUTHOR'), part(0xfe, 'COMMENT'), size, firstScan, part(0xfe, 'BETWEEN'), secondScan, end,
+    start, part(0xe1, 'Exif SECOND PHOTO'), end,
+  ])
+
+  it('removes the details of a photo, and what comes after it', () => {
+    expect(Buffer.from(withoutDetails(detailed))).toEqual(Buffer.concat([start, ...colours, ...picture]))
+  })
+
+  it('puts no details of a photo in a PDF', async () => {
+    const doc = await load(await combine([source(asFile(detailed, 'photo.jpg'))], 'a.pdf'))
+    expect(doc.getPage(0).getRotation().angle).toBe(90)
+    const contents = doc.context
+      .enumerateIndirectObjects()
+      .map(([, object]) => (object instanceof PDFRawStream ? Buffer.from(object.contents).toString('latin1') : ''))
+      .join()
+    expect(contents).toContain('Adobe')
+    for (const word of ['Exif', 'GPS', 'MPF', 'AUTHOR', 'COMMENT', 'BETWEEN', 'SECOND']) expect(contents).not.toContain(word)
+  })
 
   it('turns photos upright', () => {
     expect([1, 3, 6, 8, 9].map((value) => imageTurn(photo(value)))).toEqual([0, 2, 1, 3, 0])

@@ -37,7 +37,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 ### Edit PDFs
 
-- **Combine** PDFs, JPGs and PNGs into one PDF, in the order you choose. You can also turn a single image into a PDF.
+- **Combine** PDFs, JPGs and PNGs into one PDF, in the order you choose. You can also turn a single image into a PDF. Details of a photo, such as the place and the camera, are left out.
 - **Edit pages:** rotate, delete and reorder pages.
 - **Save pages as a new PDF**, such as `1-3, 5`.
 - **Fill in forms** and save them. Calculations and checks in the form don't run.
