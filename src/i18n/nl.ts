@@ -328,7 +328,7 @@ export const nl: Messages = {
 
   // Checksum
   checksum: 'Controlesom',
-  calculate: 'SHA-256 berekenen',
+  calculate: (algorithm: string) => `${algorithm} berekenen`,
   calculating: 'Berekenen…',
   expectedChecksum: 'Vergelijken met de controlesom van de website',
   checksumMatches: 'Ze komen overeen. De download is in orde.',

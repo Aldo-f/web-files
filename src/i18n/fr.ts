@@ -325,7 +325,7 @@ export const fr: Messages = {
 
   // Checksum
   checksum: 'Somme de contrôle',
-  calculate: 'Calculer le SHA-256',
+  calculate: (algorithm: string) => `Calculer le ${algorithm}`,
   calculating: 'Calcul en cours…',
   expectedChecksum: 'Comparer avec la somme de contrôle du site web',
   checksumMatches: 'Elles correspondent. Le fichier téléchargé est intact.',

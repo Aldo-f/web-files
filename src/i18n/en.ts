@@ -323,7 +323,7 @@ export const en = {
 
   // Checksum
   checksum: 'Checksum',
-  calculate: 'Calculate SHA-256',
+  calculate: (algorithm: string) => `Calculate ${algorithm}`,
   calculating: 'Calculating…',
   expectedChecksum: 'Compare with the checksum from the website',
   checksumMatches: 'They match. The download is intact.',
