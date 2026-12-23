@@ -15,7 +15,7 @@ import type { UnpackResult } from '../sevenZip.worker'
 import { forgetFolder, loadFolders, saveFolder } from '../storage'
 import { ZipArchive } from '../zip'
 
-const fakes = vi.hoisted(() => ({ html: '', unpacked: null as unknown }))
+const fakes = vi.hoisted(() => ({ html: '', unpacked: null as unknown, terminated: 0 }))
 
 vi.mock('mammoth', () => ({ default: { convertToHtml: async () => ({ value: fakes.html }) } }))
 vi.mock('dompurify', async (original) => {
@@ -26,9 +26,11 @@ vi.mock('../sevenZip.worker?worker&inline', () => ({
   default: class {
     onmessage?: (event: { data: unknown }) => void
     postMessage() {
-      queueMicrotask(() => this.onmessage?.({ data: fakes.unpacked }))
+      if (fakes.unpacked) queueMicrotask(() => this.onmessage?.({ data: fakes.unpacked }))
     }
-    terminate() {}
+    terminate() {
+      fakes.terminated++
+    }
   },
 }))
 
@@ -48,7 +50,7 @@ describe('Word preview', () => {
       '<form action="https://example.com"><input name="a"></form><style>p{}</style>' +
       '<a href="https://example.com">link</a><img src="https://example.com/a.png">' +
       '<img src="data:image/png;base64,AAAA">'
-    const html = await readDocument(await makeZip({ 'word/document.xml': '<x/>' }))
+    const { html } = await readDocument(await makeZip({ 'word/document.xml': '<x/>' }))
     expect(html).toContain('<p>Text</p>')
     expect(html).toContain('data:image/png;base64,AAAA')
     expect(html).not.toMatch(/script|iframe|form|input|style|onclick|href|example\.com/)
@@ -81,6 +83,17 @@ describe('archives read by 7-Zip', () => {
     const error = await openArchive(archive, 'a.7z').catch((reason: unknown) => reason)
     expect(error).toBeInstanceOf(ArchiveError)
     expect(error).toMatchObject({ problem: status })
+  })
+
+  it('stop unpacking when that is cancelled', async () => {
+    // Never answers.
+    fakes.unpacked = null
+    const before = fakes.terminated
+    const controller = new AbortController()
+    const opening = openArchive(archive, 'a.7z', { password: 'pass', signal: controller.signal })
+    setTimeout(() => controller.abort(), 10)
+    await expect(opening).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fakes.terminated).toBe(before + 1)
   })
 
   it('are refused above the size limit, without reading them', async () => {
@@ -158,6 +171,26 @@ describe('text', () => {
 })
 
 describe('checksums', () => {
+  it('gives the page a turn in between, and stops in the middle of a large part', async () => {
+    let now = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 30))
+    const content = new Uint8Array(8 * 1024 * 1024)
+    const entry: FileEntry = {
+      ...fileEntry(new File([content], 'a')),
+      writeTo: async (target) => target.getWriter().write(content),
+    }
+    const parts: number[] = []
+    const value = await checksum(entry, 'SHA-256', { onProgress: (part) => parts.push(part) })
+    expect(value).toBe(createHash('sha256').update(content).digest('hex'))
+    expect(parts).toEqual([0.25, 0.5, 0.75, 1])
+
+    const controller = new AbortController()
+    const onProgress = vi.fn(() => controller.abort())
+    await expect(checksum(entry, 'SHA-256', { signal: controller.signal, onProgress })).rejects.toThrow()
+    expect(onProgress).toHaveBeenCalledTimes(1)
+    clock.mockRestore()
+  })
+
   it.each([
     ['MD5', 'md5'],
     ['SHA-1', 'sha1'],
@@ -199,6 +232,8 @@ describe('remembered folders', () => {
 
 describe('service worker', () => {
   type Handler = (event: Record<string, unknown>) => void
+  const SCOPE = 'https://site.test/web-files/'
+  const CURRENT = 'web-files:/web-files/#new'
   const source = readFileSync('src/serviceWorker.js', 'utf8').replace('__VERSION__', 'new')
 
   /** Runs the worker with stored pages per version, and a network that can be down. */
@@ -208,13 +243,17 @@ describe('service worker', () => {
     const stored = (name: string) => (versions[name] ? new Response(versions[name]) : undefined)
     const caches = {
       keys: async () => [...names],
-      open: async (name: string) => ({ match: async () => stored(name) }),
+      open: async (name: string) => ({
+        match: async () => stored(name),
+        keys: async () => (versions[name] ? [{ url: versions[name] }] : []),
+      }),
       delete: async (name: string) => names.splice(names.indexOf(name), 1),
       match: async () => undefined,
     }
     const self = {
       addEventListener: (type: string, handler: Handler) => (handlers[type] = handler),
       clients: { claim: async () => {} },
+      registration: { scope: SCOPE },
     }
     const location = { origin: 'https://site.test' }
     new Function('self', 'caches', 'fetch', 'location', source)(self, caches, fetch, location)
@@ -231,9 +270,9 @@ describe('service worker', () => {
   }
 
   it('shows the newest page, and the stored one without a connection', async () => {
-    const online = start({ 'web-files-new': 'stored' }, async () => new Response('newest'))
+    const online = start({ [CURRENT]: 'stored' }, async () => new Response('newest'))
     expect(await request(online, 'navigate')).toBe('newest')
-    const offline = start({ 'web-files-new': 'stored' }, () => Promise.reject(new TypeError()))
+    const offline = start({ [CURRENT]: 'stored' }, () => Promise.reject(new TypeError()))
     expect(await request(offline, 'navigate')).toBe('stored')
   })
 
@@ -242,12 +281,29 @@ describe('service worker', () => {
     expect(await request(worker, 'no-cors')).toBe('network')
   })
 
-  it('keeps this version, the previous one and storage of others', async () => {
-    const versions = { 'web-files-1': '', 'web-files-2': '', other: '', 'web-files-new': '' }
+  async function namesAfterUpdate(versions: Record<string, string>) {
     const { handlers, names } = start(versions, async () => new Response())
     let done: Promise<unknown> | undefined
     handlers.activate!({ waitUntil: (work: Promise<unknown>) => (done = work) })
     await done
-    expect(names).toEqual(['web-files-2', 'other', 'web-files-new'])
+    return names
+  }
+
+  it('keeps this version, the previous one with files and storage of others', async () => {
+    const own = 'web-files:/web-files/#'
+    const others = { other: '', 'web-files:/#1': SCOPE, 'web-files:/web-files/-beta/#1': SCOPE }
+    expect(
+      await namesAfterUpdate({ [`${own}1`]: SCOPE, [`${own}2`]: SCOPE, ...others, [`${own}failed`]: '', [CURRENT]: SCOPE }),
+    ).toEqual([`${own}2`, ...Object.keys(others), CURRENT])
+  })
+
+  it('cleans up its own versions with an old name, but not those of another copy', async () => {
+    const versions = {
+      'web-files-1': SCOPE,
+      'web-files-2': 'https://site.test/beta/',
+      'web-files-3': SCOPE,
+      [CURRENT]: SCOPE,
+    }
+    expect(await namesAfterUpdate(versions)).toEqual(['web-files-2', 'web-files-3', CURRENT])
   })
 })

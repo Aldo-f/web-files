@@ -99,6 +99,8 @@ const readPlace = (properties: Element | undefined): Place => ({
 
 /** The lists of a document, and the numbers they have reached. */
 class Lists {
+  /** False when a number had to be left out. */
+  isComplete = true
   private readonly lists = new Map<string, List>()
   private readonly levelOfStyle = new Map<string, number>()
   private readonly counts = new Map<string, (number | undefined)[]>()
@@ -171,6 +173,7 @@ class Lists {
       return shown && format ? format(counts[Number(digit) - 1] ?? shown.start) : ''
     })
     // No number is better than a wrong one.
+    if (!isKnown) this.isComplete = false
     return isKnown && text ? text + level.gap : ''
   }
 
@@ -200,10 +203,12 @@ function isLeftOut(paragraph: Element, properties: Element | undefined): boolean
   return false
 }
 
-/** Puts the number of each list item in its text, because the preview can only count 1, 2, 3. */
-export function addListNumbers(body: Document, numbering: Document, styles?: Document) {
-  const byId = new Map((styles ? find(styles, 'style') : []).map((style) => [attribute(style, 'styleId') ?? '', style]))
-  const lists = new Lists(numbering, byId)
+/**
+ * Puts the number of each list item in its text, because the preview can only count 1, 2, 3.
+ * Returns false when it can't show the format of some numbers.
+ */
+export function addListNumbers(body: Document, numbering: Document, styles: Map<string, Element>): boolean {
+  const lists = new Lists(numbering, styles)
   for (const paragraph of find(body, 'p')) {
     const properties = child(paragraph, 'pPr')
     const number = isLeftOut(paragraph, properties) ? '' : lists.next(properties)
@@ -215,4 +220,5 @@ export function addListNumbers(body: Document, numbering: Document, styles?: Doc
     if (properties) properties.after(run!)
     else paragraph.prepend(run!)
   }
+  return lists.isComplete
 }
