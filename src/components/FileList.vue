@@ -71,6 +71,11 @@ function selectAll(select: boolean) {
   selected.value = new Set(select ? matches.value.map((entry) => entry.name) : [])
 }
 
+/** The list can move or change after one click, so the second of a double-click may hit another item. */
+function clicked(event: MouseEvent, entry: Entry) {
+  if (event.detail < 2) open(entry)
+}
+
 const details = (entry: Entry) => {
   if (entry.kind === 'directory') return t.value.folder
   if (entry.size !== null) return formatSize(entry.size)
@@ -142,11 +147,11 @@ function selectTo(from: Entry, to: Entry) {
  * The file that was clicked last. Safari on a Mac then gives focus to the list and not to the
  * button. Null after a click beside the files, so Delete does nothing.
  */
-let clicked: string | null = null
+let lastClicked: string | null = null
 
 function rememberClick(event: MouseEvent) {
   const control = (event.target as HTMLElement).closest<HTMLElement>('[data-entry], [data-row] input')
-  clicked = (control && visible.value[rowOf(control, nameButtons())]?.name) ?? null
+  lastClicked = (control && visible.value[rowOf(control, nameButtons())]?.name) ?? null
 }
 
 const MOVES = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End'])
@@ -169,7 +174,7 @@ function keydown(event: KeyboardEvent) {
   const { key } = event
   const buttons = nameButtons()
   const isOnList = event.target === list.value
-  const index = isOnList ? visible.value.findIndex(({ name }) => name === clicked) : rowOf(event.target as HTMLElement, buttons)
+  const index = isOnList ? visible.value.findIndex(({ name }) => name === lastClicked) : rowOf(event.target as HTMLElement, buttons)
   const focused = visible.value[index]
   // What is focused can be seen, and an old selection may be out of view.
   const targets = focused && !selected.value.has(focused.name) ? [focused] : selection.value
@@ -219,7 +224,7 @@ watch(path, (levels, before) => {
   const isGoingUp = parent >= 0 && before.length > levels.length && before[parent] === levels[parent]
   cameFrom = isGoingUp ? before[parent + 1]!.folder.name : null
   place.value = null
-  clicked = null
+  lastClicked = null
 })
 watch([path, loading], async () => {
   if (loading.value || cameFrom === null) return
@@ -287,7 +292,7 @@ defineExpose({ focusRow })
           data-row
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
         >
-          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" @click="open(entry)">
+          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" @click="clicked($event, entry)">
             <!-- A changed file gets a new thumbnail. -->
             <FileThumbnail :key="entry.kind === 'file' ? `${entry.modified}${entry.size}` : ''" :entry="entry" />
             <span class="label">{{ entry.name }}</span>
@@ -348,7 +353,7 @@ defineExpose({ focusRow })
           </td>
           <td class="name">
             <div>
-              <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" @click="open(entry)">
+              <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" @click="clicked($event, entry)">
                 <EntryIcon :entry="entry" />
                 <span class="label">{{ entry.name }}</span>
                 <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
