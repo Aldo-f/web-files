@@ -81,7 +81,9 @@ export const nl: Messages = {
   select: (name) => `${name} selecteren`,
   loadingFiles: 'Bestanden laden…',
   noMatches: (search) => `Geen namen met ‘${search}’ in deze map.`,
-  emptyFolder: 'Deze map is leeg. Sleep bestanden hierheen om ze toe te voegen.',
+  emptyFolder: 'Deze map is leeg.',
+  dropHere: 'Sleep bestanden hierheen om ze toe te voegen.',
+  useAddFiles: 'Gebruik ‘Bestanden toevoegen’ om er iets in te zetten.',
   showMore: (left) => `Meer tonen (nog ${left})`,
 
   // Open file
@@ -95,10 +97,9 @@ export const nl: Messages = {
     'Voor dit soort bestand is er geen voorbeeld. Je kunt het wel downloaden, kopiëren of verplaatsen.',
   tooLargeInZip: 'Dit bestand is te groot om in het archief te bekijken. Pak het eerst uit.',
   cantShow: (reason) => `Dit bestand kan niet worden getoond. ${reason}`,
-  previewFailed:
-    'De browser kan dit bestand niet tonen. Misschien is het beschadigd of heeft het een andere indeling.',
+  previewFailed: 'De browser kan dit bestand niet tonen. Misschien is het beschadigd, of is het een ander soort bestand dan de naam zegt. Download het om een ander programma te proberen.',
   viewOnly: {
-    large: 'Dit bestand is groot. Alleen de eerste 512 KB wordt getoond.',
+    large: (limit) => `Dit bestand is groot. Alleen de eerste ${limit} wordt getoond.`,
     encoding: 'Dit bestand is niet opgeslagen als UTF-8. Je kunt het alleen bekijken.',
   },
 
@@ -110,7 +111,7 @@ export const nl: Messages = {
   folders: 'Mappen',
   noSubfolders: 'Er zitten geen mappen in deze map.',
   noDestinations: 'Voeg een map op deze pc toe waar de bestanden in komen.',
-  allowUse: (name) => `Sta wijzigingen in ‘${name}’ toe om deze map te gebruiken.`,
+  allowUse: (name) => `‘${name}’ kan niet worden gebruikt zonder toestemming om de map te wijzigen. Probeer het opnieuw en sta het toe als de browser het vraagt.`,
 
   // Questions
   cancel: 'Annuleren',
@@ -194,14 +195,14 @@ export const nl: Messages = {
     'Downloads zijn misschien geblokkeerd op deze pc. Vraag het aan de beheerder, of sla op in een map met ‘Map toevoegen’.',
 
   // Problems
-  someFailed: 'Niet alles is gelukt.',
+  someFailed: 'Klaar, maar niet alles is gelukt. Bekijk de items hieronder.',
   stopped: 'Gestopt. Wat al klaar was, blijft zo.',
   cantOpen: (name, reason) => `‘${name}’ kan niet worden geopend. ${reason}`,
   cantAddFolder: (reason) => `Deze map kan niet worden toegevoegd. ${reason}`,
   cantSave: (name, reason) => `${name} kan niet worden opgeslagen. ${reason}`,
-  allowOpen: (name) => `Geef toegang om ‘${name}’ te openen.`,
-  allowChanges: (name) => `Sta hiervoor wijzigingen in ‘${name}’ toe.`,
-  zipDamaged: 'Misschien is het archief beschadigd.',
+  allowOpen: (name) => `‘${name}’ kan niet zonder toegang worden geopend. Probeer het opnieuw en sta het toe als de browser het vraagt.`,
+  allowChanges: (name) => `Hiervoor is toestemming nodig om ‘${name}’ te wijzigen. Probeer het opnieuw en sta het toe als de browser het vraagt.`,
+  zipDamaged: 'Misschien is het archief beschadigd of niet volledig gedownload. Download het opnieuw, of vraag de afzender om een nieuwe kopie.',
   zipSourceGone:
     'Het origineel op deze pc is misschien gewijzigd, vervangen of verwijderd nadat je het opende, dus deze zip kan niet worden gemaakt. De bestanden die je erin hebt bewerkt, kun je nog wel downloaden.',
   pdfSourceGone:
@@ -224,7 +225,7 @@ export const nl: Messages = {
   nameReserved: 'Windows gebruikt deze naam zelf. Kies een andere.',
   nameTooLong: 'Deze naam is te lang.',
   errors: {
-    unknown: 'Er ging iets mis.',
+    unknown: 'Er ging iets mis. Probeer het opnieuw. Blijft het gebeuren, download dan je wijzigingen en laad de pagina opnieuw.',
     notAllowed: 'De browser heeft hier geen toestemming voor. Klik opnieuw op de toegevoegde map in de lijst en geef toegang.',
     notInTrash: 'Het staat niet meer bij de verwijderde bestanden en kan dus niet worden teruggezet.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
@@ -232,7 +233,7 @@ export const nl: Messages = {
     refusedName: (name: string) => `De browser laat sites geen ‘${name}’ maken. Doe dit in je bestandsbeheer.`,
     changed: 'Een ander programma heeft het ondertussen gewijzigd.',
     inUse: 'Een ander programma gebruikt het. Sluit dat programma en probeer het opnieuw.',
-    noSpace: 'Er is niet genoeg vrije ruimte.',
+    noSpace: 'Er is niet genoeg vrije ruimte. Verwijder enkele bestanden, of kies een ander station.',
     badName: 'De browser staat deze bestandsnaam of dit bestandstype niet toe.',
     unsafe: 'De browser heeft dit bestand geblokkeerd omdat het onveilig kan zijn.',
     missingPart:
@@ -277,7 +278,8 @@ export const nl: Messages = {
   inTrash: 'Dit zijn verwijderde bestanden. Als je ze hier verwijdert, is dat definitief.',
 
   // Archives
-  archiveLarge: 'Het is te groot om hier te openen.',
+  archiveLarge: (limit) =>
+    `Het is te groot om hier te openen. De limiet is ${limit} na het uitpakken. Gebruik hiervoor een programma zoals 7-Zip.`,
   insideArchive: 'Je bent in een archief. Wijzigingen worden opgeslagen als nieuwe zip.',
   saveAsZip: 'Opslaan als zip',
   createZip: 'Zip maken',
@@ -289,6 +291,7 @@ export const nl: Messages = {
   view: 'Weergave',
   sortBy: 'Sorteren op',
   searchBelow: 'Ook in submappen en zips',
+  searchBelowToo: 'Ook in submappen en zips zoeken',
   searching: 'Zoeken…',
   resultCount: (count) => (count === 1 ? '1 resultaat' : `${count} resultaten`),
   tooManyResults: (count) => `Dit zijn de eerste ${count} resultaten. Typ meer om gerichter te zoeken.`,
@@ -304,8 +307,10 @@ export const nl: Messages = {
   documentIncomplete:
     'Sommige onderdelen, zoals formules of grafieken, kunnen hier niet worden getoond. Open het bestand in Word om alles te zien.',
   formula: '[formule]',
-  officeLarge: 'Dit bestand is te groot om hier te tonen.',
-  sheetCut: 'Alleen de eerste 500 rijen en 50 kolommen worden getoond.',
+  officeLarge: 'Download het om het in Word of Excel te openen.',
+  fileLarge: 'Dit bestand is te groot om hier te tonen.',
+  pictureLarge: 'Download het om het in een ander programma te openen.',
+  sheetCut: (rows, columns) => `Alleen de eerste ${rows} rijen en ${columns} kolommen worden getoond.`,
   emptySheet: 'Dit werkblad is leeg.',
   hiddenSheet: (name: string) => `${name} (verborgen)`,
   chartSheet: 'Dit werkblad is een grafiek. Die kan hier niet worden getoond.',
@@ -333,7 +338,7 @@ export const nl: Messages = {
   top: 'Boven',
   width: 'Breedte',
   height: 'Hoogte',
-  imageFailed: 'Deze afbeelding kan niet worden gewijzigd. Misschien is het bestand te groot.',
+  imageFailed: 'Deze afbeelding is te groot om in de browser te wijzigen. Maak de afbeelding eerst kleiner, of gebruik een ander programma.',
 
   // Editing PDFs
   combinePdfs: 'Pdf’s samenvoegen',
@@ -381,7 +386,7 @@ export const nl: Messages = {
     `Slechts ${readable} van de ${total} pagina’s kunnen worden gelezen. De andere zullen ontbreken.`,
   pdfProblems: {
     password: 'Deze pdf is beveiligd met een wachtwoord en kan hier niet worden gewijzigd.',
-    damaged: 'Deze pdf is misschien beschadigd.',
+    damaged: 'Deze pdf is misschien beschadigd en kan hier daarom niet worden gewijzigd. Open de pdf in een pdf-programma, sla hem opnieuw op en probeer die kopie.',
     characters: 'De tekst heeft tekens die hier niet in een pdf kunnen.',
     image: 'Deze afbeelding kan niet in een pdf. Misschien is het bestand beschadigd of heeft het een ander formaat.',
   },

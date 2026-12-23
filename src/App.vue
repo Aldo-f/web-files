@@ -18,7 +18,7 @@ import { useFocus } from '@/composables/useFocus'
 import { t } from '@/i18n'
 import { isArchive } from '@/lib/archives'
 import { droppedEntries } from '@/lib/drop'
-import { isFocusLost } from '@/lib/focus'
+import { giveFocus, isFocusLost } from '@/lib/focus'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { coverWhileAway } from '@/lib/away'
 import { explainError } from '@/lib/operations'
@@ -32,6 +32,14 @@ const { current, path, here, archive, archiveChanged, selection, selected, opene
 
 const search = ref('')
 const below = ref(false)
+const belowBox = useTemplateRef('belowBox')
+
+/** The button that asks for this disappears, so the ticked box gets the focus. */
+function searchBelow() {
+  below.value = true
+  giveFocus(() => belowBox.value)
+}
+
 /** Counts clicks on Refresh, because the search below it has to start again. */
 const refreshes = ref(0)
 
@@ -385,14 +393,14 @@ onBeforeUnmount(() => {
                   </button>
                 </span>
                 <label v-if="search.trim()" class="below">
-                  <input v-model="below" type="checkbox" />{{ t.searchBelow }}
+                  <input ref="belowBox" v-model="below" type="checkbox" />{{ t.searchBelow }}
                 </label>
               </template>
             </div>
           </div>
 
           <SearchResults v-if="below && search.trim() && !selection.length" :search="search" :refreshes="refreshes" />
-          <FileList v-else ref="list" :search="search" :grid="grid" />
+          <FileList v-else ref="list" :search="search" :grid="grid" @search-below="searchBelow" />
         </template>
 
         <div v-else class="welcome">

@@ -80,7 +80,9 @@ export const fr: Messages = {
   select: (name) => `Sélectionner ${name}`,
   loadingFiles: 'Chargement des fichiers…',
   noMatches: (search) => `Aucun nom ici ne contient « ${search} ».`,
-  emptyFolder: 'Ce dossier est vide. Déposez des fichiers ici pour les ajouter.',
+  emptyFolder: 'Ce dossier est vide.',
+  dropHere: 'Déposez des fichiers ici pour les ajouter.',
+  useAddFiles: 'Utilisez « Ajouter des fichiers » pour y mettre quelque chose.',
   showMore: (left) => `Afficher plus (encore ${left})`,
 
   // Open file
@@ -93,9 +95,9 @@ export const fr: Messages = {
   noPreview: 'Il n’y a pas d’aperçu pour ce type de fichier. Vous pouvez néanmoins le télécharger, le copier ou le déplacer.',
   tooLargeInZip: 'Ce fichier est trop volumineux pour être consulté dans l’archive. Veuillez d’abord l’extraire.',
   cantShow: (reason) => `Impossible d’afficher ce fichier. ${reason}`,
-  previewFailed: 'Le navigateur ne peut pas afficher ce fichier. Il est peut-être endommagé ou dans un autre format.',
+  previewFailed: 'Le navigateur ne peut pas afficher ce fichier. Il est peut-être endommagé, ou d’un autre type que son nom l’indique. Téléchargez-le pour essayer un autre programme.',
   viewOnly: {
-    large: 'Ce fichier est volumineux, seuls les 512 premiers KB sont affichés.',
+    large: (limit) => `Ce fichier est volumineux, seuls les premiers ${limit} sont affichés.`,
     encoding: 'Ce fichier n’est pas enregistré au format UTF-8, il ne peut donc être que consulté.',
   },
 
@@ -107,7 +109,7 @@ export const fr: Messages = {
   folders: 'Dossiers',
   noSubfolders: 'Il n’y a pas de dossiers à l’intérieur de celui-ci.',
   noDestinations: 'Ajoutez un dossier de ce PC pour y placer les fichiers.',
-  allowUse: (name) => `Autorisez les modifications dans « ${name} » pour pouvoir l’utiliser.`,
+  allowUse: (name) => `Impossible d’utiliser « ${name} » sans l’autorisation de le modifier. Réessayez, et autorisez les modifications lorsque le navigateur le demande.`,
 
   // Questions
   cancel: 'Annuler',
@@ -191,14 +193,14 @@ export const fr: Messages = {
     'Les téléchargements sont peut-être bloqués sur ce PC. Adressez-vous à l’administrateur, ou enregistrez dans un dossier avec « Ajouter un dossier ».',
 
   // Problems
-  someFailed: 'Certains éléments n’ont pas pu être traités.',
+  someFailed: 'Terminé, mais tout n’a pas fonctionné. Vérifiez les éléments ci-dessous.',
   stopped: 'Arrêté. Les éléments déjà terminés restent tels quels.',
   cantOpen: (name, reason) => `Impossible d’ouvrir « ${name} ». ${reason}`,
   cantAddFolder: (reason) => `Impossible d’ajouter ce dossier. ${reason}`,
   cantSave: (name, reason) => `Impossible d’enregistrer ${name}. ${reason}`,
-  allowOpen: (name) => `Autorisez l’accès pour ouvrir « ${name} ».`,
-  allowChanges: (name) => `Pour ce faire, autorisez les modifications dans « ${name} ».`,
-  zipDamaged: 'L’archive est peut-être endommagée.',
+  allowOpen: (name) => `Impossible d’ouvrir « ${name} » sans autorisation. Réessayez, et autorisez l’accès lorsque le navigateur le demande.`,
+  allowChanges: (name) => `Cette action nécessite l’autorisation de modifier « ${name} ». Réessayez, et autorisez-la lorsque le navigateur le demande.`,
+  zipDamaged: 'L’archive est peut-être endommagée ou son téléchargement est incomplet. Téléchargez-la à nouveau, ou demandez une nouvelle copie à l’expéditeur.',
   zipSourceGone:
     'L’original sur ce PC a peut-être été modifié, remplacé ou supprimé après son ouverture. Ce fichier ZIP ne peut donc pas être créé. Vous pouvez toujours télécharger les fichiers que vous y avez modifiés.',
   pdfSourceGone:
@@ -221,7 +223,7 @@ export const fr: Messages = {
   nameReserved: 'Windows réserve ce nom. Choisissez-en un autre.',
   nameTooLong: 'Ce nom est trop long.',
   errors: {
-    unknown: 'Une erreur s’est produite.',
+    unknown: 'Une erreur s’est produite. Réessayez. Si cela se reproduit, téléchargez vos modifications et rechargez la page.',
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Cliquez à nouveau sur le dossier ajouté dans la liste et autorisez l’accès.',
     notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
@@ -229,7 +231,7 @@ export const fr: Messages = {
     refusedName: (name: string) => `Le navigateur ne laisse pas les sites créer « ${name} ». Faites-le dans votre gestionnaire de fichiers.`,
     changed: 'Un autre programme l’a modifié entre-temps.',
     inUse: 'Un autre programme est en train de l’utiliser. Fermez ce programme et réessayez.',
-    noSpace: 'L’espace libre est insuffisant.',
+    noSpace: 'L’espace libre est insuffisant. Supprimez des fichiers, ou choisissez un autre lecteur.',
     badName: 'Le navigateur n’autorise pas ce nom de fichier ou ce type de fichier.',
     unsafe: 'Le navigateur a bloqué ce fichier, le jugeant dangereux.',
     missingPart:
@@ -274,7 +276,8 @@ export const fr: Messages = {
   inTrash: 'Il s’agit de fichiers supprimés. Si vous les supprimez ici, c’est définitif.',
 
   // Archives
-  archiveLarge: 'Le fichier est trop volumineux pour être ouvert ici.',
+  archiveLarge: (limit) =>
+    `Le fichier est trop volumineux pour être ouvert ici. La limite est de ${limit} une fois extrait. Utilisez un programme comme 7-Zip pour celui-ci.`,
   insideArchive: 'Vous êtes dans une archive. Les modifications sont enregistrées dans un nouveau fichier ZIP.',
   saveAsZip: 'Enregistrer en ZIP',
   createZip: 'Créer un ZIP',
@@ -286,6 +289,7 @@ export const fr: Messages = {
   view: 'Affichage',
   sortBy: 'Trier par',
   searchBelow: 'Également dans les sous-dossiers et les fichiers ZIP',
+  searchBelowToo: 'Chercher aussi dans les sous-dossiers et les fichiers ZIP',
   searching: 'Recherche en cours…',
   resultCount: (count) => (count === 1 ? '1 résultat' : `${count} résultats`),
   tooManyResults: (count) => `Affichage des ${count} premiers résultats. Saisissez davantage de caractères pour affiner votre recherche.`,
@@ -302,8 +306,10 @@ export const fr: Messages = {
   documentIncomplete:
     'Certains éléments, comme des formules ou des graphiques, ne peuvent pas être affichés ici. Ouvrez le fichier dans Word pour tout voir.',
   formula: '[formule]',
-  officeLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
-  sheetCut: 'Seules les 500 premières lignes et les 50 premières colonnes sont affichées.',
+  officeLarge: 'Téléchargez-le pour l’ouvrir dans Word ou Excel.',
+  fileLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
+  pictureLarge: 'Téléchargez-le pour l’ouvrir dans un autre programme.',
+  sheetCut: (rows, columns) => `Seules les ${rows} premières lignes et les ${columns} premières colonnes sont affichées.`,
   emptySheet: 'Cette feuille est vide.',
   hiddenSheet: (name: string) => `${name} (masquée)`,
   chartSheet: 'Cette feuille est un graphique, qui ne peut pas être affiché ici.',
@@ -331,7 +337,7 @@ export const fr: Messages = {
   top: 'Haut',
   width: 'Largeur',
   height: 'Hauteur',
-  imageFailed: 'Cette image ne peut pas être modifiée. Elle est peut-être trop volumineuse.',
+  imageFailed: 'Cette image est trop grande pour être modifiée dans le navigateur. Réduisez-la d’abord, ou utilisez un autre programme.',
 
   // Editing PDFs
   combinePdfs: 'Fusionner les PDF',
@@ -379,7 +385,7 @@ export const fr: Messages = {
     `Seules ${readable} pages sur ${total} peuvent être lues. Les autres seront manquantes.`,
   pdfProblems: {
     password: 'Ce PDF est protégé par un mot de passe, il ne peut donc pas être modifié ici.',
-    damaged: 'Ce PDF est peut-être endommagé.',
+    damaged: 'Ce PDF est peut-être endommagé et ne peut donc pas être modifié ici. Ouvrez-le dans un programme PDF, enregistrez-le à nouveau, puis essayez cette copie.',
     characters: 'Le texte contient des caractères qui ne peuvent pas être insérés dans un PDF ici.',
     image: 'Cette image ne peut pas être insérée dans un PDF. Elle est peut-être endommagée ou dans un autre format.',
   },

@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
-import { ArchiveError, isArchive, openArchive } from '@/lib/archives'
+import { ArchiveError, isArchive, MEMORY_LIMIT, openArchive } from '@/lib/archives'
 import { canChoosePlace, choosePlace, download, downloadedName, type Place, writeTo } from '@/lib/download'
 import { asEdited, type Edit, editsOf, filesIn, type FoundFile, isEdited, markNew } from '@/lib/edits'
 import {
@@ -16,7 +16,7 @@ import {
   versionOf,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
-import { nameProblem, type NameSet } from '@/lib/names'
+import { formatSize, nameProblem, type NameSet } from '@/lib/names'
 import {
   copyEntries,
   deleteEntries,
@@ -410,7 +410,7 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
     }
     const reason =
       error instanceof ArchiveError
-        ? { damaged: t.value.zipDamaged, large: t.value.archiveLarge, password: t.value.wrongPassword }[error.problem]
+        ? { damaged: t.value.zipDamaged, large: t.value.archiveLarge(formatSize(MEMORY_LIMIT)), password: t.value.wrongPassword }[error.problem]
         : explainError(error)
     problem(t.value.cantOpen(entry.name, reason))
     return null

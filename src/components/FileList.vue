@@ -22,6 +22,7 @@ const COLUMNS = [
 ] as const
 
 const props = defineProps<{ search: string; grid: boolean }>()
+const emit = defineEmits<{ searchBelow: [] }>()
 const { entries, editedHere, selected, selection, opened, loading, here, path, archive, open, goUp, rename, remove } =
   useFiles()
 
@@ -378,8 +379,15 @@ defineExpose({ focusRow, focusEntry })
     </table>
 
     <p v-else-if="loading" class="state">{{ t.loadingFiles }}</p>
-    <p v-else-if="search" class="state">{{ t.noMatches(search) }}</p>
-    <p v-else class="state">{{ t.emptyFolder }}</p>
+    <div v-else-if="search.trim()" class="state">
+      <p>{{ t.noMatches(search) }}</p>
+      <button type="button" class="button" @click="emit('searchBelow')">{{ t.searchBelowToo }}</button>
+    </div>
+    <p v-else class="state">
+      {{ t.emptyFolder }}
+      <span class="drop">{{ t.dropHere }}</span>
+      <span class="touch">{{ t.useAddFiles }}</span>
+    </p>
 
     <button v-if="matches.length > limit" type="button" class="button more" @click="limit += PAGE">
       {{ t.showMore(matches.length - limit) }}
@@ -628,6 +636,27 @@ td.modified {
   padding: 3rem 1rem;
   color: var(--muted);
   text-align: center;
+}
+
+.state .button {
+  color: var(--text);
+  margin-block-start: 1rem;
+  white-space: normal;
+}
+
+.touch {
+  display: none;
+}
+
+/* Nothing can be dropped with only a finger. */
+@media (any-pointer: coarse) and (not (any-pointer: fine)) {
+  .drop {
+    display: none;
+  }
+
+  .touch {
+    display: inline;
+  }
 }
 
 .more {

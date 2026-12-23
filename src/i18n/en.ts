@@ -78,7 +78,9 @@ export const en = {
   select: (name: string) => `Select ${name}`,
   loadingFiles: 'Loading files…',
   noMatches: (search: string) => `No names here contain “${search}”.`,
-  emptyFolder: 'This folder is empty. Drop files here to add them.',
+  emptyFolder: 'This folder is empty.',
+  dropHere: 'Drop files here to add them.',
+  useAddFiles: 'Use “Add files” to put something in it.',
   showMore: (left: number) => `Show more (${left} left)`,
 
   // Open file
@@ -91,9 +93,9 @@ export const en = {
   noPreview: 'There is no preview for this kind of file. You can still download, copy or move it.',
   tooLargeInZip: 'This file is too large to view inside the archive. Extract it first.',
   cantShow: (reason: string) => `Can’t show this file. ${reason}`,
-  previewFailed: 'The browser can’t show this file. It may be damaged or in another format.',
+  previewFailed: 'The browser can’t show this file. It may be damaged, or not be the kind of file its name says. Download it to try another program.',
   viewOnly: {
-    large: 'This file is large, so only the first 512 KB is shown.',
+    large: (limit: string) => `This file is large, so only the first ${limit} is shown.`,
     encoding: 'This file isn’t saved as UTF-8, so it can only be viewed.',
   },
 
@@ -105,7 +107,7 @@ export const en = {
   folders: 'Folders',
   noSubfolders: 'No folders inside this one.',
   noDestinations: 'Add a folder on this PC to put the files in.',
-  allowUse: (name: string) => `Allow changes to “${name}” to use it.`,
+  allowUse: (name: string) => `“${name}” can’t be used without permission to change it. Try again, and allow it when the browser asks.`,
 
   // Questions
   cancel: 'Cancel',
@@ -189,14 +191,14 @@ export const en = {
     'Downloads may be blocked on this PC. Ask the administrator, or save in a folder with “Add folder”.',
 
   // Problems
-  someFailed: 'Some items could not be finished.',
+  someFailed: 'Finished, but not everything worked. Check the items below.',
   stopped: 'Stopped. Items that were already finished stay as they are.',
   cantOpen: (name: string, reason: string) => `Can’t open “${name}”. ${reason}`,
   cantAddFolder: (reason: string) => `Can’t add this folder. ${reason}`,
   cantSave: (name: string, reason: string) => `Can’t save ${name}. ${reason}`,
-  allowOpen: (name: string) => `Allow access to open “${name}”.`,
-  allowChanges: (name: string) => `Allow changes to “${name}” to do this.`,
-  zipDamaged: 'The archive may be damaged.',
+  allowOpen: (name: string) => `“${name}” can’t be opened without access. Try again, and allow it when the browser asks.`,
+  allowChanges: (name: string) => `This needs permission to change “${name}”. Try again, and allow it when the browser asks.`,
+  zipDamaged: 'The archive may be damaged or not completely downloaded. Download it again, or ask the sender for a new copy.',
   zipSourceGone:
     'The original on this PC may have been changed, replaced or deleted after you opened it, so this zip can’t be made. You can still download the files you edited in it.',
   pdfSourceGone:
@@ -219,7 +221,7 @@ export const en = {
   nameReserved: 'Windows reserves this name. Choose another one.',
   nameTooLong: 'This name is too long.',
   errors: {
-    unknown: 'Something went wrong.',
+    unknown: 'Something went wrong. Try again. If it keeps happening, download your edits and reload the page.',
     notAllowed: 'The browser has no permission for this. Click the added folder in the list again and allow access.',
     notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',
@@ -227,7 +229,7 @@ export const en = {
     refusedName: (name: string) => `The browser doesn’t let sites create “${name}”. Do this in your file manager.`,
     changed: 'Another program changed it in the meantime.',
     inUse: 'Another program is using it. Close that program and try again.',
-    noSpace: 'There is not enough free space.',
+    noSpace: 'There is not enough free space. Delete some files, or choose another drive.',
     badName: 'The browser doesn’t allow this file name or file type.',
     unsafe: 'The browser blocked this file as unsafe.',
     missingPart:
@@ -272,7 +274,8 @@ export const en = {
   inTrash: 'These are deleted files. Deleting them here is permanent.',
 
   // Archives
-  archiveLarge: 'It is too large to open here.',
+  archiveLarge: (limit: string) =>
+    `It is too large to open here. The limit is ${limit} when unpacked. Use a program such as 7-Zip for this one.`,
   insideArchive: 'You are inside an archive. Edits are saved as a new zip.',
   saveAsZip: 'Save as zip',
   createZip: 'Create zip',
@@ -284,6 +287,7 @@ export const en = {
   view: 'View',
   sortBy: 'Sort by',
   searchBelow: 'Also in subfolders and zips',
+  searchBelowToo: 'Search subfolders and zips too',
   searching: 'Searching…',
   resultCount: (count: number) => (count === 1 ? '1 result' : `${count} results`),
   tooManyResults: (count: number) => `Showing the first ${count} results. Type more to narrow it down.`,
@@ -299,8 +303,10 @@ export const en = {
   documentIncomplete:
     'Some parts, such as formulas or charts, can’t be shown here. Open the file in Word to see everything.',
   formula: '[formula]',
-  officeLarge: 'This file is too large to show here.',
-  sheetCut: 'Only the first 500 rows and 50 columns are shown.',
+  officeLarge: 'Download it to open it in Word or Excel.',
+  fileLarge: 'This file is too large to show here.',
+  pictureLarge: 'Download it to open it in another program.',
+  sheetCut: (rows: number, columns: number) => `Only the first ${rows} rows and ${columns} columns are shown.`,
   emptySheet: 'This sheet is empty.',
   hiddenSheet: (name: string) => `${name} (hidden)`,
   chartSheet: 'This sheet is a chart, which can’t be shown here.',
@@ -328,7 +334,7 @@ export const en = {
   top: 'Top',
   width: 'Width',
   height: 'Height',
-  imageFailed: 'This image can’t be changed. It may be too large.',
+  imageFailed: 'This picture is too large to change in the browser. Make it smaller first, or use another program.',
 
   // Editing PDFs
   combinePdfs: 'Combine PDFs',
@@ -376,7 +382,7 @@ export const en = {
     `Only ${readable} of ${total} pages can be read. The others will be missing.`,
   pdfProblems: {
     password: 'This PDF is protected with a password, so it can’t be changed here.',
-    damaged: 'This PDF may be damaged.',
+    damaged: 'This PDF may be damaged, so it can’t be changed here. Open it in a PDF program and save it again, then try that copy.',
     characters: 'The text has characters that can’t be put in a PDF here.',
     image: 'This image can’t be put in a PDF. It may be damaged or in another format.',
   },

@@ -49,15 +49,19 @@ function clear() {
   editingPages.value = false
 }
 
+/** Without the advice to open a dangerous file in another program. */
+const tooLarge = (advice: string) =>
+  risk.value?.level === 'danger' ? t.value.fileLarge : `${t.value.fileLarge} ${advice}`
+
 /** Returns why a file can't be shown, or null when it can be tried. */
 function obstacle(entry: FileEntry): (() => string) | null {
   const type = previewType(entry.name)
   const size = entry.size ?? 0
   if (!type) return () => t.value.noPreview
   if (archive.value && size > MEMORY_LIMIT) return () => t.value.tooLargeInZip
-  if (type.mime === 'image/svg+xml' && size > SVG_LIMIT) return () => t.value.officeLarge
+  if (type.mime === 'image/svg+xml' && size > SVG_LIMIT) return () => tooLarge(t.value.pictureLarge)
   if ((type.kind === 'document' || type.kind === 'sheet') && size > OFFICE_LIMIT) {
-    return () => t.value.officeLarge
+    return () => tooLarge(t.value.officeLarge)
   }
   return null
 }
@@ -103,7 +107,7 @@ async function load(entry: FileEntry) {
   } catch (error) {
     if (current !== request) return
     if (error instanceof OfficeTooLargeError) {
-      message.value = () => t.value.officeLarge
+      message.value = () => tooLarge(t.value.officeLarge)
       return
     }
     const isBroken = !(error instanceof DOMException)

@@ -394,7 +394,7 @@ describe('deleting', () => {
     disk.fail('getFile', 'a.txt', 'NotReadableError')
     await files.remove([entry('a.txt')])
     expect(files.notice.value).toMatchObject({ kind: 'problem', otherAction: undefined })
-    expect(files.notice.value?.text).toBe('Some items could not be finished.')
+    expect(files.notice.value?.text).toBe('Finished, but not everything worked. Check the items below.')
 
     // A complete copy that is still at its old place too has nothing to undo.
     disk.repair()

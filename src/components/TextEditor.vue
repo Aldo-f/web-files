@@ -3,7 +3,8 @@ import { Save, Search } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
-import type { TextContent } from '@/lib/preview'
+import { formatSize } from '@/lib/names'
+import { TEXT_LIMIT, type TextContent } from '@/lib/preview'
 import { isShortcut } from '@/lib/shortcut'
 import { TextHistory, type TextChange } from '@/lib/textHistory'
 
@@ -161,7 +162,9 @@ function useShortcut(event: KeyboardEvent) {
 
 <template>
   <div class="editor" @keydown="useShortcut">
-    <p v-if="content.viewOnly" class="note">{{ t.viewOnly[content.viewOnly] }}</p>
+    <p v-if="content.viewOnly" class="note">
+      {{ content.viewOnly === 'large' ? t.viewOnly.large(formatSize(TEXT_LIMIT)) : t.viewOnly.encoding }}
+    </p>
 
     <form v-if="finding" class="find" @submit.prevent="findNext" @keydown.esc="toggleFind">
       <label>
