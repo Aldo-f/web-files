@@ -16,9 +16,9 @@ const { mayCloseEditor, editorChanged } = useFiles()
 
 const mode = ref<'view' | 'pages' | 'form'>('view')
 const form = shallowRef<FormInfo | null>(null)
+const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
 const bar = useTemplateRef('bar')
 const viewer = useTemplateRef('viewer')
-const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
 
 onMounted(async () => {
   const { findForm } = await import('@/lib/pdfForm')
