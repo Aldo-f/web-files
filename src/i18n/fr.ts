@@ -185,6 +185,7 @@ export const fr: Messages = {
   errors: {
     unknown: 'Une erreur s’est produite.',
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Reconnectez le dossier et autorisez l’accès.',
+    notAsked: 'Le navigateur n’a pas pu demander l’accès à temps. Réessayez et autorisez l’accès.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
     inUse: 'Un autre programme est en train de l’utiliser. Fermez ce programme et réessayez.',

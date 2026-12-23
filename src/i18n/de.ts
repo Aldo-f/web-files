@@ -185,6 +185,7 @@ export const de: Messages = {
   errors: {
     unknown: 'Es ist ein Fehler aufgetreten.',
     notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Verbinden Sie den Ordner erneut und erlauben Sie den Zugriff.',
+    notAsked: 'Der Browser konnte nicht rechtzeitig nach dem Zugriff fragen. Versuchen Sie es erneut, und erlauben Sie den Zugriff.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',
     inUse: 'Ein anderes Programm verwendet die Datei gerade. Schließen Sie dieses Programm und versuchen Sie es erneut.',

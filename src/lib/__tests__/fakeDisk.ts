@@ -30,6 +30,8 @@ export class FakeDisk {
   readonly tree = folderNode('disk')
   permission: PermissionState = 'granted'
   answer: PermissionState = 'granted'
+  /** The browser refuses to ask when the last click is too long ago. */
+  isTooLate = false
   private readonly failures = new Map<string, string>()
 
   get root(): FileSystemDirectoryHandle {
@@ -104,6 +106,7 @@ class FakeHandle {
   }
 
   async requestPermission() {
+    if (this.disk.isTooLate) throw new DOMException('User activation is required', 'SecurityError')
     return (this.disk.permission = this.disk.answer)
   }
 }
