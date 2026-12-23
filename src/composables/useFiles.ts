@@ -32,6 +32,7 @@ import {
 import { combine, PdfError, type MissingPages } from '@/lib/pdf'
 import { findRisks, type Finding } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
+import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
 import { DiskTrash, MemoryTrash, TRASH } from '@/lib/trash'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
 import { type ZipArchive, zipFile } from '@/lib/zip'
@@ -52,6 +53,15 @@ export interface Notice {
   failures?: Failure[]
   action?: Action
   otherAction?: Action
+  undoes?: Undoes
+}
+
+/** The deletion that Undo in a message brings back. */
+interface Undoes {
+  /** The zip or location where it was. Without it, there is nothing to put the items back in. */
+  place: ZipArchive | Location | null
+  /** The edits in it. Some can be downloaded by now. */
+  edits: Edit[]
 }
 
 interface Action {
@@ -66,6 +76,7 @@ interface Offer {
   failed?(failures: Failure[]): Action | undefined
   /** Added to the text when not everything is done. */
   note?(): string | undefined
+  undoes?: Undoes
 }
 
 const UPLOADS = 'uploads'
@@ -87,6 +98,8 @@ const editorChanged = ref(false)
 const changedZips = shallowRef<ReadonlySet<ZipArchive>>(new Set())
 /** Suspicious files in the opened archive. */
 const archiveRisks = shallowRef<Finding[]>([])
+/** Files in the open folder that were never written completely. */
+const incomplete = shallowRef<Leftover[]>([])
 /** Changed files in each working copy that have not been downloaded yet. */
 const undownloaded = shallowRef<ReadonlyMap<Location, FoundFile[]>>(new Map())
 /**
@@ -248,6 +261,8 @@ async function refresh() {
     entries.value = list
     const names = new Set(list.map((entry) => entry.name))
     selected.value = new Set([...selected.value].filter((name) => names.has(name)))
+    const found = folder instanceof DiskFolder ? await findLeftovers(folder, list) : []
+    if (request === listing) incomplete.value = found
   } catch (error) {
     if (request !== listing) return
     entries.value = []
@@ -260,6 +275,7 @@ async function refresh() {
 async function show(levels: Level[]) {
   path.value = levels
   entries.value = []
+  incomplete.value = []
   selected.value = new Set()
   opened.value = null
   editorChanged.value = false
@@ -294,6 +310,11 @@ async function mayCloseEditor(): Promise<boolean> {
 }
 
 /** Asks before leaving a zip whose edits would be lost. `levels` is the new path. */
+/** Takes away a message with Undo for something that is closed. */
+function forgetUndo(place: ZipArchive | Location) {
+  if (notice.value?.undoes?.place === place) notice.value = null
+}
+
 async function mayLeaveFor(levels: Level[]): Promise<boolean> {
   if (!(await mayCloseEditor())) return false
   const left = path.value
@@ -310,6 +331,7 @@ async function mayLeaveFor(levels: Level[]): Promise<boolean> {
   })
   if (answer === null) return false
   changedZips.value = without(changedZips.value, ...left)
+  left.forEach(forgetUndo)
   return true
 }
 
@@ -485,7 +507,9 @@ async function addDiskFolder(): Promise<Location | null> {
 async function removeLocation(location: Location) {
   const isCurrent = current.value === location
   if (isCurrent && !(await mayLeaveFor([]))) return
-  const lost = undownloaded.value.get(location)?.flatMap(({ file }) => editsOf(file)) ?? []
+  const { undoes } = notice.value ?? {}
+  const deleted = undoes?.place === location ? undoes.edits.filter((edit) => !edit.kept) : []
+  const lost = [...(undownloaded.value.get(location)?.flatMap(({ file }) => editsOf(file)) ?? []), ...deleted]
   if (lost.length) {
     const arriving = unconfirmed.value.filter(({ edits }) => edits.some((edit) => lost.includes(edit)))
     const isAllSent = lost.every((edit) => arriving.some(({ edits }) => edits.includes(edit)))
@@ -499,6 +523,7 @@ async function removeLocation(location: Location) {
     if (answer === null) return
   }
   locations.value = locations.value.filter((item) => item !== location)
+  forgetUndo(location)
   await findUndownloaded()
   if (location.onDisk) await forgetFolder(location.id).catch(() => {})
   if (isCurrent) {
@@ -584,6 +609,7 @@ async function runJob(
   } finally {
     await findUndownloaded()
     job.value = null
+    if (offer.undo?.()) notice.value = { ...notice.value!, undoes: offer.undoes }
     const result = notice.value
     await refresh()
     // Without access the list fails too, but what happened to the job matters more.
@@ -669,18 +695,22 @@ async function rename(entry: Entry) {
  * asked to, or when the items are already in that folder.
  */
 async function remove(
-  items: Entry[],
+  chosen: Entry[],
   forGood = false,
   folder = here.value,
   level = container.value,
 ) {
-  if (!folder || !items.length || !(await mayCloseEditor())) return
+  if (!folder || !chosen.length || !(await mayCloseEditor())) return
   const onDisk = folder instanceof DiskFolder
-  const permanent = onDisk && (forGood || inTrash.value || items.some((item) => item.name === TRASH))
+  const isTrash = ({ name }: Entry) => onDisk && folder.handle === folder.root && name === TRASH
+  const others = chosen.filter((item) => !isTrash(item))
+  const permanent = onDisk && (forGood || inTrash.value || !others.length)
+  // Select all includes the earlier deleted files. Those stay, so everything can still come back.
+  const items = permanent ? chosen : others
   if (permanent) {
     const answer = await ask({
       title: t.value.deleteTitle(count(items)),
-      body: t.value.deleteFromDisk,
+      body: others.length ? t.value.deleteFromDisk : t.value.emptyTrash,
       list: items.length > 1 ? items.slice(0, SHOWN_NAMES).map(({ name }) => ({ name, text: '' })) : [],
       more: items.length - SHOWN_NAMES,
       confirm: t.value.deleteForGood,
@@ -716,8 +746,17 @@ async function remove(
     return { label: t.value.deleteForGood, run: removeRest }
   }
   const trash = onDisk ? new DiskTrash(folder.root) : new MemoryTrash()
-  const undo = () =>
-    runJob(t.value.restoring, withNewName(t.value.restored(count(items))), (options) => trash.restore(folder, options))
+  const edits = onDisk ? [] : await editsIn(items)
+  // An Undo that fails, such as on a full disk, can be tried again for the rest.
+  const offerUndo: Offer = {
+    undoes: { place: level?.archive ?? current.value, edits },
+    undo: () => (trash.canRestore ? { label: t.value.undo, run: undo } : undefined),
+    note: () => (onDisk && trash.canRestore ? t.value.restInTrash(TRASH) : undefined),
+  }
+  const undo = () => {
+    const restore = (options: JobOptions) => trash.restore(folder, options)
+    return runJob(t.value.restoring, withNewName(t.value.restored(count(items))), restore, offerUndo)
+  }
   await runJob(
     t.value.deleting,
     onDisk ? t.value.movedToTrash(count(items), TRASH) : t.value.deleted(count(items)),
@@ -725,11 +764,7 @@ async function remove(
       markChanged(level)
       return trash.take(items, folder, options)
     },
-    {
-      undo: () => (trash.canRestore ? { label: t.value.undo, run: undo } : undefined),
-      note: () => (onDisk && trash.canRestore ? t.value.restInTrash(TRASH) : undefined),
-      failed: onDisk ? offerRest : undefined,
-    },
+    { ...offerUndo, failed: onDisk ? offerRest : undefined },
   )
 }
 
@@ -740,6 +775,27 @@ async function copyToKeep(items: Entry[], target: Folder, options: JobOptions) {
     for (const edit of await editsIn(items)) edit.kept = true
   }
   return failures
+}
+
+/** Removes the empty files that an interrupted copy left in the open folder. */
+async function removeIncomplete() {
+  const folder = here.value
+  const found = incomplete.value
+  if (!(folder instanceof DiskFolder) || !found.length) return
+  const answer = await ask({
+    title: t.value.removeIncompleteTitle,
+    body: t.value.removeIncompleteBody(TRASH),
+    list: found.slice(0, SHOWN_NAMES).map(({ name }) => ({ name, text: '' })),
+    more: found.length - SHOWN_NAMES,
+    confirm: t.value.removeIncomplete,
+    danger: true,
+  })
+  if (answer === null || !(await canChange(folder))) return
+  if (found.some(({ name }) => name === opened.value?.name)) {
+    if (!(await mayCloseEditor())) return
+    opened.value = null
+  }
+  await runJob(t.value.deleting, t.value.incompleteRemoved, () => removeLeftovers(folder, found))
 }
 
 /** `level` is the zip or location that `target` belongs to. */
@@ -1096,8 +1152,8 @@ async function sendItems(items: Entry[], baseName: string) {
 
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, downloadsToCheck, editedIn, editedHere,
+  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, editedIn, editedHere,
   refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, rename, remove, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

@@ -24,7 +24,7 @@ import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, downloadsToCheck } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, incomplete, downloadsToCheck } = files
 
 const search = ref('')
 const below = ref(false)
@@ -285,6 +285,16 @@ onBeforeUnmount(() => {
                 <template v-if="archiveRisks.length > 3">&hellip;</template>
               </p>
             </div>
+
+        <div v-if="incomplete.length" class="risks incomplete">
+          <TriangleAlert aria-hidden="true" />
+          <p>
+            {{ t.incompleteFiles(incomplete.length) }}
+            <strong>{{ incomplete.slice(0, 3).map(({ name }) => name).join(', ') }}</strong>
+            <template v-if="incomplete.length > 3">&hellip;</template>
+          </p>
+          <button type="button" class="button" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
+        </div>
 
             <div class="tools">
               <template v-if="selection.length">
@@ -558,6 +568,16 @@ main > * {
 
 .risks strong {
   font-weight: 600;
+}
+
+.incomplete {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Leaves room for the icon, so the button goes below the text on a small screen. */
+.incomplete p {
+  flex: 1 1 14rem;
 }
 
 .view {

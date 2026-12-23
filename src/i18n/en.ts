@@ -121,6 +121,16 @@ export const en = {
   renameTitle: (name: string) => `Rename ${name}`,
   newName: 'New name',
   deleteTitle: (what: string) => `Delete ${what}?`,
+  incompleteFiles: (count: number) =>
+    count === 1
+      ? '1 file here is incomplete, because writing it was interrupted:'
+      : `${count} files here are incomplete, because writing them was interrupted:`,
+  removeIncomplete: 'Remove incomplete files',
+  removeIncompleteTitle: 'Remove incomplete files?',
+  removeIncompleteBody: (folder: string) =>
+    `These files are empty. The full version may still be in its old place or in “${folder}”. You can’t undo this.`,
+  incompleteRemoved: 'The incomplete files are removed.',
+  emptyTrash: 'This permanently deletes all files that you deleted earlier from this folder. You can’t undo it.',
   deleteFromDisk: 'This permanently deletes the selection from this PC. You can\u2019t undo it.',
 
   // Jobs
@@ -194,6 +204,7 @@ export const en = {
   errors: {
     unknown: 'Something went wrong.',
     notAllowed: 'The browser has no permission for this. Reconnect the folder and allow access.',
+    notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
     refusedName: (name: string) => `The browser doesn’t let sites create “${name}”. Do this in your file manager.`,
