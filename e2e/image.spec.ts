@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { crc32 } from 'node:zlib'
 import { type Page } from '@playwright/test'
 import { expect, openFiles, test, testFile } from './fixtures'
@@ -193,6 +193,24 @@ test('keeps the date of a cropped JPG, and shows it upright', async ({ page }) =
   await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 32)
   expect(await corners(page, '.stage img')).toEqual(wanted)
 
+  const download = page.waitForEvent('download')
+  await page.locator('section').getByRole('button', { name: 'Download', exact: true }).click()
+  expect(await readFile(await (await download).path(), 'latin1')).toContain('2024:05:06 07:08:09')
+})
+
+test('keeps the date of a JPG that another program replaced meanwhile', async ({ page }, info) => {
+  const path = info.outputPath('photo.jpg')
+  await writeFile(path, withDetails(await makePhoto(page, 64, 32, 'image/jpeg'), 1))
+  await page.goto('./')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open files' }).first().click()
+  await (await chooser).setFiles(path)
+  await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 64)
+  await writeFile(path, 'other contents')
+
+  await page.getByRole('button', { name: 'Rotate right' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 32)
   const download = page.waitForEvent('download')
   await page.locator('section').getByRole('button', { name: 'Download', exact: true }).click()
   expect(await readFile(await (await download).path(), 'latin1')).toContain('2024:05:06 07:08:09')
