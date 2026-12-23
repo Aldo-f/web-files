@@ -14,7 +14,12 @@ export const nl: Messages = {
   checkDownloads: 'Downloads bekijken',
   addFolder: 'Map toevoegen',
   privacy:
-    'Je bestanden worden nooit naar een server gestuurd. De browser noemt het openen soms ‘uploaden’, maar ze blijven op deze pc.',
+    'Je bestanden worden nooit naar een server gestuurd. De browser noemt het openen soms ‘uploaden’, maar ze blijven op deze pc. Sluit dit tabblad als je klaar bent op een gedeelde pc.',
+  continueTitle: 'Verdergaan met de bestanden die open waren?',
+  continueBody:
+    'Je was een tijdje weg, en er zijn wijzigingen die nog niet zijn gedownload. Als je alles sluit, ben je die kwijt.',
+  continue: 'Verdergaan',
+  closeEverything: 'Alles sluiten',
   language: 'Taal',
   sourceCode: 'Broncode op GitHub',
   copyAddress: 'Adres kopiëren',
