@@ -126,6 +126,16 @@ export const nl: Messages = {
   renameTitle: (name) => `Naam van ${name} wijzigen`,
   newName: 'Nieuwe naam',
   deleteTitle: (what) => `${what} verwijderen?`,
+  incompleteFiles: (count) =>
+    count === 1
+      ? '1 bestand hier is onvolledig, omdat het schrijven werd onderbroken:'
+      : `${count} bestanden hier zijn onvolledig, omdat het schrijven werd onderbroken:`,
+  removeIncomplete: 'Onvolledige bestanden verwijderen',
+  removeIncompleteTitle: 'Onvolledige bestanden verwijderen?',
+  removeIncompleteBody: (folder) =>
+    `Deze bestanden zijn leeg. De volledige versie staat misschien nog op de oude plek of in ‘${folder}’. Je kunt dit niet ongedaan maken.`,
+  incompleteRemoved: 'De onvolledige bestanden zijn verwijderd.',
+  emptyTrash: 'Alle bestanden die je eerder uit deze map hebt verwijderd, worden definitief verwijderd. Je kunt dit niet ongedaan maken.',
   deleteFromDisk: 'De selectie wordt definitief van deze pc verwijderd. Je kunt dit niet ongedaan maken.',
 
   // Jobs
@@ -199,6 +209,7 @@ export const nl: Messages = {
   errors: {
     unknown: 'Er ging iets mis.',
     notAllowed: 'De browser heeft hier geen toestemming voor. Open de map opnieuw en geef toegang.',
+    notInTrash: 'Het staat niet meer bij de verwijderde bestanden en kan dus niet worden teruggezet.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
     notReadable: 'Het kan niet worden gelezen. Misschien is het gewijzigd of gebruikt een ander programma het.',
     refusedName: (name: string) => `De browser laat sites geen ‘${name}’ maken. Doe dit in je bestandsbeheer.`,
