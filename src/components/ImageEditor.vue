@@ -179,6 +179,9 @@ const isPending = computed(() => {
 })
 const isPossible = computed(() => tool.value !== 'resize' || (Number(size.width) >= 1 && Number(size.height) >= 1))
 
+/** Null when another program changed or moved the file. The picture on screen can still be saved. */
+const readOriginal = () => props.file.arrayBuffer().then((bytes) => new Uint8Array(bytes), () => null)
+
 async function makeFile(): Promise<File | null> {
   // What is on screen has to be what is saved.
   if (isPending.value) {
@@ -190,7 +193,7 @@ async function makeFile(): Promise<File | null> {
       return null
     }
   }
-  const original = props.mime === 'image/jpeg' ? new Uint8Array(await props.file.arrayBuffer()) : null
+  const original = props.mime === 'image/jpeg' ? await readOriginal() : null
   const turned = original && turns !== null && turnPhoto(original, turns)
   if (turned) return new File([turned], props.name, { type: props.mime })
   const blob = await new Promise<Blob | null>((resolve) => canvas.value!.toBlob(resolve, props.mime, QUALITY))
