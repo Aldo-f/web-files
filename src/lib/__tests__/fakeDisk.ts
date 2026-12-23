@@ -24,9 +24,18 @@ const missing = () => new DOMException('Not found', 'NotFoundError')
 const wrongKind = () => new DOMException('Wrong kind', 'TypeMismatchError')
 const folderNode = (name: string): FolderNode => ({ kind: 'directory', name, children: new Map() })
 
+/** A file that was deleted after the page got it. Its stream gives no reason, as in Chromium. */
+export function goneFile(name: string, reason = 'NotFoundError') {
+  const fail = () => Promise.reject(new DOMException('Gone', reason))
+  const stream = () =>
+    new ReadableStream({ start: (controller) => controller.error(new TypeError('network error')) })
+  const part = { arrayBuffer: fail, stream }
+  return Object.assign(new File(['gone'], name), { ...part, slice: () => part }) as File
+}
+
 /**
  * A disk in memory with the File System Access API. Names ignore case, as on Windows, or also
- * the way accents are written, as on macOS. `fail` makes one step go wrong.
+ * the way accents are written, as on macOS. Linux ignores nothing. `fail` makes one step go wrong.
  */
 export class FakeDisk {
   readonly tree = folderNode('disk')
@@ -37,11 +46,11 @@ export class FakeDisk {
   private readonly stalled = new Set<string>()
   private readonly events = new Map<string, () => void>()
 
-  constructor(private readonly system: 'windows' | 'mac' = 'windows') {}
+  constructor(private readonly system: 'windows' | 'mac' | 'linux' = 'windows') {}
 
   /** Names with the same key are the same file. */
   key(name: string) {
-    return this.stored(name).toUpperCase()
+    return this.system === 'linux' ? name : this.stored(name).toUpperCase()
   }
 
   /** Older Mac disks keep every name in this form, whatever a program asks for. */
@@ -259,6 +268,7 @@ class FakeFolderHandle extends FakeHandle {
   }
 
   private async get(name: string, options: { create?: boolean } | undefined, make: () => DiskNode) {
+    if (/[:/\\]/.test(name)) throw new TypeError('Name is not allowed')
     const wanted = make()
     let node = this.node.children.get(this.disk.key(name))
     if (!node) {
