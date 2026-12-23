@@ -182,6 +182,8 @@ export const nl: Messages = {
   archiveIncomplete: 'Niet alles in dit archief kan worden getoond.',
   linksLeftOut: (count) =>
     count === 1 ? '1 koppeling naar een ander bestand is weggelaten.' : `${count} koppelingen naar andere bestanden zijn weggelaten.`,
+  fileDamaged: 'Het is beschadigd.',
+  methodUnsupported: 'Het is gecomprimeerd op een manier die hier niet wordt ondersteund.',
   zipDamaged: 'Misschien is het archief beschadigd.',
   emptyPick: 'Die map is leeg.',
   noFolderPick: 'Deze browser kan hier geen hele map openen, alleen losse bestanden.',

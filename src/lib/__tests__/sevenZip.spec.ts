@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { createHash } from 'node:crypto'
+import { crc32 } from 'node:zlib'
 import SevenZip from '7z-wasm'
 import { describe, expect, it } from 'vitest'
 import { unpack } from '../sevenZip'
@@ -152,5 +154,72 @@ describe('links', () => {
     expect(await open('a.tar', tar(large, ...links), 100 * KB)).toEqual({ status: 'large' })
     const cut = tar({ path: 'b', hard: 'a' }, large).subarray(0, 30 * KB)
     expect(await open('a.tar', cut)).toEqual({ status: 'damaged' })
+  })
+})
+
+describe('an archive with a problem in some files', () => {
+  /** Text that doesn't compress much, so every file has its own part of the archive. */
+  const text = (name: string) =>
+    Array.from({ length: 300 }, (_, i) => createHash('md5').update(`${name}${i}`).digest('hex')).join('\n')
+  const FILES = Object.fromEntries(['a.txt', 'b.txt', 'c.txt'].map((name) => [name, text(name)]))
+  const only = (...names: string[]) => Object.fromEntries(names.map((name) => [name, FILES[name]]))
+  const damaged = (path: string) => ({ path, problem: 'damaged' })
+
+  function wreck(packed: Uint8Array, part: number) {
+    const start = Math.floor(packed.length * part)
+    return packed.fill(0x55, start, start + 20)
+  }
+
+  /** Changes the number of the compression method in the first files, and the checksums over it. */
+  function withUnknownMethod(packed: Uint8Array, count: number) {
+    const data = Buffer.from(packed)
+    const start = 32 + Number(data.readBigUInt64LE(12))
+    const header = data.subarray(start, start + Number(data.readBigUInt64LE(20)))
+    const lzma = Buffer.from('23030101', 'hex')
+    for (let at = header.indexOf(lzma), i = 0; at >= 0 && i < count; at = header.indexOf(lzma, at + 1), i++) {
+      header[at + 3] = 0x77
+    }
+    data.writeUInt32LE(crc32(header), 28)
+    data.writeUInt32LE(crc32(data.subarray(12, 32)), 8)
+    return data
+  }
+
+  it.each(['-mx=1', '-mx=0'])('shows the other files and names the damaged one (%s)', async (level) => {
+    const result = await open('a.7z', wreck(await pack('a.7z', FILES, '-ms=off', level), 0.5))
+    expect(result).toMatchObject({ failed: [damaged('b.txt')] })
+    expect(await contents(result)).toEqual(only('a.txt', 'c.txt'))
+  })
+
+  it('leaves out everything after the damage when files are packed as one', async () => {
+    const result = await open('a.7z', wreck(await pack('a.7z', FILES, '-mx=1'), 0.5))
+    expect(result).toMatchObject({ failed: [damaged('b.txt'), damaged('c.txt')] })
+    expect(await contents(result)).toEqual(only('a.txt'))
+  })
+
+  it('refuses it when nothing is left or the list of files is damaged', async () => {
+    expect(await open('a.7z', wreck(await pack('a.7z', FILES, '-mx=1'), 0.01))).toEqual({ status: 'damaged' })
+    expect(await open('a.7z', (await pack('a.7z', FILES)).slice(0, 9000))).toEqual({ status: 'damaged' })
+    const tar = await pack('a.tar', FILES)
+    expect(await open('a.7z', wreck(await pack('a.7z', { 'a.tar': tar }), 0.5))).toEqual({ status: 'damaged' })
+  })
+
+  it('does not call an unknown method damaged', async () => {
+    const packed = await pack('a.7z', FILES, '-ms=off', '-mx=1', '-m0=lzma', '-mhc=off')
+    const result = await open('a.7z', withUnknownMethod(packed, 1))
+    expect(result).toMatchObject({ failed: [{ path: 'a.txt', problem: 'unsupported' }] })
+    expect(await contents(result)).toEqual(only('b.txt', 'c.txt'))
+    expect(await open('a.7z', withUnknownMethod(packed, 3))).toEqual({ status: 'unsupported' })
+  })
+
+  it('never shows a damaged file under another name', async () => {
+    // Two files called b.txt. The damaged one is unpacked as "b_1.txt".
+    const { FS, callMain } = await SevenZip({ print: () => {} })
+    for (const [name, value] of Object.entries(FILES)) FS.writeFile(name, value)
+    callMain(['a', '-ms=off', '-mx=1', 'a.7z', 'a.txt', 'b.txt', 'c.txt'])
+    callMain(['rn', '-ms=off', 'a.7z', 'c.txt', 'b.txt'])
+    const packed = FS.readFile('a.7z') as Uint8Array
+    const whole = await contents(await open('a.7z', packed.slice()))
+    expect(Object.keys(whole)).toEqual(['a.txt', 'b.txt', 'b_1.txt'])
+    expect(await open('a.7z', wreck(packed, 0.8))).toEqual({ status: 'damaged' })
   })
 })

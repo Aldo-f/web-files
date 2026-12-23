@@ -11,7 +11,7 @@ export const isArchive = (entry: Entry) =>
   entry.kind === 'file' &&
   (extensionOf(entry.name) === 'zip' || OTHERS.has(extensionOf(entry.name)))
 
-export type ArchiveProblem = 'password' | 'large' | 'damaged'
+export type ArchiveProblem = 'password' | 'large' | 'damaged' | 'unsupported'
 
 export class ArchiveError extends Error {
   constructor(
@@ -50,7 +50,12 @@ export async function openArchive(
   for (const { path, file: item } of result.files) {
     root.add(path.slice(0, -1).map(safeName), fileEntry(item, safeName(item.name)))
   }
-  return ZipArchive.fromFolder(root, { password, hidesNames, links: result.links })
+  return ZipArchive.fromFolder(root, {
+    password,
+    hidesNames,
+    links: result.links,
+    failed: result.failed,
+  })
 }
 
 async function unpack(request: UnpackRequest, signal?: AbortSignal): Promise<UnpackResult> {

@@ -11,6 +11,7 @@ import { shallowRef } from 'vue'
 import { MemoryFolder, type ByteSink, type Entry, type FileEntry } from './folders'
 import { safeName } from './names'
 import { passwordForms } from './passwords'
+import type { FailedItem } from './sevenZip'
 
 // The browser already decompresses off the main thread, and the content security
 // policy of this app blocks workers.
@@ -21,6 +22,13 @@ interface Encryption {
   rawPassword: Uint8Array
   /** The older zip encryption. Kept when every file used it, so the same programs open it. */
   zipCrypto: boolean
+}
+
+interface ContentsOptions {
+  password?: string
+  hidesNames?: boolean
+  links?: number
+  failed?: FailedItem[]
 }
 
 /** `unsure`: the password seemed right, but the contents can't be read with it. */
@@ -66,14 +74,16 @@ export class ZipArchive {
     readonly hidesNames = false,
     /** The number of links in it that can't be shown. */
     readonly links = 0,
+    /** The files that were left out, because they are damaged or use an unknown method. */
+    readonly failed: FailedItem[] = [],
   ) {}
 
   /** For the contents of an archive that is not a zip. `password` is the one it needed, if any. */
   static fromFolder(
     root: MemoryFolder,
-    { password = '', hidesNames = false, links = 0 }: { password?: string; hidesNames?: boolean; links?: number } = {},
+    { password = '', hidesNames = false, links = 0, failed = [] }: ContentsOptions = {},
   ): ZipArchive {
-    const archive = new ZipArchive(root, false, hidesNames, links)
+    const archive = new ZipArchive(root, false, hidesNames, links, failed)
     const [rawPassword] = passwordForms(password)
     if (password && rawPassword) archive.encryption.value = { rawPassword, zipCrypto: false }
     return archive

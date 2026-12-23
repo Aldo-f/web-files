@@ -179,6 +179,8 @@ export const de: Messages = {
   archiveIncomplete: 'Einige Elemente in diesem Archiv können nicht angezeigt werden.',
   linksLeftOut: (count) =>
     count === 1 ? '1 Link auf eine andere Datei wurde ausgelassen.' : `${count} Links auf andere Dateien wurden ausgelassen.`,
+  fileDamaged: 'Sie ist beschädigt.',
+  methodUnsupported: 'Die verwendete Komprimierung wird hier nicht unterstützt.',
   zipDamaged: 'Das Archiv ist möglicherweise beschädigt.',
   emptyPick: 'Dieser Ordner ist leer.',
   noFolderPick: 'Dieser Browser kann hier keinen ganzen Ordner öffnen, sondern nur einzelne Dateien.',
