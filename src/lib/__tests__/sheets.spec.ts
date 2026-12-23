@@ -3,6 +3,7 @@ import { JSDOM } from 'jsdom'
 import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js'
 import { expect, it } from 'vitest'
 import { OfficeTooLargeError, readSheets } from '../office'
+import { formatNumber } from '../numberFormats'
 import { trimSheet } from '../sheetCells'
 
 const { DOMParser, XMLSerializer, Element } = new JSDOM('').window
@@ -12,10 +13,13 @@ const SCHEMAS = 'http://schemas.openxmlformats.org'
 const MAIN = `${SCHEMAS}/spreadsheetml/2006/main`
 const KINDS = `${SCHEMAS}/officeDocument/2006/relationships`
 
+const FORMATS = ['h:mm', '[h]:mm', '00000', 'yyyy-mm-dd']
+
 interface TestSheet {
   name: string
   rows?: string
   isChart?: boolean
+  state?: string
 }
 
 const relationships = (links: string[]) =>
@@ -27,14 +31,21 @@ async function makeWorkbook(...sheets: TestSheet[]): Promise<File> {
     '_rels/.rels': relationships([`<Relationship Id="r1" Type="${KINDS}/officeDocument" Target="xl/workbook.xml"/>`]),
     'xl/workbook.xml':
       `<workbook xmlns="${MAIN}" xmlns:r="${KINDS}"><sheets>` +
-      sheets.map(({ name }, index) => `<sheet name="${name}" sheetId="${index + 1}" r:id="s${index}"/>`).join('') +
+      sheets.map(({ name, state = 'visible' }, index) => `<sheet name="${name}" state="${state}" sheetId="${index + 1}" r:id="s${index}"/>`).join('') +
       '</sheets></workbook>',
-    'xl/_rels/workbook.xml.rels': relationships(
-      sheets.map(({ isChart }, index) => {
+    'xl/styles.xml':
+      `<styleSheet xmlns="${MAIN}"><numFmts>` +
+      FORMATS.map((code, index) => `<numFmt numFmtId="${200 + index}" formatCode="${code.replaceAll('"', '&quot;')}"/>`).join('') +
+      '</numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="9"/>' +
+      FORMATS.map((_, index) => `<xf numFmtId="${200 + index}"/>`).join('') +
+      '</cellXfs></styleSheet>',
+    'xl/_rels/workbook.xml.rels': relationships([
+      `<Relationship Id="styles" Type="${KINDS}/styles" Target="styles.xml"/>`,
+      ...sheets.map(({ isChart }, index) => {
         const kind = isChart ? 'chartsheet' : 'worksheet'
         return `<Relationship Id="s${index}" Type="${KINDS}/${kind}" Target="${kind}s/sheet${index}.xml"/>`
       }),
-    ),
+    ]),
   }
   for (const [index, { rows = '', isChart }] of sheets.entries()) {
     if (isChart) files[`xl/chartsheets/sheet${index}.xml`] = `<chartsheet xmlns="${MAIN}"/>`
@@ -96,4 +107,60 @@ it('refuses a place that Excel never writes', async () => {
 it('leaves empty cells with a format out without a word', () => {
   const xml = '<x:row r="501" x="a>b"><x:c r="A501" s="1"><x:v></x:v></x:c></x:row><x:row r="1"><x:c r="A1"/></x:row>'
   expect(trimSheet(xml)).toEqual({ xml: '<x:row r="1"><x:c r="A1"/></x:row>', cut: false })
+})
+
+it('shows numbers with the format of their cell, and error codes', async () => {
+  const styled = (place: string, style: number, value: string) => `<c r="${place}" s="${style}"><v>${value}</v></c>`
+  const rows =
+    row(1, styled('A1', 2, '0.3958333333'), styled('B1', 3, '1.25'), styled('C1', 1, '0.25'), styled('D1', 4, '123')) +
+    row(2, styled('A2', 5, '45000'), cell('B2', '1e-12'), '<c r="E2" t="e"><v>#N/A</v></c>') +
+    row(4, '<c r="B4" t="e"><f>1/0</f><v>#DIV/0!</v></c>')
+  const [sheet] = await readSheets(await makeWorkbook({ name: 'Data', rows }), 'en-GB')
+  expect(sheet!.rows).toEqual([
+    ['09:30', '30:00', '25%', '00123', ''],
+    ['15 Mar 2023', '1E-12', '', '', '#N/A'],
+    ['', '', '', '', ''],
+    ['', '#DIV/0!', '', '', ''],
+  ])
+})
+
+it('marks hidden sheets', async () => {
+  const file = await makeWorkbook({ name: 'a' }, { name: 'b', state: 'hidden' }, { name: 'c', state: 'veryHidden' })
+  expect((await readSheets(file, 'en')).map(({ isHidden }) => isHidden)).toEqual([false, true, true])
+})
+
+it.each([
+  [1.0208333333, 'h:mm', '00:30'],
+  [0.5, 'hh:mm:ss', '12:00:00'],
+  [0.0086805556, 'mm:ss', '12:30'],
+  [1.5, '[mm]:ss', '2160:00'],
+  [-0.0416666667, '[h]:mm', '-1:00'],
+  [1234.5, '"€" #,##0.00', '€ 1,234.50'],
+  [-1234.5, '#,##0.00\\ [$€-813];[Red]-#,##0.00\\ [$€-813]', '-1,234.50 €'],
+  [-5, '$0.00', '-$5.00'],
+  [-0.001, '0.0', '0.0'],
+  [0, '_-* #,##0.00_-;-* #,##0.00_-;_-* "-"??_-;_-@_-', '-'],
+  [0, '0;-0;"none"', 'none'],
+  [0, '#', null],
+  [2.7, '0" days"', '3 days'],
+  [0.12345, '0.0%', '12.3%'],
+  [1500000, '0.0,,"M"', '1.5M'],
+  [3, ';;;', null],
+  [5, 'General', null],
+  [5, '@', null],
+  [0.5, '# ?/?', null],
+  [5, '[>3]0.0;0', null],
+  [45000, 'd mmm yyyy h:mm', null],
+  [45000, 'mmm', null],
+])('formats %d with %s', (value, format, expected) => {
+  expect(formatNumber(value, format, 'en-GB')).toBe(expected)
+})
+
+it('reads a hostile number format quickly', () => {
+  const start = performance.now()
+  for (const part of ['"', '\\', '[$', '[', '0,', ';', '_']) {
+    formatNumber(1, part.repeat(20_000), 'en')
+    formatNumber(1, part.repeat(255 / part.length), 'en')
+  }
+  expect(performance.now() - start).toBeLessThan(1000)
 })

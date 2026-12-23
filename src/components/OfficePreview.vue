@@ -14,14 +14,14 @@ const sheet = computed(() => props.sheets?.[index.value])
   <p v-if="word?.isIncomplete" class="note">{{ t.documentIncomplete }}</p>
   <div v-if="sheets && sheets.length > 1" class="sheets" role="group" :aria-label="t.sheets">
     <button
-      v-for="({ name }, position) in sheets"
+      v-for="({ name, isHidden }, position) in sheets"
       :key="position"
       type="button"
       class="button"
       :aria-pressed="position === index"
       @click="index = position"
     >
-      {{ name }}
+      {{ isHidden ? t.hiddenSheet(name) : name }}
     </button>
   </div>
   <p v-if="sheet?.cut" class="note">{{ t.sheetCut }}</p>
