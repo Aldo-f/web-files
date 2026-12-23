@@ -17,11 +17,13 @@ export const nl: Messages = {
     'Je bestanden worden nooit naar een server gestuurd. De browser noemt het openen soms ‘uploaden’, maar ze blijven op deze pc.',
   language: 'Taal',
   sourceCode: 'Broncode op GitHub',
+  copyAddress: 'Adres kopiëren',
+  addressCopied: 'Gekopieerd',
 
   // Welcome
   welcomeTitle: 'Open een bestand, een zip of een map',
   openFilesHelp:
-    'Bekijk of bewerk kopieën van bestanden en zips. De originelen veranderen nooit, ook niet als je hier iets verwijdert. Download het resultaat om je wijzigingen te bewaren. Je kunt bestanden ook hierheen slepen.',
+    'Bekijk of bewerk kopieën van bestanden en zips. De originelen veranderen niet, ook niet als je hier iets verwijdert, tenzij je er bij het opslaan zelf een vervangt. Download het resultaat om je wijzigingen te bewaren. Je kunt bestanden ook hierheen slepen.',
   checkDownloadsHelp:
     'Kies je map Downloads om een kopie ervan te bekijken. Als je hier iets verwijdert of bewerkt, verandert de echte map niet. De browser noemt dit ‘uploaden’, maar je bestanden blijven op deze pc.',
   addFolderHelp:
@@ -38,7 +40,7 @@ export const nl: Messages = {
   saveZip: 'Zip opslaan',
   saveAndDownloadZip: 'Zip opslaan en downloaden',
   workingCopyHelp:
-    'Dit is een werkkopie. De originelen veranderen niet. Download bestanden om je wijzigingen te bewaren.',
+    'Dit is een werkkopie. De originelen veranderen niet, tenzij je er bij het opslaan zelf een vervangt. Download bestanden om je wijzigingen te bewaren.',
   onDiskHelp: (trash) =>
     `Dit zijn de echte bestanden op deze pc. Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
   selectedCount: (count) => `${count} geselecteerd`,
@@ -106,7 +108,7 @@ export const nl: Messages = {
   // Questions
   cancel: 'Annuleren',
   discardTitle: (names) => `Wijzigingen in ${names} weggooien?`,
-  discardText: 'De tekst die je hebt gewijzigd, is niet opgeslagen.',
+  discardText: 'Je wijzigingen in dit bestand zijn niet opgeslagen.',
   discardZip: 'Je wijzigingen zijn nog niet opgeslagen in de zip.',
   discard: 'Wijzigingen weggooien',
   keepEditing: 'Verder bewerken',

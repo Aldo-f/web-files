@@ -1,5 +1,6 @@
-import type { Folder, MemoryFolder } from './folders'
-import { ZipArchive } from './zip'
+import { fileEntry, type Folder, type MemoryFolder } from './folders'
+import { addListNumbers } from './wordNumbers'
+import { ZipArchive, zipFile } from './zip'
 
 export interface Sheet {
   name: string
@@ -66,14 +67,82 @@ const CHECKBOX = /<input type="checkbox"( checked="checked")? \/>/g
 /** Form fields are removed from the preview, so a checkbox becomes a character. */
 const showCheckboxes = (html: string) => html.replace(CHECKBOX, (_, checked) => (checked ? '☒' : '☐'))
 
+/** A part of a Word document, such as word/styles.xml. */
+class Part {
+  private constructor(
+    private readonly folder: MemoryFolder,
+    private readonly name: string,
+    readonly xml: Document,
+  ) {}
+
+  static async read(root: MemoryFolder, path: string): Promise<Part | undefined> {
+    const folders = path.split('/').filter(Boolean)
+    const name = folders.pop()
+    const folder = root.descend(folders)
+    const entry = (await folder.list()).find((found) => found.kind === 'file' && found.name === name)
+    if (entry?.kind !== 'file') return undefined
+    const xml = new DOMParser().parseFromString(await (await entry.read()).text(), 'application/xml')
+    return xml.querySelector('parsererror') ? undefined : new Part(folder, entry.name, xml)
+  }
+
+  save() {
+    return this.folder.put(this.name, fileEntry(new File([new XMLSerializer().serializeToString(this.xml)], this.name)))
+  }
+}
+
+/** Finds a part by what it is for, because its name is up to the program that made the file. */
+async function findPart(root: MemoryFolder, folder: string, owner: string, kind: string) {
+  const links = await Part.read(root, `${folder}_rels/${owner}.rels`)
+  const link = Array.from(links?.xml.documentElement.children ?? []).find((found) =>
+    found.getAttribute('Type')?.endsWith(`/relationships/${kind}`),
+  )
+  const target = link?.getAttribute('Target')
+  if (!target) return undefined
+  return target.startsWith('/') ? target.slice(1) : folder + target
+}
+
+/** Changes what the converter would show in a wrong way. */
+async function prepareDocument(file: File): Promise<File> {
+  const root = await openPackage(file)
+  const path = (await findPart(root, '', '', 'officeDocument')) ?? 'word/document.xml'
+  const split = path.lastIndexOf('/') + 1
+  const related = async (kind: string) => {
+    const found = await findPart(root, path.slice(0, split), path.slice(split), kind)
+    return found ? Part.read(root, found) : undefined
+  }
+  const [body, numbering, styles] = [await Part.read(root, path), await related('numbering'), await related('styles')]
+  if (!body || !numbering) return file
+  addListNumbers(body.xml, numbering.xml, styles?.xml)
+  await body.save()
+  return zipFile(file.name, await root.list()).read()
+}
+
+const HEADINGS = [1, 2, 3, 4, 5, 6].flatMap((level) => [
+  `p.Heading${level} => h${level}:fresh`,
+  `p[style-name='Heading ${level}'] => h${level}:fresh`,
+  `p[style-name='heading ${level}'] => h${level}:fresh`,
+])
+
+/**
+ * The first item of a list can be on a deeper level. The converter then makes a bullet list
+ * around it, which shows a bullet next to the number. Headings stay headings.
+ */
+const NESTED_LISTS = [2, 3, 4, 5].flatMap((level) => {
+  const outer = 'ol|ul > li > '.repeat(level - 1)
+  return [`p:ordered-list(${level}) => ${outer}ol > li:fresh`, `p:unordered-list(${level}) => ${outer}ul > li:fresh`]
+})
+
 /** Turns a Word document into safe HTML: no scripts, styles, forms or links. */
 export async function readDocument(file: File): Promise<string> {
-  await openPackage(file)
+  const prepared = await prepareDocument(file)
   const [{ default: mammoth }, { default: purify }] = await Promise.all([
     import('mammoth'),
     import('dompurify'),
   ])
-  const { value } = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() })
+  const { value } = await mammoth.convertToHtml(
+    { arrayBuffer: await prepared.arrayBuffer() },
+    { styleMap: [...HEADINGS, ...NESTED_LISTS] },
+  )
   return purify.sanitize(showCheckboxes(value), {
     ALLOWED_TAGS:
       'p h1 h2 h3 h4 h5 h6 strong em b i u s sub sup br ul ol li table thead tbody tr th td img blockquote pre'.split(' '),
