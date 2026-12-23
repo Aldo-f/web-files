@@ -183,6 +183,15 @@ export const nl: Messages = {
     unsafe: 'De browser heeft dit bestand geblokkeerd omdat het onveilig kan zijn.',
   },
 
+  // Changed by another program
+  changedTitle: (name) => `${name} is gewijzigd op de schijf`,
+  changedBody: 'Een ander programma of tabblad heeft dit bestand opgeslagen nadat je het opende. Als je het overschrijft, gaat die versie verloren.',
+  overwrite: 'Overschrijven',
+  saveAsCopy: 'Opslaan als kopie',
+  fileOutdated: 'Een ander programma heeft dit bestand gewijzigd. Je ziet nog de oude inhoud.',
+  zipOutdated:
+    'Een ander programma heeft deze zip gewijzigd nadat je die opende, dus er is niets opgeslagen. Bestanden die je niet hebt bewerkt, kunnen niet meer worden gelezen. Download de bewerkte bestanden één voor één om je wijzigingen te behouden.',
+
   // Suspicious files
   risks: {
     hiddenDirection: () => 'Door verborgen tekens in de naam lijkt dit een ander soort bestand. Open dit niet.',

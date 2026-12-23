@@ -27,7 +27,7 @@ type Preview =
   | { kind: 'document'; html: string }
   | { kind: 'sheet'; sheets: Sheet[] }
 
-const { opened, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, isJustSaved, downloadItems } = useFiles()
+const { opened, openedIsOutdated, showsContents, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, isJustSaved, downloadItems } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
@@ -60,10 +60,13 @@ function obstacle(entry: FileEntry): (() => string) | null {
 async function read(entry: FileEntry): Promise<Preview> {
   const { kind, mime } = previewType(entry.name)!
   const file = await entry.read()
+  showsContents(entry, file)
   if (kind === 'text') return { kind, content: await readText(file) }
   if (kind === 'document') return { kind, html: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
-  const typed = new File([file], entry.name, { type: mime })
+  // Keep the contents of a PDF, or edits can't be saved any more once another program changes the file.
+  const isKept = kind === 'pdf' && entry.version && file.size <= MEMORY_LIMIT
+  const typed = new File([isKept ? await file.arrayBuffer() : file], entry.name, { type: mime })
   const url = URL.createObjectURL(typed)
   return kind === 'pdf' ? { kind, url, file: typed } : { kind, mime, url }
 }
@@ -147,6 +150,8 @@ function failed() {
       <RiskIcon :risk="risk" aria-hidden="true" />
       <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}</span>
     </p>
+
+    <p v-if="openedIsOutdated" class="risk" role="status">{{ t.fileOutdated }}</p>
 
     <p v-if="message" class="message" role="status">{{ message() }}</p>
     <template v-else-if="preview">

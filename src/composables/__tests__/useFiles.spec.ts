@@ -35,6 +35,9 @@ const entry = (name: string) => {
   return found
 }
 
+/** The opened folder on disk. */
+const level = () => files.path.value[0]!.folder
+
 const names = () => files.entries.value.map(({ name }) => name).sort()
 
 /** Waits for the next question and answers it. Null cancels. */
@@ -148,6 +151,109 @@ describe('saving', () => {
     expect(saved!.encrypted).toBe(true)
     const contents = saved!.directory ? '' : await (await saved!.getData(new BlobWriter())).text()
     expect(contents).toBe('second')
+  })
+})
+
+describe('saving a file that another program changed', () => {
+  const save = (content: string) => files.saveFile(new File([content], 'a.txt'))
+  const change = (content: string, month = 5) => disk.write('a.txt', content, Date.UTC(2026, month, 1))
+
+  beforeEach(async () => {
+    disk.write('a.txt', 'old')
+    await openDisk()
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+  })
+
+  it('changes nothing when cancelled', async () => {
+    change('other')
+    const saving = save('mine')
+    expect((await answer(null)).question.title).toBe('a.txt changed on disk')
+    expect(await saving).toBe(false)
+    expect(disk.contents()).toEqual({ 'a.txt': 'other' })
+    expect(files.editorChanged.value).toBe(true)
+  })
+
+  it('keeps both versions with a copy, and goes on with that', async () => {
+    change('other')
+    const saving = save('mine')
+    await answer('copy')
+    expect(await saving).toBe(true)
+    expect(disk.contents()).toEqual({ 'a.txt': 'other', 'a (2).txt': 'mine' })
+    expect(files.opened.value?.name).toBe('a (2).txt')
+    expect(files.notice.value?.text).toBe('Saved a (2).txt.')
+    expect(await save('mine again')).toBe(true)
+    expect(disk.contents()).toEqual({ 'a.txt': 'other', 'a (2).txt': 'mine again' })
+  })
+
+  it('overwrites only after a question, and asks again for every new change', async () => {
+    change('other')
+    const saving = save('mine')
+    await vi.waitFor(() => expect(dialogs.question.value).not.toBeNull())
+    change('newer', 6)
+    await answer()
+    await answer()
+    expect(await saving).toBe(true)
+    expect(disk.contents()).toEqual({ 'a.txt': 'mine' })
+  })
+
+  it('stops when the change comes while it is being written', async () => {
+    disk.when('write', 'a.txt', () => change('other'))
+    expect(await save('mine')).toBe(false)
+    expect(disk.contents()).toEqual({ 'a.txt': 'other' })
+    expect(files.notice.value?.text).toContain('Another program changed it')
+  })
+
+  it('does not ask when only the app saved it, or when it is gone', async () => {
+    expect(await save('first')).toBe(true)
+    expect(await save('second')).toBe(true)
+    await level().remove('a.txt')
+    expect(await save('third')).toBe(true)
+    expect(disk.contents()).toEqual({ 'a.txt': 'third' })
+  })
+
+  it('compares with the contents that were shown, not with an older list', async () => {
+    change('other')
+    const shown = entry('a.txt')
+    if (shown.kind !== 'file') throw new Error('Not a file')
+    files.showsContents(shown, await shown.read())
+    expect(await save('mine')).toBe(true)
+    expect(disk.contents()).toEqual({ 'a.txt': 'mine' })
+  })
+
+  it('shows that the open file is outdated after a refresh', async () => {
+    await files.refresh()
+    expect(files.openedIsOutdated.value).toBe(false)
+    change('other')
+    await files.refresh()
+    expect(files.openedIsOutdated.value).toBe(true)
+    const saving = save('mine')
+    await answer()
+    await saving
+    expect(files.openedIsOutdated.value).toBe(false)
+  })
+})
+
+describe('saving a zip that another program changed', () => {
+  it('overwrites nothing, and says how to keep the edits', async () => {
+    const zip = await (await makeZip('a.zip', { 'a.txt': 'a' })).read()
+    await openDisk()
+    await level().put('a.zip', fileEntry(zip))
+    await files.refresh()
+    await files.open(entry('a.zip'))
+    await files.open(entry('a.txt'))
+    await files.saveFile(new File(['first'], 'a.txt'))
+    await files.saveZip()
+    expect(files.notice.value).toMatchObject({ kind: 'done' })
+
+    await files.open(entry('a.txt'))
+    await files.saveFile(new File(['second'], 'a.txt'))
+    disk.write('a.zip', 'other')
+    await files.saveZip()
+    expect(files.notice.value?.failures?.[0]).toMatchObject({ name: 'a.zip' })
+    expect(files.notice.value?.failures?.[0]?.reason).toContain('download the files you edited')
+    expect(disk.contents()).toEqual({ 'a.zip': 'other' })
+    expect(files.archiveChanged.value).toBe(true)
   })
 })
 
@@ -310,16 +416,6 @@ describe('known bugs', () => {
     await zipping
     expect(names()).toContain('new.zip')
     expect(files.unsaved.value).toBe(true)
-  })
-
-  it.fails('#8 does not overwrite what another program saved', async () => {
-    disk.write('a.txt', 'old')
-    await openDisk()
-    await files.open(entry('a.txt'))
-    disk.write('a.txt', 'from another program', Date.UTC(2026, 5, 1))
-    const saving = files.saveFile(new File(['mine'], 'a.txt'))
-    await Promise.race([saving, answer(null).catch(() => {})])
-    expect(disk.contents()).toEqual({ 'a.txt': 'from another program' })
   })
 
   it.fails('#174 names the folder that was really made', async () => {

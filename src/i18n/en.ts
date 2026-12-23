@@ -178,6 +178,15 @@ export const en = {
     unsafe: 'The browser blocked this file as unsafe.',
   },
 
+  // Changed by another program
+  changedTitle: (name: string) => `${name} changed on disk`,
+  changedBody: 'Another program or tab saved this file after you opened it. If you overwrite it, that version is lost.',
+  overwrite: 'Overwrite',
+  saveAsCopy: 'Save as a copy',
+  fileOutdated: 'Another program changed this file. You still see the old contents.',
+  zipOutdated:
+    'Another program changed this zip after you opened it, so nothing was saved. Files you didn’t edit can no longer be read. To keep your edits, download the files you edited one by one.',
+
   // Suspicious files
   risks: {
     hiddenDirection: () => 'The name uses hidden characters to look like another kind of file. Don’t open it.',

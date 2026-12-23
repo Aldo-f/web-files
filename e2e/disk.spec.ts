@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { PDFDocument } from 'pdf-lib'
 import { expect, test } from './fixtures'
 
 /** The browser's private folder stands in for a picked one, because tests can't use the picker. */
@@ -124,3 +125,74 @@ test('a file that another program saves during a move stays, with its new conten
   })
   expect(saved).toBe('NEW VERSION')
 })
+
+async function makePdf(width: number) {
+  const document = await PDFDocument.create()
+  document.addPage([width, 200])
+  return [...(await document.save())]
+}
+
+/** What another program would do. Reading the page's own copy of the file must still work. */
+async function replaceFile(page: Page, name: string, contents: number[]) {
+  await page.evaluate(
+    async ([fileName, bytes]) => {
+      const root = await navigator.storage.getDirectory()
+      const writable = await (await root.getFileHandle(fileName, { create: true })).createWritable()
+      await writable.write(new Uint8Array(bytes))
+      await writable.close()
+    },
+    [name, contents] as const,
+  )
+}
+
+const readFile = (page: Page, name: string) =>
+  page.evaluate(async (fileName) => {
+    const file = await (await (await navigator.storage.getDirectory()).getFileHandle(fileName)).getFile()
+    return [...new Uint8Array(await file.arrayBuffer())]
+  }, name)
+
+const PICTURE = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGP4z8DwH4QBEfcD/ePF9e8AAAAASUVORK5CYII='
+
+const kinds = [
+  {
+    name: 'note.txt',
+    contents: async (value: number) => [...Buffer.from(`version ${value}`)],
+    edit: (page: Page) => page.getByRole('textbox', { name: 'Contents of note.txt' }).fill('my edit'),
+  },
+  {
+    name: 'photo.png',
+    contents: async (value: number) => [...Buffer.from(PICTURE, 'base64'), ...Array(value).fill(0)],
+    edit: (page: Page) => page.getByRole('button', { name: 'Rotate right' }).click(),
+  },
+  {
+    name: 'paper.pdf',
+    contents: makePdf,
+    edit: async (page: Page) => {
+      await page.getByRole('button', { name: 'Edit pages' }).click()
+      await page.getByRole('button', { name: 'Page 1' }).click()
+      await page.getByRole('button', { name: 'Rotate right' }).click()
+    },
+  },
+]
+
+for (const { name, contents, edit } of kinds) {
+  test(`asks before saving ${name} over a newer version, and can keep both`, async ({ page }) => {
+    await openDisk(page)
+    await replaceFile(page, name, await contents(100))
+    await page.getByRole('button', { name: 'Add folder' }).first().click()
+    await page.getByRole('button', { name, exact: true }).click()
+    await edit(page)
+    const newer = await contents(300)
+    await replaceFile(page, name, newer)
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByText('Another program changed this file.')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByRole('heading', { name: `${name} changed on disk` })).toBeVisible()
+    await page.getByRole('button', { name: 'Save as a copy' }).click()
+    const copy = name.replace('.', ' (2).')
+    await expect(page.getByText(`Saved ${copy}.`)).toBeVisible()
+    expect(await readFile(page, name)).toEqual(newer)
+    expect((await readFile(page, copy)).length).toBeGreaterThan(0)
+  })
+}

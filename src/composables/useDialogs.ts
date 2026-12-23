@@ -8,6 +8,8 @@ export interface Question {
   more?: number
   confirm: string
   cancel?: string
+  /** Another way to go on. Its value becomes the answer. */
+  alternative?: { label: string; value: string }
   danger?: boolean
   input?: {
     label: string

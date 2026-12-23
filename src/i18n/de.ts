@@ -180,6 +180,15 @@ export const de: Messages = {
     unsafe: 'Der Browser hat diese Datei als unsicher blockiert.',
   },
 
+  // Changed by another program
+  changedTitle: (name) => `${name} wurde auf dem Datenträger geändert`,
+  changedBody: 'Ein anderes Programm oder ein anderer Tab hat diese Datei nach dem Öffnen gespeichert. Wenn Sie sie überschreiben, geht diese Version verloren.',
+  overwrite: 'Überschreiben',
+  saveAsCopy: 'Als Kopie speichern',
+  fileOutdated: 'Ein anderes Programm hat diese Datei geändert. Sie sehen noch den alten Inhalt.',
+  zipOutdated:
+    'Ein anderes Programm hat dieses Zip nach dem Öffnen geändert, daher wurde nichts gespeichert. Dateien, die Sie nicht bearbeitet haben, können nicht mehr gelesen werden. Laden Sie die bearbeiteten Dateien einzeln herunter, um Ihre Änderungen zu behalten.',
+
   // Suspicious files
   risks: {
     hiddenDirection: () => 'Der Name enthält versteckte Zeichen, um den Anschein zu erwecken, es handele sich um eine andere Art von Datei. Öffnen Sie die Datei nicht.',

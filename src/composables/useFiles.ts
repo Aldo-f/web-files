@@ -3,6 +3,7 @@ import { t } from '@/i18n'
 import { ArchiveError, isArchive, openArchive } from '@/lib/archives'
 import { download } from '@/lib/download'
 import {
+  ChangedError,
   DiskFolder,
   fileEntry,
   folderFromFiles,
@@ -10,6 +11,7 @@ import {
   type Entry,
   type FileEntry,
   type Folder,
+  versionOf,
 } from '@/lib/folders'
 import { nameProblem, NameSet } from '@/lib/names'
 import {
@@ -70,6 +72,11 @@ const archiveRisks = shallowRef<Finding[]>([])
 /** Edited uploads that have not been downloaded yet. */
 const undownloaded = shallowRef<ReadonlySet<string>>(new Set())
 
+/** What the pane shows of a file on disk, to notice when another program saves it. */
+const shownVersion = shallowRef<{ entry: FileEntry; version: string } | null>(null)
+/** The version of the file on disk that a zip was opened from. */
+const zipVersions = new WeakMap<ZipArchive, string>()
+
 const here = computed(() => path.value.at(-1)?.folder ?? null)
 const archive = computed(() => path.value.findLast((level) => level.archive)?.archive ?? null)
 const archiveChanged = computed(() => !!archive.value && changedZips.value.has(archive.value))
@@ -80,12 +87,31 @@ const unsaved = computed(
 const inTrash = computed(
   () => here.value instanceof DiskFolder && path.value.some((level) => level.folder.name === TRASH),
 )
+/** Another program changed the open file, so the pane shows old contents. */
+const openedIsOutdated = computed(() => {
+  const entry = opened.value
+  if (!entry?.version) return false
+  const listed = entries.value.find((item) => item.name === entry.name)
+  if (listed === entry || listed?.kind !== 'file' || listed.size === null) return false
+  return listedVersion(listed) !== versionShown(entry)
+})
 const supportsDisk = 'showDirectoryPicker' in window
 
 /** The part of the path that belongs to one zip, upload or disk folder. */
 const container = computed<Level | null>(
   () => path.value.findLast((level) => level.archive) ?? path.value[0] ?? null,
 )
+
+const listedVersion = ({ size, modified }: FileEntry) =>
+  versionOf({ size: size ?? -1, lastModified: modified?.getTime() ?? 0 })
+
+const versionShown = (entry: FileEntry) =>
+  shownVersion.value?.entry === entry ? shownVersion.value.version : listedVersion(entry)
+
+/** Tells which contents of the open file the pane shows. */
+function showsContents(entry: FileEntry, file: File) {
+  if (entry === opened.value) shownVersion.value = { entry, version: versionOf(file) }
+}
 
 const without = <T>(set: ReadonlySet<T>, ...items: T[]) =>
   new Set([...set].filter((item) => !items.includes(item)))
@@ -237,8 +263,12 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
   }
   try {
     const file = await entry.read()
+    const remember = (zip: ZipArchive) => {
+      if (entry.version) zipVersions.set(zip, versionOf(file))
+      return zip
+    }
     try {
-      return await openArchive(file, entry.name)
+      return remember(await openArchive(file, entry.name))
     } catch (error) {
       if (!(error instanceof ArchiveError && error.problem === 'password')) throw error
     }
@@ -246,7 +276,7 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
     let failure: unknown
     await askPassword(entry.name, async (password) => {
       try {
-        opened = await openArchive(file, entry.name, password)
+        opened = remember(await openArchive(file, entry.name, password))
       } catch (error) {
         if (error instanceof ArchiveError && error.problem === 'password') return false
         failure = error
@@ -735,15 +765,71 @@ const justSaved = new WeakSet<FileEntry>()
 /** True once for each saved version, when it takes the place of the old one. */
 const isJustSaved = (entry: FileEntry) => justSaved.delete(entry)
 
+/**
+ * Asks what to do when another program changed the open file. Returns null when cancelled, and
+ * otherwise the version that may be replaced.
+ */
+async function mayOverwrite(folder: DiskFolder, entry: FileEntry) {
+  let known: string | null = versionShown(entry)
+  for (;;) {
+    const version = await folder.versionOf(entry.name)
+    if (version === null || version === known) return { version, asCopy: false }
+    const answer = await ask({
+      title: t.value.changedTitle(entry.name),
+      body: t.value.changedBody,
+      confirm: t.value.overwrite,
+      alternative: { label: t.value.saveAsCopy, value: 'copy' },
+      danger: true,
+    })
+    if (answer === null) return null
+    if (answer === 'copy') return { version, asCopy: true }
+    // It can change once more while the question is open.
+    known = version
+  }
+}
+
+/** Checks once more right before the new contents take the place of the old. */
+const unlessChanged = (contents: FileEntry, folder: DiskFolder, name: string, version: string): FileEntry => ({
+  ...contents,
+  writeTo: async (target, signal) => {
+    await contents.writeTo(target, signal)
+    const now = await folder.versionOf(name)
+    if (now !== null && now !== version) throw new ChangedError()
+  },
+})
+
+/** Saves the open file on disk. Returns the name it got, or null when cancelled. */
+async function saveOnDisk(folder: DiskFolder, entry: FileEntry, file: File): Promise<string | null> {
+  const choice = await mayOverwrite(folder, entry)
+  if (!choice) return null
+  const { version, asCopy } = choice
+  const contents = fileEntry(file)
+  let name = entry.name
+  if (asCopy) {
+    const taken = new NameSet(await folder.names())
+    name = await makeNew(name, taken, (free) => folder.createFile(free, contents))
+  } else if (version === null) await folder.put(name, contents)
+  else await folder.put(name, unlessChanged(contents, folder, name, version))
+  const written = await folder.versionOf(name).catch(() => null)
+  // With another size, another program was there right after, so ask again next time.
+  const isOurs = written?.startsWith(`${file.size} `)
+  shownVersion.value = { entry, version: isOurs ? written! : '' }
+  return name
+}
+
 async function saveFile(file: File) {
   const folder = here.value
   const entry = opened.value
-  const name = entry?.name
+  let name = entry?.name
   const level = container.value
   const uploadName = !archive.value && !current.value?.onDisk && name ? uploadKey(name) : null
-  if (!folder || !name || !(await canChange(folder))) return false
+  if (!folder || !entry || !name || !(await canChange(folder))) return false
   try {
-    await folder.put(name, fileEntry(file))
+    if (folder instanceof DiskFolder) {
+      const savedName = await saveOnDisk(folder, entry, file)
+      if (savedName === null) return false
+      name = savedName
+    } else await folder.put(name, fileEntry(file))
   } catch (error) {
     problem(t.value.cantSave(name, explainError(error)))
     return false
@@ -759,6 +845,7 @@ async function saveFile(file: File) {
   const saved = entries.value.find((item) => item.name === name)
   if (saved?.kind === 'file') {
     justSaved.add(saved)
+    if (shownVersion.value?.entry === entry) shownVersion.value = { ...shownVersion.value, entry: saved }
     opened.value = saved
   }
   return true
@@ -778,10 +865,21 @@ async function saveZip() {
 
   // Other archives can't be written, so those become a new zip next to the original.
   let name = zip.isZip ? zip.name : `${zip.baseName}.zip`
+  const version = zip.isZip && parent instanceof DiskFolder ? zipVersions.get(zip) : undefined
+  const outdated = [{ name, reason: t.value.zipOutdated }]
 
   await runJob(t.value.savingZip, () => t.value.saved(name), async ({ signal }) => {
     const file = await zip.toFile(name)
-    if (zip.isZip) await putZip(parent, name, file, signal)
+    if (version !== undefined && parent instanceof DiskFolder) {
+      const now = await parent.versionOf(name)
+      if (now !== null && now !== version) return outdated
+      try {
+        await parent.put(name, unlessChanged(file, parent, name, version), signal)
+      } catch (error) {
+        if (error instanceof ChangedError) return outdated
+        throw error
+      }
+    } else if (zip.isZip) await putZip(parent, name, file, signal)
     else {
       const taken = new NameSet(await parent.names())
       name = await makeNew(name, taken, (free) => putZip(parent, free, file, signal, 'createFile'))
@@ -794,6 +892,7 @@ async function saveZip() {
     const contents = await saved.read()
     const fresh = await openArchive(contents, name)
     fresh.unlockLike(zip)
+    if (saved.version) zipVersions.set(fresh, versionOf(contents))
     const levels: Level[] = [...before.slice(0, index), { folder: fresh.root, archive: fresh }]
     for (const depth of inside.keys()) {
       levels.push({ folder: fresh.root.descend(inside.slice(0, depth + 1)) })
@@ -821,7 +920,7 @@ async function downloadItems(items: Entry[]) {
 }
 
 export const useFiles = () => ({
-  locations, current, path, entries, loading, selected, opened, job, notice, editorChanged,
+  locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks,
   refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
