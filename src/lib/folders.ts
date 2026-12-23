@@ -21,13 +21,19 @@ export interface FolderEntry {
 
 export type Entry = FileEntry | FolderEntry
 
+/** Something already has the name of a new file or folder. */
+export class NameTakenError extends Error {}
+
 export interface Folder {
   readonly name: string
   list(): Promise<Entry[]>
   names(): Promise<string[]>
   /** Asks for edit access when needed. Must run soon after a click. */
   allowChanges(): Promise<boolean>
+  /** Makes a new folder. Fails with a `NameTakenError` when something has this name. */
   createFolder(name: string): Promise<Folder>
+  /** Writes a new file. Fails with a `NameTakenError` when something has this name. */
+  createFile(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void>
   /** Writes a file, replacing the contents when the name already exists. */
   put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void>
   /** Removes a file, or a folder with everything in it. */
@@ -90,8 +96,19 @@ export class DiskFolder implements Folder {
   }
 
   async createFolder(name: string): Promise<DiskFolder> {
+    await this.checkFree(name)
+    return this.openFolder(name)
+  }
+
+  /** Opens a folder, and makes it when it is missing. */
+  async openFolder(name: string): Promise<DiskFolder> {
     const handle = await this.handle.getDirectoryHandle(name, { create: true })
     return new DiskFolder(handle, this.root)
+  }
+
+  async createFile(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
+    await this.checkFree(name)
+    await this.put(name, entry, signal)
   }
 
   async put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
@@ -124,6 +141,18 @@ export class DiskFolder implements Folder {
 
   async contains(other: Folder): Promise<boolean> {
     return other instanceof DiskFolder && (await this.handle.resolve(other.handle)) !== null
+  }
+
+  /** Asks the disk itself, because each disk has its own rules for which names are equal. */
+  private async checkFree(name: string): Promise<void> {
+    try {
+      await this.handle.getFileHandle(name)
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'NotFoundError') return
+      const isFolder = error instanceof DOMException && error.name === 'TypeMismatchError'
+      if (!isFolder) throw error
+    }
+    throw new NameTakenError(name)
   }
 
   private folderEntry(handle: FileSystemDirectoryHandle): FolderEntry {
@@ -182,7 +211,13 @@ export class MemoryFolder implements Folder {
   }
 
   async createFolder(name: string): Promise<MemoryFolder> {
+    this.checkFree(name)
     return this.descend([name])
+  }
+
+  async createFile(name: string, entry: FileEntry): Promise<void> {
+    this.checkFree(name)
+    await this.put(name, entry)
   }
 
   async put(name: string, entry: FileEntry): Promise<void> {
@@ -208,6 +243,10 @@ export class MemoryFolder implements Folder {
       if (await folder.contains(other)) return true
     }
     return false
+  }
+
+  private checkFree(name: string) {
+    if (this.folders.has(name) || this.files.has(name)) throw new NameTakenError(name)
   }
 
   /** Adds a file under a path, creating the folders on the way. Never replaces a file. */
