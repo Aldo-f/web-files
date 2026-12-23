@@ -18,6 +18,7 @@ import {
   copyEntries,
   deleteEntries,
   explainError,
+  makeNew,
   moveEntries,
   renameEntry,
   type Failure,
@@ -504,8 +505,8 @@ function markChanged(level: Level | null) {
 
 async function runJob(
   label: string,
-  /** Null when something else tells the result. */
-  done: string | null,
+  /** A function when the name is only known afterwards, and null when something else tells the result. */
+  done: string | (() => string) | null,
   action: (options: JobOptions) => Promise<Failure[]>,
   /** Buttons to offer in the message afterwards. */
   offer: { done?: Notice['action']; failed?: Notice['action'] } = {},
@@ -522,7 +523,9 @@ async function runJob(
     })
     if (failures.length) {
       notice.value = { kind: 'problem', text: t.value.someFailed, failures, action: offer.failed }
-    } else if (done) notice.value = { kind: 'done', text: done, action: offer.done }
+    } else if (done) {
+      notice.value = { kind: 'done', text: typeof done === 'string' ? done : done(), action: offer.done }
+    }
   } catch (error) {
     if (controller.signal.aborted) problem(t.value.stopped)
     else problem(explainError(error))
@@ -724,8 +727,14 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
 }
 
 /** Writes a new or changed zip. In memory it may not depend on its sources, so build it first. */
-const putZip = async (folder: Folder, name: string, zip: FileEntry, signal?: AbortSignal) =>
-  folder.put(name, folder instanceof MemoryFolder ? fileEntry(await zip.read(signal)) : zip, signal)
+const putZip = async (
+  folder: Folder,
+  name: string,
+  zip: FileEntry,
+  signal?: AbortSignal,
+  write: 'put' | 'createFile' = 'put',
+) =>
+  folder[write](name, folder instanceof MemoryFolder ? fileEntry(await zip.read(signal)) : zip, signal)
 
 async function createZip(items: Entry[]) {
   const folder = here.value
@@ -744,11 +753,13 @@ async function createZip(items: Entry[]) {
     },
   })
   if (answer === null || !(await canChange(folder))) return
-  const name = withEnding(answer)
+  let name = withEnding(answer)
   const level = container.value
-  await runJob(t.value.creatingZip, t.value.created(name), async ({ signal, onProgress }) => {
+  await runJob(t.value.creatingZip, () => t.value.created(name), async ({ signal, onProgress }) => {
     onProgress?.({ name, files: 0 })
-    await track(folder, level, 'edited', () => putZip(folder, name, zipFile(name, items), signal))
+    const zip = zipFile(name, items)
+    const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
+    name = await track(folder, level, 'edited', make)
     markChanged(level)
     return []
   })
@@ -764,13 +775,15 @@ const newPdfProblem = (name: string, taken: NameSet) =>
 async function addPdf(typed: string, make: (name: string, options: JobOptions) => Promise<File>) {
   const folder = here.value
   if (!folder || !(await canChange(folder))) return
-  const name = withPdfEnding(typed)
+  let name = withPdfEnding(typed)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
-  await runJob(t.value.creatingPdf, t.value.created(name), async (options) => {
+  await runJob(t.value.creatingPdf, () => t.value.created(name), async (options) => {
     try {
       const made = fileEntry(await make(name, options))
-      await folder.put(name, inWorkingCopy ? asEdited(made) : made, options.signal)
+      const pdf = inWorkingCopy ? asEdited(made) : made
+      const taken = new NameSet(await folder.names())
+      name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
     } catch (error) {
       if (error instanceof PdfError && error.file) return [{ name: error.file, reason: explainError(error) }]
       throw error
@@ -865,11 +878,12 @@ async function saveZip() {
   const isUpload = !outer && !current.value?.onDisk
 
   // Other archives can't be written, so those become a new zip next to the original.
-  const name = zip.isZip
-    ? zip.name
-    : new NameSet(await parent.names()).claim(`${zip.baseName}.zip`)
+  let name = zip.isZip ? zip.name : `${zip.baseName}.zip`
 
-  await runJob(t.value.savingZip, isUpload ? null : t.value.saved(name), async ({ signal }) => {
+  const done = isUpload ? null : () => t.value.saved(name)
+  await runJob(t.value.savingZip, done, async ({ signal }) => {
+    // The save dialog shows the name, so it has to be known before that.
+    if (isUpload && !zip.isZip) name = new NameSet(await parent.names()).claim(name)
     const zipped = await zip.toFile(name)
     let contents: File | null = null
     try {
@@ -880,15 +894,20 @@ async function saveZip() {
     }
     const chosen = isUpload && contents ? await chooseFor(new File([contents], name), signal, zip) : null
     if (chosen?.place === 'cancelled') return []
-    const write = () => putZip(parent, name, contents ? fileEntry(contents) : zipped, signal)
+    const file = contents ? fileEntry(contents) : zipped
+    const write = async () => {
+      if (zip.isZip) return putZip(parent, name, file, signal)
+      const taken = new NameSet(await parent.names())
+      name = await makeNew(name, taken, (free) => putZip(parent, free, file, signal, 'createFile'))
+    }
     await (isUpload ? markNew(parent, 'edited', write) : write())
     changedZips.value = without(changedZips.value, zip)
     markChanged(outer)
 
     // The old contents point at the replaced file, so continue in the new one.
     const saved = (await parent.list()).find((item) => item.name === name) as FileEntry
-    const file = await saved.read()
-    const fresh = await openArchive(file, name)
+    const written = await saved.read()
+    const fresh = await openArchive(written, name)
     fresh.unlockLike(zip)
     const levels: Level[] = [...before.slice(0, index), { folder: fresh.root, archive: fresh }]
     for (const depth of inside.keys()) {

@@ -155,6 +155,37 @@ describe('saving', () => {
   })
 })
 
+describe('names that appear while a dialog is open', () => {
+  /** Another program saves a file just before the question is answered. */
+  async function answerAfter(name: string, typed: string) {
+    await vi.waitFor(() => expect(dialogs.question.value).not.toBeNull())
+    disk.write(name, 'other')
+    dialogs.question.value!.answer(typed)
+  }
+
+  beforeEach(async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+  })
+
+  it('are not replaced by a new zip', async () => {
+    const zipping = files.createZip([entry('a.txt')])
+    await answerAfter('a.zip', 'a.zip')
+    await zipping
+    expect(disk.contents()).toMatchObject({ 'a.zip': 'other' })
+    expect(names()).toContain('a (2).zip')
+    expect(files.notice.value?.text).toBe('Created a (2).zip.')
+  })
+
+  it('are not replaced by a new PDF', async () => {
+    const saving = files.savePdfCopy('pages.pdf', async (name) => new File(['pdf'], name))
+    await answerAfter('pages.pdf', 'pages.pdf')
+    await saving
+    expect(disk.contents()).toMatchObject({ 'pages.pdf': 'other', 'pages (2).pdf': 'pdf' })
+    expect(files.notice.value?.text).toBe('Created pages (2).pdf.')
+  })
+})
+
 describe('deleting', () => {
   it('can be undone on disk', async () => {
     disk.write('a.txt', 'a')
