@@ -71,12 +71,63 @@ function decode(bytes: Uint8Array, cut: boolean): { text: string; utf8: boolean 
   }
 }
 
+function restoreLineEndings(original: string, edited: string): string {
+  const lineBreak = /\r\n?|\n/g
+  const normalized = edited.replace(lineBreak, '\n')
+  const endings = original.match(lineBreak) ?? []
+  if (!endings.length) return normalized
+
+  const counts = new Map<string, number>()
+  for (const ending of endings) counts.set(ending, (counts.get(ending) ?? 0) + 1)
+  let preferred = '\n'
+  let most = 0
+  for (const [ending, count] of counts) {
+    // Map iteration keeps the first original ending when counts tie.
+    if (count > most) {
+      preferred = ending
+      most = count
+    }
+  }
+  if (counts.size === 1) return normalized.replace(/\n/g, preferred)
+
+  const originalLines = original.split(lineBreak)
+  const lines = normalized.split('\n')
+  const offset = originalLines.length - lines.length
+  let prefix = 0
+  let suffixStart = lines.length
+  if (offset !== 0) {
+    // When lines are inserted or removed, keep matching ends without a
+    // quadratic diff on large text files.
+    while (
+      prefix < Math.min(originalLines.length, lines.length) &&
+      originalLines[prefix] === lines[prefix]
+    ) prefix++
+    while (
+      suffixStart > prefix && suffixStart + offset > prefix &&
+      originalLines[suffixStart + offset - 1] === lines[suffixStart - 1]
+    ) suffixStart--
+  }
+
+  let previousEnding = ''
+  return lines.map((line, index) => {
+    if (index === lines.length - 1) return line
+    const unchanged = offset === 0
+      ? line === originalLines[index]
+      : index < prefix || index >= suffixStart
+    const originalIndex = index >= suffixStart ? index + offset : index
+    let ending = (unchanged ? endings[originalIndex] : undefined) ?? preferred
+    // An empty line between CR and LF must not collapse into one CRLF.
+    if (!line && previousEnding === '\r' && ending === '\n') ending = '\r\n'
+    previousEnding = ending
+    return line + ending
+  }).join('')
+}
+
 export async function readText(file: File): Promise<TextContent> {
   const bytes = new Uint8Array(await file.slice(0, TEXT_LIMIT).arrayBuffer())
   const cut = file.size > TEXT_LIMIT
   const { text, utf8 } = decode(bytes, cut)
   const mark = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? '\ufeff' : ''
-  const windowsLines = text.includes('\r\n')
 
   let viewOnly: TextContent['viewOnly'] = null
   if (cut) viewOnly = 'large'
@@ -85,9 +136,6 @@ export async function readText(file: File): Promise<TextContent> {
   return {
     text,
     viewOnly,
-    encode: (edited, name) => {
-      const lines = edited.replace(/\r\n?/g, '\n')
-      return new File([mark + (windowsLines ? lines.replace(/\n/g, '\r\n') : lines)], name)
-    },
+    encode: (edited, name) => new File([mark + restoreLineEndings(text, edited)], name),
   }
 }
