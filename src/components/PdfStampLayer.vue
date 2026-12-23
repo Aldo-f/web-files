@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue'
+import { followDrag, type Drag } from '@/lib/drag'
 import { LINE_HEIGHT, quarterTurns, type Stamp } from '@/lib/pdf'
 
 const MIN_SIZE = 4
@@ -46,29 +47,26 @@ function resize(original: Stamp, factor: number) {
 }
 
 /** Follows the pointer. Distances are measured along the stamp, also when it is turned. */
-function follow(event: PointerEvent, move: (right: number, down: number) => void) {
-  const target = event.currentTarget as HTMLElement
+function follow(event: PointerEvent, move: (right: number, down: number) => void): Drag {
   const angle = (-turned.value * Math.PI) / 2
-  const onMove = ({ clientX, clientY }: PointerEvent) => {
+  const track = ({ clientX, clientY }: PointerEvent) => {
     const [x, y] = [clientX - event.clientX, clientY - event.clientY]
     move(x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle))
   }
-  target.setPointerCapture(event.pointerId)
-  target.addEventListener('pointermove', onMove)
-  target.addEventListener('lostpointercapture', () => target.removeEventListener('pointermove', onMove), { once: true })
+  return { move: track }
 }
 
 function startMove(event: PointerEvent) {
   emit('activate')
   const { x, y } = props.stamp
   const { offsetWidth, offsetHeight } = layer.value!
-  follow(event, (right, down) => moveTo(x + right / offsetWidth, y + down / offsetHeight))
+  return follow(event, (right, down) => moveTo(x + right / offsetWidth, y + down / offsetHeight))
 }
 
 function startResize(event: PointerEvent) {
   const original = props.stamp
   const width = item.value!.offsetWidth
-  follow(event, (right) => resize(original, Math.max(0, (width + right) / width)))
+  return follow(event, (right) => resize(original, Math.max(0, (width + right) / width)))
 }
 
 const ARROWS: Record<string, [number, number]> = {
@@ -100,13 +98,13 @@ defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor) })
       :tabindex="editable ? 0 : undefined"
       :aria-label="editable ? label : undefined"
       :aria-pressed="editable ? !!active : undefined"
-      @pointerdown="editable && startMove($event)"
+      @pointerdown="editable && followDrag($event, () => startMove($event))"
       @focus="editable && emit('activate')"
       @keydown="editable && press($event)"
     >
       <template v-if="stamp.kind === 'text'">{{ stamp.text || '\u00a0' }}</template>
       <img v-else :src="stamp.image" alt="" draggable="false" />
-      <span v-if="editable && active" class="handle" @pointerdown.stop.prevent="startResize"></span>
+      <span v-if="editable && active" class="handle" @pointerdown.stop.prevent="followDrag($event, () => startResize($event))"></span>
     </div>
   </div>
 </template>
