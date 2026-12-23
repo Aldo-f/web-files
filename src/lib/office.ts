@@ -37,6 +37,17 @@ async function openPackage(file: File): Promise<MemoryFolder> {
 const columnNumber = (letters: string) =>
   [...letters].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0)
 
+/** A whole tag of a row or cell. A quoted value can have a > in it, so look past those. */
+const CELL_TAG = /<(?:\w+:)?(?:c|row)\b((?:[^<>"']|"[^"<]*"|'[^'<]*')*)>/g
+const REFERENCE = /(?:^|\s)r\s*=\s*(?:"([^"]*)"|'([^']*)')/g
+
+/** The places of all rows and cells, but not text in a cell that looks like one. */
+function* references(xml: string) {
+  for (const [, attributes = ''] of xml.matchAll(CELL_TAG)) {
+    for (const [, double, single] of attributes.matchAll(REFERENCE)) yield double ?? single ?? ''
+  }
+}
+
 /**
  * The Excel library makes room for every cell up to the last one. One cell in the far corner
  * of a sheet would then take billions of cells.
@@ -44,7 +55,7 @@ const columnNumber = (letters: string) =>
 export function sheetIsTooLarge(xml: string): boolean {
   let rows = 0
   let columns = 0
-  for (const [, reference = ''] of xml.matchAll(/\sr\s*=\s*["']([^"']*)["']/g)) {
+  for (const reference of references(xml)) {
     const parts = /^([A-Z]{0,3})(\d{1,7})$/i.exec(reference.trim())
     // Excel never writes references in another way, so don't trust them.
     if (!parts) return true
