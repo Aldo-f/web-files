@@ -270,6 +270,7 @@ export const en = {
   officeLarge: 'This file is too large to show here.',
   sheetCut: 'Only the first 500 rows and 50 columns are shown.',
   emptySheet: 'This sheet is empty.',
+  chartSheet: 'This sheet is a chart, which can’t be shown here.',
   sheets: 'Sheets',
 
   // Editing text

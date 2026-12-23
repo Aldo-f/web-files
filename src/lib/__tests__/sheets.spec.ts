@@ -15,6 +15,7 @@ const KINDS = `${SCHEMAS}/officeDocument/2006/relationships`
 interface TestSheet {
   name: string
   rows?: string
+  isChart?: boolean
 }
 
 const relationships = (links: string[]) =>
@@ -29,11 +30,15 @@ async function makeWorkbook(...sheets: TestSheet[]): Promise<File> {
       sheets.map(({ name }, index) => `<sheet name="${name}" sheetId="${index + 1}" r:id="s${index}"/>`).join('') +
       '</sheets></workbook>',
     'xl/_rels/workbook.xml.rels': relationships(
-      sheets.map((_, index) => `<Relationship Id="s${index}" Type="${KINDS}/worksheet" Target="worksheets/sheet${index}.xml"/>`),
+      sheets.map(({ isChart }, index) => {
+        const kind = isChart ? 'chartsheet' : 'worksheet'
+        return `<Relationship Id="s${index}" Type="${KINDS}/${kind}" Target="${kind}s/sheet${index}.xml"/>`
+      }),
     ),
   }
-  for (const [index, { rows = '' }] of sheets.entries()) {
-    files[`xl/worksheets/sheet${index}.xml`] = `<worksheet xmlns="${MAIN}"><sheetData>${rows}</sheetData></worksheet>`
+  for (const [index, { rows = '', isChart }] of sheets.entries()) {
+    if (isChart) files[`xl/chartsheets/sheet${index}.xml`] = `<chartsheet xmlns="${MAIN}"/>`
+    else files[`xl/worksheets/sheet${index}.xml`] = `<worksheet xmlns="${MAIN}"><sheetData>${rows}</sheetData></worksheet>`
   }
   const writer = new ZipWriter(new BlobWriter())
   for (const [path, content] of Object.entries(files)) await writer.add(path, new TextReader(content))
@@ -71,6 +76,16 @@ it('shows the first 500 rows of a sheet without places', async () => {
   const [sheet] = await readSheets(await makeWorkbook({ name: 'Data', rows }), 'en')
   expect(sheet!.rows).toHaveLength(500)
   expect(sheet!.cut).toBe(true)
+})
+
+it('shows the other sheets next to a chart sheet', async () => {
+  const data = { name: 'Data', rows: row(1, cell('A1', 1)) }
+  const chart = { name: 'Chart', isChart: true }
+  const show = async (...sheets: TestSheet[]) =>
+    (await readSheets(await makeWorkbook(...sheets), 'en')).map(({ name, rows, isChart }) => [name, rows.length, isChart])
+  expect(await show(data, chart)).toEqual([['Data', 1, false], ['Chart', 0, true]])
+  expect(await show(chart, data)).toEqual([['Chart', 0, true], ['Data', 1, false]])
+  expect(await show(chart)).toEqual([['Chart', 0, true]])
 })
 
 it('refuses a place that Excel never writes', async () => {

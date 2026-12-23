@@ -10,6 +10,8 @@ export interface Sheet {
   rows: string[][]
   /** True when only the first part is shown. */
   cut: boolean
+  /** A chart on a sheet of its own, which has no cells. */
+  isChart: boolean
 }
 
 export const OFFICE_LIMIT = 30 * 1024 * 1024
@@ -181,8 +183,10 @@ export async function readDocument(file: File): Promise<WordPreview> {
 }
 
 interface SheetInfo {
+  name: string
   path: string
   cut: boolean
+  isChart: boolean
 }
 
 /** The sheets in the order of the file. */
@@ -191,7 +195,8 @@ async function listSheets(root: MemoryFolder): Promise<SheetInfo[]> {
   const [workbook, links] = [await Part.read(root, path), await linksOf(root, path)]
   return (workbook ? find(workbook.xml, 'sheet') : []).map((sheet) => {
     const id = Array.from(sheet.attributes).find(({ localName, prefix }) => prefix && localName === 'id')?.value
-    return { path: links.find((link) => link.id === id)?.path ?? '', cut: false }
+    const link = links.find((found) => found.id === id)
+    return { name: sheet.getAttribute('name') ?? '', path: link?.path ?? '', cut: false, isChart: link?.kind === 'chartsheet' }
   })
 }
 
@@ -218,6 +223,10 @@ async function prepareSheets(file: File): Promise<{ prepared: File; sheets: Shee
 /** Reads the values of an Excel file. Formulas show their last result. */
 export async function readSheets(file: File, locale: string): Promise<Sheet[]> {
   const { prepared, sheets } = await prepareSheets(file)
+  // The library fails on a file where no sheet has cells.
+  if (sheets.length && sheets.every(({ isChart }) => isChart)) {
+    return sheets.map(({ name }) => ({ name, rows: [], cut: false, isChart: true }))
+  }
   const { default: readExcelFile } = await import('read-excel-file/universal-single-thread')
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' })
   const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
@@ -229,7 +238,9 @@ export async function readSheets(file: File, locale: string): Promise<Sheet[]> {
   }
   return (await readExcelFile(prepared)).map(({ sheet, data }, index) => ({
     name: sheet,
-    rows: data.map((row) => row.map(show)),
+    // The library gives no data for a sheet without cells.
+    rows: (data ?? []).map((row) => row.map(show)),
     cut: sheets[index]?.cut ?? false,
+    isChart: sheets[index]?.isChart ?? false,
   }))
 }
