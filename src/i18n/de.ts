@@ -272,6 +272,8 @@ export const de: Messages = {
   width: 'Breite',
   height: 'Höhe',
   imageFailed: 'Dieses Bild kann nicht geändert werden. Möglicherweise ist es zu groß.',
+  webpNotWritable:
+    'Dieser Browser kann keine WebP-Bilder speichern. Deshalb können Sie dieses hier nicht ändern. In Chrome, Edge und Firefox auf einem Computer funktioniert es.',
   animatedImage: 'Dieses Bild ist animiert. Sie können es hier nicht ändern, weil nur das erste Einzelbild erhalten bliebe.',
 
   // Editing PDFs

@@ -123,3 +123,11 @@ test('shows an animated PNG without tools to change it', async ({ page }) => {
   await expect(page.getByText('This image is animated.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Rotate right' })).toHaveCount(0)
 })
+
+test('changes a WebP and saves it as WebP', async ({ page }) => {
+  await openFiles(page, testFile('photo.webp', await makePhoto(page, 60, 40, 'image/webp')))
+  await page.getByRole('button', { name: 'Rotate right' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Saved photo.webp.')).toBeVisible()
+  await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 40)
+})
