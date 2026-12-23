@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Download, FilePen, Pencil, X } from '@lucide/vue'
+import { Download, Pencil, X } from '@lucide/vue'
 import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
@@ -10,11 +10,11 @@ import { explainError } from '@/lib/operations'
 import { previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
 import { riskOf, type Risk } from '@/lib/risk'
 import ChecksumBox from './ChecksumBox.vue'
+import PdfPane from './PdfPane.vue'
 import RiskIcon from './RiskIcon.vue'
 
 const ImageEditor = defineAsyncComponent(() => import('./ImageEditor.vue'))
 const OfficePreview = defineAsyncComponent(() => import('./OfficePreview.vue'))
-const PdfEditor = defineAsyncComponent(() => import('./PdfEditor.vue'))
 const TextEditor = defineAsyncComponent(() => import('./TextEditor.vue'))
 
 /** Files inside a zip are unpacked into memory to show them. */
@@ -27,21 +27,19 @@ type Preview =
   | { kind: 'document'; html: string }
   | { kind: 'sheet'; sheets: Sheet[] }
 
-const { opened, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, isJustSaved, downloadItems } = useFiles()
+const { opened, archive, editorChanged, closeFile, rename, saveFile, isJustSaved, downloadItems } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
 /** A function, so the message follows the language. */
 const message = shallowRef<(() => string) | null>(null)
 const saving = ref(false)
-const editingPages = ref(false)
 
 let request = 0
 
 function clear() {
   if (preview.value && 'url' in preview.value) URL.revokeObjectURL(preview.value.url)
   preview.value = null
-  editingPages.value = false
 }
 
 /** Returns why a file can't be shown, or null when it can be tried. */
@@ -121,10 +119,6 @@ async function save(file: File) {
   saving.value = false
 }
 
-async function togglePages() {
-  if (!editingPages.value || (await mayCloseEditor())) editingPages.value = !editingPages.value
-}
-
 function failed() {
   clear()
   message.value = brokenMessage
@@ -175,24 +169,15 @@ function failed() {
       <div v-else-if="preview.kind === 'audio'" class="media">
         <audio :src="preview.url" controls @error="failed"></audio>
       </div>
-      <template v-else-if="preview.kind === 'pdf'">
-        <div class="pdf-bar">
-          <button type="button" class="button" :disabled="saving" @click="togglePages">
-            <component :is="editingPages ? ArrowLeft : FilePen" aria-hidden="true" />
-            {{ editingPages ? t.backToPreview : t.editPages }}
-          </button>
-        </div>
-        <PdfEditor
-          v-if="editingPages"
-          :key="preview.url"
-          :file="preview.file"
-          :saving="saving"
-          :inert="saving"
-          @change="editorChanged = $event"
-          @save="save"
-        />
-        <iframe v-else :src="`${preview.url}#navpanes=0&view=FitH`" :title="opened.name"></iframe>
-      </template>
+      <PdfPane
+        v-else-if="preview.kind === 'pdf'"
+        :key="preview.url"
+        :url="preview.url"
+        :file="preview.file"
+        :saving="saving"
+        @change="editorChanged = $event"
+        @save="save"
+      />
       <TextEditor
         v-else-if="preview.kind === 'text'"
         :key="request"
@@ -242,10 +227,6 @@ small {
   white-space: nowrap;
 }
 
-.pdf-bar {
-  padding: 0 1rem 0.75rem;
-}
-
 .media {
   display: grid;
   flex: 1;
@@ -262,12 +243,6 @@ small {
 
 audio {
   width: 100%;
-}
-
-iframe {
-  flex: 1;
-  width: 100%;
-  border: 0;
 }
 
 .risk {

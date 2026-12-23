@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowRight, FileOutput, PenLine, RotateCcw, RotateCw, Save, Trash2, Undo2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useDialogs } from '@/composables/useDialogs'
 import { useFiles } from '@/composables/useFiles'
+import { mayBreakSignature } from '@/composables/useSignatureQuestion'
 import { t } from '@/i18n'
 import { splitName } from '@/lib/names'
 import { explainError } from '@/lib/operations'
@@ -18,7 +18,6 @@ const THUMBNAIL_WIDTH = 280
 
 const props = defineProps<{ file: File; saving: boolean }>()
 const emit = defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
-const { ask } = useDialogs()
 const { savePdfCopy } = useFiles()
 
 const pdf = shallowRef<PdfPages | null>(null)
@@ -153,19 +152,8 @@ async function extract() {
   await savePdfCopy(suggestion, (name) => extractPages(props.file, name, pages, stamps.value))
 }
 
-async function mayBreakSignature() {
-  if (!signed) return true
-  const answer = await ask({
-    title: t.value.signedTitle,
-    body: t.value.signedBody,
-    confirm: t.value.saveAnyway,
-    danger: true,
-  })
-  return answer !== null
-}
-
 async function save() {
-  if (!(await mayBreakSignature())) return
+  if (signed && !(await mayBreakSignature())) return
   building.value = true
   problem.value = null
   try {
