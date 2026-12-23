@@ -2,9 +2,12 @@ import {
   BlobReader,
   BlobWriter,
   configure,
+  ERR_AMBIGUOUS_ARCHIVE,
   ERR_INVALID_PASSWORD,
+  WARNING_MISMATCHED_LOCAL_FILE_HEADER_BIT_FLAG as DIFFERENT_FLAGS,
   ZipReader,
   ZipWriter,
+  type EntryGetDataCheckPasswordOptions,
   type FileEntry as ZipFileEntry,
 } from '@zip.js/zip.js'
 import { shallowRef } from 'vue'
@@ -50,6 +53,41 @@ export function zipPath(filename: string): string[] {
     .split(/[/\\]/)
     .filter((part) => part && part !== '.' && part !== '..')
     .map(safeName)
+}
+
+const UTF8_FLAG = 0x800
+
+/** Whether the only difference is a flag about the letters in a name that has only plain ones. */
+function isHarmless({ rawBitFlag, localDirectory, rawFilename }: ZipFileEntry): boolean {
+  const difference = (localDirectory?.rawBitFlag ?? 0) ^ (rawBitFlag ?? 0)
+  // The other flags that zip.js compares: encryption and where the sizes are.
+  const compared = 0x1 | 0x8 | 0x40 | UTF8_FLAG
+  return (difference & compared) === UTF8_FLAG && rawFilename.every((byte) => byte < 0x80)
+}
+
+/**
+ * Reads a file from a zip. A zip describes each file twice, and zip.js refuses a file when the two
+ * differ, because it could then look different in another program.
+ */
+async function readEntry<T>(
+  entry: ZipFileEntry,
+  target: BlobWriter | ByteSink,
+  options: EntryGetDataCheckPasswordOptions,
+): Promise<T> {
+  try {
+    return await entry.getData<T>(target, options)
+  } catch (error) {
+    const isAboutFlags =
+      error instanceof Error &&
+      error.message === ERR_AMBIGUOUS_ARCHIVE &&
+      'reason' in error &&
+      error.reason === DIFFERENT_FLAGS
+    if (!isAboutFlags || !isHarmless(entry)) throw error
+    // Nothing was written yet. Now zip.js lists all differences, instead of stopping at the first.
+    const data = await entry.getData<T>(target, { ...options, checkLocalDirectory: false })
+    if (entry.warnings?.some(({ reason }) => reason !== DIFFERENT_FLAGS)) throw error
+    return data
+  }
 }
 
 const BUSY_LIMIT = 50
@@ -152,7 +190,7 @@ export class ZipArchive {
     const checked = this.encrypted.find((entry) => !entry.zipCrypto) ?? this.smallestToCheck()
     const letPageRespond = pauses()
     try {
-      await checked.getData(new WritableStream(), {
+      await readEntry(checked, new WritableStream(), {
         rawPassword,
         checkSignature: true,
         // The quick check of AES accepts 1 in 65,536 wrong passwords, and that of the older zip
@@ -206,11 +244,11 @@ export class ZipArchive {
       size: entry.uncompressedSize,
       modified: entry.lastModDate,
       read: async (signal) =>
-        new File([await entry.getData(new BlobWriter(), options(signal))], name, {
+        new File([await readEntry<Blob>(entry, new BlobWriter(), options(signal))], name, {
           lastModified: entry.lastModDate.getTime(),
         }),
       writeTo: async (target, signal) => {
-        await entry.getData(target, { ...options(signal), preventClose: true })
+        await readEntry(entry, target, { ...options(signal), preventClose: true })
       },
     })
   }
