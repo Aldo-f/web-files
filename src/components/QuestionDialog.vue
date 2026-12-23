@@ -121,7 +121,7 @@ async function submit() {
           class="button"
           :class="question.danger ? 'danger' : 'primary'"
           :disabled="checking"
-          :autofocus="question.alternative?.danger"
+          :autofocus="question.prefersConfirm || question.alternative?.danger"
         >
           {{ question.confirm }}
         </button>
