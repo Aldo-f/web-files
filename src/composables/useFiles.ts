@@ -982,14 +982,22 @@ const withPdfEnding = (name: string) => (/\.pdf$/i.test(name) ? name : `${name}.
 const newPdfProblem = (name: string, taken: NameSet) =>
   nameProblem(name) ?? (taken.has(withPdfEnding(name)) ? t.value.nameTaken : null)
 
+/** More attached files than this are counted instead of named. */
+const MAX_NAMED = 3
+
 /** Puts a new PDF in the open folder. */
-async function addPdf(typed: string, make: (name: string, options: JobOptions) => Promise<File>) {
+async function addPdf(
+  typed: string,
+  make: (name: string, options: JobOptions) => Promise<File>,
+  /** What else to say afterwards. */
+  more = () => '',
+) {
   const folder = here.value
   if (!folder || !(await canChange(folder))) return
   let name = withPdfEnding(typed)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
-  await runJob(t.value.creatingPdf, () => t.value.created(name), async (options) => {
+  await runJob(t.value.creatingPdf, () => `${t.value.created(name)} ${more()}`.trim(), async (options) => {
     try {
       const made = fileEntry(await make(name, options))
       const pdf = inWorkingCopy ? asEdited(made) : made
@@ -1015,10 +1023,22 @@ async function acceptsMissing({ name, readable, total }: MissingPages) {
   return answer !== null
 }
 
+/** Attached files are easy to miss, and can hold more than someone wants to share. */
+function attachedText(names: string[]) {
+  if (!names.length) return ''
+  return names.length > MAX_NAMED ? t.value.attachedCount(names.length) : t.value.attachedNames(names.join(', '))
+}
+
 /** Makes one PDF from PDFs and images, in this order. */
 async function combinePdfs(items: FileEntry[], name: string) {
   if (!(await mayCloseEditor()) || !(await unlocked(archive.value))) return
-  await addPdf(name, (fullName, options) => combine(items, fullName, { ...options, acceptsMissing }))
+  let attached: string[] = []
+  const onAttachments = (names: string[]) => (attached = names)
+  await addPdf(
+    name,
+    (fullName, options) => combine(items, fullName, { ...options, acceptsMissing, onAttachments }),
+    () => attachedText(attached),
+  )
 }
 
 /** Asks for a name, and saves a PDF made from the open file next to it. */
@@ -1129,18 +1149,25 @@ async function saveFile(file: File) {
   return true
 }
 
-/** Asks whether the names of files, which the original hides, may be readable in the new zip. */
-async function acceptsReadableNames(zip: ZipArchive): Promise<boolean> {
-  if (!zip.hidesNames) return true
+/** Asks whether a new zip gets the password of `source`. Returns null when the person cancels. */
+async function choosePassword(zip: ZipArchive, source: ZipArchive): Promise<{ keep: boolean } | null> {
+  const about = [
+    zip.hidesNames && t.value.zipShowsNames,
+    !source.opensInExplorer && t.value.withPassword,
+    t.value.withoutPassword,
+  ]
   const answer = await ask({
-    title: t.value.readableNamesTitle,
-    body: t.value.readableNamesBody(zip.name),
-    confirm: t.value.saveAsZip,
+    title: t.value.keepPasswordTitle(source.name),
+    body: about.filter(Boolean).join(' '),
+    confirm: t.value.keepPassword,
+    alternative: { label: t.value.saveWithoutPassword, value: 'without' },
+    prefersConfirm: true,
   })
-  return answer !== null
+  return answer === null ? null : { keep: answer !== 'without' }
 }
 
-const passwordNote = (source: ZipArchive | null) => (source ? t.value.samePassword(source.name) : '')
+const passwordNote = (source: ZipArchive) =>
+  withNote(t.value.samePassword(source.name), source.opensInExplorer ? '' : t.value.explorerCantOpen)
 
 /** The zip on this PC, that the other files in it are read from, is not the one that was opened. */
 const isSourceGone = (error: unknown) =>
@@ -1150,7 +1177,10 @@ const isSourceGone = (error: unknown) =>
 async function saveZip() {
   const zip = archive.value
   if (!zip || !(await mayCloseEditor()) || !(await unlocked(zip))) return
-  if (!(await acceptsReadableNames(zip))) return
+  // Other archives become a new zip, and that can have the same password.
+  const original = zip.isZip ? null : passwordSource.value
+  const choice = original && (await choosePassword(zip, original))
+  if (original && !choice) return
   const before = path.value
   const index = before.findIndex((level) => level.archive === zip)
   const parent = before[index - 1]!.folder
@@ -1163,9 +1193,10 @@ async function saveZip() {
   let name = zip.isZip ? zip.name : `${zip.baseName}.zip`
   const version = zip.isZip && parent instanceof DiskFolder ? zipVersions.get(zip) : undefined
   const outdated = [{ name, reason: t.value.zipOutdated }]
-  const source = zip.isZip ? zip : (passwordSource.value ?? zip)
-  const samePassword = passwordNote(zip.isZip ? null : passwordSource.value)
-  const note = !zip.isZip && zip.hasPassword ? withNote(samePassword, t.value.openProtectedZip) : samePassword
+  const keepsPassword = !original || choice?.keep
+  const source = keepsPassword ? (original ?? zip) : null
+  const newZipNote = original && (keepsPassword ? passwordNote(original) : t.value.noPassword)
+  const note = newZipNote ?? undefined
 
   const done = isUpload ? null : () => withNote(t.value.saved(name), note)
   await runJob(t.value.savingZip, done, async ({ signal }) => {
@@ -1205,7 +1236,7 @@ async function saveZip() {
     const saved = (await parent.list()).find((item) => item.name === name) as FileEntry
     const written = await saved.read()
     const fresh = await openArchive(written, name)
-    fresh.unlockLike(source)
+    if (source) fresh.unlockLike(source)
     if (saved.version) zipVersions.set(fresh, versionOf(written))
     const levels: Level[] = [...before.slice(0, index), { folder: fresh.root, archive: fresh }]
     for (const depth of inside.keys()) {

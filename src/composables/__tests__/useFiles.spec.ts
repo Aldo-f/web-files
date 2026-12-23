@@ -241,7 +241,7 @@ describe('unlocking', () => {
 
 describe('saving another archive as a zip', () => {
   const NOTE =
-    'The zip has the same password as box.7z. If your computer can’t open it, use 7-Zip or this app.'
+    'The zip has the same password as box.7z. Windows File Explorer can’t open it. Use 7-Zip or this app.'
 
   const readZip = async (file: File, password?: string) => {
     const found: Record<string, string> = {}
@@ -262,13 +262,56 @@ describe('saving another archive as a zip', () => {
     await files.saveFile(new File(['edited'], 'a.txt'))
   }
 
+  /** Answers the only question. '' keeps the password, null cancels. */
+  async function saveWith(choice: string | null) {
+    const saving = files.saveZip()
+    const { question } = await answer(choice)
+    await saving
+    expect(dialogs.question.value).toBeNull()
+    return question
+  }
+
   it('keeps its password for every file, and says so', async () => {
     await openAndEdit({ password: 'pass', files: { 'a.txt': 'a', 'b.txt': 'b' } })
-    await files.saveZip()
+    const question = await saveWith('')
+    expect(question).toMatchObject({
+      title: 'Keep the password of box.7z?',
+      confirm: 'Keep password',
+      alternative: { label: 'Save without password' },
+      prefersConfirm: true,
+    })
+    expect(question.body).toContain('Windows File Explorer can’t open the zip')
+    expect(question.body).not.toContain('names')
     expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
     expect(files.downloadsToCheck.value).toEqual(['box.zip'])
     expect(files.downloadNotes.value).toEqual([NOTE])
     expect(files.archive.value).toMatchObject({ name: 'box.zip', locked: false })
+  })
+
+  it('leaves the password out when asked, and says so', async () => {
+    await openAndEdit({ password: 'pass', files: { 'a.txt': 'a', 'b.txt': 'b' } })
+    await saveWith('without')
+    expect(await readZip(downloads[0]!)).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
+    expect(files.downloadNotes.value).toEqual(['The zip has no password.'])
+    expect(files.archive.value).toMatchObject({ name: 'box.zip', locked: false, hasPassword: false })
+
+    // The choice is only for that zip.
+    await files.goUp(0)
+    const opening = files.open(entry('box.7z'))
+    await answer('pass')
+    await opening
+    await files.open(entry('b.txt'))
+    await files.saveFile(new File(['again'], 'b.txt'))
+    await saveWith('')
+    expect(await readZip(downloads[1]!, 'pass')).toEqual({ 'a.txt': 'a', 'b.txt': 'again' })
+  })
+
+  it('changes nothing when the question is cancelled', async () => {
+    await openAndEdit({ password: 'pass', files: { 'a.txt': 'a' } })
+    await saveWith(null)
+    expect(downloads).toEqual([])
+    expect(files.archive.value?.name).toBe('box.7z')
+    expect(files.archiveChanged.value).toBe(true)
   })
 
   it('gives no password when the archive had none', async () => {
@@ -282,7 +325,7 @@ describe('saving another archive as a zip', () => {
   it('says it too when the save dialog was used', async () => {
     offerDialog()
     await openAndEdit({ password: 'pass', files: { 'a.txt': 'a' } })
-    await files.saveZip()
+    await saveWith('')
     const made = await (await disk.root.getFileHandle('box.zip')).getFile()
     expect(await readZip(made, 'pass')).toEqual({ 'a.txt': 'edited' })
     expect(files.notice.value).toMatchObject({ kind: 'done', text: `Saved box.zip. ${NOTE}` })
@@ -293,25 +336,23 @@ describe('saving another archive as a zip', () => {
   it('changes nothing when the save dialog is cancelled', async () => {
     offerDialog('AbortError')
     await openAndEdit({ password: 'pass', files: { 'a.txt': 'a' } })
-    await files.saveZip()
+    await saveWith('without')
     expect(files.archive.value?.name).toBe('box.7z')
     expect(files.archiveChanged.value).toBe(true)
     expect(files.notice.value).toBeNull()
   })
 
-  it('asks first when the archive hides the names of its files', async () => {
+  it('says in the same question that hidden names become readable', async () => {
     await openAndEdit({ password: 'pass', hidesNames: true, files: { 'a.txt': 'a' } })
-    const refused = files.saveZip()
-    expect((await answer(null)).question.title).toBe('The file names will be readable')
-    await refused
-    expect(downloads).toEqual([])
-    const accepted = files.saveZip()
-    await answer()
-    await accepted
+    const question = await saveWith('')
+    expect(question.body).toMatch(/^A zip can’t hide the names of its files\. With the password/)
     expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'a.txt': 'edited' })
   })
 
-  it('uses the password of the zip around an archive without one', async () => {
+  it.each([
+    { choice: '', password: 'pass', note: 'The zip has the same password as outer.zip. Windows File Explorer can’t open it. Use 7-Zip or this app.' },
+    { choice: 'without', password: undefined, note: 'The zip has no password.' },
+  ])('asks the same for an archive without a password in a protected zip: $note', async ({ choice, password, note }) => {
     unpacked.archive = { password: '', files: { 'a.txt': 'a' } }
     const outer = files.openUploads([await makeZip('outer.zip', { 'box.7z': '7z' }, { password: 'pass' })])
     await outer
@@ -320,12 +361,14 @@ describe('saving another archive as a zip', () => {
     await opening
     await files.open(entry('a.txt'))
     await files.saveFile(new File(['edited'], 'a.txt'))
-    await files.saveZip()
-    expect(files.notice.value?.text).toBe('Saved box.zip. The zip has the same password as outer.zip.')
+    expect((await saveWith(choice)).title).toBe('Keep the password of outer.zip?')
+    expect(files.notice.value?.text).toBe(`Saved box.zip. ${note}`)
     await files.goUp(1)
     const made = entry('box.zip')
     if (made.kind !== 'file') throw new Error('Not a file')
-    expect(await readZip(await made.read(), 'pass')).toEqual({ 'a.txt': 'edited' })
+    expect(await readZip(await made.read(), password)).toEqual({ 'a.txt': 'edited' })
+    // The zip around it keeps its own password.
+    expect(files.archive.value).toMatchObject({ name: 'outer.zip', hasPassword: true })
   })
 })
 

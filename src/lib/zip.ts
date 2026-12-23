@@ -113,6 +113,11 @@ export class ZipArchive {
     return !!this.encryption.value
   }
 
+  /** Windows File Explorer can't open AES, which a new zip gets unless the older encryption is kept. */
+  get opensInExplorer(): boolean {
+    return !this.encryption.value || this.encryption.value.zipCrypto
+  }
+
   async unlock(password: string, options: UnlockOptions = {}): Promise<UnlockResult> {
     const results: UnlockResult[] = []
     for (const rawPassword of passwordForms(password)) {
@@ -162,8 +167,8 @@ export class ZipArchive {
   }
 
   /** The zip with all edits, and with the password of `source` if that has one. */
-  async toFile(name = this.name, source: ZipArchive = this): Promise<FileEntry> {
-    return zipFile(name, await this.root.list(), source.encryption.value)
+  async toFile(name = this.name, source: ZipArchive | null = this): Promise<FileEntry> {
+    return zipFile(name, await this.root.list(), source?.encryption.value)
   }
 
   /** An empty file has nothing that shows a wrong password. */
