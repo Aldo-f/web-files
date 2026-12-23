@@ -67,6 +67,9 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 |---|---|
 | Arrow keys, Home, End | Move through the files |
 | Enter | Open |
+| Space | Select or deselect |
+| Tab | Leave the files, for example to the opened file |
+| F6 | Go from the opened file back to the files, but not from the preview of a PDF |
 | Shift + arrow keys, Home, End | Select more or fewer files |
 | Ctrl + A | Select everything |
 | Esc | Clear the selection |
@@ -92,6 +95,7 @@ On a Mac, Cmd works in place of Ctrl.
 - Text added to a PDF can only use Western European characters.
 - Page thumbnails of a PDF can miss some fonts or images. The saved PDF still has them.
 - When a USB stick is pulled out during a copy, empty files can stay behind. The app names them when you open that folder again, and offers to remove them.
+- A working copy still reads the originals. Leave them in place while the tab is open. Files that are deleted or changed in the meantime can no longer be read. Firefox doesn't notice a change, and uses the new contents.
 - Copying never replaces a file. A duplicate gets a number, like `photo (2).jpg`.
 
 ### Full access to downloads on a managed PC

@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
 import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import SevenZip from '7z-wasm'
 import { PDFDocument } from 'pdf-lib'
 import type { Locator, Page } from '@playwright/test'
-import { expect, openFiles, test, testFile } from './fixtures'
+import { expect, makeTar, openFiles, test, testFile } from './fixtures'
 
 async function makeZip(files: Record<string, string>, options = {}): Promise<Uint8Array<ArrayBuffer>> {
   const writer = new ZipWriter(new BlobWriter(), options)
@@ -45,6 +46,8 @@ test.beforeEach(async ({ page }) => {
 test('finds the file in a pasted list of checksums', async ({ page }) => {
   const line = (name: string) => `${createHash('sha256').update(name).digest('hex')}  ${name}\n`
   await openFiles(page, testFile('two.txt', 'two.txt'))
+  // The contents move the checksum down when they appear, so a click before that can miss.
+  await expect(page.getByRole('textbox', { name: 'Contents of two.txt' })).toHaveValue('two.txt')
   await page.getByText('Checksum', { exact: true }).click()
   const field = page.getByRole('textbox', { name: 'Compare with the checksum' })
   await field.fill(line('one.txt') + line('two.txt'))
@@ -66,6 +69,30 @@ test('edits a text file and downloads the result', async ({ page }) => {
   const download = page.waitForEvent('download')
   await page.locator('section').getByRole('button', { name: 'Download', exact: true }).click()
   expect(await readFile(await (await download).path(), 'utf8')).toBe('new text')
+})
+
+test('names an original that was deleted or changed, and downloads the others', async ({ page, browserName }, info) => {
+  await mkdir(info.outputDir, { recursive: true })
+  const paths = ['a.txt', 'b.txt', 'c.txt'].map((name) => info.outputPath(name))
+  for (const path of paths) await writeFile(path, 'original')
+  await openFiles(page, ...paths)
+  await expect(page.getByRole('button', { name: 'b.txt', exact: true })).toBeVisible()
+  await rm(paths[1]!)
+  await writeFile(paths[2]!, 'changed by another program')
+
+  await page.getByRole('checkbox', { name: 'Select all' }).check()
+  await page.getByRole('button', { name: 'Download as zip' }).click()
+  await expect(page.getByText(/b\.txt.*(no longer exists|can’t be read)/)).toBeVisible()
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download the others' }).click()
+  const bytes = await readFile(await (await download).path())
+  const zipped = await new ZipReader(new BlobReader(new Blob([bytes]))).getEntries()
+  // Firefox doesn't notice that a file changed.
+  const seesChange = browserName === 'chromium'
+  expect(zipped.map(({ filename }) => filename)).toEqual(seesChange ? ['a.txt'] : ['a.txt', 'c.txt'])
+  await expect(page.getByRole('listitem').filter({ hasText: /^c\.txt.*can’t be read/ })).toHaveCount(seesChange ? 1 : 0)
+  await expect(page.getByText('doesn’t allow this file name')).toHaveCount(0)
 })
 
 test('edits a file in a zip and keeps the others', async ({ page }) => {
@@ -356,6 +383,25 @@ test('opens no other page in a full screen window', async ({ page }) => {
   await expect(page).toHaveTitle('https://github.com/KobeBrandt/web-files')
   await page.getByRole('button', { name: 'Copy address Licenses' }).click()
   await expect(page).toHaveTitle(new URL('licenses.txt', page.url()).href)
+})
+
+test('opens a .tar with a file and a folder of the same name', async ({ page }) => {
+  await openFiles(page, testFile('box.tar', makeTar([['same', 'the file'], ['same/inner.txt', 'inside']])))
+  await expect(page.getByRole('button', { name: 'same_1', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'same', exact: true }).click()
+  await page.getByRole('button', { name: 'inner.txt', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Contents of inner.txt' })).toHaveValue('inside')
+})
+
+test('opens a .tar.gz and its copies', async ({ page }) => {
+  const contents = gzipSync(makeTar([['one.txt', 'first'], ['two.txt', 'second']]))
+  // The second and third have a name that a browser or a person gives to a copy.
+  for (const name of ['app-1.2.tar.gz', 'app-1.2.tar (2).gz', 'app.gz']) {
+    await openFiles(page, testFile(name, contents))
+    await expect(page.getByRole('button', { name: 'one.txt', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'two.txt', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Opened files' }).first().click()
+  }
 })
 
 test('opens a .7z', async ({ page }) => {

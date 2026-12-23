@@ -41,7 +41,7 @@ export const de: Messages = {
   extractAll: 'Alles entpacken',
   saveZip: 'ZIP-Datei speichern',
   saveAndDownloadZip: 'ZIP-Datei speichern und herunterladen',
-  workingCopyHelp: 'Dies ist eine Arbeitskopie. Die Originale bleiben unverändert, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten.',
+  workingCopyHelp: 'Dies ist eine Arbeitskopie. Die Originale bleiben unverändert, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten. Lassen Sie die Originale an ihrem Ort, solange dieser Tab geöffnet ist.',
   onDiskHelp: (trash) =>
     `Das sind die echten Dateien auf diesem PC. Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
   selectedCount: (count) => `${count} ausgewählt`,
@@ -155,6 +155,8 @@ export const de: Messages = {
   copying: 'Wird kopiert',
   copied: (what, folder) => `Nach „${folder}“ kopiert: ${what}.`,
   gotName: (name) => `Der neue Name ist „${name}“.`,
+  namesChanged: (count, name) =>
+    count === 1 ? `1 Name wurde geändert: „${name}“.` : `${count} Namen wurden geändert, zum Beispiel „${name}“.`,
   extracting: 'Wird entpackt',
   extracted: (folder) => `Nach „${folder}“ entpackt.`,
   extractedFolder: 'Entpackt',
@@ -169,6 +171,9 @@ export const de: Messages = {
   losesDot: (name) =>
     `Der Browser speichert dies als „${name}“. Setzen Sie den Punkt wieder davor, oder laden Sie es als ZIP-Datei herunter.`,
   downloading: (what) => `Download: ${what}.`,
+  downloadOthers: 'Die anderen herunterladen',
+  downloadedRest: 'Die anderen sind bereit, ohne diese Dateien.',
+  unreadableFile: 'Eine Datei kann nicht gelesen werden, deshalb wurde nichts erstellt.',
   downloadName: 'Dateien',
   readyToSave: (name) => `${name} ist bereit`,
   chooseWhere: 'Speicherort wählen',
