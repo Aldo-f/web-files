@@ -102,3 +102,23 @@ test('Empty in the banner deletes everything after a question', async ({ page })
   await expect(page.getByText('All deleted files are permanently deleted.')).toBeVisible()
   expect(await contentsOf(page)).toEqual({ 'b.txt': 'b' })
 })
+
+for (const width of [320, 390, 1280]) {
+  test(`Restore is the first action at ${width} pixels in every language`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 })
+    await openDisk(page)
+    await writeFiles(page, { [`${TRASH}/2025-01-02 03.04.05/a.txt`]: 'old' })
+    await addFolder(page)
+    await openItem(page, TRASH)
+    await selectAll(page)
+    for (const [language, label] of [['en', 'Restore'], ['nl', 'Terugzetten'], ['fr', 'Restaurer'], ['de', 'Wiederherstellen']] as const) {
+      await page.getByRole('combobox').selectOption(language)
+      const first = page.locator('[data-action]').first()
+      await expect(first).toHaveText(label)
+      await expect(first).toBeVisible()
+      await first.scrollIntoViewIfNeeded()
+      const { x, width: buttonWidth } = (await first.boundingBox())!
+      expect(x + buttonWidth, language).toBeLessThanOrEqual(width)
+    }
+  })
+}
