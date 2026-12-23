@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp } from '@lucide/vue'
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
 import { successor } from '@/lib/focus'
@@ -174,7 +174,26 @@ watch(visible, (_, before) => (namesBefore = namesOf(before)))
 watch(opened, (file, before) => {
   if (!file && before) place = before.name
 }, { flush: 'sync' })
-watch(here, () => (place = null))
+/** The folder or zip that was just left to go up. */
+let cameFrom: string | null = null
+watch(path, (levels, before) => {
+  const parent = levels.length - 1
+  // Only on the way up the rest of the path stays the same.
+  const isGoingUp = parent >= 0 && before.length > levels.length && before[parent] === levels[parent]
+  cameFrom = isGoingUp ? before[parent + 1]!.folder.name : null
+  place = null
+})
+watch([path, loading], async () => {
+  if (loading.value || cameFrom === null) return
+  const index = matches.value.findIndex(({ name }) => name === cameFrom)
+  // A long list shows only its first part.
+  limit.value = Math.max(limit.value, Math.ceil((index + 1) / PAGE) * PAGE)
+  await nextTick()
+  if (cameFrom === null) return
+  place = cameFrom
+  cameFrom = null
+  focusRow()
+}, { flush: 'post' })
 
 function remember(event: FocusEvent) {
   const focused = visible.value[rowOf(event.target as HTMLElement, nameButtons())]
