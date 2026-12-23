@@ -505,6 +505,7 @@ describe('renaming an open file', () => {
     expect(names()).toEqual(['a.txt', 'c.txt'])
     expect(files.opened.value).toBe(before)
     expect(files.editorChanged.value).toBe(true)
+  })
 })
 
 describe('opening a search result', () => {
