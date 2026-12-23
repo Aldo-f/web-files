@@ -111,8 +111,11 @@ export const en = {
   hasPassword: (name: string) => `${name} has a password`,
   password: 'Password',
   unlock: 'Unlock',
+  enterPassword: 'Enter a password.',
+  checkingPassword: 'Checking the password…',
   wrongPassword: 'This password is wrong.',
   wrongPasswordOrDamaged: 'This password is wrong, or the archive is damaged.',
+  accentsCanFail: 'Passwords with accents can fail when the zip was made by an older program.',
   closeTitle: (name: string) => `Close ${name}?`,
   closeBody: 'It has changes that you have not downloaded. Those changes will be lost.',
   closeWhenDownloaded: (names: string[]) =>
