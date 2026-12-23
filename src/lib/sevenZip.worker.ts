@@ -10,7 +10,7 @@ export interface UnpackRequest {
 
 export type UnpackResult =
   | { status: 'done'; files: { path: string[]; file: File }[]; folders: string[][] }
-  | { status: 'password' | 'large' | 'damaged' }
+  | { status: 'password' | 'large' | 'damaged'; hidesNames?: boolean }
 
 type Module = Awaited<ReturnType<typeof SevenZip>>
 
@@ -55,7 +55,7 @@ async function unpack({ file, name, password, limit }: UnpackRequest): Promise<U
   for (let layer = 0; ; layer++) {
     const output = `${OUTPUT}${layer}`
     const listing = run('l', input, '-slt')
-    if (/password/i.test(listing.text) && listing.code) return { status: 'password' }
+    if (/password/i.test(listing.text) && listing.code) return { status: 'password', hidesNames: true }
     if (listing.code > 1) return { status: 'damaged' }
     const details = listing.text.split('\n----------\n')[1] ?? ''
     const size = [...details.matchAll(/^Size = (\d+)/gm)].reduce((sum, m) => sum + Number(m[1]), 0)
