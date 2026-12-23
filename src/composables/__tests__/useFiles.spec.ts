@@ -404,6 +404,43 @@ describe('deleting', () => {
     expect(files.notice.value!.otherAction).toBeUndefined()
   })
 
+  it('of everything keeps the files that were deleted earlier, and can be undone', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    await openDisk()
+    await files.remove([entry('a.txt')])
+    const [earlier] = Object.keys(disk.contents()).filter((path) => path.endsWith('/a.txt'))
+    await files.remove(files.entries.value.slice())
+    expect(names()).toEqual(['Web Files - Deleted'])
+    expect(disk.contents()).toHaveProperty([earlier!], 'a')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(names()).toEqual(['Web Files - Deleted', 'b.txt']))
+    expect(disk.contents()).toEqual({ [earlier!]: 'a', 'b.txt': 'b' })
+  })
+
+  it('of only the deleted files is permanent, and says what that means', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    await files.remove([entry('a.txt')])
+    const emptying = files.remove([entry('Web Files - Deleted')])
+    const { question } = await answer()
+    await emptying
+    expect(question.body).toContain('deleted earlier')
+    expect(disk.contents()).toEqual({})
+    expect(files.notice.value).toMatchObject({ kind: 'done', action: undefined })
+  })
+
+  it('of everything with Shift is permanent for the deleted files too', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    await openDisk()
+    await files.remove([entry('a.txt')])
+    const deleting = files.remove(files.entries.value.slice(), true)
+    await answer()
+    await deleting
+    expect(disk.contents()).toEqual({})
+  })
+
   it('for good on a full disk leaves no copies behind', async () => {
     disk.write('Photos/1.jpg', '1')
     disk.write('Photos/2.jpg', '2')

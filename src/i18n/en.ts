@@ -121,6 +121,7 @@ export const en = {
   renameTitle: (name: string) => `Rename ${name}`,
   newName: 'New name',
   deleteTitle: (what: string) => `Delete ${what}?`,
+  emptyTrash: 'This permanently deletes all files that you deleted earlier from this folder. You can’t undo it.',
   deleteFromDisk: 'This permanently deletes the selection from this PC. You can\u2019t undo it.',
 
   // Jobs

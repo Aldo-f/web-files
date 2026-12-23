@@ -123,6 +123,7 @@ export const fr: Messages = {
   renameTitle: (name) => `Renommer ${name}`,
   newName: 'Nouveau nom',
   deleteTitle: (what) => `Supprimer ${what} ?`,
+  emptyTrash: 'Cette opération supprime définitivement tous les fichiers que vous avez déjà supprimés de ce dossier. Vous ne pourrez pas revenir en arrière.',
   deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Vous ne pourrez pas revenir en arrière.',
 
   // Jobs
