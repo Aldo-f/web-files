@@ -65,6 +65,25 @@ test('edits a file in a zip and keeps the others', async ({ page }) => {
   expect(found).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
 })
 
+test('warns before closing a tab with a new zip, but not after only viewing', async ({ page }) => {
+  await openFiles(page, testFile('a.txt', 'a'), testFile('b.txt', 'b'))
+  await page.getByRole('button', { name: 'a.txt', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toBeVisible()
+  const wouldAsk = () =>
+    page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  expect(await wouldAsk()).toBe(false)
+
+  await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
+  await page.getByRole('button', { name: 'Create zip' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Create zip' }).click()
+  await expect(page.getByText('Created a.zip.')).toBeVisible()
+  expect(await wouldAsk()).toBe(true)
+  const question = page.waitForEvent('dialog')
+  await page.close({ runBeforeUnload: true })
+  expect((await question).type()).toBe('beforeunload')
+  await (await question).dismiss()
+})
+
 test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()

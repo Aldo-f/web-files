@@ -2,7 +2,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { ArchiveError, isArchive, openArchive } from '@/lib/archives'
 import { download } from '@/lib/download'
-import { asEdited, type Edit, editsOf, filesIn } from '@/lib/edits'
+import { asEdited, type Edit, editsOf, filesIn, markNew } from '@/lib/edits'
 import {
   DiskFolder,
   fileEntry,
@@ -66,7 +66,7 @@ const editorChanged = ref(false)
 const changedZips = shallowRef<ReadonlySet<ZipArchive>>(new Set())
 /** Suspicious files in the opened archive. */
 const archiveRisks = shallowRef<Finding[]>([])
-/** Edits in each working copy that have not been downloaded yet. */
+/** Changes in each working copy that have not been downloaded yet. */
 const undownloaded = shallowRef<ReadonlyMap<Location, Edit[]>>(new Map())
 
 const here = computed(() => path.value.at(-1)?.folder ?? null)
@@ -95,7 +95,7 @@ function problem(text: string, failures?: Failure[]) {
 
 const isWorkingCopy = () => !archive.value && !current.value?.onDisk
 
-/** Looks again which edits only exist here. Closing the tab can't wait for this, so it is kept. */
+/** Looks again which changes only exist here. Closing the tab can't wait for this, so it is kept. */
 async function findUndownloaded() {
   const found = new Map<Location, Edit[]>()
   for (const location of locations.value) {
@@ -105,6 +105,10 @@ async function findUndownloaded() {
   }
   undownloaded.value = found
 }
+
+/** Remembers the files that the action puts in a working copy. Changes in a zip belong to that zip. */
+const track = <T>(folder: Folder, level: Level | null, mark: 'edited' | 'moved', action: () => Promise<T>) =>
+  folder instanceof MemoryFolder && !level?.archive ? markNew(folder, mark, action) : action()
 
 // --- Moving around -------------------------------------------------------
 
@@ -507,7 +511,7 @@ async function rename(entry: Entry) {
   const level = container.value
   await runJob(t.value.renaming, t.value.renamed(name), (options) => {
     markChanged(level)
-    return renameEntry(entry, name, folder, options)
+    return track(folder, level, 'moved', () => renameEntry(entry, name, folder, options))
   })
 }
 
@@ -577,15 +581,18 @@ async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder,
   if (archive.value && target instanceof DiskFolder && !(await acceptsRisks(items))) return
   if (!(await canChange(target)) || (action === 'move' && !(await canChange(source)))) return
   opened.value = null
+  // What comes out of an archive, or leaves this PC, has no original outside this tab.
+  const mark = archive.value || source instanceof DiskFolder ? 'edited' : 'moved'
   if (action === 'move') {
     await runJob(t.value.moving, t.value.moved(count(items), target.name), (options) => {
       markChanged(level)
-      return moveEntries(items, source, target, options)
+      return track(target, level, mark, () => moveEntries(items, source, target, options))
     })
   } else {
     await runJob(t.value.copying, t.value.copied(count(items), target.name), (options) => {
       markChanged(level)
-      return copyEntries(items, target, options)
+      const copy = () => copyEntries(items, target, options)
+      return archive.value ? track(target, level, 'edited', copy) : copy()
     })
   }
 }
@@ -617,7 +624,7 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   await runJob(t.value.extracting, t.value.extracted(folderName), (options) => {
     markChanged(level)
     const folder: Entry = { kind: 'directory', name: folderName, open: async () => zip.root }
-    return copyEntries([folder], target, options)
+    return track(target, level, 'edited', () => copyEntries([folder], target, options))
   })
 }
 
@@ -646,7 +653,7 @@ async function createZip(items: Entry[]) {
   const level = container.value
   await runJob(t.value.creatingZip, t.value.created(name), async ({ signal, onProgress }) => {
     onProgress?.({ name, files: 0 })
-    await putZip(folder, name, zipFile(name, items), signal)
+    await track(folder, level, 'edited', () => putZip(folder, name, zipFile(name, items), signal))
     markChanged(level)
     return []
   })
