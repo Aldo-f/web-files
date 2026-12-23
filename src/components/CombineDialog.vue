@@ -6,6 +6,7 @@ import { t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
 import { NameSet, splitName } from '@/lib/names'
 import { isPdf } from '@/lib/pdf'
+import FileName from './FileName'
 
 const props = defineProps<{ items: FileEntry[]; title: string }>()
 const emit = defineEmits<{ combine: [items: FileEntry[], name: string]; close: [] }>()
@@ -59,7 +60,7 @@ onMounted(async () => {
       <ol ref="list">
         <li v-for="(item, index) in order" :key="item.name">
           <span class="number">{{ index + 1 }}</span>
-          <span class="name">{{ item.name }}</span>
+          <span class="name"><FileName :name="item.name" /></span>
           <template v-if="order.length > 1">
             <button type="button" class="icon-button" :title="t.moveUp(item.name)" :aria-label="t.moveUp(item.name)" :disabled="!index" @click="move(index, -1)">
               <ArrowUp aria-hidden="true" />

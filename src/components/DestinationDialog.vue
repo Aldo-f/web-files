@@ -5,6 +5,7 @@ import { useFiles, type Level } from '@/composables/useFiles'
 import { t } from '@/i18n'
 import { DiskFolder, type Folder, type FolderEntry } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
+import FileName from './FileName'
 
 const props = defineProps<{ title: string; confirm: string; move: boolean }>()
 const emit = defineEmits<{ choose: [target: Folder, level: Level]; close: [] }>()
@@ -95,18 +96,18 @@ onMounted(() => dialog.value?.showModal())
       <template v-for="(folder, index) in path" :key="index">
         <ChevronRight aria-hidden="true" />
         <button type="button" :aria-current="index === path.length - 1 || undefined" @click="show(path.slice(0, index + 1))">
-          {{ folder.name }}
+          <FileName :name="folder.name" />
         </button>
       </template>
     </nav>
-    <p class="visually-hidden" role="status">{{ target?.name }}</p>
+    <p class="visually-hidden" role="status"><FileName v-if="target" :name="target.name" /></p>
 
     <!-- The list changes after one click, so the second of a double-click would hit another folder. -->
     <ul ref="folderList" class="folders">
       <template v-if="start">
         <li v-for="folder in folders" :key="folder.name">
           <button type="button" @click="$event.detail < 2 && enter(folder)">
-            <FolderIcon aria-hidden="true" />{{ folder.name }}
+            <FolderIcon aria-hidden="true" /><FileName :name="folder.name" />
           </button>
         </li>
         <li v-if="!folders.length" class="empty">{{ t.noSubfolders }}</li>
@@ -114,7 +115,7 @@ onMounted(() => dialog.value?.showModal())
       <template v-else>
         <li v-for="choice in starts" :key="choice.name">
           <button type="button" @click="$event.detail < 2 && begin(choice)">
-            <FolderIcon aria-hidden="true" />{{ choice.name }}
+            <FolderIcon aria-hidden="true" /><FileName :name="choice.name" />
           </button>
         </li>
         <li v-if="!starts.length" class="empty">{{ t.noDestinations }}</li>

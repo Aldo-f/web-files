@@ -5,6 +5,7 @@ import { useFiles, type Location } from '@/composables/useFiles'
 import { currentLanguage, LANGUAGES, t } from '@/i18n'
 import { fileEntry } from '@/lib/folders'
 import AddressLink from './AddressLink.vue'
+import FileName from './FileName'
 import FilePicker from './FilePicker.vue'
 
 const { locations, current, editedIn, supportsDisk, goTo, addDiskFolder, removeLocation, openUploads, openFolderCopy } =
@@ -47,7 +48,7 @@ async function remove(location: Location) {
           >
             <component :is="location.onDisk ? HardDrive : Files" aria-hidden="true" />
             <span>
-              {{ location.name }}
+              <FileName :name="location.name" />
               <small>{{ location.onDisk ? t.onThisPc : t.workingCopyState(editedIn(location).length) }}</small>
             </span>
           </button>

@@ -8,7 +8,9 @@ import type { Entry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import { isShortcut } from '@/lib/shortcut'
+import { showName } from '@/lib/showName'
 import EntryIcon from './EntryIcon.vue'
+import FileName from './FileName'
 import FileThumbnail from './FileThumbnail.vue'
 import RiskIcon from './RiskIcon.vue'
 
@@ -300,10 +302,10 @@ defineExpose({ focusRow, focusEntry })
           data-row
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
         >
-          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" @click="clicked($event, entry)">
+          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="showName(entry.name)" @click="clicked($event, entry)">
             <!-- A changed file gets a new thumbnail. -->
             <FileThumbnail :key="entry.kind === 'file' ? `${entry.modified}${entry.size}` : ''" :entry="entry" />
-            <span class="label">{{ entry.name }}</span>
+            <span class="label"><FileName :name="entry.name" /></span>
             <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
           </button>
@@ -363,7 +365,7 @@ defineExpose({ focusRow, focusEntry })
             <div>
               <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" @click="clicked($event, entry)">
                 <EntryIcon :entry="entry" />
-                <span class="label">{{ entry.name }}</span>
+                <span class="label"><FileName :name="entry.name" /></span>
                 <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
               </button>
               <RiskIcon v-if="risks.get(entry.name)" :risk="risks.get(entry.name)!" />

@@ -313,6 +313,38 @@ test('gives safe advice for a dangerous file', async ({ page }) => {
   await expect(page.getByText('There is no preview for this kind of file. You can still download, copy or move it.')).toBeVisible()
 })
 
+test('shows a disguised name with its letters in the real order', async ({ page }) => {
+  const disguised = 'invoice\u202efdp.exe'
+  const shown = 'invoice\ufffdfdp.exe'
+  const zip = await makeZip({ [disguised]: 'x', 'setup.pdf.exe': 'x', 'photo.jpg.scr': 'x', 'חשבונית.txt': 'a' })
+  await openFiles(page, testFile('box.zip', zip))
+  const isClean = async () => expect(await page.content()).not.toMatch(/[\u202a-\u202e]/)
+  await expect(page.getByRole('button', { name: shown, exact: true })).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'setup.pdf.exe', exact: true })).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'חשבונית.txt', exact: true })).toBeVisible()
+  await isClean()
+  await page.getByRole('button', { name: 'Thumbnails' }).click()
+  await expect(page.locator('[data-entry]').filter({ hasText: shown })).toBeVisible()
+  await page.locator('[data-entry]').filter({ hasText: shown }).click()
+  await expect(page.getByRole('heading', { name: shown })).toBeVisible()
+  await isClean()
+
+  await page.locator('section').getByRole('button', { name: 'Rename' }).click()
+  await expect(page.getByRole('heading', { name: `Rename \u2068${shown}\u2069` })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'New name' })).toHaveValue(disguised)
+  await isClean()
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('searchbox').fill('fdp')
+  await page.getByRole('checkbox', { name: 'Also in subfolders and zips' }).check()
+  await expect(page.getByRole('region', { name: 'Search results' }).getByText(shown)).toBeVisible()
+  await page.getByRole('searchbox').fill('')
+  await page.getByRole('checkbox', { name: `Select \u2068${shown}\u2069` }).check()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.locator('.toast').getByText(`Deleted \u2068${shown}\u2069.`)).toBeVisible()
+  await isClean()
+})
+
 test('leaves out suspicious files, and shows them from the warning', async ({ page }) => {
   const zip = await makeZip({ 'a.txt': 'a', '1.exe': 'x', '2.exe': 'x', '3.exe': 'x', 'sub/invoice.pdf.exe': 'x', 'sub/b.txt': 'b' })
   await openFiles(page, testFile('box.zip', zip))

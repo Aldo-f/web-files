@@ -3,6 +3,7 @@ import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
 import { locale, t } from '@/i18n'
 import { splitName } from '@/lib/names'
+import FileName from './FileName'
 
 const { question } = useDialogs()
 const dialog = useTemplateRef('dialog')
@@ -63,7 +64,7 @@ async function submit() {
       <p v-if="question.body" class="body">{{ question.body }}</p>
       <ul v-if="question.list?.length" class="details">
         <li v-for="item in question.list" :key="item.name">
-          <strong>{{ item.name }}</strong>
+          <strong><FileName :name="item.name" /></strong>
           {{ item.text }}
         </li>
         <li v-if="(question.more ?? 0) > 0">{{ t.andMore(question.more!) }}</li>
