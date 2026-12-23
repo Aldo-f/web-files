@@ -5,7 +5,8 @@ import { imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
 import { drawAnswers } from './pdfAnswers'
 import { attachmentsIn, listAttachments } from './pdfAttachments'
-import { reachable, removeFields, removeStructure, type Removed } from './pdfCleanup'
+import { detailsOf, removeDetails, type PdfDetails } from './pdfDetails'
+import { namedIn, reachable, removeFields, removeStructure, type Removed } from './pdfCleanup'
 import { addLayers } from './pdfLayers'
 import { linkDirectly, moveLabels, removePlaces } from './pdfPlaces'
 import { keepOnlyPages } from './pdfPrivate'
@@ -161,22 +162,19 @@ function statedPageCount(lib: Library, doc: PDFDocument) {
  */
 function assertReadable(lib: Library, objects: Iterable<PDFObject | undefined>) {
   for (const object of objects) {
-    if (!(object instanceof lib.PDFInvalidObject)) continue
-    const bytes = new Uint8Array(object.sizeInBytes())
-    object.copyBytesInto(bytes, 0)
-    if (/\d\s+\d+\s+R\b/.test(new TextDecoder('latin1').decode(bytes))) throw new PdfError('unreadable')
+    if (object instanceof lib.PDFInvalidObject && namedIn(lib, object).length) throw new PdfError('unreadable')
   }
 }
 
-/** Fails when the file can't be edited. Tells how many pages can be saved, and whether it has a digital signature. */
-export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: number }> {
+/** Fails when the file can't be edited. Tells how many pages can be saved, whether it has a digital signature, and its hidden details. */
+export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: number; details: PdfDetails }> {
   const lib = await loadLibrary()
   const doc = await openPdf(lib, file)
   const range = lib.PDFName.of('ByteRange')
   const signed = doc.context
     .enumerateIndirectObjects()
     .some(([, object]) => object instanceof lib.PDFDict && object.has(range))
-  return { signed, count: doc.getPageCount() }
+  return { signed, count: doc.getPageCount(), details: detailsOf(lib, doc) }
 }
 
 // --- Combining -----------------------------------------------------------
@@ -296,9 +294,9 @@ export async function combine(
 // --- Changing pages ------------------------------------------------------
 
 /** Removes everything that nothing refers to any more, so deleted pages are really gone. */
-function dropUnused(lib: Library, context: PDFContext) {
+function dropUnused(lib: Library, context: PDFContext, mustBeSure = true) {
   const used = reachable(lib, context, Object.values(context.trailerInfo))
-  assertReadable(lib, [...used].map((ref) => context.lookup(ref)))
+  if (mustBeSure) assertReadable(lib, [...used].map((ref) => context.lookup(ref)))
   for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref)
 }
 
@@ -467,9 +465,14 @@ export async function changePages(
   name: string,
   choices: PageChoice[],
   stamps: Stamp[] = [],
+  withoutDetails = false,
 ): Promise<File> {
   const lib = await loadLibrary()
-  return toFile(await changedDocument(lib, file, choices, stamps), name)
+  const doc = await changedDocument(lib, file, choices, stamps)
+  if (withoutDetails) removeDetails(lib, doc)
+  // Also without deleted pages: a PDF can hold earlier contents that were replaced.
+  dropUnused(lib, doc.context, withoutDetails)
+  return toFile(doc, name)
 }
 
 /**

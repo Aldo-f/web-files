@@ -10,6 +10,7 @@ import {
   changePages, checkPdf, extractPages, formatPages, moveItems, parsePages, quarterTurns,
   PdfError, type PageChoice, type Stamp,
 } from '@/lib/pdf'
+import type { PdfDetails } from '@/lib/pdfDetails'
 import { openPages, type PdfPages } from '@/lib/pdfPages'
 import PdfPage from './PdfPage.vue'
 import PdfStamp from './PdfStamp.vue'
@@ -31,6 +32,8 @@ const rangeProblem = ref(false)
 /** A function, so the message follows the language. */
 const problem = shallowRef<(() => string) | null>(null)
 const building = ref(false)
+const details = shallowRef<PdfDetails | null>(null)
+const removesDetails = ref(false)
 let signed = false
 let active = true
 
@@ -41,11 +44,20 @@ const positions = computed(() =>
 )
 const changed = computed(
   () =>
+    removesDetails.value ||
     stamps.value.length > 0 ||
     choices.value.length !== (pdf.value?.count ?? 0) ||
     choices.value.some(({ index, turn }, position) => index !== position || turn !== 0),
 )
 watch(changed, (value) => emit('change', value))
+
+const detailNames = computed(() => {
+  if (!details.value) return ''
+  const { kinds, attachments } = details.value
+  const names = kinds.map((kind) => t.value.pdfDetailKinds[kind])
+  if (attachments) names.push(t.value.attachedFiles(attachments))
+  return names.join(', ')
+})
 
 const stampedPosition = computed(() => choices.value.findIndex(({ index }) => index === stamping.value))
 const pageStamps = computed({
@@ -64,6 +76,7 @@ onMounted(async () => {
       // The two libraries read a damaged file differently, so saving would drop or mix up pages.
       throw new PdfError('damaged')
     }
+    details.value = checked.details
     pdf.value = opened
     choices.value = original()
   } catch (error) {
@@ -134,6 +147,7 @@ function endDrag(moves: boolean) {
 function startOver() {
   choices.value = original()
   stamps.value = []
+  removesDetails.value = false
   selected.value = new Set()
   problem.value = null
 }
@@ -157,7 +171,7 @@ async function save() {
   building.value = true
   problem.value = null
   try {
-    emit('save', await changePages(props.file, props.file.name, choices.value, stamps.value))
+    emit('save', await changePages(props.file, props.file.name, choices.value, stamps.value, removesDetails.value))
   } catch (error) {
     problem.value = () => explainError(error)
   } finally {
@@ -183,6 +197,12 @@ async function save() {
 
     <template v-else-if="pdf">
       <p class="help" aria-live="polite">{{ positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
+      <div v-if="detailNames" class="details">
+        <p role="status">{{ removesDetails ? t.pdfDetailsRemoved : t.pdfDetails(detailNames) }}</p>
+        <button type="button" class="button" :aria-pressed="removesDetails" @click="removesDetails = !removesDetails">
+          {{ t.removePdfDetails }}
+        </button>
+      </div>
       <ol class="pages" :aria-label="t.pages">
         <li
           v-for="(choice, position) in choices"
@@ -272,6 +292,23 @@ async function save() {
 
 .problem {
   color: var(--danger);
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  padding: 0 1rem 0.75rem;
+}
+
+.details p {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+
+.details [aria-pressed='true'] {
+  background: var(--selected);
 }
 
 .pages {

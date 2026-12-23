@@ -160,7 +160,7 @@ describe('combining', () => {
     const bytes = await (await load(await makePdf(3))).save({ useObjectStreams: false })
     const text = Buffer.from(bytes).toString('latin1').replace(/startxref\n\d+/, 'startxref\n9')
     const file = asFile(Buffer.from(text, 'latin1'))
-    expect(await checkPdf(file)).toEqual({ signed: false, count: 3 })
+    expect(await checkPdf(file)).toMatchObject({ signed: false, count: 3 })
     expect(await widths(await combine([source(file)], 'a.pdf'))).toEqual([101, 102, 103])
   })
 
@@ -262,8 +262,8 @@ describe('changing pages', () => {
   it('refuses files with a password and finds digital signatures', async () => {
     const doc = await load(await makePdf(1))
     doc.context.register(doc.context.obj({ Type: 'Sig', ByteRange: [0, 1, 2, 3] }))
-    expect(await checkPdf(asFile(await doc.save()))).toEqual({ signed: true, count: 1 })
-    expect(await checkPdf(await makePdf(1))).toEqual({ signed: false, count: 1 })
+    expect(await checkPdf(asFile(await doc.save()))).toMatchObject({ signed: true, count: 1 })
+    expect(await checkPdf(await makePdf(1))).toMatchObject({ signed: false, count: 1 })
     doc.context.trailerInfo.Encrypt = doc.context.register(doc.context.obj({ Filter: 'Standard', O: PDFString.of('x') }))
     const locked = asFile(await doc.save({ useObjectStreams: false }))
     await expect(checkPdf(locked)).rejects.toMatchObject({ problem: 'password' })
