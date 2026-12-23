@@ -254,6 +254,36 @@ describe('copying and moving on disk', () => {
   })
 })
 
+describe('a project with a .git folder', () => {
+  const PROJECT = { 'code/app/.git/config': 'c', 'code/app/a.txt': 'a', 'code/b.txt': 'b' }
+  const project = () => find(folder, 'code')
+
+  beforeEach(() => {
+    for (const [path, content] of Object.entries(PROJECT)) disk.write(path, content)
+  })
+
+  it.each([
+    ['move', async () => moveEntries([await project()], folder, await folder.openFolder('to'))],
+    ['rename', async () => renameEntry(await project(), 'new', folder)],
+    ['delete', async () => new DiskTrash(disk.root).take([await project()], folder, {})],
+  ])('is left alone by a %s, with the reason', async (_, run) => {
+    const [failure, ...others] = await run()
+    expect(others).toEqual([])
+    expect(failure).toMatchObject({ name: 'code/app/.git', item: 'code' })
+    expect(failure!.reason).toContain('doesn’t let sites create “.git”')
+    const { 'to/': _empty, ...left } = disk.contents()
+    expect(left).toEqual(PROJECT)
+  })
+
+  it('is copied without it, and the message says so', async () => {
+    const target = await folder.openFolder('to')
+    const failures = await copyEntries([await project()], target)
+    expect(failures).toMatchObject([{ name: 'code/app/.git' }])
+    expect(failures[0]!.reason).toContain('doesn’t let sites create “.git”')
+    expect(disk.contents()).toEqual({ ...PROJECT, 'to/code/app/a.txt': 'a', 'to/code/b.txt': 'b' })
+  })
+})
+
 describe('names that a disk sees as equal', () => {
   const COMPOSED = 'r\u00e9sum\u00e9'
   const SEPARATE = 're\u0301sume\u0301'

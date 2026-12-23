@@ -178,6 +178,7 @@ export const nl: Messages = {
     notAllowed: 'De browser heeft hier geen toestemming voor. Open de map opnieuw en geef toegang.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
     notReadable: 'Het kan niet worden gelezen. Misschien is het gewijzigd of gebruikt een ander programma het.',
+    refusedName: (name: string) => `De browser laat sites geen ‘${name}’ maken. Doe dit in je bestandsbeheer.`,
     changed: 'Een ander programma heeft het ondertussen gewijzigd.',
     inUse: 'Een ander programma gebruikt het. Sluit dat programma en probeer het opnieuw.',
     noSpace: 'Er is niet genoeg vrije ruimte.',
