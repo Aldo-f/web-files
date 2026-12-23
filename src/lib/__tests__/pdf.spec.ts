@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { inflateSync } from 'node:zlib'
-import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFString } from 'pdf-lib'
+import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString, type PDFPage } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { imageTurn, withoutDetails } from '../imageHead'
 import {
@@ -300,6 +300,34 @@ describe('text and signatures', () => {
   it('leaves out what is on pages that are not chosen', async () => {
     const result = await extractPages(await makePdf(2), 'a.pdf', keep(1), [text])
     expect(await drawings(result)).not.toContain(hex('line'))
+  })
+
+  /** Where the text is on the shown page of 400 x 600, and how large, according to the other library. */
+  async function shownText(change: (page: PDFPage) => void, turn: number) {
+    const doc = await PDFDocument.create()
+    change(doc.addPage([400, 600]))
+    const stamp: Stamp = { id: 1, page: 0, turn, x: 0.1, y: 0.2, kind: 'text', text: 'X', size: 20 }
+    const file = asFile(await doc.save(), 'a.pdf')
+    const result = await changePages(file, 'a.pdf', [{ index: 0, turn }], [stamp])
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const task = getDocument({ data: await result.arrayBuffer(), verbosity: 0 })
+    const page = await (await task.promise).getPage(1)
+    const viewport = page.getViewport({ scale: 1 })
+    const [item] = (await page.getTextContent()).items as { transform: number[] }[]
+    const [a, b, , , x, y] = item!.transform
+    const place = viewport.convertToViewportPoint(x!, y!)
+    await task.destroy()
+    return [viewport.width, viewport.height, ...place, Math.hypot(a!, b!) * viewport.userUnit].map((value) => Math.round(value * 100) / 100)
+  }
+
+  it.each([
+    ['a crop box around the page', (page: PDFPage) => page.setCropBox(-50, -50, 500, 700)],
+    ['a crop box that is partly outside', (page: PDFPage) => (page.setMediaBox(0, 0, 900, 600), page.setCropBox(500, -100, 900, 900))],
+    ['a crop box next to the page', (page: PDFPage) => page.setCropBox(1000, 1000, 50, 50)],
+    ['a crop box with its corners swapped', (page: PDFPage) => (page.setMediaBox(0, 0, 900, 900), page.setCropBox(450, 650, -400, -600))],
+    ['units of 2 points', (page: PDFPage) => (page.setSize(200, 300), page.node.set(PDFName.of('UserUnit'), PDFNumber.of(2)))],
+  ])('puts text where it was shown, with %s', async (_, change) => {
+    for (const turn of [0, 1]) expect(await shownText(change, turn)).toEqual(await shownText(() => {}, turn))
   })
 
   it('refuses characters the font does not have', async () => {
