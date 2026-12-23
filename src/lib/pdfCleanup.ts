@@ -1,4 +1,4 @@
-import type { PDFArray, PDFDict, PDFDocument, PDFName, PDFObject } from 'pdf-lib'
+import type { PDFArray, PDFContext, PDFDict, PDFDocument, PDFName, PDFObject, PDFRef } from 'pdf-lib'
 import type { Library } from './pdf'
 
 /** The pages that are deleted, and the notes, links and form fields that were only on those pages. */
@@ -17,6 +17,23 @@ export function itemsOf(lib: Library, dict: PDFDict, key: string): PDFObject[] {
   return value ? [dict.get(name)!] : []
 }
 
+/** Everything that these objects lead to. */
+export function reachable(lib: Library, context: PDFContext, from: (PDFObject | undefined)[]): Set<PDFRef> {
+  const found = new Set<PDFRef>()
+  const waiting = [...from]
+  while (waiting.length) {
+    const object = waiting.pop()
+    if (object instanceof lib.PDFRef) {
+      if (found.has(object)) continue
+      found.add(object)
+      waiting.push(context.lookup(object))
+    } else if (object instanceof lib.PDFDict) waiting.push(...object.values())
+    else if (object instanceof lib.PDFArray) waiting.push(...object.asArray())
+    else if (object instanceof lib.PDFStream) waiting.push(object.dict)
+  }
+  return found
+}
+
 /** Deletes the object itself too, because lists elsewhere in the file can still point to it. */
 export function discard(lib: Library, doc: PDFDocument, object: PDFObject) {
   if (object instanceof lib.PDFRef) doc.context.delete(object)
@@ -30,7 +47,7 @@ export function replaceItems(array: PDFArray, items: PDFObject[]) {
 // --- Form fields ---------------------------------------------------------
 
 /** Also finds fields that the form doesn't list, but that a field on a page belongs to. */
-function topOfField(lib: Library, doc: PDFDocument, field: PDFObject): PDFObject {
+export function topOfField(lib: Library, doc: PDFDocument, field: PDFObject): PDFObject {
   const parent = lib.PDFName.of('Parent')
   const passed = new Set<PDFObject>()
   let top = field
