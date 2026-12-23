@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { ArchiveError, isArchive, openArchive } from '@/lib/archives'
-import { download } from '@/lib/download'
+import { canChoosePlace, choosePlace, download, type Place, writeTo } from '@/lib/download'
 import { asEdited, type Edit, editsOf, filesIn, type FoundFile, isEdited, markNew } from '@/lib/edits'
 import {
   DiskFolder,
@@ -129,9 +129,34 @@ async function findUndownloaded() {
 
 const editsIn = async (items: Entry[]) => (await filesIn(items)).flatMap(({ file }) => editsOf(file))
 
-function send(file: File, edits: Edit[]) {
+/** Lets the person choose where to save, when the browser can do that. */
+async function chooseFor(file: File, signal?: AbortSignal): Promise<{ file: File; place: Place }> {
+  if (!canChoosePlace(file)) return { file, place: null }
+  const ready = new File([await file.arrayBuffer()], file.name, { type: file.type })
+  signal?.throwIfAborted()
+  // The dialog only opens shortly after a click, and preparing the file can take longer.
+  if (navigator.userActivation?.isActive === false) {
+    const answer = await ask({ title: t.value.readyToSave(file.name), confirm: t.value.chooseWhere })
+    if (answer === null) return { file: ready, place: 'cancelled' }
+  }
+  return { file: ready, place: await choosePlace(file.name) }
+}
+
+/** Saves the file in the chosen place, or else gives it to the browser as a download. */
+async function deliver(file: File, place: Exclude<Place, 'cancelled'>, edits: Edit[], what: string, signal?: AbortSignal) {
+  try {
+    if (place && (await writeTo(place, file, signal))) {
+      for (const edit of edits) edit.kept = true
+      notice.value = { kind: 'done', text: t.value.saved(place.name) }
+      return
+    }
+  } catch (error) {
+    signal?.throwIfAborted()
+    return problem(t.value.cantSave(file.name, explainError(error)))
+  }
   download(file)
   if (edits.length) sent.value = [...sent.value, { name: file.name, edits }]
+  else notice.value = { kind: 'done', text: t.value.downloading(what) }
 }
 
 /** Only these versions are safe. What was changed after the download still counts. */
@@ -646,7 +671,8 @@ async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder,
     await runJob(t.value.copying, t.value.copied(count(items), target.name), (options) => {
       markChanged(level)
       const copy = () => (level.archive ? copyEntries(items, target, options) : copyToKeep(items, target, options))
-      return archive.value ? track(target, level, 'edited', copy) : copy()
+      // A copy from this PC is like adding a file: the original stays where it was.
+      return source instanceof DiskFolder && !archive.value ? copy() : track(target, level, mark, copy)
     })
   }
 }
@@ -825,7 +851,10 @@ async function saveZip() {
     : new NameSet(await parent.names()).claim(`${zip.baseName}.zip`)
 
   await runJob(t.value.savingZip, isUpload ? null : t.value.saved(name), async ({ signal }) => {
-    const write = async () => putZip(parent, name, await zip.toFile(name), signal)
+    const zipped = await zip.toFile(name)
+    const chosen = isUpload ? await chooseFor(new File([await zipped.read(signal)], name), signal) : null
+    if (chosen?.place === 'cancelled') return []
+    const write = () => putZip(parent, name, chosen ? fileEntry(chosen.file) : zipped, signal)
     await (isUpload ? markNew(parent, 'edited', write) : write())
     changedZips.value = without(changedZips.value, zip)
     markChanged(outer)
@@ -840,12 +869,12 @@ async function saveZip() {
       levels.push({ folder: fresh.root.descend(inside.slice(0, depth + 1)) })
     }
     if (path.value === before) await show(levels)
-    if (isUpload) send(new File([file], name), editsOf(saved))
+    if (chosen) await deliver(chosen.file, chosen.place, editsOf(saved), name, signal)
     return []
   })
 }
 
-/** Sends items to the browser's download folder. Several items become one zip. */
+/** Saves items on this PC, outside the app. Several items become one zip. */
 async function downloadItems(items: Entry[]) {
   if (!items.length || !(await unlocked(archive.value))) return
   if (archive.value && !(await acceptsRisks(items))) return
@@ -868,11 +897,12 @@ async function sendItems(items: Entry[], baseName: string) {
   const only = items.length === 1 ? items[0]! : null
   const edits = current.value?.onDisk ? [] : await editsIn(items)
   const zipName = `${baseName}.zip`
-  const done = edits.length ? null : t.value.downloading(count(items))
-  await runJob(t.value.preparingDownload, done, async ({ signal }) => {
+  await runJob(t.value.preparingDownload, null, async ({ signal }) => {
     const entry = only?.kind === 'file' ? only : zipFile(zipName, items)
-    const file = await entry.read(signal)
-    send(new File([file], entry.name, { type: 'application/octet-stream' }), edits)
+    const contents = await entry.read(signal)
+    const prepared = new File([contents], entry.name, { type: 'application/octet-stream' })
+    const { file, place } = await chooseFor(prepared, signal)
+    if (place !== 'cancelled') await deliver(file, place, edits, count(items), signal)
     return []
   })
 }

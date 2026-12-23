@@ -6,7 +6,10 @@ import { fileEntry, type FileEntry } from '@/lib/folders'
 
 const downloads = vi.hoisted(() => [] as File[])
 
-vi.mock('@/lib/download', () => ({ download: (file: File) => downloads.push(file) }))
+vi.mock('@/lib/download', async (original) => ({
+  ...(await original<typeof import('@/lib/download')>()),
+  download: (file: File) => downloads.push(file),
+}))
 vi.mock('@/lib/storage', () => ({
   loadFolders: async () => [],
   saveFolder: async () => {},
@@ -413,6 +416,29 @@ describe('other changes that are not downloaded yet', () => {
     await expectToKeep('sub')
   })
 
+  it('counts a copy of an unchanged file, until the copy itself is downloaded', async () => {
+    await files.openUploads([plain, other])
+    await createFolder('sub')
+    await files.transfer('copy', [entry('a.txt')], await folderAt('sub'), files.path.value[0]!)
+    // The contents are not new, so it is not shown as edited.
+    expect(files.editedHere.value.size).toBe(0)
+    await files.downloadItems([entry('a.txt')])
+    await expectToKeep('sub')
+  })
+
+  it('does not count a copy from or to this PC', async () => {
+    disk.write('c.txt', 'c')
+    await openDisk()
+    const onDisk = files.path.value[0]!
+    await files.openUploads([plain, other])
+    const copies = files.path.value[0]!
+    await files.transfer('copy', [entry('a.txt')], onDisk.folder, onDisk)
+    expect(files.unsaved.value).toBe(false)
+    await files.goTo(files.locations.value.find(({ onDisk }) => onDisk)!)
+    await files.transfer('copy', [entry('c.txt')], copies.folder, copies)
+    expect(files.unsaved.value).toBe(false)
+  })
+
   it('is settled by downloading everything', async () => {
     await files.openUploads([plain, other])
     await createFolder('sub')
@@ -525,6 +551,138 @@ describe('a download that may not have arrived', () => {
     await files.downloadItems([entry('a.txt')])
     expect(files.downloadsToCheck.value).toEqual([])
     expect(files.notice.value?.text).toBe('Downloading a.txt.')
+  })
+})
+
+describe('saving with the dialog of the browser', () => {
+  /** Lets the dialog pick a file on the disk, or fail. Like the browser, it empties that file. */
+  function offerDialog(error?: string) {
+    const picker = vi.fn(async ({ suggestedName }: { suggestedName: string }) => {
+      if (error) throw new DOMException('No dialog', error)
+      disk.write(suggestedName, '')
+      return disk.root.getFileHandle(suggestedName)
+    })
+    Object.assign(window, { showSaveFilePicker: picker })
+    return picker
+  }
+
+  async function openEdited(name = 'a.txt') {
+    await files.openUploads([text(name, 'old')])
+    await files.saveFile(new File(['edited'], name))
+  }
+
+  async function openEditedZip() {
+    await files.openUploads([await makeZip('a.zip', { 'in.txt': 'old' })])
+    await files.open(entry('in.txt'))
+    await files.saveFile(new File(['edited'], 'in.txt'))
+  }
+
+  it('knows that the file was saved, so it asks nothing', async () => {
+    const picker = offerDialog()
+    await openEdited()
+    await files.downloadItems([entry('a.txt')])
+    expect(picker).toHaveBeenCalledWith(expect.objectContaining({ suggestedName: 'a.txt' }))
+    expect(disk.contents()).toEqual({ 'a.txt': 'edited' })
+    expect(downloads).toEqual([])
+    expect(files.notice.value).toMatchObject({ kind: 'done', text: 'Saved a.txt.' })
+    expect(files.downloadsToCheck.value).toEqual([])
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('opens one dialog for several files', async () => {
+    const picker = offerDialog()
+    await openEdited('a.txt')
+    await openEdited('b.txt')
+    await files.downloadEdited()
+    expect(picker).toHaveBeenCalledOnce()
+    expect(Object.keys(disk.contents())).toEqual(['Opened files.zip'])
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('changes nothing after cancelling', async () => {
+    offerDialog('AbortError')
+    await openEdited()
+    await files.downloadItems([entry('a.txt')])
+    expect(files.notice.value).toBeNull()
+    expect(downloads).toEqual([])
+    expect(files.downloadsToCheck.value).toEqual([])
+    expect(files.unsaved.value).toBe(true)
+  })
+
+  it('saves a zip, and leaves it as it was after cancelling', async () => {
+    offerDialog('AbortError')
+    await openEditedZip()
+    await files.saveZip()
+    expect(files.archiveChanged.value).toBe(true)
+    expect(files.notice.value).toBeNull()
+
+    offerDialog()
+    await files.saveZip()
+    expect(files.archiveChanged.value).toBe(false)
+    expect(files.unsaved.value).toBe(false)
+    expect(disk.contents()['a.zip']).toContain('PK')
+  })
+
+  it.each(['write', 'close'] as const)('says so when the %s fails, and keeps the warning', async (step) => {
+    offerDialog()
+    disk.fail(step, 'a.txt', 'QuotaExceededError')
+    await openEdited()
+    await files.downloadItems([entry('a.txt')])
+    expect(files.notice.value).toMatchObject({ kind: 'problem', text: expect.stringContaining('a.txt') })
+    expect(files.unsaved.value).toBe(true)
+    expect(downloads).toEqual([])
+  })
+
+  it('downloads and asks when the browser blocks the dialog or the writing', async () => {
+    offerDialog('SecurityError')
+    await openEdited()
+    await files.downloadItems([entry('a.txt')])
+    offerDialog()
+    disk.fail('create', 'a.txt', 'NotAllowedError')
+    await files.downloadItems([entry('a.txt')])
+    expect(downloads).toHaveLength(2)
+    expect(files.downloadsToCheck.value).toEqual(['a.txt'])
+    expect(files.unsaved.value).toBe(true)
+  })
+
+  it('reads everything before the dialog, because that can empty the original', async () => {
+    const order: string[] = []
+    const picker = offerDialog()
+    picker.mockImplementationOnce(async () => {
+      order.push('dialog')
+      throw new DOMException('Cancelled', 'AbortError')
+    })
+    const reading = vi.spyOn(File.prototype, 'arrayBuffer').mockImplementation(async () => {
+      order.push('read')
+      return new ArrayBuffer(0)
+    })
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+    order.length = 0
+    await files.downloadItems([entry('a.txt')])
+    reading.mockRestore()
+    expect(order).toEqual(['read', 'dialog'])
+  })
+
+  it('asks for a new click when preparing took too long', async () => {
+    const picker = offerDialog()
+    vi.stubGlobal('navigator', { userActivation: { isActive: false } })
+    await openEdited()
+    const saving = files.downloadItems([entry('a.txt')])
+    await vi.waitFor(() => expect(dialogs.question.value).not.toBeNull())
+    expect(picker).not.toHaveBeenCalled()
+    expect((await answer()).question.title).toBe('a.txt is ready')
+    await saving
+    vi.unstubAllGlobals()
+    expect(disk.contents()).toEqual({ 'a.txt': 'edited' })
+  })
+
+  it('warns about suspicious files before the dialog opens', async () => {
+    const picker = offerDialog()
+    await files.openUploads([await makeZip('a.zip', { 'invoice.pdf.exe': 'x' })])
+    const refused = files.downloadItems([entry('invoice.pdf.exe')])
+    await answer(null)
+    await refused
+    expect(picker).not.toHaveBeenCalled()
   })
 })
 
