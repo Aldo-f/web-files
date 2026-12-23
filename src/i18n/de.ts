@@ -33,7 +33,7 @@ export const de: Messages = {
   checkDownloadsHelp:
     'Wählen Sie Ihren Ordner „Downloads“ aus, um eine Kopie davon anzusehen. Das Löschen oder Bearbeiten hier hat keine Auswirkungen auf den eigentlichen Ordner. Der Browser bezeichnet dies als „Hochladen“, aber Ihre Dateien bleiben auf diesem PC.',
   addFolderHelp:
-    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens, lässt dies für den Ordner „Downloads“ selbst aber nicht zu.',
+    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens. Den Ordner „Downloads“ selbst können Sie nicht hinzufügen. Verwenden Sie dafür „Downloads ansehen“.',
   addFolderUnsupported:
     'Dieser Browser kann nicht direkt in einem Ordner arbeiten. Verwenden Sie dafür Edge oder Chrome auf einem Computer.',
 
@@ -50,6 +50,9 @@ export const de: Messages = {
   onDiskHelp: (trash) =>
     `Das sind die echten Dateien auf diesem PC. Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
   selectedCount: (count) => `${count} ausgewählt`,
+  selectionHelp: 'Haken Sie Dateien an, um sie zu kopieren, zu verschieben, umzubenennen oder zu löschen.',
+  selectionActions: 'Aktionen für die Auswahl',
+  more: 'Mehr',
   extract: 'Entpacken',
   download: 'Herunterladen',
   downloadAsZip: 'Als ZIP-Datei herunterladen',
@@ -96,7 +99,7 @@ export const de: Messages = {
   previewFailed: 'Der Browser kann diese Datei nicht anzeigen. Möglicherweise ist sie beschädigt oder liegt in einem anderen Format vor.',
   viewOnly: {
     large: 'Da diese Datei groß ist, werden nur die ersten 512 KB angezeigt.',
-    encoding: 'Diese Datei ist nicht im UTF-8-Format gespeichert, daher kann sie nur angezeigt werden.',
+    encoding: 'Diese Textdatei ist in einem älteren Format gespeichert (nicht UTF-8). Sie können sie ansehen, aber nicht bearbeiten.',
   },
 
   // Choosing a destination
@@ -226,6 +229,8 @@ export const de: Messages = {
   emptyPick: 'Dieser Ordner ist leer.',
   noFolderPick: 'Dieser Browser kann hier keinen ganzen Ordner öffnen, sondern nur einzelne Dateien.',
   insideItself: 'Ein Ordner kann nicht in sich selbst enthalten sein.',
+  movedHalfway: (folder) =>
+    `Das Verschieben wurde auf halbem Weg gestoppt. Einige Dateien sind bereits in „${folder}“ und konnten nicht zurückverschoben werden. Der Rest ist noch am alten Ort.`,
   unfinishedStays: 'Eine unvollständige Kopie konnte nicht gelöscht werden. Löschen Sie sie selbst.',
   renamedHalfway: (name) => `Das ist „${name}“. Es hat diesen Namen, weil das Umbenennen auf halbem Weg gestoppt wurde.`,
   originalInPlace: 'Sie bleibt an ihrem Ort.',
@@ -243,6 +248,7 @@ export const de: Messages = {
   errors: {
     unknown: 'Es ist ein Fehler aufgetreten.',
     notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Klicken Sie in der Liste erneut auf den hinzugefügten Ordner und erlauben Sie den Zugriff.',
+    noAnswer: 'Der Browser hat nicht geantwortet. Versuchen Sie es erneut.',
     notInTrash: 'Das Element ist nicht mehr bei den gelöschten Dateien und kann daher nicht wiederhergestellt werden.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',
@@ -369,6 +375,7 @@ export const de: Messages = {
   backToPreview: 'Zurück zur Vorschau',
   fillForm: 'Formular ausfüllen',
   viewerHelp: 'Text und Zeichnungen, die Sie unten hinzufügen, werden nur mit der Download-Schaltfläche in der Anzeige gespeichert.',
+  noViewerHelp: 'Dieser Browser kann selbst keine PDF-Dateien anzeigen. Die Seiten unten sind daher Bilder. Links funktionieren nicht, und Text lässt sich nicht auswählen.',
   formScripts: 'Berechnungen und Prüfungen in diesem Formular funktionieren hier nicht.',
   formXfa: 'Dies ist eine ältere Art von Adobe-Formular (XFA), die hier nicht ausgefüllt werden kann.',
   formField: 'Feld',
@@ -410,16 +417,19 @@ export const de: Messages = {
   pdfProblems: {
     password: 'Diese PDF-Datei ist passwortgeschützt, daher kann sie hier nicht geändert werden.',
     damaged: 'Diese PDF-Datei ist möglicherweise beschädigt.',
+    browser: 'Diese PDF-Datei kann in diesem Browser nicht geöffnet werden. Ein Update des Browsers kann helfen.',
     unreadable: 'Ein Teil dieser PDF-Datei kann hier nicht gelesen werden. Es wurde nichts geändert, weil Text verschwinden könnte.',
     characters: 'Der Text enthält Zeichen, die hier nicht in eine PDF-Datei eingefügt werden können.',
     image: 'Dieses Bild kann nicht in eine PDF-Datei eingefügt werden. Möglicherweise ist es beschädigt oder liegt in einem anderen Format vor.',
   },
 
   // Checksum
-  checksum: 'Prüfsumme',
-  calculate: (algorithm: string) => `${algorithm} berechnen`,
+  checksum: 'Prüfen, ob ein Download unversehrt ist',
+  checksumHelp:
+    'Manche Websites zeigen neben einem Download einen langen Code (Prüfsumme) an. Fügen Sie ihn hier ein. Stimmt er überein, ist die Datei vollständig und unverändert.',
+  calculate: (algorithm: string) => `Code dieser Datei anzeigen (${algorithm})`,
   calculating: 'Wird berechnet…',
-  expectedChecksum: 'Mit der Prüfsumme auf der Website vergleichen',
+  expectedChecksum: 'Code von der Website',
   checksumMatches: 'Sie stimmen überein. Der Download ist unversehrt.',
   checksumDiffers: 'Sie stimmen nicht überein. Die Datei ist beschädigt oder nicht die, die Sie erwartet haben.',
   checksumSeveral: 'Diese Liste enthält mehrere Prüfsummen. Fügen Sie nur die für diese Datei ein.',
