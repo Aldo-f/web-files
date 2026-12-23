@@ -16,7 +16,7 @@ const list = useTemplateRef('list')
 const order = shallowRef(
   props.items.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
 )
-const hasPdf = computed(() => props.items.some(({ name }) => isPdf(name)))
+const pdfs = computed(() => props.items.filter(({ name }) => isPdf(name)).length)
 const name = ref('')
 const taken = shallowRef(new NameSet())
 const problem = ref<string | null>(null)
@@ -43,9 +43,10 @@ function submit() {
 onMounted(async () => {
   dialog.value?.showModal()
   const names = (await here.value?.names().catch(() => [])) ?? []
-  taken.value = new NameSet(names)
+  const nameSet = () => here.value?.nameSet(names) ?? new NameSet(names)
+  taken.value = nameSet()
   const base = props.items.length === 1 ? splitName(props.items[0]!.name).base : t.value.combinedName
-  name.value = new NameSet(names).claim(`${base}.pdf`)
+  name.value = nameSet().claim(`${base}.pdf`)
 })
 </script>
 
@@ -54,7 +55,7 @@ onMounted(async () => {
     <form @submit.prevent="submit">
       <h2 id="combine-title">{{ title }}</h2>
       <p v-if="order.length > 1" class="help">{{ t.combineHelp }}</p>
-      <p v-if="hasPdf" class="help">{{ t.combineLoss }}</p>
+      <p v-if="pdfs" class="help">{{ pdfs > 1 ? t.combineLossSeveral : t.combineLoss }}</p>
       <ol ref="list">
         <li v-for="(item, index) in order" :key="item.name">
           <span class="number">{{ index + 1 }}</span>
