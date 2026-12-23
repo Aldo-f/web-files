@@ -82,3 +82,14 @@ test('saves only the rotation when Crop is open without a frame', async ({ page 
   await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 40)
   await expect(page.locator('.stage img')).toHaveJSProperty('naturalHeight', 60)
 })
+
+test('puts focus back on Save when saving fails', async ({ page }) => {
+  await openFiles(page, testFile('photo.png', await makePhoto(page, 60, 40)))
+  await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 60)
+  await page.getByRole('button', { name: 'Rotate right' }).click()
+  await page.evaluate(() => (HTMLCanvasElement.prototype.toBlob = (done) => setTimeout(done, 100, null)))
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  await save.press('Enter')
+  await expect(page.getByRole('alert').filter({ hasText: 'can’t be changed' })).toBeVisible()
+  await expect(save).toBeFocused()
+})
