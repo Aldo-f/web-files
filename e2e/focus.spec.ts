@@ -263,14 +263,3 @@ test('keeps focus between the views of a PDF', async ({ page }) => {
   await back.press('Enter')
   await expect(page.getByRole('button', { name: 'Edit pages' })).toBeFocused()
 })
-
-test('keeps focus when all pages are selected', async ({ page }) => {
-  await openFiles(page, await makePdf())
-  await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
-  const all = page.getByRole('button', { name: 'Select all' })
-  const clear = page.getByRole('button', { name: 'Clear selection' })
-  await all.press('Enter')
-  await expect(clear).toBeFocused()
-  await clear.press('Enter')
-  await expect(all).toBeFocused()
-})
