@@ -45,6 +45,8 @@ test.beforeEach(async ({ page }) => {
 test('finds the file in a pasted list of checksums', async ({ page }) => {
   const line = (name: string) => `${createHash('sha256').update(name).digest('hex')}  ${name}\n`
   await openFiles(page, testFile('two.txt', 'two.txt'))
+  // The contents move the checksum down when they appear, so a click before that can miss.
+  await expect(page.getByRole('textbox', { name: 'Contents of two.txt' })).toHaveValue('two.txt')
   await page.getByText('Checksum', { exact: true }).click()
   const field = page.getByRole('textbox', { name: 'Compare with the checksum' })
   await field.fill(line('one.txt') + line('two.txt'))
