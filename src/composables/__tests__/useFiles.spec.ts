@@ -552,6 +552,27 @@ describe('deleting', () => {
   })
 })
 
+describe('opening a search result', () => {
+  it('says when it is gone, and leaves everything as it was', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('sub/b.txt', 'b')
+    await openDisk()
+    const [level] = files.path.value
+    const sub = entry('sub')
+    if (sub.kind !== 'directory') throw new Error('Not a folder')
+    const levels = [level!, { folder: await sub.open() }]
+    await files.open(entry('a.txt'))
+    await files.openResult({ entry: text('gone.txt', ''), levels })
+    expect(files.notice.value?.text).toBe('It no longer exists. Refresh the list.')
+    expect(files.opened.value?.name).toBe('a.txt')
+    expect(files.path.value).toHaveLength(1)
+
+    await files.openResult({ entry: text('b.txt', 'b'), levels })
+    expect(files.opened.value?.name).toBe('b.txt')
+    expect(files.path.value).toHaveLength(2)
+  })
+})
+
 describe('a USB stick that is pulled out', () => {
   /** What is on the stick after it was pulled out while the app wrote this file. */
   async function interruptUndo() {

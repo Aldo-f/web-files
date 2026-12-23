@@ -28,6 +28,14 @@ const { current, path, here, archive, archiveChanged, selection, selected, opene
 
 const search = ref('')
 const below = ref(false)
+/** Counts clicks on Refresh, because the search below it has to start again. */
+const refreshes = ref(0)
+
+function refresh() {
+  refreshes.value++
+  files.refresh()
+}
+
 const GRID_KEY = 'web-files-grid'
 const grid = ref(readGrid())
 
@@ -251,7 +259,7 @@ onBeforeUnmount(() => {
                   </button>
                 </li>
               </ol>
-              <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="files.refresh">
+              <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="refresh">
                 <RefreshCw aria-hidden="true" />
               </button>
             </nav>
@@ -348,7 +356,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <SearchResults v-if="below && search.trim() && !selection.length" :search="search" />
+          <SearchResults v-if="below && search.trim() && !selection.length" :search="search" :refreshes="refreshes" />
           <FileList v-else ref="list" :search="search" :grid="grid" />
         </template>
 

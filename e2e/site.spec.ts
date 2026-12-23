@@ -274,6 +274,24 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test('keeps the results of a search right after a rename and a new file', async ({ page }) => {
+  await openFiles(page, testFile('plain.txt', 'a'), testFile('other.txt', 'b'))
+  await page.getByRole('searchbox').fill('plain')
+  await page.getByRole('checkbox', { name: 'Also in subfolders and zips' }).check()
+  const results = page.getByRole('region', { name: 'Search results' })
+  await results.getByRole('button', { name: 'plain.txt' }).click()
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.getByRole('textbox', { name: 'New name' }).fill('renamed.txt')
+  await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click()
+  await expect(results.getByText('0 results')).toBeVisible()
+  await expect(results.getByRole('button')).toHaveCount(0)
+
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Add files' }).click()
+  await (await chooser).setFiles(testFile('plain new.txt', 'c'))
+  await expect(results.getByRole('button', { name: 'plain new.txt' })).toBeVisible()
+})
+
 test('opens no other page in a full screen window', async ({ page }) => {
   const link = page.getByRole('link', { name: 'Source code on GitHub' })
   await expect(link).toHaveAttribute('target', '_blank')
