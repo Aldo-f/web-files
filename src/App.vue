@@ -21,6 +21,7 @@ import { droppedEntries } from '@/lib/drop'
 import { isFocusLost } from '@/lib/focus'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
+import { onMissingPart } from '@/lib/parts'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
@@ -29,6 +30,14 @@ const { current, path, here, archive, archiveChanged, selection, selected, opene
 
 const search = ref('')
 const below = ref(false)
+/** Counts clicks on Refresh, because the search below it has to start again. */
+const refreshes = ref(0)
+
+function refresh() {
+  refreshes.value++
+  files.refresh()
+}
+
 const GRID_KEY = 'web-files-grid'
 const grid = ref(readGrid())
 
@@ -123,7 +132,7 @@ watch([opened, here], ([file, folder], [fileBefore, folderBefore]) => {
 
 // --- Keyboard focus ------------------------------------------------------
 
-const main = useTemplateRef('main')
+const folder = useTemplateRef('folder')
 const list = useTemplateRef('list')
 const pane = useTemplateRef('pane')
 
@@ -135,7 +144,7 @@ useFocus(
     if (!wasInFile) list.value?.focusRow()
     // The list can be hidden or absent.
     if (isFocusLost()) pane.value?.focusTitle()
-    if (isFocusLost()) main.value?.focus()
+    if (isFocusLost()) folder.value?.focus()
   },
 )
 
@@ -211,6 +220,7 @@ function warnBeforeClosing(event: BeforeUnloadEvent) {
   if (unsaved.value || job.value) event.preventDefault()
 }
 
+onBeforeUnmount(onMissingPart(files.offerReload))
 onMounted(() => {
   files.restoreLocations()
   // On the window, because dialogs are outside the app element.
@@ -235,8 +245,8 @@ onBeforeUnmount(() => {
   <div class="app" :class="{ 'with-pane': opened }">
     <LocationList :inert="!!job" />
 
-    <div ref="work" class="work">
-      <main ref="main" tabindex="-1" :inert="!!job">
+    <main ref="work" class="work">
+      <div ref="folder" class="folder" tabindex="-1" :inert="!!job">
         <template v-if="here">
           <div ref="above" class="above">
             <nav class="path" :aria-label="t.path">
@@ -252,7 +262,7 @@ onBeforeUnmount(() => {
                   </button>
                 </li>
               </ol>
-              <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="files.refresh">
+              <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="refresh">
                 <RefreshCw aria-hidden="true" />
               </button>
             </nav>
@@ -342,7 +352,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <SearchResults v-if="below && search.trim() && !selection.length" :search="search" />
+          <SearchResults v-if="below && search.trim() && !selection.length" :search="search" :refreshes="refreshes" />
           <FileList v-else ref="list" :search="search" :grid="grid" />
         </template>
 
@@ -357,7 +367,7 @@ onBeforeUnmount(() => {
             <dd>{{ files.supportsDisk ? t.addFolderHelp : t.addFolderUnsupported }}</dd>
           </dl>
         </div>
-      </main>
+      </div>
 
       <FilePane v-if="opened" ref="pane" :inert="!!job" />
 
@@ -401,7 +411,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-    </div>
+    </main>
 
     <div v-if="dropping" ref="dropMessage" class="drop" popover="manual">
       <template v-if="dropping === 'job'">{{ t.dropDuringJob }}</template>
@@ -452,7 +462,7 @@ onBeforeUnmount(() => {
   grid-template-columns: var(--sidebar) minmax(0, 1fr) minmax(var(--pane-min), 38%);
 }
 
-main {
+.folder {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -462,7 +472,7 @@ main {
   container-type: inline-size;
 }
 
-main > * {
+.folder > * {
   flex-shrink: 0;
 }
 
@@ -706,7 +716,7 @@ dd {
     grid-template-columns: var(--sidebar) minmax(0, 1fr);
   }
 
-  .app.with-pane main {
+  .app.with-pane .folder {
     display: none;
   }
 
@@ -745,7 +755,7 @@ dd {
     overflow-anchor: none;
   }
 
-  main {
+  .folder {
     flex: 1 0 auto;
     overflow: visible;
   }
