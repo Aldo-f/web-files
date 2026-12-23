@@ -5,7 +5,7 @@ import { useFiles } from '@/composables/useFiles'
 import { mayBreakSignature } from '@/composables/useSignatureQuestion'
 import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
-import { splitName } from '@/lib/names'
+import { splitName, withEnding } from '@/lib/names'
 import { explainError, explainSaveError } from '@/lib/operations'
 import {
   changePages, checkPdf, extractPages, formatPages, moveItems, parsePages, quarterTurns,
@@ -16,6 +16,8 @@ import PdfPage from './PdfPage.vue'
 import PdfStamp from './PdfStamp.vue'
 
 const THUMBNAIL_WIDTH = 280
+/** A longer list of pages is only counted in the name of a new file. */
+const MAX_LIST = 40
 
 const props = defineProps<{ file: File; saving: boolean }>()
 const emit = defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
@@ -209,7 +211,10 @@ async function extract() {
   rangeProblem.value = !chosen
   if (!chosen) return
   const pages = chosen.map((position) => choices.value[position]!)
-  const suggestion = `${t.value.extractedName(splitName(props.file.name).base)} ${formatPages(chosen)}.pdf`
+  const list = formatPages(chosen)
+  const { extractedPages, extractedCount } = t.value
+  const ending = list.length > MAX_LIST ? extractedCount(chosen.length) : extractedPages(list)
+  const suggestion = withEnding(splitName(props.file.name).base, ` - ${ending}.pdf`)
   await savePdfCopy(suggestion, (name) => extractPages(props.file, name, pages, stamps.value))
 }
 
