@@ -34,6 +34,7 @@ export const nl: Messages = {
   // Toolbar
   path: 'Pad',
   refresh: 'Vernieuwen',
+  reload: 'Herladen',
   zipChanged: 'Deze zip heeft wijzigingen die nog niet zijn opgeslagen.',
   insideZip: 'Je bent in een zip. Je kunt hem bewerken zoals een map.',
   extractAll: 'Alles uitpakken',
@@ -223,6 +224,8 @@ export const nl: Messages = {
     noSpace: 'Er is niet genoeg vrije ruimte.',
     badName: 'De browser staat deze bestandsnaam of dit bestandstype niet toe.',
     unsafe: 'De browser heeft dit bestand geblokkeerd omdat het onveilig kan zijn.',
+    missingPart:
+      'Een deel van Web Files kan niet worden geladen. De site is waarschijnlijk bijgewerkt, of er is geen verbinding. Bewaar of download je werk en herlaad daarna deze pagina.',
   },
 
   // Changed by another program

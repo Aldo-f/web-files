@@ -34,6 +34,7 @@ export const de: Messages = {
   // Toolbar
   path: 'Pfad',
   refresh: 'Aktualisieren',
+  reload: 'Neu laden',
   zipChanged: 'Diese ZIP-Datei enthält Änderungen, die noch nicht gespeichert wurden.',
   insideZip: 'Sie befinden sich in einer ZIP-Datei. Sie können sie wie einen Ordner bearbeiten.',
   extractAll: 'Alles entpacken',
@@ -220,6 +221,8 @@ export const de: Messages = {
     noSpace: 'Es ist nicht genügend Speicherplatz vorhanden.',
     badName: 'Der Browser lässt diesen Dateinamen oder Dateityp nicht zu.',
     unsafe: 'Der Browser hat diese Datei als unsicher blockiert.',
+    missingPart:
+      'Ein Teil von Web Files kann nicht geladen werden. Die Website wurde wahrscheinlich aktualisiert, oder es besteht keine Verbindung. Speichern oder laden Sie Ihre Arbeit herunter, und laden Sie dann diese Seite neu.',
   },
 
   // Changed by another program
