@@ -176,6 +176,7 @@ export const en = {
   insideItself: 'A folder can’t go inside itself.',
   unfinishedStays: 'An incomplete copy could not be removed. Delete it yourself.',
   renamedHalfway: (name: string) => `This is “${name}”. It has this name because renaming stopped halfway.`,
+  originalInPlace: 'It stays where it is.',
   originalStays: (reason: string) => `Copied, but the original is still there. ${reason}`,
   hiddenFilesStay:
     'This folder contains files that the browser hides from this site, such as .dll, .ini or .lnk. The rest was moved, and those stayed where they were.',
@@ -190,6 +191,7 @@ export const en = {
     notAllowed: 'The browser has no permission for this. Reconnect the folder and allow access.',
     notFound: 'It no longer exists. Refresh the list.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
+    changed: 'Another program changed it in the meantime.',
     inUse: 'Another program is using it. Close that program and try again.',
     noSpace: 'There is not enough free space.',
     badName: 'The browser doesn’t allow this file name or file type.',

@@ -85,3 +85,44 @@ test('Stop during a rename leaves the folder as it was', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Pics', exact: true })).toHaveCount(0)
   expect(await readFolder(page, 'Photos')).toEqual(['one', 'two'])
 })
+
+test('a file that another program saves during a move stays, with its new contents', async ({ page }) => {
+  await openDisk(page)
+  await writeFiles(page, { 'doc.txt': 'x'.repeat(5_000_000), 'sub/other.txt': 'other' })
+  await page.evaluate(() => {
+    const original = FileSystemFileHandle.prototype.createWritable
+    let isFirst = true
+    FileSystemFileHandle.prototype.createWritable = async function (options) {
+      if (isFirst) {
+        isFirst = false
+        const root = await navigator.storage.getDirectory()
+        const program = await original.call(await root.getFileHandle('doc.txt'))
+        await program.write('NEW VERSION')
+        setTimeout(() => program.close(), 100)
+        const writable = await original.call(this, options)
+        const close = writable.close.bind(writable)
+        writable.close = async () => {
+          await new Promise((done) => setTimeout(done, 500))
+          await close()
+        }
+        return writable
+      }
+      return original.call(this, options)
+    }
+  })
+  await page.getByRole('button', { name: 'Add folder' }).first().click()
+  await page.getByRole('checkbox', { name: 'Select doc.txt' }).check()
+  await page.getByRole('button', { name: 'Move to' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('list').getByRole('button').first().click()
+  await dialog.getByRole('button', { name: 'sub', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Move here' }).click()
+  await expect(page.getByText('Another program changed it in the meantime.')).toBeVisible()
+
+  expect(await readFolder(page, 'sub')).toEqual(['other'])
+  const saved = await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory()
+    return (await (await root.getFileHandle('doc.txt')).getFile()).slice(0, 11).text()
+  })
+  expect(saved).toBe('NEW VERSION')
+})

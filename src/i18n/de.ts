@@ -178,6 +178,7 @@ export const de: Messages = {
   insideItself: 'Ein Ordner kann nicht in sich selbst enthalten sein.',
   unfinishedStays: 'Eine unvollständige Kopie konnte nicht gelöscht werden. Löschen Sie sie selbst.',
   renamedHalfway: (name) => `Das ist „${name}“. Es hat diesen Namen, weil das Umbenennen auf halbem Weg gestoppt wurde.`,
+  originalInPlace: 'Sie bleibt an ihrem Ort.',
   originalStays: (reason) => `Kopiert, aber das Original ist noch da. ${reason}`,
   hiddenFilesStay:
     'Dieser Ordner enthält Dateien, die der Browser vor dieser Website verbirgt, wie beispielsweise .dll-, .ini- oder .lnk-Dateien. Der Rest wurde verschoben, diese Dateien sind jedoch an ihrem ursprünglichen Speicherort geblieben.',
@@ -192,6 +193,7 @@ export const de: Messages = {
     notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Verbinden Sie den Ordner erneut und erlauben Sie den Zugriff.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',
+    changed: 'Ein anderes Programm hat die Datei inzwischen geändert.',
     inUse: 'Ein anderes Programm verwendet die Datei gerade. Schließen Sie dieses Programm und versuchen Sie es erneut.',
     noSpace: 'Es ist nicht genügend Speicherplatz vorhanden.',
     badName: 'Der Browser lässt diesen Dateinamen oder Dateityp nicht zu.',

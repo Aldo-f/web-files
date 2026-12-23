@@ -1,5 +1,13 @@
 import { t } from '@/i18n'
-import { NameTakenError, removeMade, UnfinishedFileError, type Entry, type Folder } from './folders'
+import {
+  ChangedError,
+  NameTakenError,
+  removeMade,
+  UnfinishedFileError,
+  type Entry,
+  type FileEntry,
+  type Folder,
+} from './folders'
 import { NameSet, sameName } from './names'
 import { PdfError } from './pdf'
 
@@ -11,6 +19,10 @@ export interface Progress {
 export interface Failure {
   name: string
   reason: string
+  /** The name of the original item that this is about, or that it is in. */
+  item?: string
+  /** Another program changed it, so the original can be newer than anything that was copied. */
+  changed?: boolean
 }
 
 export interface JobOptions {
@@ -35,6 +47,7 @@ export function explainError(error: unknown): string {
   if (error instanceof UnfinishedFileError) return explainError(error.cause)
   if (!(error instanceof Error)) return t.value.errors.unknown
   if (error instanceof NameTakenError) return t.value.nameTaken
+  if (error instanceof ChangedError) return t.value.errors.changed
   if (error instanceof PdfError) return t.value.pdfProblems[error.problem]
   switch (error.name) {
     case 'NotAllowedError':
@@ -79,6 +92,9 @@ export async function makeNew(
 /** What was copied, so that a move removes exactly that and nothing else. */
 interface Copied {
   name: string
+  path: string
+  /** The version that was copied, for a file on disk. */
+  original?: { file: FileEntry; version: string }
   folder?: { source: Folder; children: Copied[] }
 }
 
@@ -95,13 +111,18 @@ class Job {
   /** For the item that is being copied, in the order in which it was made. */
   private made: Made[] = []
   private unfinished: Made[] = []
+  private item = ''
 
   constructor(private readonly options: JobOptions) {}
 
   report(name: string, reason: string) {
     const known = this.failures.find((failure) => failure.name === name)
     if (known) known.reason += ` ${reason}`
-    else this.failures.push({ name, reason })
+    else this.failures.push({ name, reason, item: this.item })
+  }
+
+  private fail(name: string, error: unknown, reason = explainError(error)) {
+    this.failures.push({ name, reason, item: this.item, changed: error instanceof ChangedError })
   }
 
   /**
@@ -111,9 +132,11 @@ class Job {
   async copy(entry: Entry, target: Folder, name: string, taken?: NameSet, whole = false): Promise<Copied | null> {
     this.made = []
     this.unfinished = []
+    this.item = entry.name
     const failuresBefore = this.failures.length
     try {
       const copied = await this.copyParts(entry, target, name, taken)
+      if (copied && whole) await this.checkOriginals(copied)
       const isWhole = copied && this.failures.length === failuresBefore
       if (isWhole) return copied
     } catch (error) {
@@ -124,6 +147,19 @@ class Job {
     if (whole) await this.discard()
     else for (const { path } of await removeAll(this.unfinished)) this.report(path, t.value.unfinishedStays)
     return null
+  }
+
+  /** Before the first original is removed, so a folder with a changed file stays complete. */
+  private async checkOriginals({ path, original, folder }: Copied) {
+    this.options.signal?.throwIfAborted()
+    try {
+      if (original) await checkUnchanged(original, path)
+    } catch (error) {
+      // A file that is gone has no newer contents to lose, and the copy may be the last one.
+      const isGone = error instanceof DOMException && error.name === 'NotFoundError'
+      if (!isGone) this.fail(path, error, `${explainError(error)} ${t.value.originalInPlace}`)
+    }
+    for (const child of folder?.children ?? []) await this.checkOriginals(child)
   }
 
   /** Only for while the original is still complete. */
@@ -163,9 +199,11 @@ class Job {
     this.options.onProgress?.({ name: path, files: this.files })
     try {
       if (entry.kind === 'file') {
+        const version = await entry.version?.()
         await place((free) => target.createFile(free, entry, this.options.signal))
         this.files++
-        return { name: entry.name }
+        const original = version === undefined ? undefined : { file: entry, version }
+        return { name: entry.name, path, original }
       }
       const source = await entry.open()
       const entries = await source.list()
@@ -178,10 +216,10 @@ class Job {
         const copied = await this.copyParts(child, folder, child.name, names, `${path}/`)
         if (copied) children.push(copied)
       }
-      return { name: entry.name, folder: { source, children } }
+      return { name: entry.name, path, folder: { source, children } }
     } catch (error) {
       this.options.signal?.throwIfAborted()
-      this.failures.push({ name: path, reason: explainError(error) })
+      this.fail(path, error)
       return null
     }
   }
@@ -202,10 +240,9 @@ class Job {
       return true
     } catch (error) {
       const isNotEmpty = error instanceof DOMException && error.name === 'InvalidModificationError'
-      this.failures.push({
-        name: entry.name,
-        reason: isNotEmpty ? t.value.hiddenFilesStay : t.value.originalStays(explainError(error)),
-      })
+      const reason = isNotEmpty ? t.value.hiddenFilesStay : t.value.originalStays(explainError(error))
+      const changedPath = error instanceof ChangedError ? error.path : undefined
+      this.fail(changedPath ?? entry.name, error, reason)
       return false
     }
   }
@@ -220,8 +257,13 @@ async function removeAll(made: Made[]): Promise<Made[]> {
   return left
 }
 
-async function removeCopied({ name, folder }: Copied, parent: Folder): Promise<void> {
+async function checkUnchanged({ file, version }: NonNullable<Copied['original']>, path: string) {
+  if ((await file.version?.()) !== version) throw new ChangedError(path)
+}
+
+async function removeCopied({ name, path, original, folder }: Copied, parent: Folder): Promise<void> {
   for (const child of folder?.children ?? []) await removeCopied(child, folder!.source)
+  if (original) await checkUnchanged(original, path)
   await parent.removeSingle(name)
 }
 
