@@ -33,7 +33,7 @@ const pdfSources = computed(() => {
   return isUseful && items.length === selection.value.length ? items : null
 })
 
-type Action = { icon: FunctionalComponent; label: string; key?: string; run: () => unknown }
+type Action = { icon: FunctionalComponent; label: string; short?: string; key?: string; run: () => unknown }
 const actions = computed<Action[]>(() => {
   const items = selection.value
   const [first] = items
@@ -43,7 +43,7 @@ const actions = computed<Action[]>(() => {
   const pdfLabel = sources?.some(({ name }) => isPdf(name)) ? t.value.combinePdfs : t.value.createPdf
   return [
     ...(zip ? [{ icon: Archive, label: t.value.extract, run: () => emit('extract', zip) }] : []),
-    { icon: Download, label: items.length > 1 ? t.value.downloadAsZip : t.value.download, run: () => downloadItems(items) },
+    { icon: Download, label: items.length > 1 ? t.value.downloadAsZip : t.value.download, short: t.value.download, run: () => downloadItems(items) },
     { icon: PackagePlus, label: t.value.createZip, run: () => createZip(items) },
     ...(sources ? [{ icon: Files, label: pdfLabel, run: () => emit('combine', sources, pdfLabel) }] : []),
     { icon: Copy, label: t.value.copyTo, run: () => emit('copy', items) },
@@ -126,9 +126,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
           :class="{ extra: index >= fitting }"
           data-action
           :title="action.key"
+          :aria-label="action.label"
           @click="action.run"
         >
-          <component :is="action.icon" aria-hidden="true" />{{ action.label }}
+          <component :is="action.icon" aria-hidden="true" />
+          <span :class="{ long: action.short }">{{ action.label }}</span>
+          <span v-if="action.short" class="short">{{ action.short }}</span>
         </button>
         <div class="more" :class="{ extra: !others.length }" @keydown.esc="close" @focusout="left">
           <button ref="more" type="button" class="button" :aria-expanded="isOpen" aria-controls="more-actions" @click="isOpen = !isOpen">
@@ -203,6 +206,42 @@ li .button {
   justify-content: flex-start;
   width: 100%;
   border-color: transparent;
+}
+
+.short {
+  display: none;
+}
+
+/* Room for the first action next to "More", in every language. */
+@media (max-width: 48rem) {
+  .row .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
+
+@media (max-width: 27rem) {
+  .bar,
+  .row {
+    gap: 0.25rem;
+  }
+
+  .bar {
+    padding-inline: 0.75rem 0.5rem;
+  }
+
+  .row > .button,
+  .more > .button {
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+  }
+
+  .row > .button svg {
+    display: none;
+  }
 }
 
 p {

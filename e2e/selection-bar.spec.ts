@@ -101,6 +101,32 @@ for (const width of [320, 390, 640, 1366]) {
   })
 }
 
+for (const width of [360, 390]) {
+  test(`Download is next to More at ${width} px, also for many files`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await openFiles(page, ...manyFiles)
+    const texts = { en: 'Download', nl: 'Downloaden', fr: 'Télécharger', de: 'Herunterladen' }
+    for (const [language, text] of Object.entries(texts)) {
+      await page.getByRole('combobox').selectOption(language)
+      const all = page.locator('thead input')
+      for (const count of [1, 2, 40]) {
+        await all.setChecked(true)
+        if (count < 40) {
+          await all.setChecked(false)
+          for (let index = 0; index < count; index++) await page.locator('[data-row] input').nth(index).check()
+        }
+        await expect(bar(page).locator('.count')).toContainText(String(count))
+        const download = bar(page).locator('[data-action]').first()
+        await expect(download, `${language} ${count}`).toBeVisible()
+        expect((await download.innerText()).trim()).toBe(text)
+        await expect(download).toHaveAccessibleName(new RegExp(text, 'i'))
+        await expect(bar(page).locator('[aria-expanded]')).toBeVisible()
+        expect(await isCovered(download), `${language} ${count}`).toBe(false)
+      }
+    }
+  })
+}
+
 test('More works with the keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openFiles(page, testFile('a.txt', 'text'), testFile('b.txt', 'text'))
