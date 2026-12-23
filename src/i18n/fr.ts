@@ -19,6 +19,7 @@ export const fr: Messages = {
   sourceCode: 'Code source sur GitHub',
   copyAddress: 'Copier l’adresse',
   addressCopied: 'Copié',
+  licenses: 'Licences',
 
   // Welcome
   welcomeTitle: 'Ouvrez un fichier, un fichier ZIP ou un dossier',
@@ -27,7 +28,7 @@ export const fr: Messages = {
   checkDownloadsHelp:
     'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
   addFolderHelp:
-    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise le dossier, mais n’autorise pas cela pour le dossier Téléchargements lui-même.',
+    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise généralement le dossier, mais n’autorise pas cela pour le dossier Téléchargements lui-même.',
   addFolderUnsupported:
     'Ce navigateur ne peut pas travailler directement dans un dossier. Pour cela, utilisez Edge ou Chrome sur un ordinateur.',
 
@@ -40,7 +41,7 @@ export const fr: Messages = {
   extractAll: 'Tout extraire',
   saveZip: 'Enregistrer le ZIP',
   saveAndDownloadZip: 'Enregistrer et télécharger le ZIP',
-  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications.',
+  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications. Laissez les originaux à leur place tant que cet onglet est ouvert.',
   onDiskHelp: (trash) =>
     `Ce sont les vrais fichiers de ce PC. Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
   selectedCount: (count) => `Sélection : ${count}`,
@@ -137,7 +138,7 @@ export const fr: Messages = {
     `Ces fichiers sont vides. La version complète se trouve peut-être encore à son ancien emplacement ou dans « ${folder} ». Vous ne pourrez pas revenir en arrière.`,
   incompleteRemoved: 'Les fichiers incomplets ont été supprimés.',
   emptyTrash: 'Cette opération supprime définitivement tous les fichiers que vous avez déjà supprimés de ce dossier. Vous ne pourrez pas revenir en arrière.',
-  deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Vous ne pourrez pas revenir en arrière.',
+  deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Dans les dossiers, cela comprend les fichiers que le navigateur cache à ce site. Vous ne pourrez pas revenir en arrière.',
 
   // Jobs
   items: (count) => `${count} éléments`,
@@ -163,6 +164,9 @@ export const fr: Messages = {
   losesDot: (name) =>
     `Le navigateur enregistre ce fichier sous le nom « ${name} ». Remettez le point, ou téléchargez-le dans un fichier ZIP.`,
   downloading: (what) => `Téléchargement : ${what}.`,
+  downloadOthers: 'Télécharger les autres',
+  downloadedRest: 'Les autres sont prêts, sans ces fichiers.',
+  unreadableFile: 'Un fichier ne peut pas être lu, rien n’a donc été créé.',
   downloadName: 'Fichiers',
   readyToSave: (name) => `${name} est prêt`,
   chooseWhere: 'Choisir où enregistrer',
@@ -200,7 +204,7 @@ export const fr: Messages = {
   originalInPlace: 'L’original reste à sa place.',
   originalStays: (reason) => `Copié, mais l’original est toujours là. ${reason}`,
   hiddenFilesStay:
-    'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que les fichiers .dll, .ini ou .lnk, ou des liens symboliques. Le reste a été déplacé, tandis que ceux-là sont restés à leur emplacement d’origine. Déplacez-les ou supprimez-les dans votre gestionnaire de fichiers.',
+    'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que les fichiers .lnk ou .url, desktop.ini, Thumbs.db ou des liens symboliques. Le reste a été déplacé, tandis que ceux-là sont restés à leur emplacement d’origine. Déplacez-les ou supprimez-les dans votre gestionnaire de fichiers.',
   hiddenFilesLeft:
     'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que des liens symboliques, et ne peut donc pas être supprimé ici. Ses autres fichiers sont supprimés. Supprimez le reste dans votre gestionnaire de fichiers.',
   nameTaken: 'Ce nom est déjà utilisé ici.',
@@ -211,7 +215,7 @@ export const fr: Messages = {
   nameTooLong: 'Ce nom est trop long.',
   errors: {
     unknown: 'Une erreur s’est produite.',
-    notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Reconnectez le dossier et autorisez l’accès.',
+    notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Cliquez à nouveau sur le dossier ajouté dans la liste et autorisez l’accès.',
     notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
