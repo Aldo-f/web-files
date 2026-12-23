@@ -15,11 +15,13 @@ export const en = {
     'Your files are never sent to a server. The browser may call opening them “upload”, but they stay on this PC.',
   language: 'Language',
   sourceCode: 'Source code on GitHub',
+  copyAddress: 'Copy address',
+  addressCopied: 'Copied',
 
   // Welcome
   welcomeTitle: 'Open a file, a zip or a folder',
   openFilesHelp:
-    'View or edit copies of files and zips. The originals never change, even when you delete something here. Download the result to keep your edits. You can also drop files here.',
+    'View or edit copies of files and zips. The originals don’t change, even when you delete something here, unless you choose to replace one when you save. Download the result to keep your edits. You can also drop files here.',
   checkDownloadsHelp:
     'Pick your Downloads folder to look through a copy of it. Deleting or editing here doesn’t change the real folder. The browser calls this “upload”, but your files stay on this PC.',
   addFolderHelp:
@@ -35,7 +37,7 @@ export const en = {
   extractAll: 'Extract all',
   saveZip: 'Save zip',
   saveAndDownloadZip: 'Save and download zip',
-  workingCopyHelp: 'This is a working copy. The originals don’t change. Download files to keep your edits.',
+  workingCopyHelp: 'This is a working copy. The originals don’t change, unless you choose to replace one when you save. Download files to keep your edits.',
   onDiskHelp: (trash: string) =>
     `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
@@ -101,7 +103,7 @@ export const en = {
   // Questions
   cancel: 'Cancel',
   discardTitle: (names: string) => `Discard changes to ${names}?`,
-  discardText: 'The text you changed has not been saved.',
+  discardText: 'Your changes to this file have not been saved.',
   discardZip: 'Your edits are not saved in the zip yet.',
   discard: 'Discard changes',
   keepEditing: 'Keep editing',
@@ -119,6 +121,16 @@ export const en = {
   renameTitle: (name: string) => `Rename ${name}`,
   newName: 'New name',
   deleteTitle: (what: string) => `Delete ${what}?`,
+  incompleteFiles: (count: number) =>
+    count === 1
+      ? '1 file here is incomplete, because writing it was interrupted:'
+      : `${count} files here are incomplete, because writing them was interrupted:`,
+  removeIncomplete: 'Remove incomplete files',
+  removeIncompleteTitle: 'Remove incomplete files?',
+  removeIncompleteBody: (folder: string) =>
+    `These files are empty. The full version may still be in its old place or in “${folder}”. You can’t undo this.`,
+  incompleteRemoved: 'The incomplete files are removed.',
+  emptyTrash: 'This permanently deletes all files that you deleted earlier from this folder. You can’t undo it.',
   deleteFromDisk: 'This permanently deletes the selection from this PC. You can\u2019t undo it.',
 
   // Jobs
@@ -192,6 +204,7 @@ export const en = {
   errors: {
     unknown: 'Something went wrong.',
     notAllowed: 'The browser has no permission for this. Reconnect the folder and allow access.',
+    notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
     refusedName: (name: string) => `The browser doesn’t let sites create “${name}”. Do this in your file manager.`,
@@ -262,10 +275,16 @@ export const en = {
   searchResults: 'Search results',
 
   // Office files
-  officeNote: 'Simple view: the layout can differ from the real file.',
+  officeNote: 'Simple view: the layout can differ from the real file, and some numbers are shown without their format.',
+  documentNote: 'Simple view: the layout can differ, and headers, footers and comments are left out.',
+  documentIncomplete:
+    'Some parts, such as formulas or charts, can’t be shown here. Open the file in Word to see everything.',
+  formula: '[formula]',
   officeLarge: 'This file is too large to show here.',
   sheetCut: 'Only the first 500 rows and 50 columns are shown.',
   emptySheet: 'This sheet is empty.',
+  hiddenSheet: (name: string) => `${name} (hidden)`,
+  chartSheet: 'This sheet is a chart, which can’t be shown here.',
   sheets: 'Sheets',
 
   // Editing text
@@ -345,12 +364,13 @@ export const en = {
 
   // Checksum
   checksum: 'Checksum',
-  calculate: 'Calculate SHA-256',
+  calculate: (algorithm: string) => `Calculate ${algorithm}`,
   calculating: 'Calculating…',
   expectedChecksum: 'Compare with the checksum from the website',
   checksumMatches: 'They match. The download is intact.',
   checksumDiffers: 'They don’t match. The file is damaged or not the one you expected.',
-  checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256 or SHA-512 checksum.',
+  checksumSeveral: 'This list has several checksums. Paste only the one for this file.',
+  checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256, SHA-384 or SHA-512 checksum.',
 }
 
 export type Messages = typeof en

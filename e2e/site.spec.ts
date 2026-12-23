@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
@@ -14,7 +15,7 @@ async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
 
 const paragraph = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`
 
-const makeDocument = (body: string) =>
+const makeDocument = (body: string, parts: Record<string, string> = {}) =>
   makeZip({
     '[Content_Types].xml':
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -27,6 +28,7 @@ const makeDocument = (body: string) =>
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
       'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">' +
       `<w:body>${body}</w:body></w:document>`,
+    ...parts,
   })
 
 async function make7z(name: string, content: string): Promise<Uint8Array> {
@@ -38,6 +40,19 @@ async function make7z(name: string, content: string): Promise<Uint8Array> {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./')
+})
+
+test('finds the file in a pasted list of checksums', async ({ page }) => {
+  const line = (name: string) => `${createHash('sha256').update(name).digest('hex')}  ${name}\n`
+  await openFiles(page, testFile('two.txt', 'two.txt'))
+  await page.getByText('Checksum', { exact: true }).click()
+  const field = page.getByRole('textbox', { name: 'Compare with the checksum' })
+  await field.fill(line('one.txt') + line('two.txt'))
+  await expect(page.getByText('They match.')).toBeVisible()
+
+  await field.fill(line('one.txt') + line('three.txt'))
+  await expect(page.getByText('This list has several checksums.')).toBeVisible()
+  await expect(page.getByText('damaged')).toBeHidden()
 })
 
 test('edits a text file and downloads the result', async ({ page }) => {
@@ -182,6 +197,28 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test('opens no other page in a full screen window', async ({ page }) => {
+  const link = page.getByRole('link', { name: 'Source code on GitHub' })
+  await expect(link).toHaveAttribute('target', '_blank')
+
+  // A kiosk window reports this display mode.
+  await page.addInitScript(() => {
+    const { matchMedia } = window
+    window.matchMedia = (query) =>
+      query.includes('fullscreen') ? Object.assign(new EventTarget(), { matches: true }) as MediaQueryList : matchMedia(query)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (text: string) => void (document.title = text) },
+    })
+  })
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+  await expect(page.locator('a[href]')).toHaveCount(0)
+  await expect(page.getByText('https://github.com/KobeBrandt/web-files')).toBeVisible()
+  await page.getByRole('button', { name: 'Copy address' }).click()
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
+  await expect(page).toHaveTitle('https://github.com/KobeBrandt/web-files')
+})
+
 test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
@@ -191,6 +228,7 @@ test('opens a .7z', async ({ page }) => {
 test('shows a Word document', async ({ page }) => {
   await openFiles(page, testFile('letter.docx', await makeDocument(paragraph('Dear reader'))))
   await expect(page.getByText('Dear reader')).toBeVisible()
+  await expect(page.getByText('headers, footers and comments are left out')).toBeVisible()
 })
 
 test('shows the checkboxes of a Word document', async ({ page }) => {
@@ -201,6 +239,26 @@ test('shows the checkboxes of a Word document', async ({ page }) => {
   await openFiles(page, testFile('form.docx', await makeDocument(body)))
   await expect(page.locator('.document p')).toHaveText(['☒', 'YESITEM', '☐', 'NOITEM'])
   await expect(page.locator('.document input')).toHaveCount(0)
+})
+
+test('shows the list numbers of a Word document', async ({ page }) => {
+  const item = (level: number, text: string) =>
+    `<w:p><w:pPr><w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`
+  const level = (index: number, text: string) =>
+    `<w:lvl w:ilvl="${index}"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="${text}"/></w:lvl>`
+  const body = item(0, 'Work') + paragraph('between') + item(0, 'Payment') + item(1, 'Due date')
+  const file = await makeDocument(body, {
+    'word/_rels/document.xml.rels':
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>',
+    'word/numbering.xml':
+      '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      `<w:abstractNum w:abstractNumId="0">${level(0, 'Article %1.')}${level(1, '%1.%2')}</w:abstractNum>` +
+      '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>',
+  })
+  await openFiles(page, testFile('contract.docx', file))
+  await expect(page.locator('.document')).toHaveText('Article 1. WorkbetweenArticle 2. Payment2.1 Due date')
+  await expect(page.locator('.document ol').first()).toHaveCSS('list-style-type', 'none')
 })
 
 test('shows the pages of a PDF', async ({ page }) => {
