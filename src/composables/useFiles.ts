@@ -668,11 +668,13 @@ async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder,
       return track(target, level, mark, () => moveEntries(items, source, target, options))
     })
   } else {
-    await runJob(t.value.copying, t.value.copied(count(items), target.name), (options) => {
+    await runJob(t.value.copying, t.value.copied(count(items), target.name), async (options) => {
       markChanged(level)
       const copy = () => (level.archive ? copyEntries(items, target, options) : copyToKeep(items, target, options))
       // A copy from this PC is like adding a file: the original stays where it was.
-      return source instanceof DiskFolder && !archive.value ? copy() : track(target, level, mark, copy)
+      const failures = await (source instanceof DiskFolder && !archive.value ? copy() : track(target, level, mark, copy))
+      if (!failures.length) selected.value = new Set()
+      return failures
     })
   }
 }

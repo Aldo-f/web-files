@@ -94,8 +94,7 @@ test('keeps focus after moving, copying, extracting and clearing the selection',
   }
   await send('Copy to', 'Copy here')
   await expect(page.getByText('Copied b.txt to “Folder”.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Copy to' })).toBeFocused()
-  await page.getByRole('button', { name: 'Clear selection' }).press('Enter')
+  await expect(row(page, 'b.txt')).toBeFocused()
 
   await page.getByRole('checkbox', { name: 'Select b.txt' }).press('Space')
   await page.getByRole('button', { name: 'Create zip' }).press('Enter')

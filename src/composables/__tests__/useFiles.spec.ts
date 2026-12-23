@@ -796,3 +796,22 @@ describe('known bugs', () => {
     expect(files.notice.value?.text).toContain('a (2)')
   })
 })
+
+describe('the selection after copying', () => {
+  it('is cleared, so it can’t be changed later by mistake', async () => {
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+    const target = await files.here.value!.createFolder('Work')
+    files.selected.value = new Set(['a.txt'])
+    await files.transfer('copy', [entry('a.txt')], target, files.container.value!)
+    expect(files.selection.value).toEqual([])
+  })
+
+  it('stays when something was not copied', async () => {
+    await files.openUploads([text('a.txt', 'a')])
+    const target = await files.here.value!.createFolder('Work')
+    target.put = () => Promise.reject(new Error('full'))
+    files.selected.value = new Set(['a.txt'])
+    await files.transfer('copy', [entry('a.txt')], target, files.container.value!)
+    expect(files.selection.value).toHaveLength(1)
+  })
+})
