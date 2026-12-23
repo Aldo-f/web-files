@@ -52,12 +52,139 @@ test('asks before it combines a damaged PDF', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Combined.pdf Not downloaded', exact: true })).toBeVisible()
 })
 
+test('says which attached files come along when combining', async ({ page }) => {
+  const invoice = async (count: number) => {
+    const document = await makePdf(1)
+    for (let index = 1; index <= count; index++) await document.attach(Buffer.from('<x/>'), `data${index}.xml`)
+    return document.save()
+  }
+  const combine = async (...names: string[]) => {
+    // The files of the previous time are still selected.
+    for (const name of ['one.pdf', 'many.pdf', 'plain.pdf', 'plain2.pdf']) {
+      await page.getByRole('checkbox', { name }).setChecked(names.includes(name))
+    }
+    await page.getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
+  }
+  await openFiles(
+    page,
+    testFile('one.pdf', await invoice(1)),
+    testFile('many.pdf', await invoice(4)),
+    testFile('plain.pdf', await invoice(0)),
+    testFile('plain2.pdf', await invoice(0)),
+  )
+  await combine('one.pdf', 'plain.pdf')
+  await expect(page.locator('.toast')).toHaveText(
+    'Created Combined.pdf. It also contains files that were attached to the originals: data1.xml.',
+  )
+  await combine('many.pdf', 'plain.pdf')
+  await expect(page.locator('.toast')).toContainText('It also contains 4 files that were attached to the originals.')
+  await combine('plain.pdf', 'plain2.pdf')
+  await expect(page.locator('.toast')).toHaveText('Created Combined (3).pdf.')
+})
+
 test('edits a PDF with a wrong list of positions', async ({ page }) => {
   const text = Buffer.from(await (await makePdf(3)).save({ useObjectStreams: false })).toString('latin1')
   const repaired = Buffer.from(text.replace(/startxref\n\d+/, 'startxref\n9'), 'latin1')
   await openFiles(page, testFile('repaired.pdf', repaired))
   await page.getByRole('button', { name: 'Edit pages' }).click()
   await expect(page.locator('canvas')).toHaveCount(3)
+})
+
+test('selects all pages or a range', async ({ page }) => {
+  await openFiles(page, testFile('long.pdf', await (await makePdf(12)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  const pageButton = (number: number) => page.getByRole('button', { name: `Page ${number}`, exact: true })
+  const isSelected = async (...numbers: number[]) => {
+    const pressed = await page.locator('.pages button').evaluateAll((buttons) =>
+      buttons.flatMap((button, index) => (button.getAttribute('aria-pressed') === 'true' ? [index + 1] : [])),
+    )
+    expect(pressed).toEqual(numbers)
+  }
+  await pageButton(2).click()
+  await pageButton(6).click({ modifiers: ['Shift'] })
+  await isSelected(2, 3, 4, 5, 6)
+  await expect(page.locator('[aria-live=polite]', { hasText: '5 pages selected' })).toBeVisible()
+  // A shorter range replaces the first one, and other pages stay selected.
+  await pageButton(4).click({ modifiers: ['Shift'] })
+  await isSelected(2, 3, 4)
+  await pageButton(8).click()
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Shift+ArrowRight')
+  await isSelected(2, 3, 4, 8, 9, 10)
+  await page.keyboard.press('Shift+ArrowLeft')
+  await isSelected(2, 3, 4, 8, 9)
+  await expect(pageButton(9)).toBeFocused()
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowDown')
+  await isSelected(2, 3, 4, 8, 9, 10, 11, 12)
+
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+  await isSelected()
+  await pageButton(3).focus()
+  await page.keyboard.press('Control+a')
+  await expect(page.getByText('12 pages selected')).toBeVisible()
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+
+  await page.getByRole('button', { name: 'Select all' }).click()
+  await page.getByRole('button', { name: 'Rotate right' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.toast')).toBeVisible()
+  const saved = await PDFDocument.load(await downloadOpened(page))
+  expect(saved.getPages().map((item) => item.getRotation().angle)).toEqual(Array(12).fill(90))
+})
+
+test('suggests a short name for many separate pages', async ({ page }) => {
+  await openFiles(page, testFile('long.pdf', await (await makePdf(60)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  await page.getByRole('button', { name: 'Save pages as a new PDF' }).click()
+  const suggest = async (range: string) => {
+    await page.getByRole('textbox', { name: 'Pages, such as' }).fill(range)
+    await page.locator('.extract').getByRole('button', { name: 'Save' }).click()
+    return page.getByRole('dialog').getByRole('textbox')
+  }
+  await expect(await suggest('1-3, 5')).toHaveValue('long - pages 1-3, 5.pdf')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  const odd = Array.from({ length: 30 }, (_, index) => index * 2 + 1).join(', ')
+  await expect(await suggest(odd)).toHaveValue('long - 30 pages.pdf')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('.toast')).toHaveText('Created long - 30 pages.pdf.')
+})
+
+test('puts a photo in a PDF without its details, and with the same pixels', async ({ page }) => {
+  const picture = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(64, 32)
+    const context = canvas.getContext('2d')!
+    context.fillStyle = 'teal'
+    context.fillRect(8, 8, 30, 20)
+    const blob = await canvas.convertToBlob({ type: 'image/jpeg' })
+    return [...new Uint8Array(await blob.arrayBuffer())]
+  })
+  const details = Buffer.from('Exif\0\0MM\0*GPS 50.85 4.35', 'latin1')
+  const photo = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, details.length + 2]), details, Buffer.from(picture.slice(2)), Buffer.from('VIDEO'),
+  ])
+  await openFiles(page, testFile('photo.jpg', photo))
+  await page.getByRole('checkbox', { name: 'photo.jpg' }).check()
+  await page.getByRole('button', { name: 'Create PDF' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Create PDF' }).click()
+  await page.getByRole('button', { name: 'photo.pdf Not downloaded', exact: true }).click()
+  const saved = Buffer.from(await downloadOpened(page)).toString('latin1')
+  expect(saved).not.toContain('GPS')
+  expect(saved).not.toContain('VIDEO')
+  const from = saved.indexOf('\xff\xd8')
+  const found = [...Buffer.from(saved.slice(from, saved.indexOf('\xff\xd9', from) + 2), 'latin1')]
+  const same = await page.evaluate(async (files) => {
+    const pixels = async (bytes: number[]) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(bytes)]))
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      context.drawImage(image, 0, 0)
+      return context.getImageData(0, 0, image.width, image.height).data.join()
+    }
+    return (await pixels(files[0]!)) === (await pixels(files[1]!))
+  }, [picture, found])
+  expect(same).toBe(true)
 })
 
 test('keeps a page that is listed twice when the other one is deleted', async ({ page }) => {
@@ -72,4 +199,15 @@ test('keeps a page that is listed twice when the other one is deleted', async ({
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved terms.pdf.')).toBeVisible()
   expect((await PDFDocument.load(await downloadOpened(page))).getPageCount()).toBe(3)
+})
+
+test('keeps focus when all pages are selected', async ({ page }) => {
+  await openFiles(page, testFile('pages.pdf', await (await makePdf(3)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
+  const all = page.getByRole('button', { name: 'Select all' })
+  const clear = page.getByRole('button', { name: 'Clear selection' })
+  await all.press('Enter')
+  await expect(clear).toBeFocused()
+  await clear.press('Enter')
+  await expect(all).toBeFocused()
 })
