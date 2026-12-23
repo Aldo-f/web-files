@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ArrowLeft, FilePen, TextCursorInput } from '@lucide/vue'
-import { defineAsyncComponent, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
+import { giveFocus } from '@/lib/focus'
 import type { FormInfo } from '@/lib/pdfForm'
+import { part } from './part'
 
-const PdfEditor = defineAsyncComponent(() => import('./PdfEditor.vue'))
-const PdfForm = defineAsyncComponent(() => import('./PdfForm.vue'))
+const PdfEditor = part(() => import('./PdfEditor.vue'))
+const PdfForm = part(() => import('./PdfForm.vue'))
 
 const props = defineProps<{ url: string; file: File; saving: boolean }>()
 defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
@@ -14,6 +16,7 @@ const { mayCloseEditor } = useFiles()
 
 const mode = ref<'view' | 'pages' | 'form'>('view')
 const form = shallowRef<FormInfo | null>(null)
+const bar = useTemplateRef('bar')
 const viewer = useTemplateRef('viewer')
 
 onMounted(async () => {
@@ -26,12 +29,15 @@ onMounted(async () => {
 })
 
 async function show(next: typeof mode.value) {
-  if (await mayCloseEditor()) mode.value = next
+  if (!(await mayCloseEditor())) return
+  mode.value = next
+  // The button that was used is gone.
+  giveFocus(() => bar.value?.querySelector('button'))
 }
 </script>
 
 <template>
-  <div class="bar">
+  <div ref="bar" class="pdf-bar">
     <button v-if="mode !== 'view'" type="button" class="button" :disabled="saving" @click="show('view')">
       <ArrowLeft aria-hidden="true" />{{ t.backToPreview }}
     </button>
@@ -66,7 +72,7 @@ async function show(next: typeof mode.value) {
 </template>
 
 <style scoped>
-.bar {
+.pdf-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -79,7 +85,7 @@ async function show(next: typeof mode.value) {
 }
 
 iframe {
-  flex: 1;
+  flex: 1 0 12rem;
   width: 100%;
   border: 0;
 }

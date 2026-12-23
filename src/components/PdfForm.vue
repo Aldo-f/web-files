@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Save } from '@lucide/vue'
-import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { mayBreakSignature } from '@/composables/useSignatureQuestion'
 import { t } from '@/i18n'
-import { explainError } from '@/lib/operations'
+import { giveFocus } from '@/lib/focus'
+import { explainError, explainSaveError } from '@/lib/operations'
 import { openForm, type PdfForm } from '@/lib/pdfForm'
 import PdfFormPage from './PdfFormPage.vue'
 
@@ -13,6 +14,7 @@ const emit = defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
 const form = shallowRef<PdfForm | null>(null)
 const changed = ref(false)
 const building = ref(false)
+const saveButton = useTemplateRef('saveButton')
 /** A function, so the message follows the language. */
 const problem = shallowRef<(() => string) | null>(null)
 let active = true
@@ -44,7 +46,8 @@ async function save() {
   try {
     emit('save', await form.value!.save(props.file.name))
   } catch (error) {
-    problem.value = () => explainError(error)
+    problem.value = () => explainSaveError(error)
+    giveFocus(() => saveButton.value)
   } finally {
     building.value = false
   }
@@ -61,7 +64,7 @@ async function save() {
         <PdfFormPage v-for="index in form.count" :key="index" :form="form" :index="index - 1" />
       </div>
       <footer>
-        <button type="button" class="button primary" :disabled="!changed || saving || building" @click="save">
+        <button ref="saveButton" type="button" class="button primary" :disabled="!changed || saving || building" @click="save">
           <Save aria-hidden="true" />{{ t.save }}
         </button>
       </footer>
@@ -72,9 +75,8 @@ async function save() {
 <style scoped>
 .form {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
-  min-height: 0;
 }
 
 .help,
@@ -92,10 +94,9 @@ async function save() {
 
 .pages {
   display: flex;
-  flex: 1;
+  flex: 1 0 12rem;
   flex-direction: column;
   gap: 1rem;
-  min-height: 8rem;
   padding: 0.25rem 1rem 1rem;
   overflow: auto;
 }
