@@ -278,6 +278,7 @@ export const fr: Messages = {
   creatingPdf: 'Création du PDF',
   combineHelp: 'Les fichiers sont placés les uns à la suite des autres dans cet ordre. Les originaux sont conservés.',
   combineLoss: 'Les signets ne sont pas inclus, et il se peut que les formulaires ne puissent plus être remplis.',
+  combineLossSeveral: 'Les signets et la structure pour les lecteurs d’écran ne sont pas inclus, et il se peut que les formulaires ne puissent plus être remplis.',
   moveUp: (name) => `Déplacer ${name} vers le haut`,
   moveDown: (name) => `Déplacer ${name} vers le bas`,
   combinedName: 'Fusionné',
