@@ -235,6 +235,8 @@ export const nl: Messages = {
     changed: 'Een ander programma heeft het ondertussen gewijzigd.',
     inUse: 'Een ander programma gebruikt het. Sluit dat programma en probeer het opnieuw.',
     noSpace: 'Er is niet genoeg vrije ruimte.',
+    disk: 'De schijf gaf een fout. Probeer het opnieuw of gebruik een andere schijf.',
+    largeFile: 'Deze schijf kan misschien geen bestanden van meer dan 4 GB aan (FAT32). Gebruik een andere schijf of formatteer deze als exFAT. Formatteren wist alles wat erop staat.',
     badName: 'De browser staat deze bestandsnaam of dit bestandstype niet toe.',
     longName: 'Deze naam is te lang. De browser kan hem niet wegschrijven.',
     unsafe: 'De browser heeft dit bestand geblokkeerd omdat het onveilig kan zijn.',
