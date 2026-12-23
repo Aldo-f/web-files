@@ -332,6 +332,7 @@ export const nl: Messages = {
   pdfProblems: {
     password: 'Deze pdf is beveiligd met een wachtwoord en kan hier niet worden gewijzigd.',
     damaged: 'Deze pdf is misschien beschadigd.',
+    browser: 'Deze pdf kan niet worden geopend in deze browser. Een update van de browser kan helpen.',
     unreadable: 'Deze pdf heeft een deel dat hier niet kan worden gelezen. Er is niets gewijzigd, omdat er tekst zou kunnen verdwijnen.',
     characters: 'De tekst heeft tekens die hier niet in een pdf kunnen.',
     image: 'Deze afbeelding kan niet in een pdf. Misschien is het bestand beschadigd of heeft het een ander formaat.',

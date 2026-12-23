@@ -11,14 +11,18 @@ export interface PdfPages {
   close(): void
 }
 
+/** The builds for older browsers. The normal ones only work in browsers of the last months. */
+const loadPdfJs = () =>
+  Promise.all([
+    import('pdfjs-dist/legacy/build/pdf.mjs'),
+    // Inline, because then the worker follows the rule that this page can't send requests.
+    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&inline'),
+  ])
+
 /** Loaded only when needed, because PDF.js is large. */
 export async function openDocument(file: Blob): Promise<{ doc: PDFDocumentProxy; close(): void }> {
-  const [{ getDocument, PDFWorker }, { default: Worker }] = await Promise.all([
-    import('pdfjs-dist'),
-    // Inline, because then the worker follows the rule that this page can't send requests.
-    import('pdfjs-dist/build/pdf.worker.min.mjs?worker&inline'),
-  ])
   const data = await file.arrayBuffer()
+  const [{ getDocument, PDFWorker }, { default: Worker }] = await loadPdfJs()
   const port = new Worker()
   const worker = PDFWorker.create({ port })
   const task = getDocument({ data, worker, BinaryDataFactory: PdfParts, useWorkerFetch: false })
@@ -32,12 +36,22 @@ export async function openDocument(file: Blob): Promise<{ doc: PDFDocumentProxy;
       })
   }
   try {
-    return { doc: await task.promise, close }
+    // Otherwise it would wait forever for a worker that can't even start.
+    const failed = new Promise<never>((_, reject) => port.addEventListener('error', reject, { once: true }))
+    return { doc: await Promise.race([task.promise, failed]), close }
   } catch (error) {
     close()
-    const isLocked = error instanceof Error && error.name === 'PasswordException'
-    throw new PdfError(isLocked ? 'password' : 'damaged')
+    throw problemOf(error)
   }
+}
+
+/** Everything that PDF.js doesn't call a problem of the file itself can also be caused by the browser. */
+function problemOf(error: unknown) {
+  const { name } = error instanceof Error ? error : { name: '' }
+  if (name === 'PasswordException') return new PdfError('password')
+  if (name === 'InvalidPDFException') return new PdfError('damaged')
+  console.warn(error)
+  return new PdfError('browser')
 }
 
 /** Opens a PDF to draw its pages. */

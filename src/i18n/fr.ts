@@ -329,6 +329,7 @@ export const fr: Messages = {
   pdfProblems: {
     password: 'Ce PDF est protégé par un mot de passe, il ne peut donc pas être modifié ici.',
     damaged: 'Ce PDF est peut-être endommagé.',
+    browser: 'Ce PDF ne peut pas être ouvert dans ce navigateur. Une mise à jour du navigateur peut aider.',
     unreadable: 'Une partie de ce PDF ne peut pas être lue ici. Rien n’a été modifié, car du texte pourrait disparaître.',
     characters: 'Le texte contient des caractères qui ne peuvent pas être insérés dans un PDF ici.',
     image: 'Cette image ne peut pas être insérée dans un PDF. Elle est peut-être endommagée ou dans un autre format.',
