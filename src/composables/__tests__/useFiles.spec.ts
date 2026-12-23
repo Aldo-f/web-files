@@ -961,6 +961,15 @@ describe('Undo for something that is closed', () => {
     expect(files.notice.value).toBeNull()
   })
 
+  it('does nothing without a message', async () => {
+    await files.openUploads([text('a.txt', 'a')])
+    expect(files.undoDelete()).toBe(false)
+    await files.remove([entry('a.txt')])
+    files.notice.value = null
+    expect(files.undoDelete()).toBe(false)
+    expect(files.entries.value).toEqual([])
+  })
+
   it('still works from another folder', async () => {
     disk.write('a.txt', 'a')
     disk.write('sub/b.txt', 'b')
