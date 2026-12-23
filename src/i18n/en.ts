@@ -143,6 +143,8 @@ export const en = {
   preparingDownload: 'Preparing download',
   downloading: (what: string) => `Downloading ${what}.`,
   downloadName: 'Files',
+  readyToSave: (name: string) => `${name} is ready`,
+  chooseWhere: 'Choose where to save',
   onlyInTab: (count: number) =>
     `${count === 1 ? '1 edited file is' : `${count} edited files are`} only in this browser tab. Download ${count === 1 ? 'it' : 'them'} to keep your changes.`,
   downloadEdited: 'Download edited files',

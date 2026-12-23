@@ -145,6 +145,8 @@ export const de: Messages = {
   preparingDownload: 'Download wird vorbereitet',
   downloading: (what) => `Download: ${what}.`,
   downloadName: 'Dateien',
+  readyToSave: (name) => `${name} ist bereit`,
+  chooseWhere: 'Speicherort wählen',
   onlyInTab: (count) =>
     `${count === 1 ? '1 bearbeitete Datei ist' : `${count} bearbeitete Dateien sind`} nur in diesem Browser-Tab. Laden Sie ${count === 1 ? 'sie' : 'diese'} herunter, um Ihre Änderungen zu behalten.`,
   downloadEdited: 'Bearbeitete Dateien herunterladen',
