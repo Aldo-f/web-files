@@ -115,8 +115,11 @@ export const nl: Messages = {
   hasPassword: (name) => `${name} heeft een wachtwoord`,
   password: 'Wachtwoord',
   unlock: 'Ontgrendelen',
+  enterPassword: 'Vul een wachtwoord in.',
+  checkingPassword: 'Het wachtwoord wordt gecontroleerd…',
   wrongPassword: 'Dit wachtwoord klopt niet.',
   wrongPasswordOrDamaged: 'Dit wachtwoord klopt niet, of het archief is beschadigd.',
+  accentsCanFail: 'Wachtwoorden met accenten werken soms niet als de zip met een ouder programma is gemaakt.',
   closeTitle: (name) => `${name} sluiten?`,
   closeBody: 'Er zijn wijzigingen die je niet hebt gedownload. Die gaan verloren.',
   closeWhenDownloaded: (names) =>
