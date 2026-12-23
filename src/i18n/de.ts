@@ -19,6 +19,7 @@ export const de: Messages = {
   sourceCode: 'Quellcode auf GitHub',
   copyAddress: 'Adresse kopieren',
   addressCopied: 'Kopiert',
+  licenses: 'Lizenzen',
 
   // Welcome
   welcomeTitle: 'Öffnen Sie eine Datei, eine ZIP-Datei oder einen Ordner',

@@ -19,6 +19,7 @@ export const nl: Messages = {
   sourceCode: 'Broncode op GitHub',
   copyAddress: 'Adres kopiëren',
   addressCopied: 'Gekopieerd',
+  licenses: 'Licenties',
 
   // Welcome
   welcomeTitle: 'Open een bestand, een zip of een map',

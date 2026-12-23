@@ -17,6 +17,7 @@ export const en = {
   sourceCode: 'Source code on GitHub',
   copyAddress: 'Copy address',
   addressCopied: 'Copied',
+  licenses: 'Licenses',
 
   // Welcome
   welcomeTitle: 'Open a file, a zip or a folder',
