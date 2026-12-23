@@ -32,6 +32,14 @@ export interface Failure {
 export interface JobOptions {
   signal?: AbortSignal
   onProgress?(progress: Progress): void
+  /** Called for each item that was copied or moved completely. */
+  onDone?(placed: Placed): void
+}
+
+/** An item in its new place, where it can have another name. */
+export interface Placed {
+  from: string
+  to: string
 }
 
 /**
@@ -157,7 +165,10 @@ class Job {
       const copied = await this.copyParts(entry, target, name, taken)
       if (copied && whole) await this.checkOriginals(copied)
       const isWhole = copied && this.failures.length === failuresBefore
-      if (isWhole) return copied
+      if (isWhole) {
+        if (!whole) this.options.onDone?.({ from: entry.name, to: copied.path })
+        return copied
+      }
     } catch (error) {
       if (!this.options.signal?.aborted && !isAccessLost(error)) throw error
       await this.discard()
@@ -265,7 +276,9 @@ class Job {
     this.hasHiddenFiles = false
     const isRemoved = await this.removeOriginals(copied, source, entry.name)
     if (this.hasHiddenFiles) this.failures.push({ name: entry.name, reason: t.value.hiddenFilesStay, item: entry.name })
-    return isRemoved ? 'done' : 'partly'
+    if (!isRemoved) return 'partly'
+    this.options.onDone?.({ from: entry.name, to: copied.path })
+    return 'done'
   }
 
   /** Goes on after a problem, so no other file stays behind in both places. */

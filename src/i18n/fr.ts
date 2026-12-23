@@ -135,6 +135,7 @@ export const fr: Messages = {
   moved: (what, folder) => `Déplacé vers « ${folder} » : ${what}.`,
   copying: 'Copie',
   copied: (what, folder) => `Copié vers « ${folder} » : ${what}.`,
+  gotName: (name) => `Le nouveau nom est « ${name} ».`,
   extracting: 'Extraction',
   extracted: (folder) => `Extrait vers « ${folder} ».`,
   extractedFolder: 'Extrait',

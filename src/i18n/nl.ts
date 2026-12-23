@@ -138,6 +138,7 @@ export const nl: Messages = {
   moved: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
   copying: 'Kopiëren',
   copied: (what, folder) => `Gekopieerd naar ‘${folder}’: ${what}.`,
+  gotName: (name) => `De nieuwe naam is ‘${name}’.`,
   extracting: 'Uitpakken',
   extracted: (folder) => `Uitgepakt in ‘${folder}’.`,
   extractedFolder: 'Uitgepakt',

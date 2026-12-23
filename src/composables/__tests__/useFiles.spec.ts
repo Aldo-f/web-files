@@ -417,6 +417,37 @@ describe('moving, renaming and extracting', () => {
     expect(disk.contents()).toEqual({ 'b.txt': 'b', 'c.txt': 'a' })
   })
 
+  it('names the folder that was really made when extracting', async () => {
+    disk.write('a/old.txt', 'old')
+    await openDisk()
+    await files.extract(await makeZip('a.zip', { 'new.txt': 'new' }), level(), files.path.value[0]!)
+    expect(disk.contents()).toHaveProperty('a (2)/new.txt')
+    expect(files.notice.value?.text).toBe('Extracted to “a (2)”.')
+  })
+
+  it('names the new name of one item that is added, copied, moved or put back', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('sub/a.txt', 'old')
+    await openDisk()
+    const [top, sub] = [files.path.value[0]!, entry('sub')]
+    if (sub.kind !== 'directory') throw new Error('Not a folder')
+    const shown = () => files.notice.value?.text
+
+    await files.addEntries([text('a.txt', 'added')])
+    expect(shown()).toBe('Added a.txt. The new name is “a (2).txt”.')
+    await files.transfer('copy', [entry('a.txt')], await sub.open(), top)
+    expect(shown()).toBe('Copied a.txt to “sub”. The new name is “a (2).txt”.')
+    await files.transfer('move', [entry('a.txt')], await sub.open(), top)
+    expect(shown()).toBe('Moved a.txt to “sub”. The new name is “a (3).txt”.')
+
+    await files.remove([entry('sub')])
+    disk.write('sub/other.txt', 'other')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(shown()).toBe('Restored sub. The new name is “sub (2)”.'))
+    await files.transfer('copy', files.entries.value.slice(), await level().createFolder('new'), top)
+    expect(shown()).not.toContain('new name')
+  })
+
   it('warns before suspicious files are put on the disk', async () => {
     await openDisk()
     const [level] = files.path.value
@@ -441,14 +472,5 @@ describe('known bugs', () => {
     await zipping
     expect(names()).toContain('new.zip')
     expect(files.unsaved.value).toBe(true)
-  })
-
-  it.fails('#174 names the folder that was really made', async () => {
-    disk.write('a/old.txt', 'old')
-    await openDisk()
-    const [level] = files.path.value
-    await files.extract(await makeZip('a.zip', { 'new.txt': 'new' }), level!.folder, level!)
-    expect(disk.contents()).toHaveProperty('a (2)/new.txt')
-    expect(files.notice.value?.text).toContain('a (2)')
   })
 })
