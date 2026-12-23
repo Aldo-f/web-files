@@ -413,6 +413,29 @@ describe('other changes that are not downloaded yet', () => {
     await expectToKeep('sub')
   })
 
+  it('counts a copy of an unchanged file, until the copy itself is downloaded', async () => {
+    await files.openUploads([plain, other])
+    await createFolder('sub')
+    await files.transfer('copy', [entry('a.txt')], await folderAt('sub'), files.path.value[0]!)
+    // The contents are not new, so it is not shown as edited.
+    expect(files.editedHere.value.size).toBe(0)
+    await files.downloadItems([entry('a.txt')])
+    await expectToKeep('sub')
+  })
+
+  it('does not count a copy from or to this PC', async () => {
+    disk.write('c.txt', 'c')
+    await openDisk()
+    const onDisk = files.path.value[0]!
+    await files.openUploads([plain, other])
+    const copies = files.path.value[0]!
+    await files.transfer('copy', [entry('a.txt')], onDisk.folder, onDisk)
+    expect(files.unsaved.value).toBe(false)
+    await files.goTo(files.locations.value.find(({ onDisk }) => onDisk)!)
+    await files.transfer('copy', [entry('c.txt')], copies.folder, copies)
+    expect(files.unsaved.value).toBe(false)
+  })
+
   it('is settled by downloading everything', async () => {
     await files.openUploads([plain, other])
     await createFolder('sub')
