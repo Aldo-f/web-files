@@ -147,11 +147,11 @@ function selectTo(from: Entry, to: Entry) {
  * The file that was clicked last. Safari on a Mac then gives focus to the list and not to the
  * button. Null after a click beside the files, so Delete does nothing.
  */
-let clicked: string | null = null
+let lastClicked: string | null = null
 
 function rememberClick(event: MouseEvent) {
   const control = (event.target as HTMLElement).closest<HTMLElement>('[data-entry], [data-row] input')
-  clicked = (control && visible.value[rowOf(control, nameButtons())]?.name) ?? null
+  lastClicked = (control && visible.value[rowOf(control, nameButtons())]?.name) ?? null
 }
 
 const MOVES = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End'])
@@ -161,7 +161,7 @@ function keydown(event: KeyboardEvent) {
   const { key } = event
   const buttons = nameButtons()
   const isOnList = event.target === list.value
-  const index = isOnList ? visible.value.findIndex(({ name }) => name === clicked) : rowOf(event.target as HTMLElement, buttons)
+  const index = isOnList ? visible.value.findIndex(({ name }) => name === lastClicked) : rowOf(event.target as HTMLElement, buttons)
   const focused = visible.value[index]
   // What is focused can be seen, and an old selection may be out of view.
   const targets = focused && !selected.value.has(focused.name) ? [focused] : selection.value
@@ -208,7 +208,7 @@ watch(path, (levels, before) => {
   const isGoingUp = parent >= 0 && before.length > levels.length && before[parent] === levels[parent]
   cameFrom = isGoingUp ? before[parent + 1]!.folder.name : null
   place = null
-  clicked = null
+  lastClicked = null
 })
 watch([path, loading], async () => {
   if (loading.value || cameFrom === null) return
