@@ -7,10 +7,11 @@ test('a tap just beside a tick selects the file and does not open it', async ({ 
   await page.getByRole('button', { name: 'Thumbnails' }).click()
   const tick = page.getByRole('checkbox', { name: 'Select a.txt' })
   const { x, y, width, height } = (await tick.boundingBox())!
-  await page.mouse.click(x + width + 6, y + height + 6)
-  await expect(tick).toBeChecked()
-  await page.mouse.click(x - 6, y - 6)
-  await expect(tick).not.toBeChecked()
+  const places = [[width + 10, height / 2], [width / 2, height + 10], [-6, -6], [width + 10, height + 10]] as const
+  for (const [index, [right, down]] of places.entries()) {
+    await page.mouse.click(x + right, y + down)
+    await expect(tick).toBeChecked({ checked: index % 2 === 0 })
+  }
   await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toBeHidden()
 
   const { violations } = await new AxeBuilder({ page }).withRules(['target-size']).analyze()

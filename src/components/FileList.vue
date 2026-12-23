@@ -607,7 +607,7 @@ td.modified {
   position: absolute;
   top: 0;
   left: 0;
-  padding: 0.5rem;
+  padding: 0.5rem 0.75rem 0.75rem 0.5rem;
 }
 
 .tick input {
