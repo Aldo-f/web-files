@@ -140,6 +140,47 @@ test('a second finger does not move or resize text', async ({ page, browserName 
   expect(end.y).toBeCloseTo(start.y, 0)
 })
 
+test('small text can be moved and resized, also at the edge of a page', async ({ page }) => {
+  await openEditor(page)
+  await page.getByRole('button', { name: 'Add text' }).click()
+  const sheet = (await page.locator('.stage canvas').boundingBox())!
+  const stamp = page.locator('.stamp')
+  const handle = page.locator('.handle')
+  const boxes = async () => [(await stamp.boundingBox())!, (await handle.boundingBox())!] as const
+  const drag = async (from: { x: number; y: number }, right: number, down: number) => {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + right, from.y + down, { steps: 3 })
+    await page.mouse.up()
+  }
+  for (const size of ['14', '4']) {
+    await page.getByRole('spinbutton').fill(size)
+    await page.keyboard.press('Tab')
+    // Every corner of the text, and somewhere in the middle, moves it.
+    for (const [x, y] of [[0.1, 0.1], [0.9, 0.9], [0.5, 0.5]] as const) {
+      const [before] = await boxes()
+      await drag({ x: before.x + before.width * x, y: before.y + before.height * y }, 15, 10)
+      const [after] = await boxes()
+      expect(after.x - before.x).toBeCloseTo(15, 0)
+      expect(after.y - before.y).toBeCloseTo(10, 0)
+      expect(after.width).toBeCloseTo(before.width, 1)
+    }
+  }
+  const [small] = await boxes()
+  const middle = { x: small.x + small.width / 2, y: small.y + small.height / 2 }
+  // To the lower right corner, where the handle has to go to another side.
+  await drag(middle, sheet.x + sheet.width - middle.x - 8, sheet.y + sheet.height - middle.y - 8)
+  const [text, corner] = await boxes()
+  expect(corner.width).toBeCloseTo(24, 0)
+  expect(corner.x + corner.width <= text.x || corner.y + corner.height <= text.y).toBe(true)
+  expect(corner.x + corner.width).toBeLessThanOrEqual(sheet.x + sheet.width)
+  expect(corner.y + corner.height).toBeLessThanOrEqual(sheet.y + sheet.height)
+  await drag({ x: corner.x + 12, y: corner.y + 12 }, -20, -20)
+  const [larger] = await boxes()
+  expect(larger.width).toBeGreaterThan(text.width * 2)
+  expect(Math.abs(larger.x + larger.width - text.x - text.width)).toBeLessThanOrEqual(2)
+})
+
 test('a second finger does not change the crop', async ({ page, browserName }) => {
   const picture = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(1000, 500)
