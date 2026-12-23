@@ -6,8 +6,11 @@ export interface PdfPages {
   count: number
   /** The size of a page as it is shown, in points. `turn` is in quarter turns clockwise. */
   size(index: number, turn: number): Promise<{ width: number; height: number }>
-  /** Draws a page with this width in pixels. Tells whether all pictures on it could be read. */
-  draw(index: number, turn: number, canvas: HTMLCanvasElement, width: number): Promise<boolean>
+  /**
+   * Draws a page with this width in pixels, after the pages that were asked for earlier. Fails when
+   * the signal stops it. Tells whether all pictures on the page could be read.
+   */
+  draw(index: number, turn: number, canvas: HTMLCanvasElement, width: number, signal: AbortSignal): Promise<boolean>
   close(): void
 }
 
@@ -64,25 +67,50 @@ export async function openPages(file: Blob): Promise<PdfPages> {
 export const hasAllPictures = ({ objs, commonObjs }: PDFPageProxy) =>
   ![...(objs as Iterable<[string, unknown]>), ...(commonObjs as Iterable<[string, unknown]>)].some(([, object]) => object === null)
 
+/** Runs one job at a time, because the pictures of one scanned page can already take 100 MB. */
+function oneAtATime() {
+  let last: Promise<unknown> = Promise.resolve()
+  return <T>(job: () => Promise<T>, signal: AbortSignal): Promise<T> => {
+    const result = last.then(() => {
+      signal.throwIfAborted()
+      return job()
+    })
+    last = result.catch(() => {})
+    return result
+  }
+}
+
 function pagesOf(doc: PDFDocumentProxy): Omit<PdfPages, 'close'> {
   const open = async (index: number, turn: number) => {
     const page = await doc.getPage(index + 1)
     const rotation = page.rotate + turn * 90
     return { page, rotation, viewport: page.getViewport({ scale: 1, rotation }) }
   }
+  const inTurn = oneAtATime()
   return {
     count: doc.numPages,
     size: async (index, turn) => {
       const { width, height } = (await open(index, turn)).viewport
       return { width, height }
     },
-    draw: async (index, turn, canvas, width) => {
-      const { page, rotation, viewport } = await open(index, turn)
-      const scaled = page.getViewport({ scale: width / viewport.width, rotation })
-      canvas.width = Math.max(1, Math.round(scaled.width))
-      canvas.height = Math.max(1, Math.round(scaled.height))
-      await page.render({ canvas, viewport: scaled }).promise
-      return hasAllPictures(page)
-    },
+    draw: (index, turn, canvas, width, signal) =>
+      inTurn(async () => {
+        const { page, rotation, viewport } = await open(index, turn)
+        signal.throwIfAborted()
+        const scaled = page.getViewport({ scale: width / viewport.width, rotation })
+        canvas.width = Math.max(1, Math.round(scaled.width))
+        canvas.height = Math.max(1, Math.round(scaled.height))
+        const task = page.render({ canvas, viewport: scaled })
+        const stop = () => task.cancel()
+        signal.addEventListener('abort', stop)
+        try {
+          await task.promise
+          return hasAllPictures(page)
+        } finally {
+          signal.removeEventListener('abort', stop)
+          // Otherwise PDF.js keeps the pictures of every page.
+          page.cleanup()
+        }
+      }, signal),
   }
 }

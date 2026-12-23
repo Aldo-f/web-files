@@ -12,46 +12,49 @@ const box = useTemplateRef('box')
 const canvas = useTemplateRef('canvas')
 const size = ref({ width: 210, height: 297 })
 const incomplete = ref(false)
-let visible = false
-let drawing: Promise<void> = Promise.resolve()
-let request = 0
+let isVisible = false
+let isDrawn = false
+let drawing = new AbortController()
 
-/** One at a time, because a canvas can't be drawn on twice at once. */
-function draw() {
-  if (!visible) return
-  const current = ++request
-  drawing = drawing.then(async () => {
-    if (current !== request) return
-    const { pages, index, turn, width } = props
-    try {
-      const next = await pages.size(index, turn)
-      if (current !== request) return
-      size.value = next
-      const isComplete = await pages.draw(index, turn, canvas.value!, width)
-      if (current === request) incomplete.value = !isComplete
-    } catch (error) {
-      if (current !== request) return
-      // The page can still be moved or deleted.
-      incomplete.value = true
-      console.error(error)
-    }
-  })
+async function draw() {
+  drawing.abort()
+  drawing = new AbortController()
+  const { signal } = drawing
+  const { pages, index, turn, width } = props
+  try {
+    const next = await pages.size(index, turn)
+    if (signal.aborted) return
+    size.value = next
+    const isComplete = await pages.draw(index, turn, canvas.value!, width, signal)
+    if (signal.aborted) return
+    incomplete.value = !isComplete
+  } catch (error) {
+    if (signal.aborted) return
+    // The page can still be moved or deleted.
+    incomplete.value = true
+    console.error(error)
+  }
+  isDrawn = true
 }
 
-const observer = new IntersectionObserver(
-  (changes) => {
-    if (!changes.some(({ isIntersecting }) => isIntersecting)) return
-    observer.disconnect()
-    visible = true
-    draw()
-  },
-  { rootMargin: '300px' },
-)
+const observer = new IntersectionObserver((changes) => {
+  isVisible = changes.at(-1)!.isIntersecting
+  if (isDrawn) return
+  // Pages that are scrolled past don't have to be drawn, so the ones in view come first.
+  if (isVisible) draw()
+  else drawing.abort()
+}, { rootMargin: '300px' })
 
-watch(() => [props.index, props.turn, props.width], draw)
+watch(
+  () => [props.index, props.turn, props.width],
+  () => {
+    isDrawn = false
+    if (isVisible) draw()
+  },
+)
 onMounted(() => observer.observe(box.value!))
 onBeforeUnmount(() => {
-  request++
+  drawing.abort()
   observer.disconnect()
 })
 </script>
