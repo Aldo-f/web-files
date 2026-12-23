@@ -265,6 +265,11 @@ export const fr: Messages = {
 
   // Office files
   officeNote: 'Affichage simplifié : la mise en page peut différer de celle du fichier réel.',
+  documentNote:
+    'Affichage simplifié : la mise en page peut différer, et les en-têtes, pieds de page et commentaires sont omis.',
+  documentIncomplete:
+    'Certains éléments, comme des formules ou des graphiques, ne peuvent pas être affichés ici. Ouvrez le fichier dans Word pour tout voir.',
+  formula: '[formule]',
   officeLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
   sheetCut: 'Seules les 500 premières lignes et les 50 premières colonnes sont affichées.',
   emptySheet: 'Cette feuille est vide.',

@@ -192,6 +192,7 @@ test('opens a .7z', async ({ page }) => {
 test('shows a Word document', async ({ page }) => {
   await openFiles(page, testFile('letter.docx', await makeDocument(paragraph('Dear reader'))))
   await expect(page.getByText('Dear reader')).toBeVisible()
+  await expect(page.getByText('headers, footers and comments are left out')).toBeVisible()
 })
 
 test('shows the checkboxes of a Word document', async ({ page }) => {
