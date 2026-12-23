@@ -116,6 +116,12 @@ interface Made {
   path: string
 }
 
+/** "partly" means that the copy is complete, but not every original could be removed. */
+type Outcome = 'done' | 'partly' | 'failed'
+
+const isNotEmpty = (error: unknown) =>
+  error instanceof DOMException && error.name === 'InvalidModificationError'
+
 class Job {
   files = 0
   readonly failures: Failure[] = []
@@ -123,6 +129,7 @@ class Job {
   private made: Made[] = []
   private unfinished: Made[] = []
   private item = ''
+  private hasHiddenFiles = false
 
   constructor(private readonly options: JobOptions) {}
 
@@ -164,7 +171,7 @@ class Job {
   private async checkOriginals({ path, original, folder }: Copied) {
     this.options.signal?.throwIfAborted()
     try {
-      if (original) await checkUnchanged(original, path)
+      if (original) await checkUnchanged(original)
     } catch (error) {
       // A file that is gone has no newer contents to lose, and the copy may be the last one.
       const isGone = error instanceof DOMException && error.name === 'NotFoundError'
@@ -244,18 +251,31 @@ class Job {
     target: Folder,
     name: string,
     taken?: NameSet,
-  ): Promise<boolean> {
+  ): Promise<Outcome> {
     const copied = await this.copy(entry, target, name, taken, true)
-    if (!copied) return false
+    if (!copied) return 'failed'
     // From here on the copy may be the only one, so it always stays.
+    this.hasHiddenFiles = false
+    const isRemoved = await this.removeOriginals(copied, source, entry.name)
+    if (this.hasHiddenFiles) this.failures.push({ name: entry.name, reason: t.value.hiddenFilesStay, item: entry.name })
+    return isRemoved ? 'done' : 'partly'
+  }
+
+  /** Goes on after a problem, so no other file stays behind in both places. */
+  private async removeOriginals({ name, original, folder }: Copied, parent: Folder, path: string): Promise<boolean> {
+    let isEmpty = true
+    for (const child of folder?.children ?? []) {
+      const isRemoved = await this.removeOriginals(child, folder!.source, `${path}/${child.name}`)
+      isEmpty &&= isRemoved
+    }
+    if (!isEmpty) return false
     try {
-      await removeCopied(copied, source)
+      if (original) await checkUnchanged(original)
+      await parent.removeSingle(name)
       return true
     } catch (error) {
-      const isNotEmpty = error instanceof DOMException && error.name === 'InvalidModificationError'
-      const reason = isNotEmpty ? t.value.hiddenFilesStay : t.value.originalStays(explainError(error))
-      const changedPath = error instanceof ChangedError ? error.path : undefined
-      this.fail(changedPath ?? entry.name, error, reason)
+      if (isNotEmpty(error)) this.hasHiddenFiles = true
+      else this.fail(path, error, t.value.originalStays(explainError(error)))
       return false
     }
   }
@@ -270,14 +290,8 @@ async function removeAll(made: Made[]): Promise<Made[]> {
   return left
 }
 
-async function checkUnchanged({ file, version }: NonNullable<Copied['original']>, path: string) {
-  if ((await file.version?.()) !== version) throw new ChangedError(path)
-}
-
-async function removeCopied({ name, path, original, folder }: Copied, parent: Folder): Promise<void> {
-  for (const child of folder?.children ?? []) await removeCopied(child, folder!.source)
-  if (original) await checkUnchanged(original, path)
-  await parent.removeSingle(name)
+async function checkUnchanged({ file, version }: NonNullable<Copied['original']>) {
+  if ((await file.version?.()) !== version) throw new ChangedError()
 }
 
 const isInside = async (entry: Entry, target: Folder) =>
@@ -341,13 +355,14 @@ export async function renameEntry(
   let current = entry
   for (const [index, name] of steps.entries()) {
     const job = new Job(options)
-    let done = false
+    let outcome: Outcome = 'failed'
     try {
-      done = await job.move(current, folder, folder, name)
+      outcome = await job.move(current, folder, folder, name)
     } finally {
-      if (!done && index) job.report(current.name, t.value.renamedHalfway(entry.name))
+      if (outcome !== 'done' && index) job.report(current.name, t.value.renamedHalfway(entry.name))
     }
-    if (!done) return job.failures
+    if (outcome === 'partly' && name !== newName) job.report(name, t.value.renamedHalfway(entry.name))
+    if (outcome !== 'done') return job.failures
     current = (await folder.list()).find((item) => sameName(item.name, name)) ?? current
   }
   return []
