@@ -374,6 +374,36 @@ describe('deleting', () => {
     expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
   })
 
+  it('can be undone again after an Undo that failed', async () => {
+    for (const name of ['a', 'b']) disk.write(`${name}.txt`, name)
+    await openDisk()
+    await files.remove(files.entries.value.slice())
+    disk.fail('write', 'b.txt', 'QuotaExceededError')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(files.notice.value?.kind).toBe('problem'))
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+    expect(files.notice.value).toMatchObject({ failures: [{ name: 'b.txt' }], otherAction: { label: 'Undo' } })
+    expect(files.notice.value!.text).toContain('Web Files - Deleted')
+
+    disk.repair()
+    files.notice.value!.otherAction!.run()
+    await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt']))
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
+    expect(files.notice.value).toMatchObject({ kind: 'done', action: undefined })
+  })
+
+  it('is not undone twice when only the copy in the deleted files stays', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    await files.remove([entry('a.txt')])
+    disk.fail('remove', 'a.txt', 'NoModificationAllowedError')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(files.notice.value?.kind).toBe('problem'))
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+    expect(disk.contents()).toMatchObject({ 'a.txt': 'a' })
+    expect(files.notice.value!.otherAction).toBeUndefined()
+  })
+
   it('for good on a full disk leaves no copies behind', async () => {
     disk.write('Photos/1.jpg', '1')
     disk.write('Photos/2.jpg', '2')

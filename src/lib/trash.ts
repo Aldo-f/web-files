@@ -23,7 +23,7 @@ class Moved {
 
   protected moveIn(items: Entry[], from: Folder, trash: Folder, options: JobOptions) {
     const onDone: JobOptions['onDone'] = (placed) => {
-      this.names.push(placed.to)
+      if (placed.isMoved) this.names.push(placed.to)
       options.onDone?.(placed)
     }
     return moveEntries(items, from, trash, { ...options, onDone })
@@ -31,6 +31,7 @@ class Moved {
 
   protected async moveBack(trash: Folder, to: Folder, options: JobOptions) {
     const items = (await trash.list()).filter((item) => this.names.some((name) => sameName(name, item.name)))
+    // Trying again must not put back a second copy, so this also goes for one that stays here.
     const onDone: JobOptions['onDone'] = (placed) => {
       this.names = this.names.filter((name) => !sameName(name, placed.from))
       options.onDone?.(placed)

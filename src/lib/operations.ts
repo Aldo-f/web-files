@@ -32,7 +32,7 @@ export interface Failure {
 export interface JobOptions {
   signal?: AbortSignal
   onProgress?(progress: Progress): void
-  /** Called for each item that was copied, or of which at least a part was moved. */
+  /** Called for each item with a complete copy, also when its original could not be removed. */
   onDone?(placed: Placed): void
 }
 
@@ -40,6 +40,8 @@ export interface JobOptions {
 export interface Placed {
   from: string
   to: string
+  /** At least a part of the original is gone. */
+  isMoved: boolean
 }
 
 /**
@@ -167,7 +169,7 @@ class Job {
       if (copied && whole) await this.checkOriginals(copied)
       const isWhole = copied && this.failures.length === failuresBefore
       if (isWhole) {
-        if (!whole) this.options.onDone?.({ from: entry.name, to: copied.path })
+        if (!whole) this.options.onDone?.({ from: entry.name, to: copied.path, isMoved: false })
         return copied
       }
     } catch (error) {
@@ -278,7 +280,7 @@ class Job {
     this.removed = 0
     const isRemoved = await this.removeOriginals(copied, source, entry.name)
     if (this.hasHiddenFiles) this.failures.push({ name: entry.name, reason: t.value.hiddenFilesStay, item: entry.name })
-    if (this.removed) this.options.onDone?.({ from: entry.name, to: copied.path })
+    this.options.onDone?.({ from: entry.name, to: copied.path, isMoved: this.removed > 0 })
     return isRemoved ? 'done' : 'partly'
   }
 
