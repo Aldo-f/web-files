@@ -72,9 +72,14 @@ const placeOf = ({ levels }: SearchResult) =>
 
 <style scoped>
 section {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 12rem;
   overflow: auto;
+}
+
+@media (max-width: 48rem) {
+  section {
+    overflow: visible;
+  }
 }
 
 .summary {
