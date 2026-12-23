@@ -122,7 +122,10 @@ async function save(file: File) {
 }
 
 async function togglePages() {
-  if (!editingPages.value || (await mayCloseEditor())) editingPages.value = !editingPages.value
+  if (editingPages.value && !(await mayCloseEditor())) return
+  editingPages.value = !editingPages.value
+  // The file stays open, but its changed pages are gone.
+  editorChanged.value = false
 }
 
 function failed() {

@@ -202,14 +202,24 @@ async function refresh() {
   }
 }
 
+/** Zips with unsaved edits that close when going to this path. */
+const changedZipsLeftBy = (levels: Level[]) =>
+  path.value
+    .filter((level) => !levels.includes(level))
+    .flatMap((level) => level.archive ?? [])
+    .filter((zip) => changedZips.value.has(zip))
+
 async function show(levels: Level[]) {
+  changedZips.value = without(changedZips.value, ...changedZipsLeftBy(levels))
   path.value = levels
   entries.value = []
   selected.value = new Set()
   opened.value = null
-  editorChanged.value = false
   await refresh()
 }
+
+// The only place that forgets typed text, so it stays marked until its file is really closed.
+watch(opened, () => (editorChanged.value = false), { flush: 'sync' })
 
 // Checks again after unlocking, because the contents could not be read before.
 watch(
@@ -224,6 +234,9 @@ watch(
   },
 )
 
+const isOpenIn = (items: Entry[]) => items.some(({ name }) => name === opened.value?.name)
+
+/** Only asks. The text stays until its file is really closed, because the action can still stop. */
 async function mayCloseEditor(): Promise<boolean> {
   if (!editorChanged.value) return true
   const answer = await ask({
@@ -233,18 +246,21 @@ async function mayCloseEditor(): Promise<boolean> {
     cancel: t.value.keepEditing,
     danger: true,
   })
-  if (answer === null) return false
-  editorChanged.value = false
-  return true
+  return answer !== null
+}
+
+/** Asks only when this file is one of the items, because the others keep it as it is. */
+const mayUse = async (items: Entry[]) => !isOpenIn(items) || mayCloseEditor()
+
+/** The new file has the saved contents, so don't go on showing the text that isn't in it. */
+function closeDiscarded(items: Entry[]) {
+  if (editorChanged.value && isOpenIn(items)) opened.value = null
 }
 
 /** Asks before leaving a zip whose edits would be lost. `levels` is the new path. */
 async function mayLeaveFor(levels: Level[]): Promise<boolean> {
   if (!(await mayCloseEditor())) return false
-  const left = path.value
-    .filter((level) => !levels.includes(level))
-    .flatMap((level) => level.archive ?? [])
-    .filter((zip) => changedZips.value.has(zip))
+  const left = changedZipsLeftBy(levels)
   if (!left.length) return true
   const answer = await ask({
     title: t.value.discardTitle(left.map((zip) => zip.name).join(', ')),
@@ -253,13 +269,14 @@ async function mayLeaveFor(levels: Level[]): Promise<boolean> {
     cancel: t.value.keepEditing,
     danger: true,
   })
-  if (answer === null) return false
-  changedZips.value = without(changedZips.value, ...left)
-  return true
+  return answer !== null
 }
 
-async function goTo(location: Location) {
-  if (!(await mayLeaveFor([]))) return
+const hasUnsaved = () => editorChanged.value || changedZipsLeftBy([]).length > 0
+
+/** `isAgreed` when the person already chose to lose what is not saved. */
+async function goTo(location: Location, isAgreed = false) {
+  if (!isAgreed && !(await mayLeaveFor([]))) return
   if (location.folder instanceof DiskFolder) {
     const handle = location.folder.handle
     const options = { mode: 'read' } as const
@@ -283,13 +300,14 @@ async function goUp(index: number) {
 
 async function open(entry: Entry) {
   if (entry === opened.value) return
+  const isAgreed = editorChanged.value
   if (!(await mayCloseEditor())) return
   if (entry.kind === 'directory') {
     const levels = path.value
     const folder = await entry.open()
     if (path.value === levels) await show([...levels, { folder }])
   } else if (isArchive(entry)) {
-    await openZip(entry)
+    await openZip(entry, isAgreed)
   } else if (await unlocked(archive.value)) {
     opened.value = entry
   }
@@ -329,7 +347,8 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
   }
 }
 
-async function openZip(entry: FileEntry) {
+/** `isAgreed` when the person already chose to lose the typed text. */
+async function openZip(entry: FileEntry, isAgreed: boolean) {
   if (!(await unlocked(archive.value))) return
   const levels = path.value
   const openedBefore = opened.value
@@ -338,7 +357,7 @@ async function openZip(entry: FileEntry) {
   loading.value = false
   // Opening can take a while. Don't pull away what was opened or typed in the meantime.
   const isStillWanted = () => path.value === levels && opened.value === openedBefore
-  if (zip && isStillWanted() && (await mayCloseEditor()) && isStillWanted()) await show([...levels, { folder: zip.root, archive: zip }])
+  if (zip && isStillWanted() && (isAgreed || (await mayCloseEditor())) && isStillWanted()) await show([...levels, { folder: zip.root, archive: zip }])
 }
 
 /** Goes to where a search result is, and opens it. */
@@ -446,6 +465,7 @@ async function removeLocation(location: Location) {
 
 /** Opens picked or dropped items as working copies. A single item opens right away. */
 async function openUploads(items: Entry[]) {
+  const isAgreed = hasUnsaved()
   if (!items.length || !(await mayLeaveFor([]))) return
   let location = locations.value.find((item) => item.id === UPLOADS)
   if (!location) {
@@ -462,7 +482,7 @@ async function openUploads(items: Entry[]) {
   }
   const before = new Set(await location.folder.names())
   await copyEntries(items, location.folder)
-  await goTo(location)
+  await goTo(location, isAgreed)
   const only = items.length === 1 && entries.value.find((entry) => !before.has(entry.name))
   if (only) await open(only)
 }
@@ -564,8 +584,7 @@ async function addEntries(added: Entry[]) {
 
 async function rename(entry: Entry) {
   const folder = here.value
-  if (!folder || !(await mayCloseEditor())) return
-  opened.value = null
+  if (!folder || !(await mayUse([entry]))) return
   const taken = new NameSet((await folder.names()).filter((name) => name !== entry.name))
   const name = await ask({
     title: t.value.renameTitle(entry.name),
@@ -578,6 +597,7 @@ async function rename(entry: Entry) {
   })
   if (name === null || name === entry.name) return
   if (!(await unlocked(archive.value)) || !(await canChange(folder))) return
+  if (isOpenIn([entry])) opened.value = null
   const level = container.value
   await runJob(t.value.renaming, t.value.renamed(name), (options) => {
     markChanged(level)
@@ -595,7 +615,7 @@ async function remove(
   folder = here.value,
   level = container.value,
 ) {
-  if (!folder || !items.length || !(await mayCloseEditor())) return
+  if (!folder || !items.length || (folder === here.value && !(await mayUse(items)))) return
   const onDisk = folder instanceof DiskFolder
   const permanent = onDisk && (forGood || inTrash.value || items.some((item) => item.name === TRASH))
   if (permanent) {
@@ -610,9 +630,7 @@ async function remove(
     if (answer === null) return
   }
   if (!(await canChange(folder))) return
-  if (folder === here.value && items.some((item) => item.name === opened.value?.name)) {
-    opened.value = null
-  }
+  if (folder === here.value && isOpenIn(items)) opened.value = null
 
   if (permanent) {
     await runJob(t.value.deleting, t.value.deleted(count(items)), (options) =>
@@ -656,10 +674,10 @@ async function copyToKeep(items: Entry[], target: Folder, options: JobOptions) {
 /** `level` is the zip or location that `target` belongs to. */
 async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder, level: Level) {
   const source = here.value
-  if (!source || !(await mayCloseEditor()) || !(await unlocked(archive.value))) return
+  if (!source || !(await mayUse(items)) || !(await unlocked(archive.value))) return
   if (archive.value && target instanceof DiskFolder && !(await acceptsRisks(items))) return
   if (!(await canChange(target)) || (action === 'move' && !(await canChange(source)))) return
-  opened.value = null
+  if (isOpenIn(items)) opened.value = null
   // What comes out of an archive, or leaves this PC, has no original outside this tab.
   const mark = archive.value || source instanceof DiskFolder ? 'edited' : 'moved'
   if (action === 'move') {
@@ -714,7 +732,7 @@ const putZip = async (folder: Folder, name: string, zip: FileEntry, signal?: Abo
 
 async function createZip(items: Entry[]) {
   const folder = here.value
-  if (!folder || !items.length || !(await mayCloseEditor()) || !(await unlocked(archive.value))) return
+  if (!folder || !items.length || !(await mayUse(items)) || !(await unlocked(archive.value))) return
   const taken = new NameSet(await folder.names())
   const only = items.length === 1 ? items[0]!.name.replace(/\.\w+$/, '') : folder.name.replace(/\.zip$/i, '')
   const withEnding = (name: string) => (/\.zip$/i.test(name) ? name : `${name}.zip`)
@@ -729,6 +747,7 @@ async function createZip(items: Entry[]) {
     },
   })
   if (answer === null || !(await canChange(folder))) return
+  closeDiscarded(items)
   const name = withEnding(answer)
   const level = container.value
   await runJob(t.value.creatingZip, t.value.created(name), async ({ signal, onProgress }) => {
@@ -778,8 +797,11 @@ async function acceptsMissing({ name, readable, total }: MissingPages) {
 
 /** Makes one PDF from PDFs and images, in this order. */
 async function combinePdfs(items: FileEntry[], name: string) {
-  if (!(await mayCloseEditor()) || !(await unlocked(archive.value))) return
-  await addPdf(name, (fullName, options) => combine(items, fullName, { ...options, acceptsMissing }))
+  if (!(await mayUse(items)) || !(await unlocked(archive.value))) return
+  await addPdf(name, (fullName, options) => {
+    closeDiscarded(items)
+    return combine(items, fullName, { ...options, acceptsMissing })
+  })
 }
 
 /** Asks for a name, and saves a PDF made from the open file next to it. */
