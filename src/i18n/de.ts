@@ -17,6 +17,7 @@ export const de: Messages = {
     'Ihre Dateien werden niemals an einen Server gesendet. Der Browser bezeichnet das Öffnen möglicherweise als „Hochladen“, doch die Dateien bleiben auf diesem PC.',
   language: 'Sprache',
   sourceCode: 'Quellcode auf GitHub',
+  licenses: 'Lizenzen',
 
   // Welcome
   welcomeTitle: 'Öffnen Sie eine Datei, eine ZIP-Datei oder einen Ordner',

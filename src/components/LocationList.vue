@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, X } from '@lucide/vue'
+import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, Scale, X } from '@lucide/vue'
 import { useFiles } from '@/composables/useFiles'
 import { currentLanguage, LANGUAGES, t } from '@/i18n'
 import { fileEntry } from '@/lib/folders'
@@ -70,6 +70,9 @@ async function add() {
       <!-- A new tab, so unsaved edits stay open. -->
       <a href="https://github.com/KobeBrandt/web-files" target="_blank" rel="noopener">
         <CodeXml aria-hidden="true" />{{ t.sourceCode }}
+      </a>
+      <a href="./licenses.txt" target="_blank">
+        <Scale aria-hidden="true" />{{ t.licenses }}
       </a>
     </div>
   </aside>

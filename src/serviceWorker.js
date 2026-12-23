@@ -28,7 +28,8 @@ async function removeOldVersions() {
 
 /** The newest page when there is a quick connection, else the stored one. */
 async function page(request) {
-  const stored = await (await caches.open(CACHE)).match('./', ANY)
+  const cache = await caches.open(CACHE)
+  const stored = (await cache.match(request, ANY)) ?? (await cache.match('./', ANY))
   try {
     const response = await fetch(request, { signal: AbortSignal.timeout(PATIENCE) })
     return response.ok || !stored ? response : stored
