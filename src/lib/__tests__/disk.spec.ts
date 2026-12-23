@@ -4,6 +4,7 @@ import { DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type F
 import { copyEntries, deleteEntries, explainError, moveEntries, renameEntry, StoppedError } from '../operations'
 import { findLeftovers, removeLeftovers } from '../leftovers'
 import { DiskTrash, TRASH } from '../trash'
+import { zipFile } from '../zip'
 import { FakeDisk, goneFile } from './fakeDisk'
 import { fakeLocks } from './fakeLocks'
 
@@ -196,6 +197,27 @@ describe('copying and moving on disk', () => {
     const expected = Object.entries(paths).map(([from, to]) => [to, from])
     expect(disk.contents()).toEqual(Object.fromEntries(expected))
     expect(newNames).toHaveLength(9)
+  })
+
+  it('names a full disk, also when the last part fails after the rest was written', async () => {
+    disk.write('a.txt', 'old')
+    disk.write('from/b.txt', 'b')
+    for (const name of ['a.txt', 'b.txt', 'c.zip']) disk.fail('late', name, 'QuotaExceededError')
+    const full = 'There is not enough free space.'
+    const zip = zipFile('c.zip', await folder.list())
+    for (const save of [folder.put('a.txt', text('a.txt', 'new')), folder.createFile('c.zip', zip)]) {
+      expect(explainError(await save.catch((error: unknown) => error))).toBe(full)
+    }
+    const from = await openFolder(folder, 'from')
+    expect(await copyEntries(await from.list(), folder)).toMatchObject([{ name: 'b.txt', reason: full }])
+    expect(disk.contents()).toEqual({ 'a.txt': 'old', 'from/b.txt': 'b' })
+  })
+
+  it('names a full disk when a zip fails halfway', async () => {
+    disk.write('a.txt', 'a')
+    disk.fail('write', 'c.zip', 'QuotaExceededError')
+    const error = await folder.createFile('c.zip', zipFile('c.zip', await folder.list())).catch((reason: unknown) => reason)
+    expect(explainError(error)).toBe('There is not enough free space.')
   })
 
   it('writes long names from a zip in a shorter form', async () => {

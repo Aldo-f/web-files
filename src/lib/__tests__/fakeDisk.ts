@@ -1,4 +1,4 @@
-type Step = 'getFile' | 'create' | 'write' | 'close' | 'remove'
+type Step = 'getFile' | 'create' | 'write' | 'late' | 'close' | 'remove'
 
 interface FileNode {
   kind: 'file'
@@ -197,7 +197,9 @@ class FakeFileHandle extends FakeHandle {
     this.disk.check('create', this.name)
     if (this.name.length + '.crswap'.length > 255) throw new DOMException('Too long', 'InvalidStateError')
     const parts: Uint8Array<ArrayBuffer>[] = []
-    return new WritableStream<Uint8Array<ArrayBuffer>>({
+    let stream!: WritableStreamDefaultController
+    const writable = new WritableStream<Uint8Array<ArrayBuffer>>({
+      start: (controller) => void (stream = controller),
       write: async (part) => {
         this.disk.check('write', this.name)
         await this.disk.answered(this.name)
@@ -209,6 +211,15 @@ class FakeFileHandle extends FakeHandle {
         this.node.modified = Date.now()
       },
     })
+    const close = () => {
+      try {
+        this.disk.check('late', this.name)
+      } catch (error) {
+        stream.error(error)
+      }
+      return WritableStream.prototype.close.call(writable)
+    }
+    return Object.assign(writable, { close })
   }
 }
 

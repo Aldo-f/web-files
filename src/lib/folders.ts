@@ -202,6 +202,19 @@ export async function removeMade(folder: Folder, name: string): Promise<boolean>
   return false
 }
 
+/**
+ * Chromium can say that everything is written while the last part is still going on. When that part
+ * fails, such as on a full disk, only the stream knows the reason.
+ */
+async function realError(writable: WritableStream, error: unknown): Promise<unknown> {
+  if (writable.locked) return error
+  const writer = writable.getWriter()
+  const reason = writer.closed.then(() => error, (stored: unknown) => stored ?? error)
+  const found = await Promise.race([reason, pause(0).then(() => error)])
+  writer.releaseLock()
+  return found
+}
+
 /** The lock for writing to a file with this name. */
 export const writing = (name: string) => `write ${name}`
 
@@ -219,17 +232,19 @@ async function write(
     throw isError(error, 'InvalidStateError') && isLongName(handle.name) ? new LongNameError(handle.name) : error
   })
   const abort = async () => (await opening).abort()
+  let writable: FileSystemWritableFileStream | undefined
   try {
-    const writable = await wait(opening)
+    writable = await wait(opening)
     await wait(entry.writeTo(writable, signal))
     signal?.throwIfAborted()
     await wait(writable.close())
     release()
   } catch (error) {
+    const reason = writable && !signal?.aborted ? await realError(writable, error) : error
     // This can wait for ever too, for the same write. Until then, the file stays in use.
     const aborting = abort().catch(() => {}).then(release)
     await Promise.race([aborting, pause(ABORT_LIMIT)])
-    throw error
+    throw reason
   }
 }
 
