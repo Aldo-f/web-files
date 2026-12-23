@@ -68,6 +68,21 @@ async function linkedPdf(): Promise<File> {
   return asFile(await doc.save())
 }
 
+/** Lists the first page again at the end. The pages share a link and an indirect list of drawings. */
+async function repeatingPdf(): Promise<File> {
+  const doc = await load(await makePdf(3))
+  const [first, offer] = doc.getPages()
+  const link = doc.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9], P: first!.ref, Dest: [offer!.ref, 'Fit'] })
+  first!.node.addAnnot(doc.context.register(link))
+  first!.node.set(PDFName.Contents, doc.context.register(first!.node.Contents()!))
+  doc.catalog.Pages().pushTreeNode(first!.ref)
+  doc.catalog.Pages().set(PDFName.of('Count'), doc.context.obj(4))
+  return asFile(await doc.save({ addDefaultPage: false }))
+}
+
+const linksOf = (doc: PDFDocument, index: number) =>
+  doc.getPage(index).node.Annots()!.asArray().map((note) => doc.context.lookup(note, PDFDict))
+
 describe('combining', () => {
   it('keeps the order of the files', async () => {
     const files = [await makePdf(2, 'b.pdf', 301), await makePdf(1, 'a.pdf', 101)]
@@ -164,6 +179,49 @@ describe('changing pages', () => {
     root.Kids().set(0, groupRef)
     page!.node.setParent(groupRef)
     expect(await widths(await changePages(asFile(await doc.save()), 'a.pdf', keep(1, 0)))).toEqual([102, 101])
+  })
+
+  describe.each([['changing', changePages], ['extracting', extractPages]])('a page that is listed twice, when %s', (_, change) => {
+    it('stays when the other one is deleted, with its link', async () => {
+      for (const [choices, sizes] of [[keep(0, 1, 2), [101, 102, 103]], [keep(1, 2, 3), [102, 103, 101]]] as const) {
+        const result = await change(await repeatingPdf(), 'a.pdf', [...choices])
+        expect(await widths(result)).toEqual(sizes)
+        const doc = await load(result)
+        const position = sizes.indexOf(101 as never)
+        const [link] = linksOf(doc, position)
+        expect(link!.get(PDFName.of('P'))).toBe(doc.getPage(position).ref)
+        expect(link!.lookup(PDFName.of('Dest'), PDFArray).get(0)).toBe(doc.getPage(sizes.indexOf(102 as never)).ref)
+      }
+    })
+
+    it('turns and gets text alone', async () => {
+      const choices = keep(0, 1, 2, 3).map((choice) => (choice.index === 3 ? { ...choice, turn: 1 } : choice))
+      const stamp: Stamp = { id: 1, page: 3, turn: 0, x: 0, y: 0, kind: 'text', text: 'Only here', size: 10 }
+      const result = await change(await repeatingPdf(), 'a.pdf', choices, [stamp])
+      const pages = (await load(result)).getPages()
+      expect(pages.map((page) => page.getRotation().angle)).toEqual([0, 0, 0, 90])
+      const [first, last] = [pages[0]!, pages[3]!].map(({ node }) => node.Contents() as PDFArray)
+      expect(first!.size()).toBe(3)
+      expect(last!.size()).toBeGreaterThan(3)
+      expect(last!.asArray()).toContain(first!.get(0))
+      expect((await drawings(result)).split(hex('Secret 101'))).toHaveLength(2)
+    })
+  })
+
+  it('separates a group of pages that is listed twice', async () => {
+    const doc = await load(await makePdf(2))
+    const root = doc.catalog.get(PDFName.of('Pages')) as PDFRef
+    const group = doc.context.obj({ Type: 'Pages', Parent: root, Kids: doc.catalog.Pages().Kids(), Count: 2 })
+    const ref = doc.context.register(group)
+    for (const page of doc.getPages()) page.node.setParent(ref)
+    doc.catalog.Pages().set(PDFName.of('Kids'), doc.context.obj([ref, ref]))
+    doc.catalog.Pages().set(PDFName.of('Count'), doc.context.obj(4))
+    const file = asFile(await doc.save({ addDefaultPage: false }))
+    expect(await widths(await changePages(file, 'a.pdf', keep(0, 1, 3)))).toEqual([101, 102, 102])
+
+    group.set(PDFName.of('Kids'), doc.context.obj([ref]))
+    const circular = asFile(await doc.save({ addDefaultPage: false }))
+    await expect(checkPdf(circular)).rejects.toMatchObject({ problem: 'damaged' })
   })
 
   it('extracts pages into a new file', async () => {

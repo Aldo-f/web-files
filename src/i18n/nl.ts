@@ -4,7 +4,7 @@ export const nl: Messages = {
   // Locations
   locations: 'Locaties',
   onThisPc: 'Op deze pc',
-  workingCopy: 'Werkkopie',
+  workingCopyState: (count) => (count ? `Werkkopie, ${count} niet gedownload` : 'Werkkopie'),
   openedFiles: 'Geopende bestanden',
   drive: 'Schijf',
   removeFromList: 'Uit de lijst halen (de bestanden blijven)',
@@ -119,7 +119,9 @@ export const nl: Messages = {
   wrongPasswordOrDamaged: 'Dit wachtwoord klopt niet, of het archief is beschadigd.',
   accentsCanFail: 'Wachtwoorden met accenten werken soms niet als de zip met een ouder programma is gemaakt.',
   closeTitle: (name) => `${name} sluiten?`,
-  closeBody: 'Er zijn bewerkte bestanden die je niet hebt gedownload. Die wijzigingen gaan verloren.',
+  closeBody: 'Er zijn wijzigingen die je niet hebt gedownload. Die gaan verloren.',
+  closeWhenDownloaded: (names) =>
+    `Sluit alleen als ${names.join(', ')} in je map Downloads ${names.length === 1 ? 'staat' : 'staan'}.`,
   closeConfirm: 'Sluiten zonder opslaan',
   createFolder: 'Map maken',
   renameTitle: (name) => `Naam van ${name} wijzigen`,
@@ -154,6 +156,20 @@ export const nl: Messages = {
   preparingDownload: 'Download voorbereiden',
   downloading: (what) => `Downloaden: ${what}.`,
   downloadName: 'Bestanden',
+  readyToSave: (name) => `${name} is klaar`,
+  chooseWhere: 'Kies waar je het opslaat',
+  onlyInTab: (count) =>
+    `${count === 1 ? '1 bewerkt bestand staat' : `${count} bewerkte bestanden staan`} alleen in dit browsertabblad. Download ${count === 1 ? 'het' : 'ze'} om je wijzigingen te bewaren.`,
+  downloadEdited: 'Bewerkte bestanden downloaden',
+  notDownloaded: 'Niet gedownload',
+  notDownloadedHelp: 'Je hebt deze kopie bewerkt. Download deze om je wijzigingen te bewaren.',
+  checkDownload: (names) =>
+    `De browser slaat ${names.join(', ')} op. ${names.length === 1 ? 'Staat het bestand' : 'Staan ze'} in je map Downloads?`,
+  downloadArrived: (count) => (count === 1 ? 'Ja, het staat er' : 'Ja, ze staan er'),
+  no: 'Nee',
+  downloadBlocked: 'Downloads zijn misschien geblokkeerd op deze pc. Vraag het aan de beheerder.',
+  downloadBlockedUseFolder:
+    'Downloads zijn misschien geblokkeerd op deze pc. Vraag het aan de beheerder, of sla op in een map met ‘Map toevoegen’.',
 
   // Problems
   someFailed: 'Niet alles is gelukt.',
