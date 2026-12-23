@@ -131,7 +131,7 @@ watch([opened, here], ([file, folder], [fileBefore, folderBefore]) => {
 
 // --- Keyboard focus ------------------------------------------------------
 
-const main = useTemplateRef('main')
+const folder = useTemplateRef('folder')
 const list = useTemplateRef('list')
 const pane = useTemplateRef('pane')
 
@@ -143,7 +143,7 @@ useFocus(
     if (!wasInFile) list.value?.focusRow()
     // The list can be hidden or absent.
     if (isFocusLost()) pane.value?.focusTitle()
-    if (isFocusLost()) main.value?.focus()
+    if (isFocusLost()) folder.value?.focus()
   },
 )
 
@@ -244,8 +244,8 @@ onBeforeUnmount(() => {
   <div class="app" :class="{ 'with-pane': opened }">
     <LocationList :inert="!!job" />
 
-    <div ref="work" class="work">
-      <main ref="main" tabindex="-1" :inert="!!job">
+    <main ref="work" class="work">
+      <div ref="folder" class="folder" tabindex="-1" :inert="!!job">
         <template v-if="here">
           <div ref="above" class="above">
             <nav class="path" :aria-label="t.path">
@@ -373,7 +373,7 @@ onBeforeUnmount(() => {
             <dd>{{ files.supportsDisk ? t.addFolderHelp : t.addFolderUnsupported }}</dd>
           </dl>
         </div>
-      </main>
+      </div>
 
       <FilePane v-if="opened" ref="pane" :inert="!!job" />
 
@@ -417,7 +417,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-    </div>
+    </main>
 
     <div v-if="dropping" ref="dropMessage" class="drop" popover="manual">
       <template v-if="dropping === 'job'">{{ t.dropDuringJob }}</template>
@@ -468,7 +468,7 @@ onBeforeUnmount(() => {
   grid-template-columns: var(--sidebar) minmax(0, 1fr) minmax(var(--pane-min), 38%);
 }
 
-main {
+.folder {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -478,7 +478,7 @@ main {
   container-type: inline-size;
 }
 
-main > * {
+.folder > * {
   flex-shrink: 0;
 }
 
@@ -722,7 +722,7 @@ dd {
     grid-template-columns: var(--sidebar) minmax(0, 1fr);
   }
 
-  .app.with-pane main {
+  .app.with-pane .folder {
     display: none;
   }
 
@@ -761,7 +761,7 @@ dd {
     overflow-anchor: none;
   }
 
-  main {
+  .folder {
     flex: 1 0 auto;
     overflow: visible;
   }
