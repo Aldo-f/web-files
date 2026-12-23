@@ -175,6 +175,33 @@ describe('text that is not saved', () => {
   })
 })
 
+it('does nothing when the open file with typed text is clicked after a refresh', async () => {
+  disk.write('a.txt', 'a')
+  disk.write('b.txt', 'b')
+  await openDisk()
+  await files.open(entry('a.txt'))
+  files.editorChanged.value = true
+  await files.refresh()
+  await files.open(entry('a.txt'))
+  expect(dialogs.question.value).toBeNull()
+  expect(files.editorChanged.value).toBe(true)
+
+  const leaving = files.open(entry('b.txt'))
+  await answer()
+  await leaving
+  expect(files.opened.value?.name).toBe('b.txt')
+})
+
+it('loads the open file again when it changed on disk and has no edits', async () => {
+  disk.write('a.txt', 'old')
+  await openDisk()
+  await files.open(entry('a.txt'))
+  disk.write('a.txt', 'new')
+  await files.refresh()
+  await files.open(entry('a.txt'))
+  expect(await (await files.opened.value!.read()).text()).toBe('new')
+})
+
 it('keeps the edits in a zip when a folder can not be opened after discarding them', async () => {
   const location = (await files.addDiskFolder())!
   await files.openUploads([await makeZip('a.zip', { 'a.txt': 'a' })])

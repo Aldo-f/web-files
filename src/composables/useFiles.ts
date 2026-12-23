@@ -300,6 +300,8 @@ async function goUp(index: number) {
 
 async function open(entry: Entry) {
   if (entry === opened.value) return
+  // Refreshing the list makes new entries, but this is still the file with the typed text.
+  if (editorChanged.value && isOpenIn([entry])) return
   const isAgreed = editorChanged.value
   if (!(await mayCloseEditor())) return
   if (entry.kind === 'directory') {
