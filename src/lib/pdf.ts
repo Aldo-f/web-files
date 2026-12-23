@@ -10,7 +10,7 @@ import { addLayers } from './pdfLayers'
 import { linkDirectly, moveLabels, removePlaces } from './pdfPlaces'
 import { keepOnlyPages } from './pdfPrivate'
 
-export type PdfProblem = 'password' | 'damaged' | 'unreadable' | 'characters' | 'image'
+export type PdfProblem = 'password' | 'damaged' | 'browser' | 'unreadable' | 'characters' | 'image'
 
 export class PdfError extends Error {
   constructor(
@@ -377,8 +377,32 @@ interface Frame {
   place(right: number, down: number): { x: number; y: number }
 }
 
+/** The corners can be in any order. */
+const edgesOf = ({ x, y, width, height }: ReturnType<PDFPage['getCropBox']>) => ({
+  left: Math.min(x, x + width),
+  bottom: Math.min(y, y + height),
+  right: Math.max(x, x + width),
+  top: Math.max(y, y + height),
+})
+
+/** The part of the page that is shown. A crop box can be larger than the page itself. */
+function shownBox(page: PDFPage) {
+  const [crop, media] = [edgesOf(page.getCropBox()), edgesOf(page.getMediaBox())]
+  const left = Math.max(crop.left, media.left)
+  const bottom = Math.max(crop.bottom, media.bottom)
+  const [width, height] = [Math.min(crop.right, media.right) - left, Math.min(crop.top, media.top) - bottom]
+  if (width > 0 && height > 0) return { x: left, y: bottom, width, height }
+  return { x: media.left, y: media.bottom, width: media.right - media.left, height: media.top - media.bottom }
+}
+
+/** Large drawings can count in units of more than one point. */
+function unitOf(lib: Library, { node }: PDFPage) {
+  const unit = node.lookup(lib.PDFName.of('UserUnit'))
+  return unit instanceof lib.PDFNumber && unit.asNumber() > 0 ? unit.asNumber() : 1
+}
+
 function frameOf(page: PDFPage, turn: number): Frame {
-  const { x, y, width, height } = page.getCropBox()
+  const { x, y, width, height } = shownBox(page)
   const turns = quarterTurns(page.getRotation().angle / 90 + turn)
   const places: Frame['place'][] = [
     (right, down) => ({ x: x + right, y: y + height - down }),
@@ -417,10 +441,11 @@ export async function unsupportedCharacters(text: string): Promise<string[]> {
 function drawText(lib: Library, page: PDFPage, stamp: TextStamp, font: PDFFont) {
   const frame = frameOf(page, stamp.turn)
   const rotate = lib.degrees(frame.angle)
+  const size = stamp.size / unitOf(lib, page)
   for (const [index, line] of linesOf(stamp.text).entries()) {
     if (!canDraw(font, line)) throw new PdfError('characters')
-    const down = stamp.y * frame.height + (index * LINE_HEIGHT + BASELINE) * stamp.size
-    page.drawText(line, { ...frame.place(stamp.x * frame.width, down), size: stamp.size, font, rotate })
+    const down = stamp.y * frame.height + (index * LINE_HEIGHT + BASELINE) * size
+    page.drawText(line, { ...frame.place(stamp.x * frame.width, down), size, font, rotate })
   }
 }
 
