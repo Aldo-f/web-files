@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import { ArrowLeft, FilePen, TextCursorInput } from '@lucide/vue'
+import { onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { useFiles } from '@/composables/useFiles'
+import { t } from '@/i18n'
+import { giveFocus } from '@/lib/focus'
+import type { FormInfo } from '@/lib/pdfForm'
+import { part } from './part'
+
+const PdfEditor = part(() => import('./PdfEditor.vue'))
+const PdfForm = part(() => import('./PdfForm.vue'))
+
+const props = defineProps<{ url: string; file: File; saving: boolean }>()
+defineEmits<{ change: [changed: boolean]; save: [] }>()
+const { mayCloseEditor, editorChanged } = useFiles()
+
+const mode = ref<'view' | 'pages' | 'form'>('view')
+const form = shallowRef<FormInfo | null>(null)
+const bar = useTemplateRef('bar')
+const viewer = useTemplateRef('viewer')
+const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
+
+onMounted(async () => {
+  const { findForm } = await import('@/lib/pdfForm')
+  // Without an answer the viewer of the browser can still show it.
+  form.value = await findForm(props.file).catch(() => null)
+  // Someone who is already busy in the viewer stays there.
+  const isUsed = document.activeElement === viewer.value
+  if (form.value?.kind === 'fields' && mode.value === 'view' && !isUsed) mode.value = 'form'
+})
+
+async function show(next: typeof mode.value) {
+  if (!(await mayCloseEditor())) return
+  mode.value = next
+  // The file stays open, but what was changed is gone.
+  editorChanged.value = false
+  // The button that was used is gone.
+  giveFocus(() => bar.value?.querySelector('button'))
+}
+
+defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
+</script>
+
+<template>
+  <div ref="bar" class="pdf-bar">
+    <!-- First, so it stays under the pointer when the form appears. -->
+    <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving" @click="show('pages')">
+      <FilePen aria-hidden="true" />{{ t.editPages }}
+    </button>
+    <button v-if="mode !== 'view'" type="button" class="button" :disabled="saving" @click="show('view')">
+      <ArrowLeft aria-hidden="true" />{{ t.backToPreview }}
+    </button>
+    <button v-if="form?.kind === 'fields' && mode !== 'form'" type="button" class="button" :disabled="saving" @click="show('form')">
+      <TextCursorInput aria-hidden="true" />{{ t.fillForm }}
+    </button>
+  </div>
+  <PdfEditor
+    v-if="mode === 'pages'"
+    ref="editor"
+    :file="file"
+    :saving="saving"
+    :inert="saving"
+    @change="$emit('change', $event)"
+    @save="$emit('save')"
+  />
+  <PdfForm
+    v-else-if="mode === 'form'"
+    ref="editor"
+    :file="file"
+    :signed="form!.signed"
+    :saving="saving"
+    :inert="saving"
+    @change="$emit('change', $event)"
+    @save="$emit('save')"
+  />
+  <template v-else>
+    <p class="help">{{ form?.kind === 'xfa' ? `${t.formXfa} ${t.viewerHelp}` : t.viewerHelp }}</p>
+    <iframe ref="viewer" :src="`${url}#navpanes=0&view=FitH`" :title="file.name"></iframe>
+  </template>
+</template>
+
+<style scoped>
+.pdf-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0 1rem 0.75rem;
+}
+
+.help {
+  padding: 0 1rem 0.75rem;
+  color: var(--muted);
+}
+
+iframe {
+  flex: 1 0 12rem;
+  width: 100%;
+  border: 0;
+}
+</style>
