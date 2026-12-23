@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
@@ -38,6 +39,19 @@ async function make7z(name: string, content: string): Promise<Uint8Array> {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./')
+})
+
+test('finds the file in a pasted list of checksums', async ({ page }) => {
+  const line = (name: string) => `${createHash('sha256').update(name).digest('hex')}  ${name}\n`
+  await openFiles(page, testFile('two.txt', 'two.txt'))
+  await page.getByText('Checksum', { exact: true }).click()
+  const field = page.getByRole('textbox', { name: 'Compare with the checksum' })
+  await field.fill(line('one.txt') + line('two.txt'))
+  await expect(page.getByText('They match.')).toBeVisible()
+
+  await field.fill(line('one.txt') + line('three.txt'))
+  await expect(page.getByText('This list has several checksums.')).toBeVisible()
+  await expect(page.getByText('damaged')).toBeHidden()
 })
 
 test('edits a text file and downloads the result', async ({ page }) => {

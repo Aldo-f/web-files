@@ -330,5 +330,6 @@ export const de: Messages = {
   expectedChecksum: 'Mit der Prüfsumme auf der Website vergleichen',
   checksumMatches: 'Sie stimmen überein. Der Download ist unversehrt.',
   checksumDiffers: 'Sie stimmen nicht überein. Die Datei ist beschädigt oder nicht die, die Sie erwartet haben.',
-  checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256- oder SHA-512-Prüfsumme.',
+  checksumSeveral: 'Diese Liste enthält mehrere Prüfsummen. Fügen Sie nur die für diese Datei ein.',
+  checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256-, SHA-384- oder SHA-512-Prüfsumme.',
 }
