@@ -252,12 +252,16 @@ describe('zips', () => {
 
   it('lets the page respond while it checks a password', async () => {
     const options = { password: 'pass', zipCrypto: true, level: 0 }
-    const zip = await ZipArchive.open(await makeZip({ 'a.txt': 'x'.repeat(20_000_000) }, options))
-    const responses: boolean[] = []
-    const timer = setInterval(() => responses.push(zip.locked), 1)
+    const zip = await ZipArchive.open(await makeZip({ 'a.txt': 'x'.repeat(1_000_000) }, options))
+    // Every part seems to take a second, as on a slow computer.
+    let now = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 1000))
+    let responses = 0
+    const timer = setInterval(() => responses++, 1)
     expect(await zip.unlock('pass')).toBe('open')
     clearInterval(timer)
-    expect(responses.length).toBeGreaterThan(1)
+    clock.mockRestore()
+    expect(responses).toBeGreaterThan(1)
   })
 
   // The same password, as different programs store it.
