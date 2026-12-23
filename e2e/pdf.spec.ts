@@ -200,3 +200,14 @@ test('keeps a page that is listed twice when the other one is deleted', async ({
   await expect(page.getByText('Saved terms.pdf.')).toBeVisible()
   expect((await PDFDocument.load(await downloadOpened(page))).getPageCount()).toBe(3)
 })
+
+test('keeps focus when all pages are selected', async ({ page }) => {
+  await openFiles(page, testFile('pages.pdf', await (await makePdf(3)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
+  const all = page.getByRole('button', { name: 'Select all' })
+  const clear = page.getByRole('button', { name: 'Clear selection' })
+  await all.press('Enter')
+  await expect(clear).toBeFocused()
+  await clear.press('Enter')
+  await expect(all).toBeFocused()
+})
