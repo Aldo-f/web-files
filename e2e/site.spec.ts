@@ -190,6 +190,19 @@ for (const hidesNames of [false, true]) {
   })
 }
 
+test('does not ask a password for a damaged archive with that word in a name', async ({ page }) => {
+  const unreadable = testFile('passwords.7z', 'x'.repeat(400))
+  const inside = await make7z('wrong password.txt', 'text')
+  // The first byte of the contents.
+  inside[32]! ^= 0xff
+  await openFiles(page, unreadable, testFile('holiday.7z', inside))
+  for (const name of ['passwords.7z', 'holiday.7z']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.getByText(`Can’t open “${name}”. The archive may be damaged.`)).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
+})
+
 test('shows a Word document', async ({ page }) => {
   await openFiles(page, testFile('letter.docx', await makeDocument('Dear reader')))
   await expect(page.getByText('Dear reader')).toBeVisible()
