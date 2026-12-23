@@ -220,6 +220,7 @@ export const nl: Messages = {
   restoring: 'Terugzetten',
   restored: (what) => `Teruggezet: ${what}.`,
   movedToTrash: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
+  restInTrash: (folder) => `Wat is verwijderd, staat in ‘${folder}’.`,
   deleteForGood: 'Definitief verwijderen',
   inTrash: 'Dit zijn verwijderde bestanden. Als je ze hier verwijdert, is dat definitief.',
 

@@ -215,6 +215,7 @@ export const en = {
   restoring: 'Restoring',
   restored: (what: string) => `Restored ${what}.`,
   movedToTrash: (what: string, folder: string) => `Moved ${what} to “${folder}”.`,
+  restInTrash: (folder: string) => `What was deleted is in “${folder}”.`,
   deleteForGood: 'Delete permanently',
   inTrash: 'These are deleted files. Deleting them here is permanent.',
 

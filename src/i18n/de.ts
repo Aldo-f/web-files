@@ -217,6 +217,7 @@ export const de: Messages = {
   restoring: 'Wird wiederhergestellt',
   restored: (what) => `Wiederhergestellt: ${what}.`,
   movedToTrash: (what, folder) => `Nach „${folder}“ verschoben: ${what}.`,
+  restInTrash: (folder) => `Was gelöscht wurde, liegt in „${folder}“.`,
   deleteForGood: 'Endgültig löschen',
   inTrash: 'Dies sind gelöschte Dateien. Wenn Sie sie hier löschen, ist dies endgültig.',
 

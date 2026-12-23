@@ -32,7 +32,7 @@ export interface Failure {
 export interface JobOptions {
   signal?: AbortSignal
   onProgress?(progress: Progress): void
-  /** Called for each item that was copied or moved completely. */
+  /** Called for each item that was copied, or of which at least a part was moved. */
   onDone?(placed: Placed): void
 }
 
@@ -139,6 +139,7 @@ class Job {
   private unfinished: Made[] = []
   private item = ''
   private hasHiddenFiles = false
+  private removed = 0
 
   constructor(private readonly options: JobOptions) {}
 
@@ -274,11 +275,11 @@ class Job {
     if (!copied) return 'failed'
     // From here on the copy may be the only one, so it always stays.
     this.hasHiddenFiles = false
+    this.removed = 0
     const isRemoved = await this.removeOriginals(copied, source, entry.name)
     if (this.hasHiddenFiles) this.failures.push({ name: entry.name, reason: t.value.hiddenFilesStay, item: entry.name })
-    if (!isRemoved) return 'partly'
-    this.options.onDone?.({ from: entry.name, to: copied.path })
-    return 'done'
+    if (this.removed) this.options.onDone?.({ from: entry.name, to: copied.path })
+    return isRemoved ? 'done' : 'partly'
   }
 
   /** Goes on after a problem, so no other file stays behind in both places. */
@@ -292,6 +293,7 @@ class Job {
     try {
       if (original) await checkUnchanged(original)
       await parent.removeSingle(name)
+      this.removed++
       return true
     } catch (error) {
       if (folder && isNotEmpty(error)) this.hasHiddenFiles = true

@@ -325,6 +325,51 @@ describe('deleting', () => {
     expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
   })
 
+  it('can be undone for what was deleted when something else failed', async () => {
+    for (const name of ['a', 'b', 'c']) disk.write(`${name}.txt`, name)
+    await openDisk()
+    disk.fail('getFile', 'b.txt', 'NotReadableError')
+    await files.remove(files.entries.value.slice())
+    const notice = files.notice.value!
+    expect(notice.text).toContain('What was deleted is in “Web Files - Deleted”.')
+    expect(notice.action?.label).toBe('Delete permanently')
+    expect(notice.otherAction?.label).toBe('Undo')
+    disk.repair()
+    expect(Object.keys(disk.contents())).toHaveLength(3)
+    expect(disk.contents()).toMatchObject({ 'b.txt': 'b' })
+    notice.otherAction!.run()
+    await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt', 'c.txt']))
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b', 'c.txt': 'c' })
+  })
+
+  it('has no Undo when nothing was deleted', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    disk.fail('getFile', 'a.txt', 'NotReadableError')
+    await files.remove([entry('a.txt')])
+    expect(files.notice.value).toMatchObject({ kind: 'problem', otherAction: undefined })
+    expect(files.notice.value?.text).toBe('Some items could not be finished.')
+
+    // A complete copy that is still at its old place too has nothing to undo.
+    disk.repair()
+    disk.fail('remove', 'a.txt', 'NoModificationAllowedError')
+    await files.remove([entry('a.txt')])
+    expect(files.notice.value).toMatchObject({ kind: 'problem', otherAction: undefined })
+    expect(disk.contents()).toMatchObject({ 'a.txt': 'a' })
+  })
+
+  it('can be undone after Stop', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    await openDisk()
+    disk.when('write', 'b.txt', () => files.job.value!.cancel())
+    await files.remove(files.entries.value.slice())
+    expect(disk.contents()).toMatchObject({ 'b.txt': 'b' })
+    files.notice.value!.otherAction!.run()
+    await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt']))
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
+  })
+
   it('for good on a full disk leaves no copies behind', async () => {
     disk.write('Photos/1.jpg', '1')
     disk.write('Photos/2.jpg', '2')
