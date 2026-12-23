@@ -181,6 +181,8 @@ export const fr: Messages = {
     count === 1 ? '1 lien vers un autre fichier a été omis.' : `${count} liens vers d’autres fichiers ont été omis.`,
   fileDamaged: 'Il est endommagé.',
   methodUnsupported: 'La méthode de compression utilisée n’est pas prise en charge ici.',
+  noWebAssembly:
+    'Ce navigateur ne peut ouvrir que les fichiers zip, car un composant nécessaire pour les autres archives (WebAssembly) est désactivé.',
   zipDamaged: 'L’archive est peut-être endommagée.',
   emptyPick: 'Ce dossier est vide.',
   noFolderPick: 'Ce navigateur ne peut pas ouvrir un dossier entier ici, mais uniquement des fichiers individuels.',

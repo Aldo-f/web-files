@@ -28,7 +28,7 @@ export type UnpackResult =
       /** Files that are left out, because their contents can't be trusted. */
       failed: FailedItem[]
     }
-  | { status: 'password' | 'large' | 'damaged' | 'unsupported'; hidesNames?: boolean }
+  | { status: 'password' | 'large' | 'damaged' | 'unsupported' | 'unavailable'; hidesNames?: boolean }
 
 const OUTPUT = '/out'
 const FATAL = 2

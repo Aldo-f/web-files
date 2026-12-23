@@ -325,6 +325,7 @@ async function readArchive(entry: FileEntry, isWanted: () => boolean): Promise<Z
             large: t.value.archiveLarge,
             password: t.value.wrongPassword,
             unsupported: t.value.methodUnsupported,
+            unavailable: t.value.noWebAssembly,
           }[error.problem]
         : explainError(error)
     problem(t.value.cantOpen(entry.name, reason))

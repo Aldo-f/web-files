@@ -11,7 +11,7 @@ export const isArchive = (entry: Entry) =>
   entry.kind === 'file' &&
   (extensionOf(entry.name) === 'zip' || OTHERS.has(extensionOf(entry.name)))
 
-export type ArchiveProblem = 'password' | 'large' | 'damaged' | 'unsupported'
+export type ArchiveProblem = 'password' | 'large' | 'damaged' | 'unsupported' | 'unavailable'
 
 export class ArchiveError extends Error {
   constructor(
@@ -45,8 +45,9 @@ export async function openArchive(file: File, name: string, options: OpenOptions
   } catch (error) {
     if (!(error instanceof ArchiveError) || error.problem === 'password') throw error
     const rest = await ZipArchive.open(file, name, { leaveOutUnknown: true })
-    if (!(await rest.root.names()).length) throw error
-    return rest
+    if ((await rest.root.names()).length) return rest
+    // Ordinary zips do open without WebAssembly.
+    throw error.problem === 'unavailable' ? new ArchiveError('unsupported') : error
   }
 }
 
@@ -55,6 +56,7 @@ async function openWith7Zip(
   name: string,
   { password = '', hidesNames, signal }: OpenOptions,
 ): Promise<ZipArchive> {
+  if (typeof WebAssembly === 'undefined') throw new ArchiveError('unavailable')
   if (file.size > MEMORY_LIMIT) throw new ArchiveError('large')
   const result = await unpack({ file, name, password, limit: MEMORY_LIMIT }, signal)
   if (result.status !== 'done') throw new ArchiveError(result.status, result.hidesNames)

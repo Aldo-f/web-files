@@ -179,6 +179,8 @@ export const en = {
     count === 1 ? '1 link to another file is left out.' : `${count} links to other files are left out.`,
   fileDamaged: 'It is damaged.',
   methodUnsupported: 'It is compressed in a way that isn’t supported here.',
+  noWebAssembly:
+    'This browser can only open zips, because a part it needs for other archives (WebAssembly) is turned off.',
   zipDamaged: 'The archive may be damaged.',
   emptyPick: 'That folder is empty.',
   noFolderPick: 'This browser can’t open a whole folder here, only separate files.',

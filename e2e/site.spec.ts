@@ -257,6 +257,13 @@ test('opens a .7z', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue('from 7-Zip')
 })
 
+test('explains why a .7z does not open when WebAssembly is turned off', async ({ page }) => {
+  await page.addInitScript('delete window.WebAssembly')
+  await page.goto('./')
+  await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'text')))
+  await expect(page.getByText('This browser can only open zips')).toBeVisible()
+})
+
 for (const method of ['LZMA', 'Deflate64']) {
   test(`opens a zip compressed with ${method}`, async ({ page }) => {
     const text = 'packed '.repeat(100)
