@@ -143,3 +143,12 @@ test('tells what can not be done with a PDF', async ({ page }) => {
   await page.getByRole('button', { name: 'Fill in form' }).click()
   await expect(page.getByRole('textbox', { name: 'Your name' })).toBeVisible()
 })
+
+test('keeps focus between the views of a PDF', async ({ page }) => {
+  await openFiles(page, testFile('pages.pdf', await (await makePdf(3)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
+  const back = page.getByRole('button', { name: 'Back to preview' })
+  await expect(back).toBeFocused()
+  await back.press('Enter')
+  await expect(page.getByRole('button', { name: 'Edit pages' })).toBeFocused()
+})
