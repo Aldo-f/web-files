@@ -571,6 +571,42 @@ describe('saving a zip that another program changed', () => {
   })
 })
 
+describe('a job that is asked for while another one is running', () => {
+  /** Can't be written before `finish` is called. */
+  let slow: FileEntry
+  let finish: (error?: Error) => void
+
+  beforeEach(async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    const file = text('slow.txt', 'slow') as FileEntry
+    const ready = new Promise<void>((resolve, reject) => (finish = (error) => (error ? reject(error) : resolve())))
+    slow = { ...file, writeTo: (...options) => ready.then(() => file.writeTo(...options)) }
+  })
+
+  it('runs after it', async () => {
+    const first = files.addEntries([slow])
+    await vi.waitFor(() => expect(files.job.value).not.toBeNull())
+    const second = files.addEntries([text('c.txt', 'c')])
+    finish()
+    await Promise.all([first, second])
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'slow.txt': 'slow', 'c.txt': 'c' })
+    expect(files.notice.value).toMatchObject({ kind: 'done' })
+    expect(files.job.value).toBeNull()
+  })
+
+  it('does not hide what went wrong before it', async () => {
+    const first = files.addEntries([slow])
+    await vi.waitFor(() => expect(files.job.value).not.toBeNull())
+    const second = files.addEntries([text('c.txt', 'c')])
+    finish(new DOMException('', 'QuotaExceededError') as Error)
+    await Promise.all([first, second])
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'c.txt': 'c' })
+    expect(files.notice.value).toMatchObject({ kind: 'problem', failures: [{ name: 'slow.txt' }] })
+    expect(files.notice.value?.text).toContain('Added')
+  })
+})
+
 describe('withdrawing access during a copy', () => {
   it('ends the job, and keeps working copies with their edits', async () => {
     await files.openUploads([text('note.txt', 'note')])

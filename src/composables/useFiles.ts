@@ -658,14 +658,36 @@ function markChanged(level: Level | null) {
   if (level?.archive) changedZips.value = new Set([...changedZips.value, level.archive])
 }
 
-async function runJob(
+let lastJob: Promise<void> = Promise.resolve()
+let unfinishedJobs = 0
+
+/** Runs after the job that is still running, because what someone asked for may not be skipped. */
+function runJob(...options: Parameters<typeof startJob>): Promise<void> {
+  const mustWait = unfinishedJobs++ > 0
+  const run = lastJob.then(async () => {
+    const earlier = mustWait ? notice.value : null
+    await startJob(...options)
+    // This message takes the place of the one before it, but a problem has to stay.
+    if (earlier?.kind === 'problem') notice.value = joined(earlier, notice.value)
+  })
+  lastJob = run.catch(() => {}).finally(() => unfinishedJobs--)
+  return run
+}
+
+const joined = (earlier: Notice, later: Notice | null): Notice => ({
+  ...later,
+  kind: 'problem',
+  text: [earlier.text, later?.text].filter(Boolean).join(' '),
+  failures: [...(earlier.failures ?? []), ...(later?.failures ?? [])],
+})
+
+async function startJob(
   label: string,
   /** A function when the name is only known afterwards, and null when something else tells the result. */
   done: string | ((placed: Placed[]) => string) | null,
   action: (options: JobOptions) => Promise<Failure[]>,
   offer: Offer = {},
 ) {
-  if (job.value) return
   const controller = new AbortController()
   const cancel = () => controller.abort()
   const placed: Placed[] = []
