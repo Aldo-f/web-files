@@ -86,6 +86,54 @@ test('shows the pages of a PDF', async ({ page }) => {
   await expect(page.locator('canvas')).toHaveCount(2)
 })
 
+for (const name of ['photo.jpg', 'photo.png', 'clip.mp4', 'song.mp3']) {
+  test(`keeps warning about a program named ${name}`, async ({ page }) => {
+    const program = new Uint8Array(508)
+    program.set([0x4d, 0x5a, 0x90])
+    await openFiles(page, testFile(name, program))
+    await expect(page.getByText('Can’t show this file.')).toBeVisible()
+    await expect(page.getByText('Dangerous.')).toBeVisible()
+    await expect(page.getByText('It may be damaged')).toHaveCount(0)
+  })
+}
+
+test('shows no warning for a damaged photo, also after a dangerous one', async ({ page }) => {
+  const program = testFile('program.jpg', new Uint8Array([0x4d, 0x5a, 0x90, 0]))
+  await openFiles(page, program, testFile('damaged.jpg', 'not a photo'))
+  await page.getByRole('button', { name: 'program.jpg', exact: true }).click()
+  await expect(page.getByText('Dangerous.')).toBeVisible()
+  await page.getByRole('button', { name: 'damaged.jpg', exact: true }).click()
+  await expect(page.getByText('It may be damaged')).toBeVisible()
+  await expect(page.getByText('Dangerous.')).toHaveCount(0)
+})
+
+test('opens without a connection after the first visit', async ({ page, context }) => {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+    if (!navigator.serviceWorker.controller) {
+      await new Promise((done) => navigator.serviceWorker.addEventListener('controllerchange', done))
+    }
+  })
+  await context.setOffline(true)
+  await page.reload()
+  await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'offline')))
+  await expect(page.getByRole('button', { name: 'inside.txt', exact: true })).toBeVisible()
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`has no accessibility errors in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    const check = async () => {
+      const { violations } = await new AxeBuilder({ page }).analyze()
+      expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([])
+    }
+    await check()
+    await openFiles(page, testFile('notes.txt', 'text'))
+    await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toBeVisible()
+    await check()
+  })
+}
+
 /** Waits between the clicks until the page has changed, which is when the second one went wrong. */
 async function doubleClick(page: Page, target: Locator, changed: Locator) {
   const { x, y, width, height } = (await target.boundingBox())!
@@ -145,30 +193,3 @@ test('double-click opens one folder as the destination', async ({ page }) => {
   await folder('Sub').press('Enter')
   await expect(dialog.locator('nav button')).toHaveText(['Folders', 'box.zip', 'Folder', 'Sub'])
 })
-
-test('opens without a connection after the first visit', async ({ page, context }) => {
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready
-    if (!navigator.serviceWorker.controller) {
-      await new Promise((done) => navigator.serviceWorker.addEventListener('controllerchange', done))
-    }
-  })
-  await context.setOffline(true)
-  await page.reload()
-  await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'offline')))
-  await expect(page.getByRole('button', { name: 'inside.txt', exact: true })).toBeVisible()
-})
-
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`has no accessibility errors in ${colorScheme} mode`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme })
-    const check = async () => {
-      const { violations } = await new AxeBuilder({ page }).analyze()
-      expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([])
-    }
-    await check()
-    await openFiles(page, testFile('notes.txt', 'text'))
-    await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toBeVisible()
-    await check()
-  })
-}
