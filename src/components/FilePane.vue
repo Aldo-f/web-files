@@ -27,7 +27,7 @@ type Preview =
   | { kind: 'document'; html: string }
   | { kind: 'sheet'; sheets: Sheet[] }
 
-const { opened, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, saveOpened, isJustSaved, downloadItems } = useFiles()
+const { opened, here, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
@@ -62,7 +62,11 @@ function obstacle(entry: FileEntry): (() => string) | null {
 async function read(entry: FileEntry): Promise<Preview> {
   const { kind, mime } = previewType(entry.name)!
   const file = await entry.read()
-  if (kind === 'text') return { kind, content: await readText(file) }
+  if (kind === 'text') {
+    const content = await readText(file)
+    if (await isBlocked(here.value)) content.viewOnly ??= 'blocked'
+    return { kind, content }
+  }
   if (kind === 'document') return { kind, html: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
   const typed = new File([file], entry.name, { type: mime })
@@ -127,6 +131,7 @@ async function save() {
   return isSaved
 }
 saveOpened.value = save
+makeOpened.value = async () => editor.value?.makeFile() ?? null
 
 async function togglePages() {
   if (editingPages.value && !(await mayCloseEditor())) return

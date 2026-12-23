@@ -70,7 +70,7 @@ export async function previewUrl(file: File): Promise<string> {
 export interface TextContent {
   text: string
   /** Why the text can be viewed but not edited, or null when it can be edited. */
-  viewOnly: 'large' | 'encoding' | null
+  viewOnly: 'large' | 'encoding' | 'blocked' | null
   /** Turns edited text back into a file with the same line endings and byte order mark. */
   encode(text: string, name: string): File
 }

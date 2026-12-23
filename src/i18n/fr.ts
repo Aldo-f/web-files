@@ -89,6 +89,7 @@ export const fr: Messages = {
   viewOnly: {
     large: 'Ce fichier est volumineux, seuls les 512 premiers KB sont affichés.',
     encoding: 'Ce fichier n’est pas enregistré au format UTF-8, il ne peut donc être que consulté.',
+    blocked: 'Ce navigateur n’autorise pas de modifications dans ce dossier, le fichier ne peut donc être que consulté.',
   },
 
   // Choosing a destination
@@ -173,6 +174,10 @@ export const fr: Messages = {
   cantSave: (name, reason) => `Impossible d’enregistrer ${name}. ${reason}`,
   allowOpen: (name) => `Autorisez l’accès pour ouvrir « ${name} ».`,
   allowChanges: (name) => `Pour ce faire, autorisez les modifications dans « ${name} ».`,
+  changesBlocked:
+    'Vous pouvez consulter les fichiers de ce dossier, mais ce navigateur n’y autorise pas de modifications. L’administrateur de ce PC l’a peut-être configuré ainsi.',
+  foldersBlocked:
+    'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir Téléchargements.',
   zipDamaged: 'L’archive est peut-être endommagée.',
   emptyPick: 'Ce dossier est vide.',
   noFolderPick: 'Ce navigateur ne peut pas ouvrir un dossier entier ici, mais uniquement des fichiers individuels.',

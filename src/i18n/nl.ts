@@ -92,6 +92,7 @@ export const nl: Messages = {
   viewOnly: {
     large: 'Dit bestand is groot. Alleen de eerste 512 KB wordt getoond.',
     encoding: 'Dit bestand is niet opgeslagen als UTF-8. Je kunt het alleen bekijken.',
+    blocked: 'Deze browser staat geen wijzigingen toe in deze map. Je kunt het bestand alleen bekijken.',
   },
 
   // Choosing a destination
@@ -176,6 +177,10 @@ export const nl: Messages = {
   cantSave: (name, reason) => `${name} kan niet worden opgeslagen. ${reason}`,
   allowOpen: (name) => `Geef toegang om ‘${name}’ te openen.`,
   allowChanges: (name) => `Sta hiervoor wijzigingen in ‘${name}’ toe.`,
+  changesBlocked:
+    'Je kunt de bestanden in deze map bekijken, maar deze browser staat hier geen wijzigingen toe. Misschien heeft de beheerder van deze pc dat ingesteld.',
+  foldersBlocked:
+    'Deze browser laat sites geen mappen openen. Misschien heeft de beheerder van deze pc dat ingesteld. Bestanden openen en Downloads bekijken werken wel.',
   zipDamaged: 'Misschien is het archief beschadigd.',
   emptyPick: 'Die map is leeg.',
   noFolderPick: 'Deze browser kan hier geen hele map openen, alleen losse bestanden.',

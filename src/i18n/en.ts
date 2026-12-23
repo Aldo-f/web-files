@@ -87,6 +87,7 @@ export const en = {
   viewOnly: {
     large: 'This file is large, so only the first 512 KB is shown.',
     encoding: 'This file isn’t saved as UTF-8, so it can only be viewed.',
+    blocked: 'This browser doesn’t allow changes in this folder, so the file can only be viewed.',
   },
 
   // Choosing a destination
@@ -171,6 +172,10 @@ export const en = {
   cantSave: (name: string, reason: string) => `Can’t save ${name}. ${reason}`,
   allowOpen: (name: string) => `Allow access to open “${name}”.`,
   allowChanges: (name: string) => `Allow changes to “${name}” to do this.`,
+  changesBlocked:
+    'You can look at the files in this folder, but this browser doesn’t allow changes here. The administrator of this PC may have set that.',
+  foldersBlocked:
+    'This browser doesn’t let sites open folders. The administrator of this PC may have set that. You can still use Open files and Check Downloads.',
   zipDamaged: 'The archive may be damaged.',
   emptyPick: 'That folder is empty.',
   noFolderPick: 'This browser can’t open a whole folder here, only separate files.',

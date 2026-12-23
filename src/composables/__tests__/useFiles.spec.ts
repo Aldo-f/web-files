@@ -249,6 +249,74 @@ describe('downloading or extracting text that is not saved', () => {
   })
 })
 
+describe('a folder where the browser blocks changes', () => {
+  async function openBlocked() {
+    disk.write('a.txt', 'old')
+    await openDisk()
+    disk.permission = disk.answer = 'denied'
+  }
+  const typed = async () => new File(['typed'], 'a.txt')
+
+  it('says so before anything is asked', async () => {
+    await openBlocked()
+    const target = entry('a.txt')
+    for (const start of [
+      () => files.createFolder(),
+      () => files.rename(target),
+      () => files.remove([target], true),
+      () => files.createZip([target]),
+      () => files.addEntries([text('b.txt', 'b')]),
+      () => files.savePdfCopy('a.pdf', typed),
+    ]) {
+      files.notice.value = null
+      await start()
+      expect(files.notice.value).toMatchObject({ kind: 'problem', text: expect.stringContaining('administrator') })
+      expect(dialogs.question.value).toBeNull()
+    }
+    expect(disk.contents()).toEqual({ 'a.txt': 'old' })
+    expect(await files.isBlocked(files.here.value)).toBe(true)
+  })
+
+  it('still lets typed text be downloaded', async () => {
+    await openBlocked()
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+    files.saveOpened.value = () => files.saveFile(typed)
+    files.makeOpened.value = typed
+    await files.downloadItems([entry('a.txt')])
+    expect(await downloads[0]!.text()).toBe('typed')
+    expect(files.editorChanged.value).toBe(true)
+    expect(disk.contents()).toEqual({ 'a.txt': 'old' })
+  })
+
+  it('gives the typed text too when access is refused, but not when the question is cancelled', async () => {
+    await openBlocked()
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+    files.saveOpened.value = async () => false
+    files.makeOpened.value = typed
+    disk.permission = 'prompt'
+    for (const value of [null, '']) {
+      const downloading = files.downloadItems([entry('a.txt')])
+      await answer(value)
+      await downloading
+      expect(downloads).toHaveLength(value === null ? 0 : 1)
+    }
+    expect(await downloads[0]!.text()).toBe('typed')
+  })
+
+  it('names what still works when folders can not be opened', async () => {
+    vi.stubGlobal('window', {
+      showDirectoryPicker: async () => {
+        throw new DOMException('Blocked', 'NotAllowedError')
+      },
+    })
+    expect(await files.addDiskFolder()).toBeNull()
+    expect(files.notice.value?.text).toContain('Open files')
+    expect(files.notice.value?.text).toContain('Check Downloads')
+  })
+})
+
 it('does nothing when the open file with typed text is clicked after a refresh', async () => {
   disk.write('a.txt', 'a')
   disk.write('b.txt', 'b')

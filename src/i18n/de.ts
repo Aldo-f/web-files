@@ -89,6 +89,7 @@ export const de: Messages = {
   viewOnly: {
     large: 'Da diese Datei groß ist, werden nur die ersten 512 KB angezeigt.',
     encoding: 'Diese Datei ist nicht im UTF-8-Format gespeichert, daher kann sie nur angezeigt werden.',
+    blocked: 'Dieser Browser erlaubt keine Änderungen in diesem Ordner, daher kann die Datei nur angezeigt werden.',
   },
 
   // Choosing a destination
@@ -173,6 +174,10 @@ export const de: Messages = {
   cantSave: (name, reason) => `${name} kann nicht gespeichert werden. ${reason}`,
   allowOpen: (name) => `Lassen Sie den Zugriff zu, um „${name}“ zu öffnen.`,
   allowChanges: (name) => `Lassen Sie dazu Änderungen an „${name}“ zu.`,
+  changesBlocked:
+    'Sie können die Dateien in diesem Ordner ansehen, aber dieser Browser erlaubt hier keine Änderungen. Vielleicht hat der Administrator dieses PCs das so eingestellt.',
+  foldersBlocked:
+    'Dieser Browser lässt Websites keine Ordner öffnen. Vielleicht hat der Administrator dieses PCs das so eingestellt. „Dateien öffnen“ und „Downloads ansehen“ funktionieren weiterhin.',
   zipDamaged: 'Das Archiv ist möglicherweise beschädigt.',
   emptyPick: 'Dieser Ordner ist leer.',
   noFolderPick: 'Dieser Browser kann hier keinen ganzen Ordner öffnen, sondern nur einzelne Dateien.',

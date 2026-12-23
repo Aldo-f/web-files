@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { expect, it, vi } from 'vitest'
 import { useFiles } from '@/composables/useFiles'
+import { FakeDisk } from '@/lib/__tests__/fakeDisk'
 import { fileEntry } from '@/lib/folders'
 import FilePane from '../FilePane.vue'
 
@@ -50,4 +51,19 @@ it('blocks the page editor from the click on Save until the PDF is saved', async
   finish(new File(['new'], 'a.pdf'))
   await vi.waitFor(() => expect(files.editorChanged.value).toBe(false))
   expect(await (await files.opened.value!.read()).text()).toBe('new')
+})
+
+it('only shows a text where the browser blocks changes', async () => {
+  const disk = new FakeDisk()
+  disk.write('a.txt', 'text')
+  vi.stubGlobal('showDirectoryPicker', async () => disk.root)
+  const files = useFiles()
+  await files.goTo((await files.addDiskFolder())!)
+  disk.permission = 'denied'
+  await files.open(files.entries.value[0]!)
+  const pane = mount(FilePane)
+  await vi.waitFor(() => expect(pane.find('textarea').exists()).toBe(true))
+  expect(pane.find('textarea').attributes('readonly')).toBeDefined()
+  expect(pane.text()).toContain('doesn’t allow changes in this folder')
+  expect(pane.text()).not.toContain('Save')
 })
