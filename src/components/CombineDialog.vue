@@ -16,7 +16,7 @@ const list = useTemplateRef('list')
 const order = shallowRef(
   props.items.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
 )
-const hasPdf = computed(() => props.items.some(({ name }) => isPdf(name)))
+const pdfs = computed(() => props.items.filter(({ name }) => isPdf(name)).length)
 const name = ref('')
 const taken = shallowRef(new NameSet())
 const problem = ref<string | null>(null)
@@ -54,7 +54,7 @@ onMounted(async () => {
     <form @submit.prevent="submit">
       <h2 id="combine-title">{{ title }}</h2>
       <p v-if="order.length > 1" class="help">{{ t.combineHelp }}</p>
-      <p v-if="hasPdf" class="help">{{ t.combineLoss }}</p>
+      <p v-if="pdfs" class="help">{{ pdfs > 1 ? t.combineLossSeveral : t.combineLoss }}</p>
       <ol ref="list">
         <li v-for="(item, index) in order" :key="item.name">
           <span class="number">{{ index + 1 }}</span>

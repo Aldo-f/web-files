@@ -2,7 +2,7 @@
 import { inflateSync } from 'node:zlib'
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { changePages, extractPages, type PageChoice } from '../pdf'
+import { changePages, combine, extractPages, type PageChoice } from '../pdf'
 
 const keep = (...pages: number[]): PageChoice[] => pages.map((index) => ({ index, turn: 0 }))
 const load = async (file: Blob) => PDFDocument.load(await file.arrayBuffer())
@@ -121,7 +121,7 @@ describe('text for screen readers of deleted pages', () => {
     const file = await makeTagged()
     expect(await found(file, words)).toEqual(words)
     const left = await found(await change(file, 'a.pdf', keep(0)), words)
-    expect(left.filter((word) => word !== 'ACTUAL1')).toEqual([])
+    expect(left).toEqual(['ACTUAL1'])
   })
 
   it('stays for the other pages', async () => {
@@ -158,6 +158,88 @@ async function readBack(file: Blob) {
   await task.destroy()
   return result
 }
+
+describe('a new PDF', () => {
+  const text = (value: string) => PDFHexString.fromText(value)
+  const source = (file: File, name = file.name) => ({ name, read: async () => file })
+  const secrets = ['AUTHOR', 'XMPDATA', 'INVOICE', 'SCRIPT', 'BOOKMARK', 'WORKDATA', 'SIGNER', 'HIDDENFIELD']
+
+  async function makePrivate(language = 'nl-BE') {
+    const doc = await makePages(2)
+    const { context, catalog } = doc
+    const set = (dict: PDFDict, key: string, value: unknown) => dict.set(PDFName.of(key), context.obj(value as never))
+    const stream = (contents: string, entries = {}) => context.register(context.flateStream(contents, entries))
+    const script = { S: 'JavaScript', JS: text('SCRIPT') }
+    doc.setTitle('Yearly report')
+    doc.setAuthor('AUTHOR')
+    set(catalog, 'Lang', PDFString.of(language))
+    set(catalog, 'Metadata', stream('XMPDATA'))
+    set(catalog, 'OpenAction', script)
+    set(catalog, 'StructTreeRoot', { Type: 'StructTreeRoot', K: [{ S: 'Figure', Pg: doc.getPage(0).ref, Alt: text('PICTURE') }] })
+    set(catalog, 'MarkInfo', { Marked: true })
+    const attached = context.register(context.obj({ Type: 'Filespec', UF: text('INVOICE'), EF: { F: stream('INVOICE') } }))
+    set(catalog, 'Names', { EmbeddedFiles: { Names: [text('INVOICE'), attached] }, JavaScript: { Names: [text('SCRIPT'), script] } })
+    set(catalog, 'AF', [attached])
+    const outlines = context.nextRef()
+    const item = context.register(context.obj({ Title: text('BOOKMARK'), Parent: outlines, Dest: [doc.getPage(0).ref, 'Fit'] } as never))
+    context.assign(outlines, context.obj({ First: item, Last: item, Count: 1 }))
+    set(catalog, 'Outlines', outlines)
+    const { node } = doc.getPage(0)
+    set(node, 'PieceInfo', { Program: { Private: text('WORKDATA') } })
+    set(node, 'AA', { O: script })
+    // Has the name of something private, but is a font.
+    node.setFontDictionary(PDFName.of('AA'), context.register(context.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Courier' })))
+    const signature = context.register(context.obj({
+      Type: 'Annot', Subtype: 'Widget', FT: 'Sig', T: text('sign'), Rect: [0, 0, 9, 9], A: script,
+      V: { Type: 'Sig', Name: text('SIGNER') },
+    } as never))
+    node.addAnnot(signature)
+    const hidden = context.register(context.obj({ FT: 'Tx', T: text('HIDDENFIELD') }))
+    set(catalog, 'AcroForm', { Fields: [signature, hidden], SigFlags: 3 })
+    return saveAs(doc)
+  }
+
+  it('made from pages has nothing private of the original', async () => {
+    const file = await makePrivate()
+    expect(await found(file, secrets)).toEqual(secrets)
+    for (const pages of [keep(0), keep(0, 1)]) {
+      const result = await extractPages(file, 'part.pdf', pages)
+      expect(await found(result, secrets)).toEqual([])
+      const doc = await load(result)
+      expect(doc.getTitle()).toBe('Yearly report')
+      expect(doc.catalog.lookup(PDFName.of('Lang'), PDFString).asString()).toBe('nl-BE')
+      expect(await found(result, ['PICTURE', 'Marked'])).toEqual(['PICTURE', 'Marked'])
+      expect(doc.getPage(0).node.Resources()!.lookup(PDFName.of('Font'), PDFDict).has(PDFName.of('AA'))).toBe(true)
+      expect(doc.catalog.AcroForm()!.lookup(PDFName.of('Fields'), PDFArray).size()).toBe(1)
+    }
+  })
+
+  it('made from one PDF keeps its structure and language', async () => {
+    const result = await combine([source(await makePrivate())], 'New.pdf')
+    const doc = await load(result)
+    expect(doc.getTitle()).toBe('New')
+    expect(doc.catalog.lookup(PDFName.of('Lang'), PDFString).asString()).toBe('nl-BE')
+    const [figure] = doc.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict).lookup(PDFName.of('K'), PDFArray).asArray()
+    expect((figure as PDFDict).get(PDFName.of('Pg'))).toBe(doc.getPage(0).ref)
+  })
+
+  it('made from several PDFs only has a language that they share', async () => {
+    const [dutch, french] = [await makePrivate(), await makePrivate('fr-BE')]
+    const languageOf = async (...files: File[]) => {
+      const { catalog } = await load(await combine(files.map((file) => source(file)), 'New.pdf'))
+      expect(catalog.has(PDFName.of('StructTreeRoot'))).toBe(false)
+      return catalog.has(PDFName.of('Lang'))
+    }
+    expect(await languageOf(dutch, dutch)).toBe(true)
+    expect(await languageOf(dutch, french)).toBe(false)
+  })
+
+  it('gets the title of the file when the original has none', async () => {
+    const doc = await makePages(1)
+    doc.context.trailerInfo.Info = undefined
+    expect((await load(await extractPages(await saveAs(doc), 'part.pdf', keep(0)))).getTitle()).toBe('part')
+  })
+})
 
 describe('bookmarks and names of deleted pages', () => {
   interface Bookmark {

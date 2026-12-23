@@ -2,9 +2,10 @@ import type {
   PDFContext, PDFDocument, PDFFont, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
 } from 'pdf-lib'
 import { imageTurn, isPng, withoutDetails } from './imageHead'
-import { extensionOf } from './names'
+import { extensionOf, splitName } from './names'
 import { removeFields, removeStructure, type Removed } from './pdfCleanup'
 import { moveLabels, removePlaces } from './pdfPlaces'
+import { keepOnlyPages } from './pdfPrivate'
 
 export type PdfProblem = 'password' | 'damaged' | 'unreadable' | 'characters' | 'image'
 
@@ -189,6 +190,27 @@ function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
     target.addPage(lib.PDFPage.of(node, copy, target))
   }
   assertReadable(lib, target.context.enumerateIndirectObjects().map(([, object]) => object))
+  return { source, copier }
+}
+
+type Appended = ReturnType<typeof appendPages>
+
+function languageOf(lib: Library, { catalog }: PDFDocument) {
+  const language = catalog.lookup(lib.PDFName.of('Lang'))
+  return language instanceof lib.PDFString || language instanceof lib.PDFHexString ? language.decodeText() : ''
+}
+
+/** The structure of several files can't be put together here, so only the one of a single PDF is kept. */
+function copyForScreenReaders(lib: Library, target: PDFDocument, pdfs: Appended[]) {
+  const languages = new Set(pdfs.map(({ source }) => languageOf(lib, source)))
+  const [language] = languages
+  if (language && languages.size === 1) target.catalog.set(lib.PDFName.of('Lang'), lib.PDFString.of(language))
+  const [only, ...others] = pdfs
+  if (!only || others.length) return
+  for (const key of ['StructTreeRoot', 'MarkInfo'].map((name) => lib.PDFName.of(name))) {
+    const value = only.source.catalog.get(key)
+    if (value) target.catalog.set(key, only.copier.copy(value))
+  }
 }
 
 async function appendImage(lib: Library, target: PDFDocument, file: Blob) {
@@ -240,18 +262,21 @@ export async function combine(
   const { signal, onProgress } = options
   const lib = await loadLibrary()
   const target = await lib.PDFDocument.create()
+  target.setTitle(splitName(name).base)
+  const pdfs: Appended[] = []
   for (const [files, source] of sources.entries()) {
     signal?.throwIfAborted()
     onProgress?.({ name: source.name, files })
     try {
       const file = await source.read(signal)
-      if (isPdf(source.name)) appendPages(lib, target, await openComplete(lib, file, source.name, options))
+      if (isPdf(source.name)) pdfs.push(appendPages(lib, target, await openComplete(lib, file, source.name, options)))
       else await appendImage(lib, target, file)
     } catch (error) {
       throw error instanceof PdfError ? new PdfError(error.problem, source.name) : error
     }
   }
   signal?.throwIfAborted()
+  copyForScreenReaders(lib, target, pdfs)
   return toFile(target, name)
 }
 
@@ -445,7 +470,10 @@ export async function changePages(
   return toFile(await changedDocument(lib, file, choices, stamps), name)
 }
 
-/** Makes a new PDF with only these pages, without anything else from the original. */
+/**
+ * Makes a new PDF with only these pages. Changes a copy of the original instead of filling an empty
+ * PDF, because then the structure for screen readers, the links and the form stay.
+ */
 export async function extractPages(
   file: Blob,
   name: string,
@@ -453,9 +481,10 @@ export async function extractPages(
   stamps: Stamp[] = [],
 ): Promise<File> {
   const lib = await loadLibrary()
-  const target = await lib.PDFDocument.create()
-  appendPages(lib, target, await changedDocument(lib, file, choices, stamps))
-  return toFile(target, name)
+  const doc = await changedDocument(lib, file, choices, stamps)
+  keepOnlyPages(lib, doc, splitName(name).base)
+  dropUnused(lib, doc.context)
+  return toFile(doc, name)
 }
 
 // --- Choosing pages ------------------------------------------------------

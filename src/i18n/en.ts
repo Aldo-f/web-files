@@ -260,6 +260,7 @@ export const en = {
   creatingPdf: 'Creating PDF',
   combineHelp: 'The files are put after each other in this order. The originals stay.',
   combineLoss: 'Bookmarks are not included, and forms may no longer be fillable.',
+  combineLossSeveral: 'Bookmarks and the structure for screen readers are not included, and forms may no longer be fillable.',
   moveUp: (name: string) => `Move ${name} up`,
   moveDown: (name: string) => `Move ${name} down`,
   combinedName: 'Combined',

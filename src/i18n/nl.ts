@@ -265,6 +265,7 @@ export const nl: Messages = {
   creatingPdf: 'Pdf maken',
   combineHelp: 'De bestanden komen in deze volgorde achter elkaar. De originelen blijven.',
   combineLoss: 'Bladwijzers gaan niet mee, en formulieren zijn misschien niet meer invulbaar.',
+  combineLossSeveral: 'Bladwijzers en de structuur voor schermlezers gaan niet mee, en formulieren zijn misschien niet meer invulbaar.',
   moveUp: (name) => `${name} omhoog`,
   moveDown: (name) => `${name} omlaag`,
   combinedName: 'Samengevoegd',

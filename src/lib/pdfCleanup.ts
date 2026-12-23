@@ -30,7 +30,7 @@ export function replaceItems(array: PDFArray, items: PDFObject[]) {
 // --- Form fields ---------------------------------------------------------
 
 /** Also finds fields that the form doesn't list, but that a field on a page belongs to. */
-function topOfField(lib: Library, doc: PDFDocument, field: PDFObject): PDFObject {
+export function topOfField(lib: Library, doc: PDFDocument, field: PDFObject): PDFObject {
   const parent = lib.PDFName.of('Parent')
   const passed = new Set<PDFObject>()
   let top = field
