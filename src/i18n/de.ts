@@ -161,7 +161,9 @@ export const de: Messages = {
   originalInPlace: 'Sie bleibt an ihrem Ort.',
   originalStays: (reason) => `Kopiert, aber das Original ist noch da. ${reason}`,
   hiddenFilesStay:
-    'Dieser Ordner enthält Dateien, die der Browser vor dieser Website verbirgt, wie beispielsweise .dll-, .ini- oder .lnk-Dateien. Der Rest wurde verschoben, diese Dateien sind jedoch an ihrem ursprünglichen Speicherort geblieben.',
+    'Dieser Ordner enthält Dateien oder Verknüpfungen, die der Browser vor dieser Website verbirgt, wie beispielsweise .dll-, .ini- oder .lnk-Dateien oder symbolische Links. Der Rest wurde verschoben, diese sind jedoch an ihrem ursprünglichen Speicherort geblieben. Verschieben oder löschen Sie sie in Ihrem Dateimanager.',
+  hiddenFilesLeft:
+    'Dieser Ordner enthält Dateien oder Verknüpfungen, die der Browser vor dieser Website verbirgt, wie beispielsweise symbolische Links, und kann hier deshalb nicht gelöscht werden. Die anderen Dateien darin sind gelöscht. Löschen Sie den Rest in Ihrem Dateimanager.',
   nameTaken: 'Dieser Name wird hier bereits verwendet.',
   nameMissing: 'Geben Sie einen Namen ein.',
   nameCharacters: 'Ein Name darf diese Zeichen nicht enthalten: < > : " / \\ | ? *',

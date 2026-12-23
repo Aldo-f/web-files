@@ -81,6 +81,13 @@ export function fileEntry(file: File, name = file.name): FileEntry {
 
 const isError = (error: unknown, name: string) => error instanceof DOMException && error.name === name
 
+/**
+ * Something is left in a folder that should be removed. The browser gives the second error for a
+ * folder that only has a link to something that is gone.
+ */
+export const isNotEmpty = (error: unknown) =>
+  isError(error, 'InvalidModificationError') || isError(error, 'InvalidStateError')
+
 /** USB sticks with FAT32 keep the time in steps of 2 seconds, so the size helps there. */
 export const versionOf = ({ size, lastModified }: Pick<File, 'size' | 'lastModified'>) =>
   `${size} ${lastModified}`
@@ -133,7 +140,7 @@ export async function removeMade(folder: Folder, name: string): Promise<boolean>
       await folder.removeSingle(name)
       return true
     } catch (error) {
-      if (isError(error, 'NotFoundError') || isError(error, 'InvalidModificationError')) return true
+      if (isError(error, 'NotFoundError') || isNotEmpty(error)) return true
       if (time === null || !isError(error, 'NoModificationAllowedError')) return false
       await pause(time)
     }

@@ -159,7 +159,9 @@ export const en = {
   originalInPlace: 'It stays where it is.',
   originalStays: (reason: string) => `Copied, but the original is still there. ${reason}`,
   hiddenFilesStay:
-    'This folder contains files that the browser hides from this site, such as .dll, .ini or .lnk. The rest was moved, and those stayed where they were.',
+    'This folder contains files or links that the browser hides from this site, such as .dll, .ini or .lnk files, or symbolic links. The rest was moved, and those stayed where they were. Move or delete them in your file manager.',
+  hiddenFilesLeft:
+    'This folder contains files or links that the browser hides from this site, such as symbolic links, so it can’t be removed here. Its other files are deleted. Delete the rest in your file manager.',
   nameTaken: 'This name is already used here.',
   nameMissing: 'Enter a name.',
   nameCharacters: 'A name can’t contain < > : " / \\ | ? *',

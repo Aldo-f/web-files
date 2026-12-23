@@ -5,6 +5,8 @@ interface FileNode {
   name: string
   bytes: Uint8Array<ArrayBuffer>
   modified: number
+  /** A symbolic link, to something that exists or is gone. */
+  link?: 'works' | 'broken'
 }
 
 interface FolderNode {
@@ -102,6 +104,16 @@ export class FakeDisk {
     folder.children.set(this.key(name), { kind: 'file', name: this.stored(name), bytes, modified })
   }
 
+  /** Makes a symbolic link. The browser hides it, and refuses to remove its folder. */
+  link(path: string, link: FileNode['link'] = 'works') {
+    this.write(path, '')
+    const node = path.split('/').reduce<DiskNode>(
+      (parent, part) => (parent as FolderNode).children.get(this.key(part))!,
+      this.tree,
+    )
+    Object.assign(node, { link })
+  }
+
   /** Everything on the disk by path, hidden files included. Folders end with a slash. */
   contents(): Record<string, string> {
     const found: Record<string, string> = {}
@@ -116,6 +128,20 @@ export class FakeDisk {
     }
     visit(this.tree, '')
     return found
+  }
+}
+
+function checkEmpty({ children }: FolderNode) {
+  if (!children.size) return
+  const isBroken = [...children.values()].every((child) => child.kind === 'file' && child.link === 'broken')
+  throw new DOMException('Not empty', isBroken ? 'InvalidStateError' : 'InvalidModificationError')
+}
+
+function removeUnlinked({ children }: FolderNode) {
+  for (const [key, child] of children) {
+    if (child.kind === 'directory') removeUnlinked(child)
+    const isLeft = child.kind === 'directory' ? child.children.size : child.link
+    if (!isLeft) children.delete(key)
   }
 }
 
@@ -179,7 +205,8 @@ class FakeFolderHandle extends FakeHandle {
   async *values() {
     if (this.disk.permission !== 'granted') throw new DOMException('No access', 'NotAllowedError')
     for (const child of [...this.node.children.values()]) {
-      if (!HIDDEN.test(child.name)) yield this.handleOf(child)
+      const isHidden = HIDDEN.test(child.name) || (child.kind === 'file' && child.link)
+      if (!isHidden) yield this.handleOf(child)
     }
   }
 
@@ -204,8 +231,10 @@ class FakeFolderHandle extends FakeHandle {
     this.disk.check('remove', name)
     const node = this.node.children.get(this.disk.key(name))
     if (!node) throw missing()
-    if (node.kind === 'directory' && node.children.size && !options?.recursive) {
-      throw new DOMException('Not empty', 'InvalidModificationError')
+    if (node.kind === 'directory' && !options?.recursive) checkEmpty(node)
+    if (node.kind === 'directory') {
+      removeUnlinked(node)
+      if (node.children.size) throw new DOMException('Has links', 'InvalidModificationError')
     }
     this.node.children.delete(this.disk.key(name))
   }

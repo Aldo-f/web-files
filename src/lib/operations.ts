@@ -2,6 +2,7 @@ import { t } from '@/i18n'
 import {
   AccessLostError,
   ChangedError,
+  isNotEmpty,
   NameTakenError,
   removeMade,
   UnfinishedFileError,
@@ -118,9 +119,6 @@ interface Made {
 
 /** "partly" means that the copy is complete, but not every original could be removed. */
 type Outcome = 'done' | 'partly' | 'failed'
-
-const isNotEmpty = (error: unknown) =>
-  error instanceof DOMException && error.name === 'InvalidModificationError'
 
 class Job {
   files = 0
@@ -274,7 +272,7 @@ class Job {
       await parent.removeSingle(name)
       return true
     } catch (error) {
-      if (isNotEmpty(error)) this.hasHiddenFiles = true
+      if (folder && isNotEmpty(error)) this.hasHiddenFiles = true
       else this.fail(path, error, t.value.originalStays(explainError(error)))
       return false
     }
@@ -380,7 +378,8 @@ export async function deleteEntries(
     try {
       await folder.remove(entry.name)
     } catch (error) {
-      failures.push({ name: entry.name, reason: explainError(error) })
+      const hasHiddenFiles = entry.kind === 'directory' && isNotEmpty(error)
+      failures.push({ name: entry.name, reason: hasHiddenFiles ? t.value.hiddenFilesLeft : explainError(error) })
     }
   }
   return failures
