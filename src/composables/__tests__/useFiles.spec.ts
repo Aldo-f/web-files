@@ -194,6 +194,30 @@ describe('deleting', () => {
     expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
   })
 
+  it('for good on a full disk leaves no copies behind', async () => {
+    disk.write('Photos/1.jpg', '1')
+    disk.write('Photos/2.jpg', '2')
+    disk.fail('write', '2.jpg', 'QuotaExceededError')
+    await openDisk()
+    await files.remove([entry('Photos')])
+    expect(disk.contents()).toEqual({ 'Photos/1.jpg': '1', 'Photos/2.jpg': '2' })
+    files.notice.value!.action!.run()
+    await answer()
+    await vi.waitFor(() => expect(disk.contents()).toEqual({}))
+  })
+
+  it('names a new zip that could not be removed after Stop', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    disk.fail('create', 'a.zip', 'NotReadableError')
+    disk.fail('remove', 'a.zip', 'NoModificationAllowedError')
+    const zipping = files.createZip([entry('a.txt')])
+    await answer('a.zip')
+    files.job.value?.cancel()
+    await zipping
+    expect(files.notice.value).toMatchObject({ kind: 'problem', failures: [{ name: 'a.zip' }] })
+  })
+
   it('for good only happens after a question', async () => {
     disk.write('a.txt', 'a')
     await openDisk()

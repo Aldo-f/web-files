@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type Folder } from '../folders'
-import { copyEntries, deleteEntries, moveEntries, renameEntry } from '../operations'
+import { copyEntries, deleteEntries, moveEntries, renameEntry, StoppedError } from '../operations'
 import { DiskTrash, TRASH } from '../trash'
 import { FakeDisk } from './fakeDisk'
 import { fakeLocks } from './fakeLocks'
@@ -360,14 +360,117 @@ describe('deleted files on disk', () => {
   })
 })
 
-// Remove `.fails` when the issue is solved.
-describe('known bugs', () => {
-  it.fails('#14 a failed move leaves no incomplete copy', async () => {
-    disk.write('from/a.txt', 'a')
-    disk.write('from/b.txt', 'b')
-    disk.fail('getFile', 'b.txt', 'NotReadableError')
+describe('incomplete copies', () => {
+  const PHOTOS = { 'Photos/1.jpg': '1', 'Photos/2.jpg': '2', 'Photos/sub/3.jpg': '3' }
+  const photos = () => find(folder, 'Photos')
+
+  beforeEach(() => {
+    for (const [path, content] of Object.entries(PHOTOS)) disk.write(path, content)
+  })
+
+  /** Presses Stop when the job starts with this file. */
+  function stopAt(file: string) {
+    const controller = new AbortController()
+    const onProgress = ({ name }: { name: string }) => {
+      if (name.endsWith(file)) controller.abort()
+    }
+    return { signal: controller.signal, onProgress }
+  }
+
+  const failuresOf = async (job: Promise<unknown>) => {
+    const error = await job.catch((reason: unknown) => reason)
+    expect(error).toBeInstanceOf(StoppedError)
+    return (error as StoppedError).failures
+  }
+
+  it('are gone after a failed move, rename or delete', async () => {
     const target = await folder.createFolder('to')
-    await moveEntries([await find(folder, 'from')], folder, target)
-    expect(disk.contents()).toEqual({ 'from/a.txt': 'a', 'from/b.txt': 'b', 'to/': '' })
+    disk.fail('write', '3.jpg', 'QuotaExceededError')
+    const all = { ...PHOTOS, 'to/': '' }
+    expect(await moveEntries([await photos()], folder, target)).toHaveLength(1)
+    expect(disk.contents()).toEqual(all)
+    expect(await renameEntry(await photos(), 'Pics', folder)).toHaveLength(1)
+    expect(disk.contents()).toEqual(all)
+    expect(await new DiskTrash(disk.root).take([await photos()], folder, {})).toHaveLength(1)
+    expect(disk.contents()).toEqual(all)
+  })
+
+  it('are gone after Stop', async () => {
+    const target = await folder.createFolder('to')
+    const all = { ...PHOTOS, 'to/': '' }
+    const [stop, trash] = [() => stopAt('3.jpg'), new DiskTrash(disk.root)]
+    expect(await failuresOf(moveEntries([await photos()], folder, target, stop()))).toEqual([])
+    expect(await failuresOf(copyEntries([await photos()], target, stop()))).toEqual([])
+    expect(await failuresOf(renameEntry(await photos(), 'Pics', folder, stop()))).toEqual([])
+    expect(await failuresOf(trash.take([await photos()], folder, stop()))).toEqual([])
+    expect(disk.contents()).toEqual(all)
+  })
+
+  it('never take files along that were there before, or that another program added', async () => {
+    disk.write('to/Photos/1.jpg', 'before')
+    const target = await openFolder(folder, 'to')
+    disk.fail('write', '3.jpg', 'QuotaExceededError')
+    const onProgress = ({ name }: { name: string }) => {
+      if (name === 'Photos (2)/sub') disk.write('to/Photos (2)/other.txt', 'other')
+    }
+    expect(await moveEntries([await photos()], folder, target, { onProgress })).toHaveLength(1)
+    expect(disk.contents()).toEqual({
+      ...PHOTOS,
+      'to/Photos/1.jpg': 'before',
+      'to/Photos (2)/other.txt': 'other',
+    })
+  })
+
+  it('stay complete when removing the original fails', async () => {
+    disk.fail('remove', '2.jpg', 'NoModificationAllowedError')
+    const target = await folder.createFolder('to')
+    expect(await moveEntries([await photos()], folder, target)).toHaveLength(1)
+    const copies = Object.entries(PHOTOS).map(([path, content]) => [`to/${path}`, content])
+    expect(disk.contents()).toMatchObject(Object.fromEntries(copies))
+  })
+
+  it('keep the files that worked when a plain copy has a failure', async () => {
+    const target = await folder.createFolder('to')
+    disk.fail('write', '2.jpg', 'QuotaExceededError')
+    expect(await copyEntries([await photos()], target)).toMatchObject([{ name: 'Photos/2.jpg' }])
+    expect(disk.contents()).toMatchObject({ 'to/Photos/1.jpg': '1', 'to/Photos/sub/3.jpg': '3' })
+    expect(disk.contents()).not.toHaveProperty('to/Photos/2.jpg')
+  })
+
+  it('are removed again when the browser refuses it at first', async () => {
+    disk.fail('write', 'new.txt', 'QuotaExceededError')
+    disk.fail('remove', 'new.txt', 'NoModificationAllowedError', 2)
+    expect(await copyEntries([text('new.txt', 'new')], folder)).toHaveLength(1)
+    expect(disk.contents()).toEqual(PHOTOS)
+  })
+
+  it('are named when they can not be removed', async () => {
+    disk.fail('remove', '1.jpg', 'NoModificationAllowedError')
+    const target = await folder.createFolder('to')
+    const failures = await failuresOf(copyEntries([await photos()], target, stopAt('2.jpg')))
+    expect(failures).toMatchObject([{ name: 'Photos' }])
+    expect(disk.contents()).toEqual({ ...PHOTOS, 'to/Photos/1.jpg': '1' })
+
+    disk.repair()
+    disk.fail('write', 'new.txt', 'QuotaExceededError')
+    disk.fail('remove', 'new.txt', 'NoModificationAllowedError')
+    const [failure, ...others] = await copyEntries([text('new.txt', 'new')], folder)
+    expect(others).toEqual([])
+    expect(failure!.reason).toContain('not enough free space')
+    expect(failure!.reason).toContain('incomplete copy')
+  })
+
+  it('say which name a file has when a change of case stops halfway', async () => {
+    disk.write('note.txt', 'only copy')
+    let steps = 0
+    const controller = new AbortController()
+    const onProgress = () => {
+      if (++steps === 2) controller.abort()
+    }
+    const options = { signal: controller.signal, onProgress }
+    const failures = await failuresOf(renameEntry(await find(folder, 'note.txt'), 'Note.txt', folder, options))
+    expect(disk.contents()).toEqual({ ...PHOTOS, 'Note (2).txt': 'only copy' })
+    expect(failures).toMatchObject([{ name: 'Note (2).txt' }])
+    expect(failures[0]!.reason).toContain('“note.txt”')
   })
 })

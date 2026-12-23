@@ -59,3 +59,27 @@ test('two tabs that move the same names to one folder keep every file', async ({
   expect(await readFolder(page, 'one')).toEqual([])
   expect(await readFolder(page, 'two')).toEqual([])
 })
+
+test('Stop during a rename leaves the folder as it was', async ({ page }) => {
+  await openDisk(page)
+  await writeFiles(page, { 'Photos/1.txt': 'one', 'Photos/2.txt': 'two' })
+  await page.evaluate(() => {
+    const original = FileSystemFileHandle.prototype.createWritable
+    FileSystemFileHandle.prototype.createWritable = async function (options) {
+      if (this.name === '2.txt') await new Promise((done) => setTimeout(done, 1500))
+      return original.call(this, options)
+    }
+  })
+  await page.getByRole('button', { name: 'Add folder' }).first().click()
+  await page.getByRole('checkbox', { name: 'Select Photos' }).check()
+  await page.getByRole('button', { name: 'Rename' }).first().click()
+  await page.getByRole('textbox', { name: 'New name' }).fill('Pics')
+  await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click()
+  await expect(page.getByText('Pics/2.txt')).toBeVisible()
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect(page.getByText('Stopped.')).toBeVisible()
+
+  await expect(page.getByRole('button', { name: 'Photos', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pics', exact: true })).toHaveCount(0)
+  expect(await readFolder(page, 'Photos')).toEqual(['one', 'two'])
+})
