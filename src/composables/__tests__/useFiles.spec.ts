@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FakeDisk } from '@/lib/__tests__/fakeDisk'
+import { FakeDisk, goneFile } from '@/lib/__tests__/fakeDisk'
 import { fileEntry, type FileEntry } from '@/lib/folders'
 
 const downloads = vi.hoisted(() => [] as File[])
@@ -45,10 +45,11 @@ const names = () => files.entries.value.map(({ name }) => name).sort()
 
 /** Waits for the next question and answers it. Null cancels. */
 async function answer(value: string | null = '') {
+  // Reading an archive first can take longer than the usual second on a busy PC.
   const question = await vi.waitFor(() => {
     if (!dialogs.question.value) throw new Error('No question')
     return dialogs.question.value
-  })
+  }, 4000)
   const problem = value === null ? null : await question.input?.check?.(value)
   if (!problem) question.answer(value)
   return { question, problem }
@@ -776,6 +777,73 @@ describe('deleting', () => {
   })
 })
 
+describe('a file whose original is gone', () => {
+  const open = async () => {
+    await files.openUploads([text('a.txt', 'a'), fileEntry(goneFile('b.txt')), text('c.txt', 'c')])
+    await files.open(entry('a.txt'))
+    await files.saveFile(new File(['edited'], 'a.txt'))
+  }
+
+  it('is named when a zip can not be downloaded, and the others still can', async () => {
+    await open()
+    await files.downloadItems(files.entries.value.slice())
+    expect(downloads).toEqual([])
+    expect(files.notice.value).toMatchObject({
+      kind: 'problem',
+      failures: [{ name: 'b.txt', reason: expect.stringContaining('no longer exists') }],
+      action: { label: 'Download the others' },
+    })
+
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(downloads).toHaveLength(1))
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+    const contents = await new ZipReader(new BlobReader(downloads[0]!)).getEntries()
+    expect(contents.map(({ filename }) => filename).sort()).toEqual(['a.txt', 'c.txt'])
+    expect(files.notice.value).toMatchObject({ kind: 'problem', failures: [{ name: 'b.txt' }], action: undefined })
+    expect(files.notice.value!.text).toContain('without these files')
+    expect(files.unsaved.value).toBe(true)
+    await files.confirmDownloads()
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('still counts as not downloaded when it was left out', async () => {
+    await open()
+    const renaming = files.rename(entry('b.txt'))
+    await answer('B2.txt')
+    await renaming
+    await files.downloadItems(files.entries.value.slice())
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(downloads).toHaveLength(1))
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+    await files.confirmDownloads()
+    expect(files.unsaved.value).toBe(true)
+  })
+
+  it('gives no empty zip when nothing else is left', async () => {
+    await files.openUploads([fileEntry(goneFile('b.txt')), fileEntry(goneFile('c.txt'))])
+    await files.downloadItems(files.entries.value.slice())
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(files.notice.value?.failures).toHaveLength(2))
+    expect(downloads).toEqual([])
+  })
+
+  it('is named when making a zip, and when downloading it alone', async () => {
+    await open()
+    const making = files.createZip(files.entries.value.slice())
+    await answer('new.zip')
+    await making
+    expect(files.notice.value).toMatchObject({
+      text: expect.stringContaining('can’t be read'),
+      failures: [{ name: 'b.txt' }],
+    })
+    expect(names()).not.toContain('new.zip')
+
+    await files.downloadItems([entry('b.txt')])
+    expect(downloads).toEqual([])
+    expect(files.notice.value).toMatchObject({ failures: [{ name: 'b.txt' }], action: undefined })
+  })
+})
+
 describe('renaming an open file', () => {
   async function openEdited() {
     await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
@@ -985,6 +1053,26 @@ describe('moving, renaming and extracting', () => {
     await files.extract(await makeZip('a.zip', { 'new.txt': 'new' }), level(), files.path.value[0]!)
     expect(disk.contents()).toHaveProperty('a (2)/new.txt')
     expect(files.notice.value?.text).toBe('Extracted to “a (2)”.')
+  })
+
+  it('says which names changed inside a folder', async () => {
+    await openDisk()
+    const top = files.path.value[0]!
+    await files.extract(await makeZip('a.zip', { README: '1', readme: '2' }), top.folder, top)
+    expect(disk.contents()).toEqual({ 'a/README': '1', 'a/readme (2)': '2' })
+    expect(files.notice.value?.text).toBe('Extracted to “a”. 1 name was changed: “a/readme (2)”.')
+    const zip = await makeZip('b.zip', { 'x/README': '1', 'x/readme': '2', 'x/ReadMe': '3' })
+    await files.extract(zip, top.folder, top)
+    expect(files.notice.value?.text).toBe('Extracted to “b”. 2 names were changed, such as “b/x/readme (2)”.')
+  })
+
+  it('allows names that only differ in case inside a zip', async () => {
+    await files.openUploads([await makeZip('a.zip', { README: '1', 'other.txt': '2' })])
+    const renaming = files.rename(entry('other.txt'))
+    expect((await answer('README')).problem).not.toBeNull()
+    await answer('readme')
+    await renaming
+    expect((await files.here.value!.names()).sort()).toEqual(['README', 'readme'])
   })
 
   it('names the new name of one item that is added, copied, moved or put back', async () => {
