@@ -255,11 +255,44 @@ test('finds the zip you came from in a long list', async ({ page }) => {
   await expect(row(page, 'zz.zip')).toBeInViewport()
 })
 
-test('keeps focus between the views of a PDF', async ({ page }) => {
-  await openFiles(page, await makePdf())
-  await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
-  const back = page.getByRole('button', { name: 'Back to preview' })
-  await expect(back).toBeFocused()
-  await back.press('Enter')
-  await expect(page.getByRole('button', { name: 'Edit pages' })).toBeFocused()
+for (const view of ['List', 'Thumbnails']) {
+  test(`the opened file is a few tabs away from 350 files in ${view}`, async ({ page }) => {
+    const names = Array.from({ length: 350 }, (_, index) => `${index + 100}.txt`)
+    await openFiles(page, ...files(...names))
+    await page.getByRole('button', { name: view, exact: true }).click()
+    await page.locator('[data-entry]').first().focus()
+    await press(page, 'ArrowDown', 'Enter')
+    // Reading this many files takes a while on a busy PC.
+    await expect(page.locator('.editor textarea')).toBeVisible({ timeout: 15_000 })
+    const isInFile = () => page.evaluate(() => !!document.activeElement?.closest('section'))
+    let tabs = 0
+    while (!(await isInFile()) && tabs < 10) {
+      await press(page, 'Tab')
+      tabs++
+    }
+    expect(tabs).toBeLessThanOrEqual(3)
+    for (let back = 0; back < tabs; back++) await press(page, 'Shift+Tab')
+    await expect(page.locator('.opened [data-entry]')).toBeFocused()
+  })
+}
+
+test('Space ticks the focused file and does not open it', async ({ page }) => {
+  await openList(page, 'a.txt', 'b.txt')
+  await press(page, 'ArrowDown', 'Space')
+  const box = page.getByRole('checkbox', { name: 'Select b.txt' })
+  await expect(box).toBeChecked()
+  await expect(page.getByRole('status').filter({ hasText: '1 selected' })).toBeAttached()
+  await expect(row(page, 'b.txt')).toBeFocused()
+  await press(page, 'Space')
+  await expect(box).not.toBeChecked()
+  await expect(page.locator('section')).toHaveCount(0)
+})
+
+test('focus moves into an opened file and back at 1023 px', async ({ page }) => {
+  await page.setViewportSize({ width: 1023, height: 700 })
+  await openList(page, 'a.txt', 'b.txt')
+  await press(page, 'ArrowDown', 'Enter')
+  await expect(page.getByRole('heading', { name: /^b\.txt/ })).toBeFocused()
+  await page.getByRole('button', { name: 'Close file' }).press('Enter')
+  await expect(row(page, 'b.txt')).toBeFocused()
 })

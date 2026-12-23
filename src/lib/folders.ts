@@ -40,6 +40,19 @@ export class UnfinishedFileError extends Error {
 /** Another program changed a file while the app was copying it. */
 export class ChangedError extends Error {}
 
+/** The browser refuses this name or kind of file. */
+export class BadNameError extends Error {}
+
+/** A file whose contents can't be read, such as one that was deleted after the page got it. */
+export class SourceError extends Error {
+  constructor(
+    readonly file: string,
+    override readonly cause: unknown,
+  ) {
+    super('Unreadable')
+  }
+}
+
 /** The browser never lets a site make something with this name. */
 export class RefusedNameError extends Error {}
 
@@ -62,12 +75,37 @@ export interface Folder {
   remove(name: string): Promise<void>
   /**
    * Removes a file or an empty folder, and fails for a folder that still has something in it.
-   * The browser leaves some files out of `list`, such as .dll and .ini, so a folder can hold
-   * more than this app knows about.
+   * The browser leaves some files out of `list`, such as .lnk and desktop.ini, so a folder can
+   * hold more than this app knows about.
    */
   removeSingle(name: string): Promise<void>
   /** True for the folder itself and for everything below it. */
   contains(other: Folder): Promise<boolean>
+}
+
+/** The browser gives a TypeError for a name, but also for things such as reading a file that is gone. */
+const named = <T>(step: Promise<T>): Promise<T> =>
+  step.catch((error: unknown) => {
+    throw error instanceof TypeError ? new BadNameError() : error
+  })
+
+const unreadable = () => new DOMException('Unreadable', 'NotReadableError')
+
+/** Why a file can't be read, or null when it can. */
+export async function readProblem(file: File): Promise<unknown> {
+  try {
+    await file.slice(0, 1).arrayBuffer()
+    return null
+  } catch (error) {
+    // Firefox says this about a file that is gone.
+    return isError(error, 'AbortError') ? unreadable() : error
+  }
+}
+
+/** The reason when `error` came from reading the file, or else null. A stream only says "network error". */
+export async function sourceProblem(file: File, error: unknown): Promise<unknown> {
+  const isReading = error instanceof TypeError || isError(error, 'NotReadableError')
+  return (await readProblem(file)) ?? (isReading ? unreadable() : null)
 }
 
 export function fileEntry(file: File, name = file.name): FileEntry {
@@ -77,8 +115,14 @@ export function fileEntry(file: File, name = file.name): FileEntry {
     size: file.size,
     modified: new Date(file.lastModified),
     read: async () => file,
-    writeTo: (target, signal) =>
-      file.stream().pipeTo(target, { signal, preventClose: true, preventAbort: true }),
+    writeTo: async (target, signal) => {
+      try {
+        await file.stream().pipeTo(target, { signal, preventClose: true, preventAbort: true })
+      } catch (error) {
+        signal?.throwIfAborted()
+        throw (await sourceProblem(file, error)) ?? error
+      }
+    },
   }
 }
 
@@ -221,7 +265,7 @@ export class DiskFolder implements Folder {
 
   /** Opens a folder, and makes it when it is missing. */
   async openFolder(name: string): Promise<DiskFolder> {
-    const handle = await this.handle.getDirectoryHandle(name, { create: true })
+    const handle = await named(this.handle.getDirectoryHandle(name, { create: true }))
     return new DiskFolder(handle, this.root)
   }
 
@@ -245,7 +289,7 @@ export class DiskFolder implements Folder {
   }
 
   async put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
-    const handle = await this.handle.getFileHandle(name).catch((error: unknown) => {
+    const handle = await named(this.handle.getFileHandle(name)).catch((error: unknown) => {
       if (isError(error, 'NotFoundError')) return null
       throw error
     })
@@ -304,7 +348,7 @@ export class DiskFolder implements Folder {
         throw isError(error, 'SecurityError') ? new RefusedNameError(name) : error
       })
     }
-    const take = () => answered(checkAndMake(), this.root, 'readwrite', signal)
+    const take = () => answered(named(checkAndMake()), this.root, 'readwrite', signal)
     return withLock('new name', take, signal)
   }
 
