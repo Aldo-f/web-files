@@ -24,6 +24,15 @@ const missing = () => new DOMException('Not found', 'NotFoundError')
 const wrongKind = () => new DOMException('Wrong kind', 'TypeMismatchError')
 const folderNode = (name: string): FolderNode => ({ kind: 'directory', name, children: new Map() })
 
+/** A file that was deleted after the page got it. Its stream gives no reason, as in Chromium. */
+export function goneFile(name: string, reason = 'NotFoundError') {
+  const fail = () => Promise.reject(new DOMException('Gone', reason))
+  const stream = () =>
+    new ReadableStream({ start: (controller) => controller.error(new TypeError('network error')) })
+  const part = { arrayBuffer: fail, stream }
+  return Object.assign(new File(['gone'], name), { ...part, slice: () => part }) as File
+}
+
 /**
  * A disk in memory with the File System Access API. Names ignore case, as on Windows, or also
  * the way accents are written, as on macOS. `fail` makes one step go wrong.
@@ -259,6 +268,7 @@ class FakeFolderHandle extends FakeHandle {
   }
 
   private async get(name: string, options: { create?: boolean } | undefined, make: () => DiskNode) {
+    if (/[:/\\]/.test(name)) throw new TypeError('Name is not allowed')
     const wanted = make()
     let node = this.node.children.get(this.disk.key(name))
     if (!node) {

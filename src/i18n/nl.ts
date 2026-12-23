@@ -42,7 +42,7 @@ export const nl: Messages = {
   saveZip: 'Zip opslaan',
   saveAndDownloadZip: 'Zip opslaan en downloaden',
   workingCopyHelp:
-    'Dit is een werkkopie. De originelen veranderen niet, tenzij je er bij het opslaan zelf een vervangt. Download bestanden om je wijzigingen te bewaren.',
+    'Dit is een werkkopie. De originelen veranderen niet, tenzij je er bij het opslaan zelf een vervangt. Download bestanden om je wijzigingen te bewaren. Laat de originelen staan zolang dit tabblad open is.',
   onDiskHelp: (trash) =>
     `Dit zijn de echte bestanden op deze pc. Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
   selectedCount: (count) => `${count} geselecteerd`,
@@ -167,6 +167,9 @@ export const nl: Messages = {
   losesDot: (name) =>
     `De browser slaat dit op als ‘${name}’. Zet de punt terug, of download het als zip.`,
   downloading: (what) => `Downloaden: ${what}.`,
+  downloadOthers: 'De andere downloaden',
+  downloadedRest: 'De andere staan klaar, zonder deze bestanden.',
+  unreadableFile: 'Een bestand kan niet worden gelezen, dus er is niets gemaakt.',
   downloadName: 'Bestanden',
   readyToSave: (name) => `${name} is klaar`,
   chooseWhere: 'Kies waar je het opslaat',
