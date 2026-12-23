@@ -180,6 +180,10 @@ export const fr: Messages = {
   allowOpen: (name) => `Autorisez l’accès pour ouvrir « ${name} ».`,
   allowChanges: (name) => `Pour ce faire, autorisez les modifications dans « ${name} ».`,
   zipDamaged: 'L’archive est peut-être endommagée.',
+  zipSourceGone:
+    'L’original sur ce PC a peut-être été modifié, remplacé ou supprimé après son ouverture. Ce fichier ZIP ne peut donc pas être créé. Vous pouvez toujours télécharger les fichiers que vous y avez modifiés.',
+  pdfSourceGone:
+    'Enregistrement impossible. L’original sur ce PC a peut-être été modifié, remplacé ou supprimé après son ouverture. Rouvrez le PDF et refaites vos modifications.',
   emptyPick: 'Ce dossier est vide.',
   noFolderPick: 'Ce navigateur ne peut pas ouvrir un dossier entier ici, mais uniquement des fichiers individuels.',
   insideItself: 'Un dossier ne peut pas se trouver à l’intérieur de lui-même.',
