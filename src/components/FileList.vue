@@ -6,6 +6,7 @@ import { t } from '@/i18n'
 import type { Entry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
+import { isShortcut } from '@/lib/shortcut'
 import EntryIcon from './EntryIcon.vue'
 import FileThumbnail from './FileThumbnail.vue'
 import RiskIcon from './RiskIcon.vue'
@@ -146,7 +147,7 @@ function keydown(event: KeyboardEvent) {
     remove(targets, event.shiftKey)
   } else if (key === 'F2' && targets.length === 1) {
     rename(targets[0]!)
-  } else if (key.toLowerCase() === 'a' && (event.ctrlKey || event.metaKey)) {
+  } else if (isShortcut(event, 'a')) {
     selectAll(true)
   } else if (key === 'Escape' && selection.value.length) {
     selectAll(false)

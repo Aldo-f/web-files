@@ -3,6 +3,7 @@ import { Save, Search } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
 import type { TextContent } from '@/lib/preview'
+import { isShortcut } from '@/lib/shortcut'
 
 const props = defineProps<{ name: string; content: TextContent; changed: boolean; saving: boolean }>()
 const emit = defineEmits<{ change: []; save: [file: File] }>()
@@ -84,16 +85,17 @@ function replaceAll() {
 function save() {
   if (props.changed && !props.saving) emit('save', props.content.encode(text.value, props.name))
 }
+
+function useShortcut(event: KeyboardEvent) {
+  if (isShortcut(event, 's')) save()
+  else if (isShortcut(event, 'f')) toggleFind()
+  else return
+  event.preventDefault()
+}
 </script>
 
 <template>
-  <div
-    class="editor"
-    @keydown.ctrl.s.prevent="save"
-    @keydown.meta.s.prevent="save"
-    @keydown.ctrl.f.prevent="toggleFind"
-    @keydown.meta.f.prevent="toggleFind"
-  >
+  <div class="editor" @keydown="useShortcut">
     <p v-if="content.viewOnly" class="note">{{ t.viewOnly[content.viewOnly] }}</p>
 
     <form v-if="finding" class="find" @submit.prevent="findNext" @keydown.esc="toggleFind">
