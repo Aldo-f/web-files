@@ -123,6 +123,16 @@ export const fr: Messages = {
   renameTitle: (name) => `Renommer ${name}`,
   newName: 'Nouveau nom',
   deleteTitle: (what) => `Supprimer ${what} ?`,
+  incompleteFiles: (count) =>
+    count === 1
+      ? '1 fichier est incomplet ici, car son écriture a été interrompue :'
+      : `${count} fichiers sont incomplets ici, car leur écriture a été interrompue :`,
+  removeIncomplete: 'Supprimer les fichiers incomplets',
+  removeIncompleteTitle: 'Supprimer les fichiers incomplets ?',
+  removeIncompleteBody: (folder) =>
+    `Ces fichiers sont vides. La version complète se trouve peut-être encore à son ancien emplacement ou dans « ${folder} ». Vous ne pourrez pas revenir en arrière.`,
+  incompleteRemoved: 'Les fichiers incomplets ont été supprimés.',
+  emptyTrash: 'Cette opération supprime définitivement tous les fichiers que vous avez déjà supprimés de ce dossier. Vous ne pourrez pas revenir en arrière.',
   deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Vous ne pourrez pas revenir en arrière.',
 
   // Jobs
@@ -196,6 +206,7 @@ export const fr: Messages = {
   errors: {
     unknown: 'Une erreur s’est produite.',
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Reconnectez le dossier et autorisez l’accès.',
+    notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
     refusedName: (name: string) => `Le navigateur ne laisse pas les sites créer « ${name} ». Faites-le dans votre gestionnaire de fichiers.`,
