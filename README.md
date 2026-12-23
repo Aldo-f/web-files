@@ -83,7 +83,7 @@ On a Mac, Cmd works in place of Ctrl.
 
 - **Add folder** needs Edge or Chrome, and an `https` address or `localhost`.
 - Browsers don't let a site change the Downloads folder itself. Subfolders and most other folders are fine.
-- Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there.
+- Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there. When you select everything and delete it, that folder stays.
 - Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin.
 - The browser hides some files from sites, such as `.dll`, `.ini` and `.lnk`, and symbolic links. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
 - Browsers don't let a site make a `.git` folder. A project folder that has one can't be moved, renamed or put in `Web Files - Deleted`, and a copy of it misses that part.
@@ -91,6 +91,7 @@ On a Mac, Cmd works in place of Ctrl.
 - Combined PDFs and pages saved as a new PDF lose their bookmarks, and forms may no longer be fillable.
 - Text added to a PDF can only use Western European characters.
 - Page thumbnails of a PDF can miss some fonts or images. The saved PDF still has them.
+- When a USB stick is pulled out during a copy, empty files can stay behind. The app names them when you open that folder again, and offers to remove them.
 - Copying never replaces a file. A duplicate gets a number, like `photo (2).jpg`.
 
 ### Full access to downloads on a managed PC
