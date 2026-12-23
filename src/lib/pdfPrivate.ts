@@ -1,6 +1,7 @@
 import type { PDFDict, PDFDocument, PDFObject } from 'pdf-lib'
 import type { Library } from './pdf'
 import { replaceItems, topOfField } from './pdfCleanup'
+import { removeUnusedLayers } from './pdfLayers'
 
 /** Everything else, such as bookmarks, attachments, scripts and earlier programs' data, is left out. */
 const KEPT_IN_CATALOG = new Set([
@@ -72,6 +73,7 @@ export function keepOnlyPages(lib: Library, doc: PDFDocument, fallbackTitle: str
   // A small picture of the page as it was.
   for (const { node } of doc.getPages()) node.delete(lib.PDFName.of('Thumb'))
   cleanForm(lib, doc)
+  removeUnusedLayers(lib, doc)
   removePrivate(lib, doc)
   context.trailerInfo.Info = context.register(context.obj({ Title: lib.PDFHexString.fromText(title) }))
   delete context.trailerInfo.ID

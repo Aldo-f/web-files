@@ -3,7 +3,8 @@ import type {
 } from 'pdf-lib'
 import { imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
-import { removeFields, removeStructure, type Removed } from './pdfCleanup'
+import { reachable, removeFields, removeStructure, type Removed } from './pdfCleanup'
+import { addLayers } from './pdfLayers'
 import { moveLabels, removePlaces } from './pdfPlaces'
 import { keepOnlyPages } from './pdfPrivate'
 
@@ -190,6 +191,7 @@ function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
     target.addPage(lib.PDFPage.of(node, copy, target))
   }
   assertReadable(lib, target.context.enumerateIndirectObjects().map(([, object]) => object))
+  addLayers(lib, target, source, copier.copy)
   return { source, copier }
 }
 
@@ -284,18 +286,7 @@ export async function combine(
 
 /** Removes everything that nothing refers to any more, so deleted pages are really gone. */
 function dropUnused(lib: Library, context: PDFContext) {
-  const used = new Set<PDFRef>()
-  const waiting: (PDFObject | undefined)[] = Object.values(context.trailerInfo)
-  while (waiting.length) {
-    const object = waiting.pop()
-    if (object instanceof lib.PDFRef) {
-      if (used.has(object)) continue
-      used.add(object)
-      waiting.push(context.lookup(object))
-    } else if (object instanceof lib.PDFDict) waiting.push(...object.values())
-    else if (object instanceof lib.PDFArray) waiting.push(...object.asArray())
-    else if (object instanceof lib.PDFStream) waiting.push(object.dict)
-  }
+  const used = reachable(lib, context, Object.values(context.trailerInfo))
   assertReadable(lib, [...used].map((ref) => context.lookup(ref)))
   for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref)
 }
