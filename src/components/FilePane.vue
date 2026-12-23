@@ -3,6 +3,7 @@ import { ArrowLeft, Download, FilePen, Pencil, X } from '@lucide/vue'
 import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
+import { isAnimated } from '@/lib/animated'
 import type { FileEntry } from '@/lib/folders'
 import { formatSize } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet } from '@/lib/office'
@@ -21,7 +22,8 @@ const TextEditor = defineAsyncComponent(() => import('./TextEditor.vue'))
 const MEMORY_LIMIT = 300 * 1024 * 1024
 
 type Preview =
-  | { kind: 'image' | 'video' | 'audio'; url: string; mime: string }
+  | { kind: 'image'; url: string; mime: string; isAnimated: boolean }
+  | { kind: 'video' | 'audio'; url: string; mime: string }
   | { kind: 'pdf'; url: string; file: File }
   | { kind: 'text'; content: TextContent }
   | { kind: 'document'; html: string }
@@ -67,7 +69,8 @@ async function read(entry: FileEntry): Promise<Preview> {
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
   const typed = new File([file], entry.name, { type: mime })
   const url = await previewUrl(typed)
-  return kind === 'pdf' ? { kind, url, file: typed } : { kind, mime, url }
+  if (kind === 'pdf') return { kind, url, file: typed }
+  return kind === 'image' ? { kind, mime, url, isAnimated: await isAnimated(typed) } : { kind, mime, url }
 }
 
 /** Reads the risk when it is shown, because that check can finish after the preview fails. */
@@ -171,6 +174,7 @@ function failed() {
         :name="opened.name"
         :url="preview.url"
         :mime="preview.mime"
+        :animated="preview.isAnimated"
         :changed="editorChanged"
         :saving="saving"
         :inert="saving"

@@ -272,6 +272,7 @@ export const de: Messages = {
   width: 'Breite',
   height: 'Höhe',
   imageFailed: 'Dieses Bild kann nicht geändert werden. Möglicherweise ist es zu groß.',
+  animatedImage: 'Dieses Bild ist animiert. Sie können es hier nicht ändern, weil nur das erste Einzelbild erhalten bliebe.',
 
   // Editing PDFs
   combinePdfs: 'PDFs zusammenführen',

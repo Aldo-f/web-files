@@ -1,3 +1,4 @@
+import { crc32 } from 'node:zlib'
 import { type Page } from '@playwright/test'
 import { expect, openFiles, test, testFile } from './fixtures'
 
@@ -81,4 +82,44 @@ test('saves only the rotation when Crop is open without a frame', async ({ page 
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 40)
   await expect(page.locator('.stage img')).toHaveJSProperty('naturalHeight', 60)
+})
+
+function chunk(kind: string, ...data: Buffer[]) {
+  const contents = Buffer.concat([Buffer.from(kind), ...data])
+  const [length, check] = [Buffer.alloc(4), Buffer.alloc(4)]
+  length.writeUInt32BE(contents.length - 4)
+  check.writeUInt32BE(crc32(contents))
+  return Buffer.concat([length, contents, check])
+}
+
+const numbers = (...values: number[]) => Buffer.concat(values.map((value) => {
+  const bytes = Buffer.alloc(4)
+  bytes.writeUInt32BE(value)
+  return bytes
+}))
+
+/** Shows the same picture twice. */
+function animate(photo: Uint8Array, width: number, height: number) {
+  const still = Buffer.from(photo)
+  const [start, data] = [still.subarray(0, 33), [] as Buffer[]]
+  for (let offset = 33; offset < still.length; offset += 12 + still.readUInt32BE(offset)) {
+    if (still.toString('latin1', offset + 4, offset + 8) === 'IDAT') {
+      data.push(still.subarray(offset + 8, offset + 8 + still.readUInt32BE(offset)))
+    }
+  }
+  const frame = (order: number) => chunk('fcTL', numbers(order, width, height, 0, 0), Buffer.from([0, 1, 0, 1, 0, 0]))
+  return Buffer.concat([
+    start, chunk('acTL', numbers(2, 0)),
+    frame(0), chunk('IDAT', ...data),
+    frame(1), chunk('fdAT', numbers(2), ...data),
+    chunk('IEND'),
+  ])
+}
+
+test('shows an animated PNG without tools to change it', async ({ page }) => {
+  const photo = await makePhoto(page, 60, 40)
+  await openFiles(page, testFile('moving.png', animate(photo, 60, 40)))
+  await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 60)
+  await expect(page.getByText('This image is animated.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Rotate right' })).toHaveCount(0)
 })
