@@ -142,9 +142,8 @@ function save() {
 <style scoped>
 .editor {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
-  min-height: 0;
 }
 
 .note {
@@ -182,9 +181,8 @@ function save() {
 }
 
 textarea {
-  flex: 1;
+  flex: 1 0 12rem;
   width: 100%;
-  min-height: 8rem;
   padding: 0.75rem 1rem;
   border: 0;
   border-block: 1px solid var(--line);

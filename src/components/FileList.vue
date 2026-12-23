@@ -286,9 +286,8 @@ watch(here, () => {
 
 <style scoped>
 .list {
-  flex: 1;
+  flex: 1 0 12rem;
   outline: none;
-  min-height: 0;
   overflow: auto;
 }
 

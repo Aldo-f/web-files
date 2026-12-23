@@ -228,18 +228,17 @@ onBeforeUnmount(() => observer.disconnect())
 <style scoped>
 .editor {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
-  min-height: 0;
 }
 
 .stage {
   position: relative;
   display: grid;
-  flex: 1;
+  flex: 1 0 12rem;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  min-height: 8rem;
+  min-height: 0;
   margin: 0 1rem 1rem;
 }
 

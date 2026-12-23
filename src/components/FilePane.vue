@@ -149,65 +149,67 @@ function failed() {
       </button>
     </header>
 
-    <p v-if="risk" class="risk" :class="risk.level">
-      <RiskIcon :risk="risk" aria-hidden="true" />
-      <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}</span>
-    </p>
+    <div class="body">
+      <p v-if="risk" class="risk" :class="risk.level">
+        <RiskIcon :risk="risk" aria-hidden="true" />
+        <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}</span>
+      </p>
 
-    <p v-if="message" class="message" role="status">{{ message() }}</p>
-    <template v-else-if="preview">
-      <ImageEditor
-        v-if="preview.kind === 'image'"
-        :key="preview.url"
-        :name="opened.name"
-        :url="preview.url"
-        :mime="preview.mime"
-        :changed="editorChanged"
-        :saving="saving"
-        :inert="saving"
-        @change="editorChanged = $event"
-        @save="save"
-        @failed="failed"
-      />
-      <div v-else-if="preview.kind === 'video'" class="media">
-        <video :src="preview.url" controls @error="failed"></video>
-      </div>
-      <div v-else-if="preview.kind === 'audio'" class="media">
-        <audio :src="preview.url" controls @error="failed"></audio>
-      </div>
-      <template v-else-if="preview.kind === 'pdf'">
-        <div class="pdf-bar">
-          <button type="button" class="button" :disabled="saving" @click="togglePages">
-            <component :is="editingPages ? ArrowLeft : FilePen" aria-hidden="true" />
-            {{ editingPages ? t.backToPreview : t.editPages }}
-          </button>
-        </div>
-        <PdfEditor
-          v-if="editingPages"
+      <p v-if="message" class="message" role="status">{{ message() }}</p>
+      <template v-else-if="preview">
+        <ImageEditor
+          v-if="preview.kind === 'image'"
           :key="preview.url"
-          :file="preview.file"
+          :name="opened.name"
+          :url="preview.url"
+          :mime="preview.mime"
+          :changed="editorChanged"
           :saving="saving"
           :inert="saving"
           @change="editorChanged = $event"
           @save="save"
+          @failed="failed"
         />
-        <iframe v-else :src="`${preview.url}#navpanes=0&view=FitH`" :title="opened.name"></iframe>
+        <div v-else-if="preview.kind === 'video'" class="media">
+          <video :src="preview.url" controls @error="failed"></video>
+        </div>
+        <div v-else-if="preview.kind === 'audio'" class="media">
+          <audio :src="preview.url" controls @error="failed"></audio>
+        </div>
+        <template v-else-if="preview.kind === 'pdf'">
+          <div class="pdf-bar">
+            <button type="button" class="button" :disabled="saving" @click="togglePages">
+              <component :is="editingPages ? ArrowLeft : FilePen" aria-hidden="true" />
+              {{ editingPages ? t.backToPreview : t.editPages }}
+            </button>
+          </div>
+          <PdfEditor
+            v-if="editingPages"
+            :key="preview.url"
+            :file="preview.file"
+            :saving="saving"
+            :inert="saving"
+            @change="editorChanged = $event"
+            @save="save"
+          />
+          <iframe v-else :src="`${preview.url}#navpanes=0&view=FitH`" :title="opened.name"></iframe>
+        </template>
+        <TextEditor
+          v-else-if="preview.kind === 'text'"
+          :key="request"
+          :name="opened.name"
+          :content="preview.content"
+          :changed="editorChanged"
+          :saving="saving"
+          @change="editorChanged = true"
+          @save="save"
+        />
+        <OfficePreview v-else-if="preview.kind === 'document'" :html="preview.html" />
+        <OfficePreview v-else-if="preview.kind === 'sheet'" :key="request" :sheets="preview.sheets" />
       </template>
-      <TextEditor
-        v-else-if="preview.kind === 'text'"
-        :key="request"
-        :name="opened.name"
-        :content="preview.content"
-        :changed="editorChanged"
-        :saving="saving"
-        @change="editorChanged = true"
-        @save="save"
-      />
-      <OfficePreview v-else-if="preview.kind === 'document'" :html="preview.html" />
-      <OfficePreview v-else-if="preview.kind === 'sheet'" :key="request" :sheets="preview.sheets" />
-    </template>
 
-    <ChecksumBox :key="opened.name" :entry="opened" />
+      <ChecksumBox :key="opened.name" :entry="opened" />
+    </div>
   </section>
 </template>
 
@@ -217,8 +219,21 @@ section {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  grid-row: 1 / -1;
   border-inline-start: 1px solid var(--line);
+}
+
+header,
+.body {
   background: var(--panel);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 header {
@@ -248,7 +263,7 @@ small {
 
 .media {
   display: grid;
-  flex: 1;
+  flex: 1 0 12rem;
   place-items: center;
   min-height: 0;
   padding: 0 1rem 1rem;
@@ -265,7 +280,7 @@ audio {
 }
 
 iframe {
-  flex: 1;
+  flex: 1 0 12rem;
   width: 100%;
   border: 0;
 }
@@ -289,5 +304,25 @@ iframe {
   flex: 1;
   padding: 0 1rem 0.75rem;
   color: var(--muted);
+}
+
+/* The app shows a message between the name and the contents. */
+@media (max-width: 64rem) {
+  section {
+    display: contents;
+  }
+
+  header,
+  .body {
+    grid-column: 2;
+  }
+
+  header {
+    order: 1;
+  }
+
+  .body {
+    order: 3;
+  }
 }
 </style>
