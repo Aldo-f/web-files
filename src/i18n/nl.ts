@@ -283,10 +283,16 @@ export const nl: Messages = {
   searchResults: 'Zoekresultaten',
 
   // Office files
-  officeNote: 'Eenvoudige weergave: de opmaak kan afwijken van het echte bestand.',
+  officeNote: 'Eenvoudige weergave: de opmaak kan afwijken van het echte bestand, en sommige getallen staan er zonder hun notatie.',
+  documentNote: 'Eenvoudige weergave: de opmaak kan afwijken, en kopteksten, voetteksten en opmerkingen zijn weggelaten.',
+  documentIncomplete:
+    'Sommige onderdelen, zoals formules of grafieken, kunnen hier niet worden getoond. Open het bestand in Word om alles te zien.',
+  formula: '[formule]',
   officeLarge: 'Dit bestand is te groot om hier te tonen.',
   sheetCut: 'Alleen de eerste 500 rijen en 50 kolommen worden getoond.',
   emptySheet: 'Dit werkblad is leeg.',
+  hiddenSheet: (name: string) => `${name} (verborgen)`,
+  chartSheet: 'Dit werkblad is een grafiek. Die kan hier niet worden getoond.',
   sheets: 'Werkbladen',
 
   // Editing text
@@ -366,10 +372,11 @@ export const nl: Messages = {
 
   // Checksum
   checksum: 'Controlesom',
-  calculate: 'SHA-256 berekenen',
+  calculate: (algorithm: string) => `${algorithm} berekenen`,
   calculating: 'Berekenen…',
   expectedChecksum: 'Vergelijken met de controlesom van de website',
   checksumMatches: 'Ze komen overeen. De download is in orde.',
   checksumDiffers: 'Ze komen niet overeen. Het bestand is beschadigd of niet het verwachte bestand.',
-  checksumUnknown: 'Dit is geen volledige controlesom van het type MD5, SHA-1, SHA-256 of SHA-512.',
+  checksumSeveral: 'Deze lijst heeft meerdere controlesommen. Plak alleen die van dit bestand.',
+  checksumUnknown: 'Dit is geen volledige controlesom van het type MD5, SHA-1, SHA-256, SHA-384 of SHA-512.',
 }

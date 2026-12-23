@@ -45,9 +45,21 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 ### Check downloads
 
 - **Suspicious files:** warns about programs, scripts and files that pretend to be something else, such as `invoice.pdf.exe`. This is a quick check of names and file types, **not a virus scanner**.
-- **Checksums:** compare a file with the MD5, SHA-1, SHA-256 or SHA-512 checksum from a website.
+- **Checksums:** compare a file with the MD5, SHA-1, SHA-256, SHA-384 or SHA-512 checksum from a website, or with a list of checksums.
 
 The site also works offline after the first visit, and is available in English, Dutch, French and German. The texts are in `src/i18n`.
+
+## Browsers
+
+| | Edge and Chrome | Firefox | Safari |
+|---|---|---|---|
+| The site | 111 | 115 | 16.4 |
+| Edit pages, and add text or a signature to a PDF | 147 | 144 | 26.2 |
+| Add folder | yes, on Android from 132 | no | no |
+| Save an edited WebP image | yes | yes | no |
+| Check Downloads on a phone or tablet | 132 | 142 | 18.4 |
+
+A number is the lowest version that has what the site uses, from MDN's browser data. Not every version was tried.
 
 ## Keyboard shortcuts
 
@@ -89,7 +101,7 @@ Let Edge save downloads in a folder that sites may open, then add that folder in
 
 ## Development
 
-Needs Node.js 22.18 or newer.
+Needs Node.js 22 from 22.22.2, 24 from 24.15, or 26 and newer.
 
 ```sh
 npm install
