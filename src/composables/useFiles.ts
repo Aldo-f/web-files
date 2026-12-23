@@ -343,6 +343,13 @@ async function openZip(entry: FileEntry) {
 
 /** Goes to where a search result is, and opens it. */
 async function openResult({ entry, levels }: SearchResult) {
+  try {
+    // Look before leaving, so nothing closes for a file that is gone.
+    const names = await levels.at(-1)!.folder.names()
+    if (!names.includes(entry.name)) return problem(t.value.errors.notFound)
+  } catch (error) {
+    return problem(explainError(error))
+  }
   if (!(await mayLeaveFor(levels))) return
   await show(levels)
   const found = entries.value.find((item) => item.name === entry.name)
