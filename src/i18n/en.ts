@@ -18,6 +18,8 @@ export const en = {
     'You were away for a while, and there are changes that aren’t downloaded. Closing everything loses them.',
   continue: 'Continue',
   closeEverything: 'Close everything',
+  /** Between a name and what it says. */
+  colon: ': ',
   language: 'Language',
   sourceCode: 'Source code on GitHub',
   copyAddress: 'Copy address',

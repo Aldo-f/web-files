@@ -20,6 +20,7 @@ export const de: Messages = {
     'Sie waren eine Weile weg, und es gibt Änderungen, die nicht heruntergeladen sind. Wenn Sie alles schließen, gehen sie verloren.',
   continue: 'Weitermachen',
   closeEverything: 'Alles schließen',
+  colon: ': ',
   language: 'Sprache',
   sourceCode: 'Quellcode auf GitHub',
   copyAddress: 'Adresse kopieren',
@@ -192,7 +193,7 @@ export const de: Messages = {
 
   // Problems
   someFailed: 'Einige Elemente konnten nicht fertiggestellt werden.',
-  stopped: 'Abgebrochen. Bereits abgeschlossene Elemente bleiben unverändert.',
+  stopped: 'Abgebrochen. Was bereits erledigt ist, bleibt so.',
   cantOpen: (name, reason) => `„${name}“ kann nicht geöffnet werden. ${reason}`,
   cantAddFolder: (reason) => `Dieser Ordner kann nicht hinzugefügt werden. ${reason}`,
   cantSave: (name, reason) => `${name} kann nicht gespeichert werden. ${reason}`,

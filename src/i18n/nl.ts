@@ -20,6 +20,7 @@ export const nl: Messages = {
     'Je was een tijdje weg, en er zijn wijzigingen die nog niet zijn gedownload. Als je alles sluit, ben je die kwijt.',
   continue: 'Verdergaan',
   closeEverything: 'Alles sluiten',
+  colon: ': ',
   language: 'Taal',
   sourceCode: 'Broncode op GitHub',
   copyAddress: 'Adres kopiëren',
@@ -59,7 +60,7 @@ export const nl: Messages = {
   extractTo: 'Uitpakken naar',
   rename: 'Naam wijzigen',
   delete: 'Verwijderen',
-  clearSelection: 'Selectie wissen',
+  clearSelection: 'Niets selecteren',
   search: 'Zoeken in deze map',
   addFiles: 'Bestanden toevoegen',
   newFolder: 'Nieuwe map',
@@ -131,7 +132,7 @@ export const nl: Messages = {
   closeBody: 'Er zijn wijzigingen die je niet hebt gedownload. Die gaan verloren.',
   closeWhenDownloaded: (names) =>
     `Sluit alleen als ${names.join(', ')} in je map Downloads ${names.length === 1 ? 'staat' : 'staan'}.`,
-  closeConfirm: 'Sluiten zonder opslaan',
+  closeConfirm: 'Sluiten en wijzigingen verliezen',
   createFolder: 'Map maken',
   renameTitle: (name) => `Naam van ${name} wijzigen`,
   newName: 'Nieuwe naam',
@@ -150,27 +151,27 @@ export const nl: Messages = {
 
   // Jobs
   items: (count) => `${count} items`,
-  creatingFolder: 'Map maken',
+  creatingFolder: 'Bezig met map maken',
   created: (name) => `${name} is gemaakt.`,
-  addingFiles: 'Bestanden toevoegen',
+  addingFiles: 'Bezig met toevoegen',
   added: (what) => `Toegevoegd: ${what}.`,
-  renaming: 'Naam wijzigen',
+  renaming: 'Bezig met hernoemen',
   renamed: (name) => `De naam is nu ${name}.`,
-  deleting: 'Verwijderen',
+  deleting: 'Bezig met verwijderen',
   deleted: (what) => `Verwijderd: ${what}.`,
-  moving: 'Verplaatsen',
+  moving: 'Bezig met verplaatsen',
   moved: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
-  copying: 'Kopiëren',
+  copying: 'Bezig met kopiëren',
   copied: (what, folder) => `Gekopieerd naar ‘${folder}’: ${what}.`,
   gotName: (name) => `De nieuwe naam is ‘${name}’.`,
   namesChanged: (count, name) =>
     count === 1 ? `1 naam is aangepast: ‘${name}’.` : `${count} namen zijn aangepast, zoals ‘${name}’.`,
-  extracting: 'Uitpakken',
+  extracting: 'Bezig met uitpakken',
   extracted: (folder) => `Uitgepakt in ‘${folder}’.`,
   extractedFolder: 'Uitgepakt',
-  savingZip: 'Zip opslaan',
+  savingZip: 'Bezig met zip opslaan',
   saved: (name) => `${name} is opgeslagen.`,
-  preparingDownload: 'Download voorbereiden',
+  preparingDownload: 'Bezig met download voorbereiden',
   losesDot: (name) =>
     `De browser slaat dit op als ‘${name}’. Zet de punt terug, of download het als zip.`,
   downloading: (what) => `Downloaden: ${what}.`,
@@ -269,7 +270,7 @@ export const nl: Messages = {
 
   // Deleting with undo
   undo: 'Ongedaan maken',
-  restoring: 'Terugzetten',
+  restoring: 'Bezig met terugzetten',
   restored: (what) => `Teruggezet: ${what}.`,
   movedToTrash: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
   restInTrash: (folder) => `Wat is verwijderd, staat in ‘${folder}’.`,
@@ -281,7 +282,7 @@ export const nl: Messages = {
   insideArchive: 'Je bent in een archief. Wijzigingen worden opgeslagen als nieuwe zip.',
   saveAsZip: 'Opslaan als zip',
   createZip: 'Zip maken',
-  creatingZip: 'Zip maken',
+  creatingZip: 'Bezig met zip maken',
 
   // Views and search
   listView: 'Lijst',
@@ -338,7 +339,7 @@ export const nl: Messages = {
   // Editing PDFs
   combinePdfs: 'Pdf’s samenvoegen',
   createPdf: 'Pdf maken',
-  creatingPdf: 'Pdf maken',
+  creatingPdf: 'Bezig met pdf maken',
   combineHelp: 'De bestanden komen in deze volgorde achter elkaar. De originelen blijven.',
   combineLoss: 'Bladwijzers gaan niet mee, en formulieren zijn misschien niet meer invulbaar.',
   moveUp: (name) => `${name} omhoog`,
@@ -383,7 +384,7 @@ export const nl: Messages = {
     password: 'Deze pdf is beveiligd met een wachtwoord en kan hier niet worden gewijzigd.',
     damaged: 'Deze pdf is misschien beschadigd.',
     characters: 'De tekst heeft tekens die hier niet in een pdf kunnen.',
-    image: 'Deze afbeelding kan niet in een pdf. Misschien is het bestand beschadigd of heeft het een ander formaat.',
+    image: 'Deze afbeelding kan niet in een pdf. Misschien is het bestand beschadigd of heeft het een andere indeling.',
   },
 
   // Checksum

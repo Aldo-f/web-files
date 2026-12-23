@@ -424,7 +424,7 @@ onBeforeUnmount(() => {
             <p>{{ notice.text }}</p>
             <ul v-if="notice.failures">
               <li v-for="failure in notice.failures" :key="failure.name">
-                <strong>{{ failure.name }}</strong>: {{ failure.reason }}
+                <strong>{{ failure.name }}</strong>{{ t.colon }}{{ failure.reason }}
               </li>
             </ul>
           </div>
