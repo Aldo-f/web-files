@@ -86,6 +86,15 @@ test('shows what was filled in on the page itself', async ({ page }) => {
   await expect.poll(countDark).toBeGreaterThan(50)
 })
 
+test('keeps Edit pages under the pointer when the form appears', async ({ page }) => {
+  await openFiles(page, testFile('form.pdf', await (await makeForm()).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).hover()
+  await page.mouse.down()
+  await expect(page.getByRole('textbox', { name: 'Your name' })).toBeVisible()
+  await page.mouse.up()
+  await expect(page.getByRole('button', { name: 'Rotate right' })).toBeVisible()
+})
+
 test('asks before it closes a form that is not saved', async ({ page }) => {
   await openFiles(page, testFile('form.pdf', await (await makeForm()).save()))
   await page.getByRole('textbox', { name: 'Your name' }).fill('Jan')
@@ -131,4 +140,13 @@ test('tells what can not be done with a PDF', async ({ page }) => {
   await expect(help).toBeVisible()
   await page.getByRole('button', { name: 'Fill in form' }).click()
   await expect(page.getByRole('textbox', { name: 'Your name' })).toBeVisible()
+})
+
+test('keeps focus between the views of a PDF', async ({ page }) => {
+  await openFiles(page, testFile('pages.pdf', await (await makePdf(3)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
+  const back = page.getByRole('button', { name: 'Back to preview' })
+  await expect(back).toBeFocused()
+  await back.press('Enter')
+  await expect(page.getByRole('button', { name: 'Edit pages' })).toBeFocused()
 })
