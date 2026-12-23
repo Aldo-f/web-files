@@ -148,7 +148,13 @@ function save() {
 </script>
 
 <template>
-  <div class="editor" @keydown.ctrl.s.prevent="save" @keydown.ctrl.f.prevent="toggleFind">
+  <div
+    class="editor"
+    @keydown.ctrl.s.prevent="save"
+    @keydown.meta.s.prevent="save"
+    @keydown.ctrl.f.prevent="toggleFind"
+    @keydown.meta.f.prevent="toggleFind"
+  >
     <p v-if="content.viewOnly" class="note">{{ t.viewOnly[content.viewOnly] }}</p>
 
     <form v-if="finding" class="find" @submit.prevent="findNext" @keydown.esc="toggleFind">

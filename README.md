@@ -65,6 +65,8 @@ The site also works offline after the first visit, and is available in English, 
 | Ctrl + F | Find and replace, in the text editor |
 | Ctrl + S | Save, in the text editor |
 
+On a Mac, Cmd works in place of Ctrl.
+
 ## Good to know
 
 - **Add folder** needs Edge or Chrome, and an `https` address or `localhost`.
