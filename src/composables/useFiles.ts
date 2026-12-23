@@ -1233,7 +1233,7 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
   const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, 'rest') }
   await runJob(t.value.preparingDownload, null, action, {
     problem: () => (isSent ? t.value.downloadedRest : undefined),
-    failed: () => (first?.kind === 'file' && items.length === 1 || sending === 'rest' ? undefined : others),
+    failed: () => (only || sending === 'rest' ? undefined : others),
   })
 }
 
