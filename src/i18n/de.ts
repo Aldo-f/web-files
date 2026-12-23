@@ -4,7 +4,7 @@ export const de: Messages = {
   // Locations
   locations: 'Speicherorte',
   onThisPc: 'Auf diesem PC',
-  workingCopy: 'Arbeitskopie',
+  workingCopyState: (count) => (count ? `Arbeitskopie, ${count} nicht heruntergeladen` : 'Arbeitskopie'),
   openedFiles: 'Geöffnete Dateien',
   drive: 'Laufwerk',
   removeFromList: 'Aus der Liste entfernen (die Dateien bleiben erhalten)',
@@ -145,6 +145,11 @@ export const de: Messages = {
   preparingDownload: 'Download wird vorbereitet',
   downloading: (what) => `Download: ${what}.`,
   downloadName: 'Dateien',
+  onlyInTab: (count) =>
+    `${count === 1 ? '1 bearbeitete Datei ist' : `${count} bearbeitete Dateien sind`} nur in diesem Browser-Tab. Laden Sie ${count === 1 ? 'sie' : 'diese'} herunter, um Ihre Änderungen zu behalten.`,
+  downloadEdited: 'Bearbeitete Dateien herunterladen',
+  notDownloaded: 'Nicht heruntergeladen',
+  notDownloadedHelp: 'Sie haben diese Kopie bearbeitet. Laden Sie sie herunter, um Ihre Änderungen zu behalten.',
   checkDownload: (names) =>
     `Der Browser speichert ${names.join(', ')}. ${names.length === 1 ? 'Ist die Datei' : 'Sind die Dateien'} in Ihrem Ordner „Downloads“?`,
   downloadArrived: (count) => (count === 1 ? 'Ja, sie ist da' : 'Ja, sie sind da'),

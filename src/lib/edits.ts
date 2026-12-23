@@ -22,12 +22,20 @@ export const asEdited = (entry: FileEntry): TrackedFile => ({ ...entry, edited: 
 export const editsOf = ({ edited, moved }: TrackedFile): Edit[] =>
   [edited, moved].filter((edit) => edit !== undefined && !edit.kept) as Edit[]
 
+export const isEdited = ({ edited }: TrackedFile) => !!edited && !edited.kept
+
+export interface FoundFile {
+  file: TrackedFile
+  /** The names of the folders it is in. */
+  path: string[]
+}
+
 /** All files in these items and in their folders. */
-export async function filesIn(items: Entry[]): Promise<TrackedFile[]> {
-  const found: TrackedFile[] = []
+export async function filesIn(items: Entry[], path: string[] = []): Promise<FoundFile[]> {
+  const found: FoundFile[] = []
   for (const item of items) {
-    if (item.kind === 'file') found.push(item)
-    else found.push(...(await filesIn(await (await item.open()).list())))
+    if (item.kind === 'file') found.push({ file: item, path })
+    else found.push(...(await filesIn(await (await item.open()).list(), [...path, item.name])))
   }
   return found
 }
@@ -39,11 +47,11 @@ export async function markNew<T>(
   action: () => Promise<T>,
 ): Promise<T> {
   // A folder in memory makes a new object for each file that is put in it.
-  const before = new Set(await filesIn(await folder.list()))
+  const before = new Set((await filesIn(await folder.list())).map(({ file }) => file))
   try {
     return await action()
   } finally {
-    for (const file of await filesIn(await folder.list())) {
+    for (const { file } of await filesIn(await folder.list())) {
       if (!before.has(file)) file[mark] = { kept: false }
     }
   }
