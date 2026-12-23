@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Crop, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
+import { useAnnouncement } from '@/composables/useAnnouncement'
 import { t } from '@/i18n'
 import { followDrag, type Drag } from '@/lib/drag'
 import { giveFocus } from '@/lib/focus'
@@ -23,6 +24,7 @@ const obstacle = computed(() => {
   return canWrite(props.mime) ? null : t.value.webpNotWritable
 })
 
+const { announcement, announce } = useAnnouncement()
 const image = useTemplateRef('image')
 const canvas = useTemplateRef('canvas')
 const stage = useTemplateRef('stage')
@@ -48,8 +50,8 @@ const naturalSize = () =>
     ? { width: canvas.value!.width, height: canvas.value!.height }
     : { width: image.value!.naturalWidth, height: image.value!.naturalHeight }
 
-/** Draws the current picture in a new size, and continues with the result. */
-function change(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void, turned: number | null = null) {
+/** Draws the current picture in a new size, continues with the result, and tells what was done. */
+function change(width: number, height: number, done: string, draw: (context: CanvasRenderingContext2D) => void, turned: number | null = null) {
   const next = document.createElement('canvas')
   next.width = width
   next.height = height
@@ -71,12 +73,13 @@ function change(width: number, height: number, draw: (context: CanvasRenderingCo
   tool.value = null
   giveFocus(() => button.value)
   emit('change', true)
+  announce(done)
 }
 
 function rotate(direction: 1 | -1) {
   const source = picture()
   const { width, height } = naturalSize()
-  change(height, width, (context) => {
+  change(height, width, t.value.imageTurned(direction > 0), (context) => {
     context.translate(height / 2, width / 2)
     context.rotate((direction * Math.PI) / 2)
     context.drawImage(source, -width / 2, -height / 2)
@@ -116,7 +119,7 @@ function applySize() {
   const source = picture()
   const [width, height] = [Math.round(Number(size.width)), Math.round(Number(size.height))]
   if (width < 1 || height < 1) return
-  change(width, height, (context) => context.drawImage(source, 0, 0, width, height))
+  change(width, height, t.value.imageResized(width, height), (context) => context.drawImage(source, 0, 0, width, height))
 }
 
 const clamp = (value: Typed, low: number, high: number) =>
@@ -139,7 +142,7 @@ function keepInside() {
 function applyCrop() {
   const { left, top, width, height } = keepInside()
   const source = picture()
-  change(width, height, (context) =>
+  change(width, height, t.value.imageCropped(width, height), (context) =>
     context.drawImage(source, left, top, width, height, 0, 0, width, height),
   )
 }
@@ -216,6 +219,7 @@ onBeforeUnmount(() => observer.disconnect())
 
 <template>
   <div class="editor">
+    <p class="visually-hidden" role="status">{{ announcement }}</p>
     <div ref="stage" class="stage">
       <img v-show="!edited" ref="image" :src="url" :alt="name" @load="ready" @error="emit('failed')" />
       <canvas v-show="edited" ref="canvas" role="img" :aria-label="name"></canvas>
