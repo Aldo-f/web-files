@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DiskFolder, fileEntry, MemoryFolder, type Entry, type Folder } from '../folders'
+import { DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type Folder } from '../folders'
 import { copyEntries, deleteEntries, moveEntries, renameEntry } from '../operations'
 import { DiskTrash, TRASH } from '../trash'
 import { FakeDisk } from './fakeDisk'
@@ -39,6 +39,18 @@ describe.each([
     expect((await target.names()).sort()).toEqual(['a.txt', 'sub'])
     const file = await find(target, 'a.txt')
     expect(file.kind === 'file' && (await (await file.read()).text())).toBe('new')
+  })
+
+  it('never makes a new item on a name that is taken', async () => {
+    const target = create()
+    await target.createFile('a.txt', text('a.txt', 'old'))
+    await target.createFolder('sub')
+    for (const name of ['a.txt', 'sub']) {
+      await expect(target.createFile(name, text(name, 'new'))).rejects.toThrow(NameTakenError)
+      await expect(target.createFolder(name)).rejects.toThrow(NameTakenError)
+    }
+    const file = await find(target, 'a.txt')
+    expect(file.kind === 'file' && (await (await file.read()).text())).toBe('old')
   })
 
   it('only removes a folder with something in it when asked to', async () => {
@@ -172,6 +184,60 @@ describe('copying and moving on disk', () => {
     const failures = await deleteEntries(await folder.list(), folder)
     expect(failures.map(({ name }) => name)).toEqual(['a.txt'])
     expect(disk.contents()).toEqual({ 'a.txt': 'a' })
+  })
+})
+
+describe('names that a disk sees as equal', () => {
+  const COMPOSED = 'r\u00e9sum\u00e9'
+  const SEPARATE = 're\u0301sume\u0301'
+
+  beforeEach(() => {
+    disk = new FakeDisk('mac')
+    folder = new DiskFolder(disk.root)
+  })
+
+  it.each([
+    [SEPARATE, COMPOSED],
+    [COMPOSED, SEPARATE],
+  ])('keep a file and a folder when renaming %j to %j', async (from, to) => {
+    disk.write(`${from}.txt`, 'only copy')
+    disk.write(`${from}/a.txt`, 'a')
+    const [file, inner] = [`${from}.txt`, from].map((name) => name.normalize('NFD'))
+    expect(await renameEntry(await find(folder, file!), `${to}.txt`, folder)).toEqual([])
+    expect(await renameEntry(await find(folder, inner!), to, folder)).toEqual([])
+    expect(disk.contents()).toEqual({ [`${SEPARATE}.txt`]: 'only copy', [`${SEPARATE}/a.txt`]: 'a' })
+  })
+
+  it.each([copyEntries, (items: Entry[], target: Folder) => moveEntries(items, folder, target)])(
+    'get a number when copying or moving',
+    async (put) => {
+      disk.write(`to/${SEPARATE}.txt`, 'old')
+      const source = { ...text(`${COMPOSED}.txt`, 'new') }
+      if (put !== copyEntries) disk.write(source.name, 'new')
+      const target = await openFolder(folder, 'to')
+      expect(await put([source], target)).toEqual([])
+      expect(disk.contents()).toEqual({
+        [`to/${SEPARATE}.txt`]: 'old',
+        [`to/${SEPARATE} (2).txt`]: 'new',
+      })
+    },
+  )
+
+  it('keep a Greek file that only changes its last letter', async () => {
+    disk = new FakeDisk()
+    folder = new DiskFolder(disk.root)
+    disk.write('οδόσ.txt', 'only copy')
+    expect(await renameEntry(await find(folder, 'οδόσ.txt'), 'οδός.txt', folder)).toEqual([])
+    expect(disk.contents()).toEqual({ 'οδός.txt': 'only copy' })
+  })
+
+  it('stop a rename before anything changes, also when only the disk knows they are equal', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    // As if this disk had a rule that the app doesn't know.
+    folder.names = async () => ['a.txt']
+    expect(await renameEntry(await find(folder, 'a.txt'), 'b.txt', folder)).toHaveLength(1)
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
   })
 })
 
