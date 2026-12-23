@@ -1,12 +1,13 @@
-import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { PdfError } from './pdf'
+import { PdfParts } from './pdfParts'
 
 export interface PdfPages {
   count: number
   /** The size of a page as it is shown, in points. `turn` is in quarter turns clockwise. */
   size(index: number, turn: number): Promise<{ width: number; height: number }>
-  /** Draws a page with this width in pixels. */
-  draw(index: number, turn: number, canvas: HTMLCanvasElement, width: number): Promise<void>
+  /** Draws a page with this width in pixels. Tells whether all pictures on it could be read. */
+  draw(index: number, turn: number, canvas: HTMLCanvasElement, width: number): Promise<boolean>
   close(): void
 }
 
@@ -20,7 +21,7 @@ export async function openDocument(file: Blob): Promise<{ doc: PDFDocumentProxy;
   const data = await file.arrayBuffer()
   const port = new Worker()
   const worker = PDFWorker.create({ port })
-  const task = getDocument({ data, worker })
+  const task = getDocument({ data, worker, BinaryDataFactory: PdfParts, useWorkerFetch: false })
   const close = () => {
     task
       .destroy()
@@ -45,6 +46,10 @@ export async function openPages(file: Blob): Promise<PdfPages> {
   return { ...pagesOf(doc), close }
 }
 
+/** PDF.js gives no error for a picture that it can't read, but keeps nothing for it. */
+export const hasAllPictures = ({ objs, commonObjs }: PDFPageProxy) =>
+  ![...(objs as Iterable<[string, unknown]>), ...(commonObjs as Iterable<[string, unknown]>)].some(([, object]) => object === null)
+
 function pagesOf(doc: PDFDocumentProxy): Omit<PdfPages, 'close'> {
   const open = async (index: number, turn: number) => {
     const page = await doc.getPage(index + 1)
@@ -63,6 +68,7 @@ function pagesOf(doc: PDFDocumentProxy): Omit<PdfPages, 'close'> {
       canvas.width = Math.max(1, Math.round(scaled.width))
       canvas.height = Math.max(1, Math.round(scaled.height))
       await page.render({ canvas, viewport: scaled }).promise
+      return hasAllPictures(page)
     },
   }
 }

@@ -353,6 +353,7 @@ export const nl: Messages = {
   formField: 'Veld',
   pages: 'Pagina’s',
   page: (number) => `Pagina ${number}`,
+  pageIncomplete: 'Een deel van deze pagina kan hier niet worden getoond.',
   pagesHelp: 'Selecteer pagina’s om ze te wijzigen. Sleep om de volgorde te veranderen.',
   pagesSelected: (count) => (count === 1 ? '1 pagina geselecteerd' : `${count} pagina’s geselecteerd`),
   moveEarlier: 'Naar voren',

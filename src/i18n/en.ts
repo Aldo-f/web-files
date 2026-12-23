@@ -348,6 +348,7 @@ export const en = {
   formField: 'Field',
   pages: 'Pages',
   page: (number: number) => `Page ${number}`,
+  pageIncomplete: 'Part of this page can’t be shown here.',
   pagesHelp: 'Select pages to change them. Drag to change the order.',
   pagesSelected: (count: number) => (count === 1 ? '1 page selected' : `${count} pages selected`),
   moveEarlier: 'Move earlier',

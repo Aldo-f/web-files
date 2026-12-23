@@ -351,6 +351,7 @@ export const de: Messages = {
   formField: 'Feld',
   pages: 'Seiten',
   page: (number) => `Seite ${number}`,
+  pageIncomplete: 'Ein Teil dieser Seite kann hier nicht angezeigt werden.',
   pagesHelp: 'Wählen Sie Seiten aus, um sie zu bearbeiten. Ziehen Sie sie, um die Reihenfolge zu ändern.',
   pagesSelected: (count) => (count === 1 ? '1 Seite ausgewählt' : `${count} Seiten ausgewählt`),
   moveEarlier: 'Nach vorne verschieben',
