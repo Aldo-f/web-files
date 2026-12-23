@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { t } from '@/i18n'
-import { checksum, parseChecksum, type Algorithm } from '@/lib/checksum'
+import { locale, t } from '@/i18n'
+import { checksum, parseChecksums, type Algorithm } from '@/lib/checksum'
 import type { FileEntry } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
 
@@ -11,11 +11,23 @@ const expected = ref('')
 const algorithm = ref<Algorithm>('SHA-256')
 const result = ref('')
 const busy = ref(false)
+const progress = ref(0)
+const percentage = computed(() =>
+  // Rounded down, because 100% means that it is done.
+  (Math.floor(progress.value * 100) / 100).toLocaleString(locale.value, { style: 'percent' }),
+)
 const problem = ref<string | null>(null)
 let controller = new AbortController()
 
-const wanted = computed(() => parseChecksum(expected.value))
-const matches = computed(() => wanted.value?.value === result.value)
+const wanted = computed(() => parseChecksums(expected.value, props.entry.name))
+/** The algorithm of the pasted checksum, because different algorithms never give the same value. */
+const needed = computed<Algorithm>(() => wanted.value?.algorithm ?? 'SHA-256')
+/** Null when there is nothing to compare yet. */
+const matches = computed(() =>
+  wanted.value && result.value && wanted.value.algorithm === algorithm.value
+    ? wanted.value.values.includes(result.value)
+    : null,
+)
 
 async function calculate(next: Algorithm) {
   controller.abort()
@@ -24,9 +36,15 @@ async function calculate(next: Algorithm) {
   algorithm.value = next
   result.value = ''
   problem.value = null
+  progress.value = 0
   busy.value = true
   try {
-    const value = await checksum(props.entry, next, signal)
+    const value = await checksum(props.entry, next, {
+      signal,
+      onProgress: (part) => {
+        if (!signal.aborted) progress.value = part
+      },
+    })
     if (!signal.aborted) result.value = value
   } catch (error) {
     if (!signal.aborted) problem.value = explainError(error)
@@ -35,18 +53,24 @@ async function calculate(next: Algorithm) {
   }
 }
 
+function stop() {
+  controller.abort()
+  busy.value = false
+}
+
 watch(wanted, (next) => {
   if (next && (next.algorithm !== algorithm.value || (!result.value && !busy.value))) {
     calculate(next.algorithm)
   }
 })
-// The file changed, so the old result no longer counts.
+// The file changed, so the old result no longer counts. A pasted checksum is compared again.
 watch(
   () => props.entry,
   () => {
-    controller.abort()
-    busy.value = false
+    stop()
     result.value = ''
+    problem.value = null
+    if (wanted.value) calculate(needed.value)
   },
 )
 onBeforeUnmount(() => controller.abort())
@@ -56,23 +80,30 @@ onBeforeUnmount(() => controller.abort())
   <details>
     <summary>{{ t.checksum }}</summary>
     <div class="content">
-      <!-- Not disabled, because it would lose keyboard focus. -->
-      <button type="button" class="button" :aria-disabled="busy" @click="busy || calculate('SHA-256')">
-        {{ t.calculate }}
-      </button>
-      <label>
-        {{ t.expectedChecksum }}
-        <input v-model="expected" class="field" autocomplete="off" spellcheck="false" />
-      </label>
-      <p role="status">
-        <template v-if="busy">{{ t.calculating }}</template>
-        <span v-if="result">
+      <!-- One button that stays, because a button that disappears takes keyboard focus with it. -->
+      <div class="progress">
+        <span v-if="busy" aria-hidden="true">{{ t.calculating }} {{ percentage }}</span>
+        <button type="button" class="button" @click="busy ? stop() : calculate(needed)">
+          {{ busy ? t.stop : t.calculate(needed) }}
+        </button>
+      </div>
+      <div aria-live="polite">
+        <span v-if="busy" class="visually-hidden">{{ t.calculating }}</span>
+        <p v-if="result" class="result">
           {{ algorithm }}
           <code>{{ result }}</code>
-        </span>
+        </p>
+      </div>
+      <label>
+        {{ t.expectedChecksum }}
+        <!-- An input would remove the line breaks of a list. -->
+        <textarea v-model="expected" class="field" rows="2" autocomplete="off" spellcheck="false"></textarea>
+      </label>
+      <p role="status">
         <template v-if="problem">{{ problem }}</template>
         <template v-else-if="expected.trim() && !wanted">{{ t.checksumUnknown }}</template>
-        <strong v-else-if="wanted && result" :class="{ wrong: !matches }">
+        <template v-else-if="matches === false && !wanted?.isForThisFile">{{ t.checksumSeveral }}</template>
+        <strong v-else-if="matches !== null" :class="{ wrong: !matches }">
           {{ matches ? t.checksumMatches : t.checksumDiffers }}
         </strong>
       </p>
@@ -103,13 +134,13 @@ summary:hover {
   padding-block: 0.625rem 0.25rem;
 }
 
-.button[aria-disabled='true'] {
-  cursor: default;
-  opacity: 0.5;
-}
-
 label {
   width: 100%;
+}
+
+textarea {
+  display: block;
+  resize: vertical;
 }
 
 code {
@@ -121,6 +152,13 @@ code {
 strong {
   font-weight: 600;
   color: var(--accent);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .wrong {

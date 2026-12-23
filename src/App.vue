@@ -150,7 +150,7 @@ const dropState = (): DropState => {
 }
 
 // As a popover it also shows above an open dialog.
-watch(dropMessage, (element) => element?.showPopover(), { flush: 'post' })
+watch(dropMessage, (element) => element?.showPopover?.(), { flush: 'post' })
 
 const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files')
 
