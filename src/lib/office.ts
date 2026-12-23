@@ -1,16 +1,22 @@
-import type { Folder, MemoryFolder } from './folders'
-import { ZipArchive } from './zip'
+import { t } from '@/i18n'
+import { fileEntry, type FileEntry, type Folder, type MemoryFolder } from './folders'
+import { builtInFormat, formatNumber } from './numberFormats'
+import { cellTags, parsePlace, trimSheet } from './sheetCells'
+import { addListNumbers, attribute, child, find } from './wordNumbers'
+import { showAllText } from './wordParts'
+import { ZipArchive, zipFile } from './zip'
 
 export interface Sheet {
   name: string
   rows: string[][]
   /** True when only the first part is shown. */
   cut: boolean
+  /** A chart on a sheet of its own, which has no cells. */
+  isChart: boolean
+  isHidden: boolean
 }
 
 export const OFFICE_LIMIT = 30 * 1024 * 1024
-const MAX_ROWS = 500
-const MAX_COLUMNS = 50
 
 export class OfficeTooLargeError extends Error {}
 
@@ -31,9 +37,6 @@ async function openPackage(file: File): Promise<MemoryFolder> {
   return root
 }
 
-const columnNumber = (letters: string) =>
-  [...letters].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0)
-
 /**
  * The Excel library makes room for every cell up to the last one. One cell in the far corner
  * of a sheet would then take billions of cells.
@@ -41,23 +44,14 @@ const columnNumber = (letters: string) =>
 export function sheetIsTooLarge(xml: string): boolean {
   let rows = 0
   let columns = 0
-  for (const [, reference = ''] of xml.matchAll(/\sr\s*=\s*["']([^"']*)["']/g)) {
-    const parts = /^([A-Z]{0,3})(\d{1,7})$/i.exec(reference.trim())
+  for (const reference of Array.from(cellTags(xml), (tag) => tag.references).flat()) {
+    const place = parsePlace(reference)
     // Excel never writes references in another way, so don't trust them.
-    if (!parts) return true
-    columns = Math.max(columns, columnNumber(parts[1]!.toUpperCase()))
-    rows = Math.max(rows, Number(parts[2]))
+    if (!place) return true
+    columns = Math.max(columns, place.column)
+    rows = Math.max(rows, place.row)
   }
   return rows * Math.max(columns, 1) > CELL_LIMIT
-}
-
-async function checkSheets(file: File) {
-  const sheets = (await openPackage(file)).descend(['xl', 'worksheets'])
-  for (const entry of await sheets.list()) {
-    if (entry.kind === 'file' && sheetIsTooLarge(await (await entry.read()).text())) {
-      throw new OfficeTooLargeError()
-    }
-  }
 }
 
 /** Matches what mammoth writes. Text in a document can't look like this, because its `<` is escaped. */
@@ -66,38 +60,251 @@ const CHECKBOX = /<input type="checkbox"( checked="checked")? \/>/g
 /** Form fields are removed from the preview, so a checkbox becomes a character. */
 const showCheckboxes = (html: string) => html.replace(CHECKBOX, (_, checked) => (checked ? '☒' : '☐'))
 
+async function findFile(root: MemoryFolder, path: string): Promise<{ folder: MemoryFolder; file: FileEntry } | undefined> {
+  const folders = path.split('/').filter(Boolean)
+  const name = folders.pop()
+  const folder = root.descend(folders)
+  const file = (await folder.list()).find((entry) => entry.kind === 'file' && entry.name === name)
+  return file?.kind === 'file' ? { folder, file } : undefined
+}
+
+const replaceFile = (folder: MemoryFolder, name: string, text: string) =>
+  folder.put(name, fileEntry(new File([text], name)))
+
+/** A part of an Office file, such as word/styles.xml. */
+class Part {
+  private constructor(
+    private readonly folder: MemoryFolder,
+    private readonly name: string,
+    readonly xml: Document,
+  ) {}
+
+  static async read(root: MemoryFolder, path: string): Promise<Part | undefined> {
+    const found = await findFile(root, path)
+    if (!found) return undefined
+    const xml = new DOMParser().parseFromString(await (await found.file.read()).text(), 'application/xml')
+    return xml.querySelector('parsererror') ? undefined : new Part(found.folder, found.file.name, xml)
+  }
+
+  save() {
+    return replaceFile(this.folder, this.name, new XMLSerializer().serializeToString(this.xml))
+  }
+}
+
+interface Link {
+  id: string
+  /** What the part is for, such as "styles". */
+  kind: string
+  path: string
+}
+
+/** The parts that a part uses. Their names are up to the program that made the file. */
+async function linksOf(root: MemoryFolder, path: string): Promise<Link[]> {
+  const split = path.lastIndexOf('/') + 1
+  const folder = path.slice(0, split)
+  const links = await Part.read(root, `${folder}_rels/${path.slice(split)}.rels`)
+  return Array.from(links?.xml.documentElement.children ?? [], (link) => {
+    const target = link.getAttribute('Target') ?? ''
+    return {
+      id: link.getAttribute('Id') ?? '',
+      kind: link.getAttribute('Type')?.split('/').at(-1) ?? '',
+      path: target.startsWith('/') ? target.slice(1) : folder + target,
+    }
+  })
+}
+
+const pathOfMain = async (root: MemoryFolder) =>
+  (await linksOf(root, '')).find(({ kind }) => kind === 'officeDocument')?.path
+
+export interface WordPreview {
+  html: string
+  /** Something in the document is not in the preview, or only as a mark. */
+  isIncomplete: boolean
+}
+
+/** Changes what the converter would leave out or show in a wrong way. */
+async function prepareDocument(file: File): Promise<{ prepared: File; isIncomplete: boolean }> {
+  const root = await openPackage(file)
+  const path = (await pathOfMain(root)) ?? 'word/document.xml'
+  const links = await linksOf(root, path)
+  const related = async (kind: string) => {
+    const found = links.find((link) => link.kind === kind)
+    return found && Part.read(root, found.path)
+  }
+  const body = await Part.read(root, path)
+  if (!body) return { prepared: file, isIncomplete: false }
+  const [numbering, styleSheet] = [await related('numbering'), await related('styles')]
+  const styles = new Map(
+    (styleSheet ? find(styleSheet.xml, 'style') : []).map((style) => [attribute(style, 'styleId') ?? '', style]),
+  )
+  let isComplete = true
+  for (const part of [body, await related('footnotes'), await related('endnotes')]) {
+    if (part && !showAllText(part.xml, styles, t.value.formula)) isComplete = false
+    if (part === body && numbering && !addListNumbers(body.xml, numbering.xml, styles)) isComplete = false
+    await part?.save()
+  }
+  return { prepared: await zipFile(file.name, await root.list()).read(), isIncomplete: !isComplete }
+}
+
+const HEADINGS = [1, 2, 3, 4, 5, 6].flatMap((level) => [
+  `p.Heading${level} => h${level}:fresh`,
+  `p[style-name='Heading ${level}'] => h${level}:fresh`,
+  `p[style-name='heading ${level}'] => h${level}:fresh`,
+])
+
+/**
+ * The first item of a list can be on a deeper level. The converter then makes a bullet list
+ * around it, which shows a bullet next to the number. Headings stay headings.
+ */
+const NESTED_LISTS = [2, 3, 4, 5].flatMap((level) => {
+  const outer = 'ol|ul > li > '.repeat(level - 1)
+  return [`p:ordered-list(${level}) => ${outer}ol > li:fresh`, `p:unordered-list(${level}) => ${outer}ul > li:fresh`]
+})
+
 /** Turns a Word document into safe HTML: no scripts, styles, forms or links. */
-export async function readDocument(file: File): Promise<string> {
-  await openPackage(file)
+export async function readDocument(file: File): Promise<WordPreview> {
+  const { prepared, isIncomplete } = await prepareDocument(file)
   const [{ default: mammoth }, { default: purify }] = await Promise.all([
     import('mammoth'),
     import('dompurify'),
   ])
-  const { value } = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() })
-  return purify.sanitize(showCheckboxes(value), {
+  const { value } = await mammoth.convertToHtml(
+    { arrayBuffer: await prepared.arrayBuffer() },
+    { styleMap: [...HEADINGS, ...NESTED_LISTS] },
+  )
+  const html = purify.sanitize(showCheckboxes(value), {
     ALLOWED_TAGS:
       'p h1 h2 h3 h4 h5 h6 strong em b i u s sub sup br ul ol li table thead tbody tr th td img blockquote pre'.split(' '),
     ALLOWED_ATTR: ['src', 'alt', 'colspan', 'rowspan'],
+    // Otherwise their numbers have to look like the addresses below.
+    ADD_URI_SAFE_ATTR: ['colspan', 'rowspan'],
     // Only pictures that are part of the document.
     ALLOWED_URI_REGEXP: /^data:image\/(png|jpe?g|gif|webp|bmp);base64,/i,
   })
+  return { html, isIncomplete }
+}
+
+interface SheetInfo {
+  name: string
+  path: string
+  cut: boolean
+  isChart: boolean
+  isHidden: boolean
+}
+
+/** The sheets in the order of the file. */
+async function listSheets(root: MemoryFolder): Promise<SheetInfo[]> {
+  const path = (await pathOfMain(root)) ?? 'xl/workbook.xml'
+  const [workbook, links] = [await Part.read(root, path), await linksOf(root, path)]
+  return (workbook ? find(workbook.xml, 'sheet') : []).map((sheet) => {
+    const id = Array.from(sheet.attributes).find(({ localName, prefix }) => prefix && localName === 'id')?.value
+    const link = links.find((found) => found.id === id)
+    return {
+      name: sheet.getAttribute('name') ?? '',
+      path: link?.path ?? '',
+      cut: false,
+      isChart: link?.kind === 'chartsheet',
+      isHidden: /hidden$/i.test(sheet.getAttribute('state') ?? ''),
+    }
+  })
+}
+
+/** Leaves out what is not shown, so the Excel library only makes room for the rest. */
+async function prepareSheets(file: File): Promise<{ root: MemoryFolder; prepared: File; sheets: SheetInfo[] }> {
+  const root = await openPackage(file)
+  const sheets = await listSheets(root)
+  const others = (await root.descend(['xl', 'worksheets']).names()).map((name) => `xl/worksheets/${name}`)
+  let isChanged = false
+  for (const path of new Set([...sheets.map((sheet) => sheet.path), ...others])) {
+    const found = await findFile(root, path)
+    if (!found) continue
+    const original = await (await found.file.read()).text()
+    const { xml, cut } = trimSheet(original)
+    if (sheetIsTooLarge(xml)) throw new OfficeTooLargeError()
+    for (const sheet of sheets) if (sheet.path === path) sheet.cut = cut
+    if (xml === original) continue
+    isChanged = true
+    await replaceFile(found.folder, found.file.name, xml)
+  }
+  const prepared = isChanged ? await zipFile(file.name, await root.list()).read() : file
+  return { root, prepared, sheets }
+}
+
+/** The number format of each cell style. */
+async function readFormats(root: MemoryFolder): Promise<(string | undefined)[]> {
+  const links = await linksOf(root, (await pathOfMain(root)) ?? 'xl/workbook.xml')
+  const styles = await Part.read(root, links.find(({ kind }) => kind === 'styles')?.path ?? '')
+  if (!styles) return []
+  const custom = new Map(
+    Array.from(child(styles.xml.documentElement, 'numFmts')?.children ?? [], (format) => [
+      Number(format.getAttribute('numFmtId')),
+      format.getAttribute('formatCode') ?? '',
+    ]),
+  )
+  return Array.from(child(styles.xml.documentElement, 'cellXfs')?.children ?? [], (style) => {
+    const id = Number(style.getAttribute('numFmtId'))
+    return custom.get(id) ?? builtInFormat(id)
+  })
+}
+
+/** Adds what the Excel library leaves out: error codes, and numbers in the format of their cell. */
+async function showFormats(root: MemoryFolder, path: string, rows: string[][], formats: (string | undefined)[], locale: string) {
+  const sheet = await Part.read(root, path)
+  let [row, column] = [0, 0]
+  for (const element of sheet ? find(sheet.xml, 'sheetData').flatMap((data) => [...find(data, 'row')]) : []) {
+    row = parsePlace(element.getAttribute('r') ?? '')?.row ?? row + 1
+    column = 0
+    for (const cell of find(element, 'c')) {
+      const place = parsePlace(cell.getAttribute('r') ?? '')
+      column = place?.column ?? column + 1
+      const value = child(cell, 'v')?.textContent?.trim()
+      const type = cell.getAttribute('t') ?? 'n'
+      const format = formats[Number(cell.getAttribute('s') ?? 0)]
+      let text: string | null | undefined
+      if (value && type === 'e') text = value
+      if (value && type === 'n' && format) text = formatNumber(Number(value), format, locale)
+      if (!text) continue
+      while (rows.length < (place?.row ?? row)) rows.push([])
+      const shown = rows[(place?.row ?? row) - 1]!
+      while (shown.length < column) shown.push('')
+      shown[column - 1] = text
+    }
+  }
+  const width = Math.max(0, ...rows.map((shown) => shown.length))
+  for (const shown of rows) while (shown.length < width) shown.push('')
 }
 
 /** Reads the values of an Excel file. Formulas show their last result. */
 export async function readSheets(file: File, locale: string): Promise<Sheet[]> {
-  await checkSheets(file)
+  const { root, prepared, sheets } = await prepareSheets(file)
+  // The library fails on a file where no sheet has cells.
+  if (sheets.length && sheets.every(({ isChart }) => isChart)) {
+    return sheets.map(({ name, isHidden }) => ({ name, rows: [], cut: false, isChart: true, isHidden }))
+  }
   const { default: readExcelFile } = await import('read-excel-file/universal-single-thread')
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' })
   const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
   const show = (value: unknown) => {
     if (value === null || value === undefined) return ''
     if (value instanceof Date) return (value.getTime() % 86_400_000 ? moment : day).format(value)
+    // Otherwise a very small number looks like 0.
+    if (typeof value === 'number' && value && Math.abs(value) < 1e-9) {
+      return value.toLocaleString(locale, { notation: 'scientific', maximumFractionDigits: 10 })
+    }
     if (typeof value === 'number') return value.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 10 })
     return String(value)
   }
-  return (await readExcelFile(file)).map(({ sheet, data }) => ({
+  const shown = (await readExcelFile(prepared)).map(({ sheet, data }, index) => ({
     name: sheet,
-    rows: data.slice(0, MAX_ROWS).map((row) => row.slice(0, MAX_COLUMNS).map(show)),
-    cut: data.length > MAX_ROWS || data.some((row) => row.length > MAX_COLUMNS),
+    // The library gives no data for a sheet without cells.
+    rows: (data ?? []).map((row) => row.map(show)),
+    cut: sheets[index]?.cut ?? false,
+    isChart: sheets[index]?.isChart ?? false,
+    isHidden: sheets[index]?.isHidden ?? false,
   }))
+  const formats = await readFormats(root)
+  for (const [index, { rows }] of shown.entries()) {
+    await showFormats(root, sheets[index]?.path ?? '', rows, formats, locale)
+  }
+  return shown
 }

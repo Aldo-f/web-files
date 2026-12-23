@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { ArrowLeft, FilePen, TextCursorInput } from '@lucide/vue'
-import { computed, defineAsyncComponent, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
+import { giveFocus } from '@/lib/focus'
 import type { FormInfo } from '@/lib/pdfForm'
 import { hasPdfViewer } from '@/lib/pdfViewer'
+import { part } from './part'
 
-const PdfEditor = defineAsyncComponent(() => import('./PdfEditor.vue'))
-const PdfViewer = defineAsyncComponent(() => import('./PdfViewer.vue'))
-const PdfForm = defineAsyncComponent(() => import('./PdfForm.vue'))
+const PdfEditor = part(() => import('./PdfEditor.vue'))
+const PdfViewer = part(() => import('./PdfViewer.vue'))
+const PdfForm = part(() => import('./PdfForm.vue'))
 
 const props = defineProps<{ url: string; file: File; saving: boolean }>()
 defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
@@ -16,6 +18,7 @@ const { mayCloseEditor } = useFiles()
 
 const mode = ref<'view' | 'pages' | 'form'>('view')
 const form = shallowRef<FormInfo | null>(null)
+const bar = useTemplateRef('bar')
 const viewer = useTemplateRef('viewer')
 const hasViewer = hasPdfViewer()
 const help = computed(() => (hasViewer ? t.value.viewerHelp : t.value.noViewerHelp))
@@ -30,20 +33,24 @@ onMounted(async () => {
 })
 
 async function show(next: typeof mode.value) {
-  if (await mayCloseEditor()) mode.value = next
+  if (!(await mayCloseEditor())) return
+  mode.value = next
+  // The button that was used is gone.
+  giveFocus(() => bar.value?.querySelector('button'))
 }
 </script>
 
 <template>
-  <div class="bar">
+  <div ref="bar" class="pdf-bar">
+    <!-- First, so it stays under the pointer when the form appears. -->
+    <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving" @click="show('pages')">
+      <FilePen aria-hidden="true" />{{ t.editPages }}
+    </button>
     <button v-if="mode !== 'view'" type="button" class="button" :disabled="saving" @click="show('view')">
       <ArrowLeft aria-hidden="true" />{{ t.backToPreview }}
     </button>
     <button v-if="form?.kind === 'fields' && mode !== 'form'" type="button" class="button" :disabled="saving" @click="show('form')">
       <TextCursorInput aria-hidden="true" />{{ t.fillForm }}
-    </button>
-    <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving" @click="show('pages')">
-      <FilePen aria-hidden="true" />{{ t.editPages }}
     </button>
   </div>
   <PdfEditor
@@ -71,7 +78,7 @@ async function show(next: typeof mode.value) {
 </template>
 
 <style scoped>
-.bar {
+.pdf-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -84,7 +91,7 @@ async function show(next: typeof mode.value) {
 }
 
 iframe {
-  flex: 1;
+  flex: 1 0 12rem;
   width: 100%;
   border: 0;
 }

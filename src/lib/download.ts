@@ -1,12 +1,11 @@
+import { fitsInMemory } from './hold'
 import { canRunScripts } from './preview'
-
-/** Larger files go through the browser's own downloads, because a save dialog needs them in memory. */
-const MAX_IN_MEMORY = 500 * 1024 * 1024
 
 /** Where to save a file. Null when there is no save dialog, or the browser doesn't allow it. */
 export type Place = FileSystemFileHandle | 'cancelled' | null
 
-export const canChoosePlace = (file: File) => !!window.showSaveFilePicker && file.size <= MAX_IN_MEMORY
+/** Larger files go through the browser's own downloads, because the dialog needs them in memory. */
+export const canChoosePlace = (file: File) => !!window.showSaveFilePicker && fitsInMemory(file.size)
 
 /**
  * The browser empties an existing file as soon as it is picked, and that can be the very file
@@ -33,6 +32,9 @@ export async function writeTo(place: FileSystemFileHandle, file: File, signal?: 
   await file.stream().pipeTo(writable, { signal })
   return true
 }
+
+/** Browsers leave out the dots at the start of a downloaded name. */
+export const downloadedName = (name: string) => name.replace(/^\.+/, '')
 
 export function download(file: File) {
   // Without its type, the browser never treats the address as a page of this site.

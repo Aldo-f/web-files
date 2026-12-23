@@ -64,10 +64,9 @@ onBeforeUnmount(() => {
 
 .pages {
   display: flex;
-  flex: 1;
+  flex: 1 0 12rem;
   flex-direction: column;
   gap: 1rem;
-  min-height: 8rem;
   padding: 0.25rem 1rem 1rem;
   overflow: auto;
 }
