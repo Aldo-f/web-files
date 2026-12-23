@@ -515,6 +515,12 @@ td.modified {
   background: var(--surface);
 }
 
+@media (max-width: 48rem) {
+  .list {
+    overflow: visible;
+  }
+}
+
 .state {
   padding: 3rem 1rem;
   color: var(--muted);

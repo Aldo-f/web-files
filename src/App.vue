@@ -92,6 +92,23 @@ function choose(target: Folder, level: Level) {
   else if (choice) files.transfer(choice.action, choice.items, target, level)
 }
 
+// --- Place on the page ---------------------------------------------------
+
+// On small screens the page scrolls, and an opened file takes the place of the list.
+const work = useTemplateRef('work')
+let listPosition = 0
+
+watch(opened, (file, before) => {
+  if (file && !before) listPosition = window.scrollY
+}, { flush: 'sync' })
+
+watch([opened, here], ([file, folder], [fileBefore, folderBefore]) => {
+  const top = work.value!.getBoundingClientRect().top
+  const isOtherFolder = folder !== folderBefore
+  if ((file && !fileBefore) || (isOtherFolder && top < 0)) window.scrollBy(0, top)
+  else if (!file && !isOtherFolder) window.scrollTo(0, listPosition)
+}, { flush: 'post' })
+
 // --- Dropping files ------------------------------------------------------
 
 type DropState = 'ready' | 'job' | 'dialog'
@@ -166,7 +183,7 @@ onBeforeUnmount(() => {
   <div class="app" :class="{ 'with-pane': opened }">
     <LocationList :inert="!!job" />
 
-    <div class="work">
+    <div ref="work" class="work">
       <main :inert="!!job">
         <template v-if="here">
           <nav class="path" :aria-label="t.path">
@@ -609,25 +626,51 @@ dd {
   }
 }
 
+/* The page scrolls as a whole, because there is no room for parts that scroll on their own. */
 @media (max-width: 48rem) {
-  .app,
-  .app.with-pane {
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .app > aside {
-    grid-row: auto;
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
   }
 
   .work {
     display: flex;
+    flex: 1 0 auto;
     flex-direction: column;
-    min-height: 0;
+    min-width: 0;
+  }
+
+  .with-pane .work {
+    min-height: 100dvh;
   }
 
   main {
-    flex: 1;
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+
+  .status {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+  }
+
+  .with-pane .status {
+    top: 0;
+    bottom: auto;
+    /* Keeps the contents in place when a message comes in above them. */
+    overflow-anchor: none;
+  }
+
+  .toast > div {
+    max-height: 40dvh;
+    overflow: auto;
+  }
+
+  .toast ul {
+    max-height: none;
   }
 }
 </style>

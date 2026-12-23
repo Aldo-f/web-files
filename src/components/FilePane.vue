@@ -325,4 +325,15 @@ iframe {
     order: 3;
   }
 }
+
+@media (max-width: 48rem) {
+  header {
+    overflow-anchor: none;
+  }
+
+  .body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
 </style>
