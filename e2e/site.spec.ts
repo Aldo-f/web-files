@@ -106,6 +106,25 @@ test('shows no warning for a damaged photo, also after a dangerous one', async (
   await expect(page.getByText('Dangerous.')).toHaveCount(0)
 })
 
+test('shows an SVG apart from the site', async ({ page, context }) => {
+  const drawing =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="red"/></svg>'
+  await openFiles(page, testFile('drawing.svg', drawing))
+  const image = page.locator('section img')
+  await expect(image).toHaveJSProperty('naturalWidth', 40)
+  await expect(image).toHaveJSProperty('naturalHeight', 30)
+
+  const alone = await context.newPage()
+  await alone.goto((await image.getAttribute('src'))!)
+  expect(await alone.evaluate(() => origin)).toBe('null')
+})
+
+test('gives a very large SVG no preview', async ({ page }) => {
+  const padding = ' '.repeat(5 * 1024 * 1024)
+  await openFiles(page, testFile('large.svg', `<svg xmlns="http://www.w3.org/2000/svg">${padding}</svg>`))
+  await expect(page.getByText('This file is too large to show here.')).toBeVisible()
+})
+
 test('opens without a connection after the first visit', async ({ page, context }) => {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
