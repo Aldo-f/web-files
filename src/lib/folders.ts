@@ -1,3 +1,4 @@
+import { withLock } from './locks'
 import { NameSet } from './names'
 
 export type ByteSink = WritableStream<Uint8Array<ArrayBuffer>>
@@ -60,6 +61,21 @@ export function fileEntry(file: File, name = file.name): FileEntry {
   }
 }
 
+const isError = (error: unknown, name: string) => error instanceof DOMException && error.name === name
+
+async function write(handle: FileSystemFileHandle, entry: FileEntry, signal?: AbortSignal) {
+  // The browser writes to a temporary file and swaps it in on close,
+  // so an existing file stays intact when something goes wrong.
+  const writable = await handle.createWritable()
+  try {
+    await entry.writeTo(writable, signal)
+    await writable.close()
+  } catch (error) {
+    await writable.abort().catch(() => {})
+    throw error
+  }
+}
+
 /** A real folder on this PC. Changes are made on disk straight away. */
 export class DiskFolder implements Folder {
   readonly name: string
@@ -96,8 +112,7 @@ export class DiskFolder implements Folder {
   }
 
   async createFolder(name: string): Promise<DiskFolder> {
-    await this.checkFree(name)
-    return this.openFolder(name)
+    return this.claim(name, () => this.openFolder(name))
   }
 
   /** Opens a folder, and makes it when it is missing. */
@@ -107,28 +122,23 @@ export class DiskFolder implements Folder {
   }
 
   async createFile(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
-    await this.checkFree(name)
-    await this.put(name, entry, signal)
+    const make = () => this.handle.getFileHandle(name, { create: true })
+    const handle = await this.claim(name, make, signal)
+    try {
+      await write(handle, entry, signal)
+    } catch (error) {
+      await this.removeSingle(name).catch(() => {})
+      throw error
+    }
   }
 
   async put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
-    const isNew = await this.handle.getFileHandle(name).then(
-      () => false,
-      () => true,
-    )
-    const handle = await this.handle.getFileHandle(name, { create: true })
-    let writable: FileSystemWritableFileStream | undefined
-    try {
-      // The browser writes to a temporary file and swaps it in on close,
-      // so an existing file stays intact when something goes wrong.
-      writable = await handle.createWritable()
-      await entry.writeTo(writable, signal)
-      await writable.close()
-    } catch (error) {
-      await writable?.abort().catch(() => {})
-      if (isNew) await this.remove(name).catch(() => {})
+    const handle = await this.handle.getFileHandle(name).catch((error: unknown) => {
+      if (isError(error, 'NotFoundError')) return null
       throw error
-    }
+    })
+    if (handle) await write(handle, entry, signal)
+    else await this.createFile(name, entry, signal)
   }
 
   async remove(name: string): Promise<void> {
@@ -143,14 +153,26 @@ export class DiskFolder implements Folder {
     return other instanceof DiskFolder && (await this.handle.resolve(other.handle)) !== null
   }
 
+  /**
+   * Makes an empty item when the name is free. Other tabs wait for that, but not for the
+   * contents, because by then the name is taken.
+   */
+  private claim<T>(name: string, make: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    const checkAndMake = async () => {
+      await this.checkFree(name)
+      return make()
+    }
+    return withLock('new name', checkAndMake, signal)
+  }
+
   /** Asks the disk itself, because each disk has its own rules for which names are equal. */
   private async checkFree(name: string): Promise<void> {
     try {
       await this.handle.getFileHandle(name)
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'NotFoundError') return
-      const isFolder = error instanceof DOMException && error.name === 'TypeMismatchError'
-      if (!isFolder) throw error
+      if (isError(error, 'NotFoundError')) return
+      // A folder has this name.
+      if (!isError(error, 'TypeMismatchError')) throw error
     }
     throw new NameTakenError(name)
   }
