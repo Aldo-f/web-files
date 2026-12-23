@@ -29,6 +29,9 @@ Run the same checks as the pull request before you open it:
 ```sh
 npm run test:unit -- --run
 npm run build
+npm run test:e2e
 ```
+
+The last one opens the built site in a browser. Run `npx playwright install chromium` once before it.
 
 Your contribution is published under the [MIT license](LICENSE).

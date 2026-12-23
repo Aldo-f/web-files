@@ -1,0 +1,46 @@
+import { test as base, expect, type Page } from '@playwright/test'
+
+/** zip.js tries this first, is stopped by the security policy, and continues without it. */
+const EXPECTED_MESSAGE = /data:application\/wasm/
+
+/** Every test also fails on an error in the page, or a request to another site. */
+export const test = base.extend<{ problems: string[] }>({
+  problems: [
+    async ({ page, baseURL }, use) => {
+      const problems: string[] = []
+      page.on('pageerror', (error) => problems.push(error.message))
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !EXPECTED_MESSAGE.test(message.text())) {
+          problems.push(message.text())
+        }
+      })
+      page.on('request', (request) => {
+        const url = request.url()
+        if (/^(https?|wss?):/.test(url) && !url.startsWith(baseURL!)) problems.push(`Request to ${url}`)
+      })
+      await use(problems)
+      expect(problems).toEqual([])
+    },
+    { auto: true },
+  ],
+})
+
+export interface TestFile {
+  name: string
+  mimeType: string
+  buffer: Buffer
+}
+
+export const testFile = (name: string, content: string | Uint8Array): TestFile => ({
+  name,
+  mimeType: 'application/octet-stream',
+  buffer: Buffer.from(content as string),
+})
+
+export async function openFiles(page: Page, ...files: TestFile[]) {
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open files' }).first().click()
+  await (await chooser).setFiles(files)
+}
+
+export { expect }

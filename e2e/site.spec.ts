@@ -1,0 +1,113 @@
+import { readFile } from 'node:fs/promises'
+import AxeBuilder from '@axe-core/playwright'
+import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
+import SevenZip from '7z-wasm'
+import { PDFDocument } from 'pdf-lib'
+import { expect, openFiles, test, testFile } from './fixtures'
+
+async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
+  const writer = new ZipWriter(new BlobWriter())
+  for (const [name, content] of Object.entries(files)) await writer.add(name, new TextReader(content))
+  return new Uint8Array(await (await writer.close()).arrayBuffer())
+}
+
+const makeDocument = (text: string) =>
+  makeZip({
+    '[Content_Types].xml':
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    '_rels/.rels':
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    'word/document.xml':
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      `<w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`,
+  })
+
+async function make7z(name: string, content: string): Promise<Uint8Array> {
+  const program = await SevenZip({ print: () => {} })
+  program.FS.writeFile(name, content)
+  program.callMain(['a', 'made.7z', name])
+  return program.FS.readFile('made.7z') as Uint8Array
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('./')
+})
+
+test('edits a text file and downloads the result', async ({ page }) => {
+  await openFiles(page, testFile('notes.txt', 'old text'))
+  const editor = page.getByRole('textbox', { name: 'Contents of notes.txt' })
+  await expect(editor).toHaveValue('old text')
+  await editor.fill('new text')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Saved notes.txt.')).toBeVisible()
+
+  const download = page.waitForEvent('download')
+  await page.locator('section').getByRole('button', { name: 'Download', exact: true }).click()
+  expect(await readFile(await (await download).path(), 'utf8')).toBe('new text')
+})
+
+test('edits a file in a zip and keeps the others', async ({ page }) => {
+  await openFiles(page, testFile('box.zip', await makeZip({ 'a.txt': 'a', 'b.txt': 'b' })))
+  await page.getByRole('button', { name: 'a.txt', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Contents of a.txt' }).fill('edited')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save and download zip' }).click()
+
+  const bytes = await readFile(await (await download).path())
+  const found: Record<string, string> = {}
+  for (const entry of await new ZipReader(new BlobReader(new Blob([bytes]))).getEntries()) {
+    if (!entry.directory) found[entry.filename] = await entry.getData(new TextWriter())
+  }
+  expect(found).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
+})
+
+test('opens a .7z', async ({ page }) => {
+  await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
+  await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue('from 7-Zip')
+})
+
+test('shows a Word document', async ({ page }) => {
+  await openFiles(page, testFile('letter.docx', await makeDocument('Dear reader')))
+  await expect(page.getByText('Dear reader')).toBeVisible()
+})
+
+test('shows the pages of a PDF', async ({ page }) => {
+  const document = await PDFDocument.create()
+  document.addPage([200, 200]).drawText('Page one')
+  document.addPage([200, 200])
+  await openFiles(page, testFile('paper.pdf', await document.save()))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  await expect(page.locator('canvas')).toHaveCount(2)
+})
+
+test('opens without a connection after the first visit', async ({ page, context }) => {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+    if (!navigator.serviceWorker.controller) {
+      await new Promise((done) => navigator.serviceWorker.addEventListener('controllerchange', done))
+    }
+  })
+  await context.setOffline(true)
+  await page.reload()
+  await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'offline')))
+  await expect(page.getByRole('button', { name: 'inside.txt', exact: true })).toBeVisible()
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`has no accessibility errors in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    const check = async () => {
+      const { violations } = await new AxeBuilder({ page }).analyze()
+      expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([])
+    }
+    await check()
+    await openFiles(page, testFile('notes.txt', 'text'))
+    await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toBeVisible()
+    await check()
+  })
+}

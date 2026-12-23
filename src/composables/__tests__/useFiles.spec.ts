@@ -1,0 +1,258 @@
+// @vitest-environment node
+import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { FakeDisk } from '@/lib/__tests__/fakeDisk'
+import { fileEntry } from '@/lib/folders'
+
+const downloads = vi.hoisted(() => [] as File[])
+
+vi.mock('@/lib/download', () => ({ download: (file: File) => downloads.push(file) }))
+vi.mock('@/lib/storage', () => ({
+  loadFolders: async () => [],
+  saveFolder: async () => {},
+  forgetFolder: async () => {},
+}))
+
+let disk: FakeDisk
+let files: ReturnType<(typeof import('../useFiles'))['useFiles']>
+let dialogs: ReturnType<(typeof import('../useDialogs'))['useDialogs']>
+
+// The state belongs to the module, so each test loads its own.
+beforeEach(async () => {
+  downloads.length = 0
+  disk = new FakeDisk()
+  vi.stubGlobal('window', { showDirectoryPicker: async () => disk.root })
+  vi.resetModules()
+  files = (await import('../useFiles')).useFiles()
+  dialogs = (await import('../useDialogs')).useDialogs()
+})
+
+const text = (name: string, content: string) => fileEntry(new File([content], name))
+
+const entry = (name: string) => {
+  const found = files.entries.value.find((item) => item.name === name)
+  if (!found) throw new Error(`${name} is missing`)
+  return found
+}
+
+const names = () => files.entries.value.map(({ name }) => name).sort()
+
+/** Waits for the next question and answers it. Null cancels. */
+async function answer(value: string | null = '') {
+  const question = await vi.waitFor(() => {
+    if (!dialogs.question.value) throw new Error('No question')
+    return dialogs.question.value
+  })
+  const problem = value === null ? null : await question.input?.check?.(value)
+  if (!problem) question.answer(value)
+  return { question, problem }
+}
+
+async function openDisk() {
+  await files.goTo((await files.addDiskFolder())!)
+}
+
+async function makeZip(name: string, contents: Record<string, string>, options = {}) {
+  const writer = new ZipWriter(new BlobWriter(), options)
+  for (const [path, content] of Object.entries(contents)) await writer.add(path, new TextReader(content))
+  return fileEntry(new File([await writer.close()], name))
+}
+
+describe('leaving with changes', () => {
+  it('asks before text that was typed is lost', async () => {
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+
+    const staying = files.open(entry('b.txt'))
+    await answer(null)
+    await staying
+    expect(files.opened.value?.name).toBe('a.txt')
+    expect(files.editorChanged.value).toBe(true)
+
+    const leaving = files.open(entry('b.txt'))
+    await answer()
+    await leaving
+    expect(files.opened.value?.name).toBe('b.txt')
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('asks before the edits in a zip are lost', async () => {
+    await files.openUploads([await makeZip('a.zip', { 'a.txt': 'a' })])
+    await files.open(entry('a.txt'))
+    await files.saveFile(new File(['edited'], 'a.txt'))
+    expect(files.archiveChanged.value).toBe(true)
+
+    const staying = files.goUp(0)
+    await answer(null)
+    await staying
+    expect(files.archive.value?.name).toBe('a.zip')
+
+    const leaving = files.goUp(0)
+    await answer()
+    await leaving
+    expect(files.archive.value).toBeNull()
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('warns until an edited upload is downloaded', async () => {
+    await files.openUploads([text('a.txt', 'a')])
+    await files.saveFile(new File(['edited'], 'a.txt'))
+    expect(files.unsaved.value).toBe(true)
+    await files.downloadItems([entry('a.txt')])
+    expect(await downloads[0]!.text()).toBe('edited')
+    expect(files.unsaved.value).toBe(false)
+  })
+})
+
+describe('saving', () => {
+  it('writes to the real file, and says when that fails', async () => {
+    disk.write('a.txt', 'old')
+    await openDisk()
+    await files.open(entry('a.txt'))
+    expect(await files.saveFile(new File(['new'], 'a.txt'))).toBe(true)
+    expect(disk.contents()).toEqual({ 'a.txt': 'new' })
+
+    files.editorChanged.value = true
+    disk.fail('write', 'a.txt', 'QuotaExceededError')
+    expect(await files.saveFile(new File(['newer'], 'a.txt'))).toBe(false)
+    expect(disk.contents()).toEqual({ 'a.txt': 'new' })
+    expect(files.notice.value?.kind).toBe('problem')
+    expect(files.editorChanged.value).toBe(true)
+  })
+
+  it('changes nothing without access', async () => {
+    disk.write('a.txt', 'old')
+    await openDisk()
+    await files.open(entry('a.txt'))
+    disk.permission = 'prompt'
+    disk.answer = 'denied'
+    expect(await files.saveFile(new File(['new'], 'a.txt'))).toBe(false)
+    expect(disk.contents()).toEqual({ 'a.txt': 'old' })
+  })
+
+  it('keeps the password when a zip is saved twice', async () => {
+    await files.openUploads([await makeZip('a.zip', { 'a.txt': 'a' }, { password: 'pass' })])
+    for (const content of ['first', 'second']) {
+      const opening = files.open(entry('a.txt'))
+      if (content === 'first') {
+        expect((await answer('wrong')).problem).not.toBeNull()
+        await answer('pass')
+      }
+      await opening
+      await files.saveFile(new File([content], 'a.txt'))
+      await files.saveZip()
+    }
+    expect(downloads).toHaveLength(2)
+    const [saved] = await new ZipReader(new BlobReader(downloads[1]!), { password: 'pass' }).getEntries()
+    expect(saved!.encrypted).toBe(true)
+    const contents = saved!.directory ? '' : await (await saved!.getData(new BlobWriter())).text()
+    expect(contents).toBe('second')
+  })
+})
+
+describe('deleting', () => {
+  it('can be undone on disk', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    await openDisk()
+    await files.remove([entry('a.txt')])
+    expect(names()).toEqual(['Web Files - Deleted', 'b.txt'])
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt']))
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
+  })
+
+  it('for good only happens after a question', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    const cancelled = files.remove([entry('a.txt')], true)
+    expect((await answer(null)).question.danger).toBe(true)
+    await cancelled
+    expect(disk.contents()).toEqual({ 'a.txt': 'a' })
+    const confirmed = files.remove([entry('a.txt')], true)
+    await answer()
+    await confirmed
+    expect(disk.contents()).toEqual({})
+  })
+
+  it('only offers to delete the rest for good when that is what failed', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    disk.fail('write', 'b.txt', 'QuotaExceededError')
+    await openDisk()
+    await files.remove(files.entries.value.slice())
+    files.notice.value!.action!.run()
+    expect((await answer()).question.title).toContain('b.txt')
+    await vi.waitFor(() => expect(disk.contents()).not.toHaveProperty('b.txt'))
+    expect(Object.values(disk.contents())).toEqual(['a'])
+  })
+})
+
+describe('moving, renaming and extracting', () => {
+  it('moves items to another folder', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('sub/b.txt', 'b')
+    await openDisk()
+    const target = entry('sub')
+    if (target.kind !== 'directory') throw new Error('Not a folder')
+    await files.transfer('move', [entry('a.txt')], await target.open(), files.path.value[0]!)
+    expect(disk.contents()).toEqual({ 'sub/b.txt': 'b', 'sub/a.txt': 'a' })
+  })
+
+  it('refuses a name that is taken, also in another case', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    await openDisk()
+    const renaming = files.rename(entry('a.txt'))
+    expect((await answer('B.TXT')).problem).not.toBeNull()
+    await answer('c.txt')
+    await renaming
+    expect(disk.contents()).toEqual({ 'b.txt': 'b', 'c.txt': 'a' })
+  })
+
+  it('warns before suspicious files are put on the disk', async () => {
+    await openDisk()
+    const [level] = files.path.value
+    await files.openUploads([await makeZip('a.zip', { 'invoice.pdf.exe': 'x' })])
+    const refused = files.extract(null, level!.folder, level!)
+    expect((await answer(null)).question.list?.[0]?.name).toBe('invoice.pdf.exe')
+    await refused
+    expect(disk.contents()).toEqual({})
+    const accepted = files.extract(null, level!.folder, level!)
+    await answer()
+    await accepted
+    expect(disk.contents()).toEqual({ 'a/invoice.pdf.exe': 'x' })
+  })
+})
+
+// Remove `.fails` when the issue is solved.
+describe('known bugs', () => {
+  it.fails('#6 warns when a working copy has a new zip', async () => {
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+    const zipping = files.createZip([entry('a.txt')])
+    await answer('new.zip')
+    await zipping
+    expect(names()).toContain('new.zip')
+    expect(files.unsaved.value).toBe(true)
+  })
+
+  it.fails('#8 does not overwrite what another program saved', async () => {
+    disk.write('a.txt', 'old')
+    await openDisk()
+    await files.open(entry('a.txt'))
+    disk.write('a.txt', 'from another program', Date.UTC(2026, 5, 1))
+    const saving = files.saveFile(new File(['mine'], 'a.txt'))
+    await Promise.race([saving, answer(null).catch(() => {})])
+    expect(disk.contents()).toEqual({ 'a.txt': 'from another program' })
+  })
+
+  it.fails('#174 names the folder that was really made', async () => {
+    disk.write('a/old.txt', 'old')
+    await openDisk()
+    const [level] = files.path.value
+    await files.extract(await makeZip('a.zip', { 'new.txt': 'new' }), level!.folder, level!)
+    expect(disk.contents()).toHaveProperty('a (2)/new.txt')
+    expect(files.notice.value?.text).toContain('a (2)')
+  })
+})

@@ -1,0 +1,222 @@
+// @vitest-environment node
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { IDBFactory } from 'fake-indexeddb'
+import { JSDOM } from 'jsdom'
+import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ArchiveError, openArchive } from '../archives'
+import { checksum, type Algorithm } from '../checksum'
+import { fileEntry, type FileEntry } from '../folders'
+import { OfficeTooLargeError, readDocument } from '../office'
+import { readText, TEXT_LIMIT } from '../preview'
+import { contentRisk, nameRisk } from '../risk'
+import type { UnpackResult } from '../sevenZip.worker'
+import { forgetFolder, loadFolders, saveFolder } from '../storage'
+import { ZipArchive } from '../zip'
+
+const fakes = vi.hoisted(() => ({ html: '', unpacked: null as unknown }))
+
+vi.mock('mammoth', () => ({ default: { convertToHtml: async () => ({ value: fakes.html }) } }))
+vi.mock('dompurify', async (original) => {
+  const { default: create } = await original<typeof import('dompurify')>()
+  return { default: create(new JSDOM('').window) }
+})
+vi.mock('../sevenZip.worker?worker&inline', () => ({
+  default: class {
+    onmessage?: (event: { data: unknown }) => void
+    postMessage() {
+      queueMicrotask(() => this.onmessage?.({ data: fakes.unpacked }))
+    }
+    terminate() {}
+  },
+}))
+
+async function makeZip(files: Record<string, string>, options = {}): Promise<File> {
+  const writer = new ZipWriter(new BlobWriter(), options)
+  for (const [name, content] of Object.entries(files)) await writer.add(name, new TextReader(content))
+  return new File([await writer.close()], 'test.zip')
+}
+
+describe('Word preview', () => {
+  it('removes everything that can run, load or send something', async () => {
+    fakes.html =
+      '<p onclick="x()">Text</p><script>x()</script><iframe src="https://example.com"></iframe>' +
+      '<form action="https://example.com"><input name="a"></form><style>p{}</style>' +
+      '<a href="https://example.com">link</a><img src="https://example.com/a.png">' +
+      '<img src="data:image/png;base64,AAAA">'
+    const html = await readDocument(await makeZip({ 'word/document.xml': '<x/>' }))
+    expect(html).toContain('<p>Text</p>')
+    expect(html).toContain('data:image/png;base64,AAAA')
+    expect(html).not.toMatch(/script|iframe|form|input|style|onclick|href|example\.com/)
+  })
+
+  it('refuses a small file that unpacks to an enormous one', async () => {
+    const open = vi.spyOn(ZipArchive, 'open')
+    const zip = await ZipArchive.open(await makeZip({ 'a.xml': 'a' }))
+    zip.root.add([], { ...fileEntry(new File([], 'bomb.xml')), size: 151 * 1024 * 1024 })
+    open.mockResolvedValue(zip)
+    await expect(readDocument(new File([], 'a.docx'))).rejects.toBeInstanceOf(OfficeTooLargeError)
+    open.mockRestore()
+  })
+})
+
+describe('archives read by 7-Zip', () => {
+  const answer = (result: UnpackResult) => (fakes.unpacked = result)
+  const archive = new File(['x'], 'a.7z')
+
+  it('get safe names', async () => {
+    const file = new File(['x'], 'con.txt')
+    answer({ status: 'done', files: [{ path: ['a:b', 'con.txt'], file }], folders: [['nul']] })
+    const { root } = await openArchive(archive, 'a.7z')
+    expect((await root.names()).sort()).toEqual(['_nul', 'a_b'])
+    expect(await root.descend(['a_b']).names()).toEqual(['_con.txt'])
+  })
+
+  it.each(['password', 'large', 'damaged'] as const)('report %s', async (status) => {
+    answer({ status })
+    const error = await openArchive(archive, 'a.7z').catch((reason: unknown) => reason)
+    expect(error).toBeInstanceOf(ArchiveError)
+    expect(error).toMatchObject({ problem: status })
+  })
+
+  it('are refused above the size limit, without reading them', async () => {
+    const large = new File(['x'], 'a.7z')
+    Object.defineProperty(large, 'size', { value: 500 * 1024 * 1024 + 1 })
+    answer({ status: 'done', files: [], folders: [] })
+    await expect(openArchive(large, 'a.7z')).rejects.toMatchObject({ problem: 'large' })
+  })
+})
+
+describe('zips', () => {
+  const only = async (zip: ZipArchive) => (await zip.root.list())[0] as FileEntry
+
+  it('refuse damaged contents', async () => {
+    const bytes = Buffer.from(await (await makeZip({ 'a.txt': 'good text' }, { level: 0 })).arrayBuffer())
+    bytes.write('evil', bytes.indexOf('good text'))
+    const zip = await ZipArchive.open(new File([bytes], 'a.zip'))
+    await expect((await only(zip)).read()).rejects.toThrow()
+  })
+
+  it('keep the date of each file when saved', async () => {
+    const lastModDate = new Date(2020, 1, 3, 4, 5, 6)
+    const zip = await ZipArchive.open(await makeZip({ 'a.txt': 'a' }, { lastModDate }))
+    const saved = await ZipArchive.open(await (await zip.toFile()).read())
+    expect((await only(saved)).modified).toEqual(lastModDate)
+  })
+
+  it('stay unlocked after saving', async () => {
+    const zip = await ZipArchive.open(await makeZip({ 'a.txt': 'a' }, { password: 'pass' }))
+    await zip.unlock('pass')
+    const saved = await ZipArchive.open(await (await zip.toFile()).read())
+    expect(saved.locked).toBe(true)
+    saved.unlockLike(zip)
+    expect(saved.locked).toBe(false)
+    expect(await (await (await only(saved)).read()).text()).toBe('a')
+  })
+})
+
+describe('text', () => {
+  it('is only editable when all of it is shown', async () => {
+    const read = (length: number) => readText(new File(['a'.repeat(length)], 'a.txt'))
+    expect((await read(TEXT_LIMIT)).viewOnly).toBeNull()
+    const cut = await read(TEXT_LIMIT + 1)
+    expect(cut.viewOnly).toBe('large')
+    expect(cut.text).toHaveLength(TEXT_LIMIT)
+  })
+})
+
+describe('checksums', () => {
+  it.each([
+    ['MD5', 'md5'],
+    ['SHA-1', 'sha1'],
+    ['SHA-256', 'sha256'],
+    ['SHA-512', 'sha512'],
+  ] as [Algorithm, string][])('%s matches another program', async (algorithm, other) => {
+    const content = 'web files '.repeat(20_000)
+    const expected = createHash(other).update(content).digest('hex')
+    expect(await checksum(fileEntry(new File([content], 'a')), algorithm)).toBe(expected)
+  })
+})
+
+describe('suspicious files', () => {
+  it('include shortcuts and other contents named .jpg', () => {
+    expect(nameRisk('photos.lnk')).toEqual({ level: 'caution', reason: 'shortcut' })
+    expect(nameRisk('photo.jpg.lnk')).toEqual({ level: 'danger', reason: 'doubleExtension' })
+    const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0])
+    expect(contentRisk('photo.jpg', jpg)).toBeNull()
+    expect(contentRisk('scan.pdf', jpg)).toMatchObject({ reason: 'mismatch', actual: 'JPG' })
+  })
+})
+
+describe('remembered folders', () => {
+  beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()))
+
+  it('are saved, replaced and forgotten', async () => {
+    const handle = (name: string) => ({ name }) as unknown as FileSystemDirectoryHandle
+    await saveFolder({ id: '1', handle: handle('a') })
+    await saveFolder({ id: '2', handle: handle('b') })
+    await saveFolder({ id: '1', handle: handle('c') })
+    expect(await loadFolders()).toEqual([
+      { id: '1', handle: { name: 'c' } },
+      { id: '2', handle: { name: 'b' } },
+    ])
+    await forgetFolder('1')
+    expect((await loadFolders()).map(({ id }) => id)).toEqual(['2'])
+  })
+})
+
+describe('service worker', () => {
+  type Handler = (event: Record<string, unknown>) => void
+  const source = readFileSync('src/serviceWorker.js', 'utf8').replace('__VERSION__', 'new')
+
+  /** Runs the worker with stored pages per version, and a network that can be down. */
+  function start(versions: Record<string, string>, fetch: () => Promise<Response>) {
+    const handlers: Record<string, Handler> = {}
+    const names = Object.keys(versions)
+    const stored = (name: string) => (versions[name] ? new Response(versions[name]) : undefined)
+    const caches = {
+      keys: async () => [...names],
+      open: async (name: string) => ({ match: async () => stored(name) }),
+      delete: async (name: string) => names.splice(names.indexOf(name), 1),
+      match: async () => undefined,
+    }
+    const self = {
+      addEventListener: (type: string, handler: Handler) => (handlers[type] = handler),
+      clients: { claim: async () => {} },
+    }
+    const location = { origin: 'https://site.test' }
+    new Function('self', 'caches', 'fetch', 'location', source)(self, caches, fetch, location)
+    return { handlers, names }
+  }
+
+  async function request(worker: ReturnType<typeof start>, mode: string) {
+    let response: Promise<Response> | undefined
+    worker.handlers.fetch!({
+      request: { method: 'GET', url: 'https://site.test/', mode },
+      respondWith: (value: Promise<Response>) => (response = value),
+    })
+    return (await response!).text()
+  }
+
+  it('shows the newest page, and the stored one without a connection', async () => {
+    const online = start({ 'web-files-new': 'stored' }, async () => new Response('newest'))
+    expect(await request(online, 'navigate')).toBe('newest')
+    const offline = start({ 'web-files-new': 'stored' }, () => Promise.reject(new TypeError()))
+    expect(await request(offline, 'navigate')).toBe('stored')
+  })
+
+  it('loads what is not stored from the network', async () => {
+    const worker = start({}, async () => new Response('network'))
+    expect(await request(worker, 'no-cors')).toBe('network')
+  })
+
+  it('keeps this version, the previous one and storage of others', async () => {
+    const versions = { 'web-files-1': '', 'web-files-2': '', other: '', 'web-files-new': '' }
+    const { handlers, names } = start(versions, async () => new Response())
+    let done: Promise<unknown> | undefined
+    handlers.activate!({ waitUntil: (work: Promise<unknown>) => (done = work) })
+    await done
+    expect(names).toEqual(['web-files-2', 'other', 'web-files-new'])
+  })
+})
