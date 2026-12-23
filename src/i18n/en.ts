@@ -112,6 +112,8 @@ export const en = {
   wrongPasswordOrDamaged: 'This password is wrong, or the archive is damaged.',
   closeTitle: (name: string) => `Close ${name}?`,
   closeBody: 'It has changes that you have not downloaded. Those changes will be lost.',
+  closeWhenDownloaded: (names: string[]) =>
+    `Close only when ${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} in your Downloads folder.`,
   closeConfirm: 'Close and lose changes',
   createFolder: 'Create folder',
   renameTitle: (name: string) => `Rename ${name}`,
@@ -141,6 +143,13 @@ export const en = {
   preparingDownload: 'Preparing download',
   downloading: (what: string) => `Downloading ${what}.`,
   downloadName: 'Files',
+  checkDownload: (names: string[]) =>
+    `The browser is saving ${names.join(', ')}. ${names.length === 1 ? 'Is it' : 'Are they'} in your Downloads folder?`,
+  downloadArrived: (count: number): string => (count === 1 ? 'Yes, it’s there' : 'Yes, they’re there'),
+  no: 'No',
+  downloadBlocked: 'Downloads may be blocked on this PC. Ask the administrator.',
+  downloadBlockedUseFolder:
+    'Downloads may be blocked on this PC. Ask the administrator, or save in a folder with “Add folder”.',
 
   // Problems
   someFailed: 'Some items could not be finished.',
