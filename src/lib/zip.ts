@@ -21,6 +21,9 @@ interface Encryption {
   zipCrypto: boolean
 }
 
+/** `unsure`: the password seemed right, but the contents can't be read with it. */
+export type UnlockResult = 'open' | 'wrong' | 'unsure'
+
 /** Archive paths are untrusted: drop anything that could climb out of the folder. */
 export function zipPath(filename: string): string[] {
   return filename
@@ -71,19 +74,20 @@ export class ZipArchive {
     return this.encrypted.length > 0 && !this.encryption.value
   }
 
-  /** Returns false when the password is wrong. */
-  async unlock(password: string): Promise<boolean> {
+  async unlock(password: string): Promise<UnlockResult> {
     const smallest = this.encrypted.reduce((a, b) => (a.compressedSize <= b.compressedSize ? a : b))
     try {
       // Reading a whole entry also verifies its checksum. The quick password check
       // of the older zip encryption accepts 1 in 256 wrong passwords.
-      await smallest.getData(new BlobWriter(), { password, checkSignature: true })
+      await smallest.getData(new WritableStream(), { password, checkSignature: true })
     } catch (error) {
-      if (error instanceof Error && error.message === ERR_INVALID_PASSWORD) return false
-      throw error
+      if (error instanceof Error && error.message === ERR_INVALID_PASSWORD) return 'wrong'
+      // A DOMException comes from the browser, for example when the zip itself can't be read.
+      if (!smallest.zipCrypto || error instanceof DOMException) throw error
+      return 'unsure'
     }
     this.encryption.value = { password, zipCrypto: smallest.zipCrypto }
-    return true
+    return 'open'
   }
 
   /** Takes over the password of an earlier version of this zip, after saving it. */

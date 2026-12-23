@@ -145,17 +145,48 @@ describe('zips', () => {
     const file = await makeZip({ 'a.txt': 'secret' }, { password: 'pass', zipCrypto })
     const zip = await ZipArchive.open(file)
     expect(zip.locked).toBe(true)
-    expect(await zip.unlock('wrong')).toBe(false)
+    // The older encryption can also answer `unsure`.
+    expect(await zip.unlock('wrong')).not.toBe('open')
     expect(zip.locked).toBe(true)
-    expect(await zip.unlock('pass')).toBe(true)
+    expect(await zip.unlock('pass')).toBe('open')
     expect(await contents(zip.root, 'a.txt')).toBe('secret')
 
     const result = await (await zip.toFile()).read()
     const [entry] = await new ZipReader(new BlobReader(result)).getEntries()
     expect(entry).toMatchObject({ encrypted: true, zipCrypto })
     const saved = await ZipArchive.open(result)
-    expect(await saved.unlock('pass')).toBe(true)
+    expect(await saved.unlock('pass')).toBe('open')
     expect(await contents(saved.root, 'a.txt')).toBe('secret')
+  })
+
+  /** A wrong password that the quick check of the older encryption accepts, as 1 in 256 does. */
+  async function passwordPastQuickCheck(file: File): Promise<string> {
+    const [entry] = await new ZipReader(new BlobReader(file)).getEntries()
+    if (!entry || entry.directory) throw new Error('No file')
+    for (let number = 0; ; number++) {
+      const password = `w${number}`
+      const options = { password, checkPasswordOnly: true }
+      if (await entry.getData(new BlobWriter(), options).then(() => true, () => false)) return password
+    }
+  }
+
+  it.each(['secret', 'long text '.repeat(1000)])('refuses a wrong password past the quick check', async (content) => {
+    const file = await makeZip({ 'a.txt': content }, { password: 'pass', zipCrypto: true })
+    const zip = await ZipArchive.open(file)
+    expect(await zip.unlock(await passwordPastQuickCheck(file))).toBe('unsure')
+    expect(zip.locked).toBe(true)
+    expect(await zip.unlock('pass')).toBe('open')
+  })
+
+  it('does not blame the password when the zip can not be read', async () => {
+    const file = await makeZip({ 'a.txt': 'secret' }, { password: 'pass', zipCrypto: true })
+    const zip = await ZipArchive.open(file)
+    vi.spyOn(Blob.prototype, 'arrayBuffer').mockRejectedValue(new DOMException('gone', 'NotReadableError'))
+    vi.spyOn(Blob.prototype, 'stream').mockImplementation(() => {
+      throw new DOMException('gone', 'NotReadableError')
+    })
+    await expect(zip.unlock('pass')).rejects.toThrow(DOMException)
+    vi.restoreAllMocks()
   })
 })
 

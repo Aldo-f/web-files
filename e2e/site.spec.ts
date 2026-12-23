@@ -7,8 +7,8 @@ import { PDFDocument } from 'pdf-lib'
 import type { Locator, Page } from '@playwright/test'
 import { expect, openFiles, test, testFile } from './fixtures'
 
-async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
-  const writer = new ZipWriter(new BlobWriter())
+async function makeZip(files: Record<string, string>, options = {}): Promise<Uint8Array<ArrayBuffer>> {
+  const writer = new ZipWriter(new BlobWriter(), options)
   for (const [name, content] of Object.entries(files)) await writer.add(name, new TextReader(content))
   return new Uint8Array(await (await writer.close()).arrayBuffer())
 }
@@ -82,6 +82,30 @@ test('edits a file in a zip and keeps the others', async ({ page }) => {
     if (!entry.directory) found[entry.filename] = await entry.getData(new TextWriter())
   }
   expect(found).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
+})
+
+/** A wrong password that the quick check of the older encryption accepts, as 1 in 256 does. */
+async function passwordPastQuickCheck(zip: Uint8Array<ArrayBuffer>): Promise<string> {
+  const [entry] = await new ZipReader(new BlobReader(new Blob([zip]))).getEntries()
+  if (!entry || entry.directory) throw new Error('No file')
+  for (let number = 0; ; number++) {
+    const password = `w${number}`
+    const options = { password, checkPasswordOnly: true }
+    if (await entry.getData(new BlobWriter(), options).then(() => true, () => false)) return password
+  }
+}
+
+test('asks again after a wrong password for an older zip', async ({ page }) => {
+  const zip = await makeZip({ 'a.txt': 'secret '.repeat(100) }, { password: 'pass', zipCrypto: true })
+  await openFiles(page, testFile('old.zip', zip))
+  await page.getByRole('button', { name: 'a.txt', exact: true }).click()
+  const password = page.getByRole('textbox', { name: 'Password' })
+  await password.fill(await passwordPastQuickCheck(zip))
+  await password.press('Enter')
+  await expect(page.getByText('This password is wrong, or the archive is damaged.')).toBeVisible()
+  await password.fill('pass')
+  await password.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveValue(/^secret/)
 })
 
 test('warns before closing a tab with a new zip, but not after only viewing', async ({ page }) => {
