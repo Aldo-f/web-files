@@ -147,6 +147,8 @@ export async function readDocument(file: File): Promise<string> {
     ALLOWED_TAGS:
       'p h1 h2 h3 h4 h5 h6 strong em b i u s sub sup br ul ol li table thead tbody tr th td img blockquote pre'.split(' '),
     ALLOWED_ATTR: ['src', 'alt', 'colspan', 'rowspan'],
+    // Otherwise their numbers have to look like the addresses below.
+    ADD_URI_SAFE_ATTR: ['colspan', 'rowspan'],
     // Only pictures that are part of the document.
     ALLOWED_URI_REGEXP: /^data:image\/(png|jpe?g|gif|webp|bmp);base64,/i,
   })
