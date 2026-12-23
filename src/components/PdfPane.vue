@@ -38,14 +38,15 @@ async function show(next: typeof mode.value) {
 
 <template>
   <div ref="bar" class="pdf-bar">
+    <!-- First, so it stays under the pointer when the form appears. -->
+    <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving" @click="show('pages')">
+      <FilePen aria-hidden="true" />{{ t.editPages }}
+    </button>
     <button v-if="mode !== 'view'" type="button" class="button" :disabled="saving" @click="show('view')">
       <ArrowLeft aria-hidden="true" />{{ t.backToPreview }}
     </button>
     <button v-if="form?.kind === 'fields' && mode !== 'form'" type="button" class="button" :disabled="saving" @click="show('form')">
       <TextCursorInput aria-hidden="true" />{{ t.fillForm }}
-    </button>
-    <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving" @click="show('pages')">
-      <FilePen aria-hidden="true" />{{ t.editPages }}
     </button>
   </div>
   <PdfEditor
