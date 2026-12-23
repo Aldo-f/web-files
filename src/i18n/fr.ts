@@ -158,6 +158,7 @@ export const fr: Messages = {
   insideItself: 'Un dossier ne peut pas se trouver à l’intérieur de lui-même.',
   unfinishedStays: 'Une copie incomplète n’a pas pu être supprimée. Supprimez-la vous-même.',
   renamedHalfway: (name) => `C’est « ${name} ». Il porte ce nom parce que le renommage s’est arrêté en cours de route.`,
+  originalInPlace: 'L’original reste à sa place.',
   originalStays: (reason) => `Copié, mais l’original est toujours là. ${reason}`,
   hiddenFilesStay:
     'Ce dossier contient des fichiers que le navigateur cache à ce site, tels que les fichiers .dll, .ini ou .lnk. Les autres ont été déplacés, tandis que ceux-là sont restés à leur emplacement d’origine.',
@@ -172,6 +173,7 @@ export const fr: Messages = {
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Reconnectez le dossier et autorisez l’accès.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
+    changed: 'Un autre programme l’a modifié entre-temps.',
     inUse: 'Un autre programme est en train de l’utiliser. Fermez ce programme et réessayez.',
     noSpace: 'L’espace libre est insuffisant.',
     badName: 'Le navigateur n’autorise pas ce nom de fichier ou ce type de fichier.',

@@ -32,6 +32,8 @@ export class FakeDisk {
   answer: PermissionState = 'granted'
   private readonly failures = new Map<string, { error: string; times: number }>()
 
+  private readonly events = new Map<string, () => void>()
+
   constructor(private readonly system: 'windows' | 'mac' = 'windows') {}
 
   /** Names with the same key are the same file. */
@@ -57,7 +59,16 @@ export class FakeDisk {
     this.failures.clear()
   }
 
+  /** Does something once when a step begins, such as what another program does at that moment. */
+  when(step: Step, name: string, action: () => void) {
+    this.events.set(`${step} ${this.key(name)}`, action)
+  }
+
   check(step: Step, name: string) {
+    const event = `${step} ${this.key(name)}`
+    const action = this.events.get(event)
+    this.events.delete(event)
+    action?.()
     const failure = this.failures.get(`${step} ${this.key(name)}`)
     if (failure && failure.times-- > 0) throw new DOMException(`${step} failed`, failure.error)
   }
@@ -73,6 +84,11 @@ export class FakeDisk {
       return child
     }, this.tree)
     const bytes = new TextEncoder().encode(content)
+    const existing = folder.children.get(this.key(name))
+    if (existing?.kind === 'file') {
+      Object.assign(existing, { bytes, modified })
+      return
+    }
     folder.children.set(this.key(name), { kind: 'file', name: this.stored(name), bytes, modified })
   }
 

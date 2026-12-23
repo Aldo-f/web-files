@@ -206,6 +206,26 @@ describe('deleting', () => {
     await vi.waitFor(() => expect(disk.contents()).toEqual({}))
   })
 
+  it('for good is not offered for a file that another program changed', async () => {
+    const change = () => disk.write('a.txt', 'NEW', Date.UTC(2026, 6, 1))
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    await openDisk()
+    disk.when('write', 'a.txt', change)
+    await files.remove([entry('a.txt')])
+    expect(files.notice.value).toMatchObject({ kind: 'problem', failures: [{ name: 'a.txt' }] })
+    expect(files.notice.value?.action).toBeUndefined()
+
+    disk.write('a.txt', 'a')
+    await files.refresh()
+    disk.when('write', 'a.txt', change)
+    disk.fail('write', 'b.txt', 'QuotaExceededError')
+    await files.remove([entry('a.txt'), entry('b.txt')])
+    files.notice.value!.action!.run()
+    expect((await answer()).question.title).toBe('Delete b.txt?')
+    await vi.waitFor(() => expect(disk.contents()).toEqual({ 'a.txt': 'NEW' }))
+  })
+
   it('names a new zip that could not be removed after Stop', async () => {
     disk.write('a.txt', 'a')
     await openDisk()
