@@ -33,7 +33,7 @@ export const fr: Messages = {
   checkDownloadsHelp:
     'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
   addFolderHelp:
-    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise généralement le dossier, mais n’autorise pas cela pour le dossier Téléchargements lui-même.',
+    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise généralement le dossier. Il ne permet pas d’ajouter le dossier Téléchargements lui-même. Pour cela, utilisez « Voir les téléchargements ».',
   addFolderUnsupported:
     'Ce navigateur ne peut pas travailler directement dans un dossier. Pour cela, utilisez Edge ou Chrome sur un ordinateur.',
 
@@ -50,6 +50,9 @@ export const fr: Messages = {
   onDiskHelp: (trash) =>
     `Ce sont les vrais fichiers de ce PC. Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
   selectedCount: (count) => `Sélection : ${count}`,
+  selectionHelp: 'Cochez des fichiers pour les copier, les déplacer, les renommer ou les supprimer.',
+  selectionActions: 'Actions pour la sélection',
+  more: 'Plus',
   extract: 'Extraire',
   download: 'Télécharger',
   downloadAsZip: 'Télécharger en ZIP',
@@ -96,7 +99,7 @@ export const fr: Messages = {
   previewFailed: 'Le navigateur ne peut pas afficher ce fichier. Il est peut-être endommagé ou dans un autre format.',
   viewOnly: {
     large: 'Ce fichier est volumineux, seuls les 512 premiers KB sont affichés.',
-    encoding: 'Ce fichier n’est pas enregistré au format UTF-8, il ne peut donc être que consulté.',
+    encoding: 'Ce fichier texte est enregistré dans un ancien format (pas en UTF-8). Vous pouvez le consulter, mais pas le modifier.',
   },
 
   // Choosing a destination
@@ -167,6 +170,16 @@ export const fr: Messages = {
   extractedFolder: 'Extrait',
   savingZip: 'Enregistrement du ZIP',
   saved: (name) => `Enregistré : ${name}.`,
+  samePassword: (archive) => `Le ZIP a le même mot de passe que ${archive}.`,
+  noPassword: 'Le ZIP n’a pas de mot de passe.',
+  explorerCantOpen: 'L’Explorateur de fichiers Windows ne peut pas l’ouvrir. Utilisez 7-Zip ou cette application.',
+  keepPasswordTitle: (archive) => `Garder le mot de passe de ${archive} ?`,
+  zipShowsNames: 'Un ZIP ne peut pas masquer les noms de ses fichiers.',
+  withPassword:
+    'Avec le mot de passe, l’Explorateur de fichiers Windows ne peut pas ouvrir le ZIP et affiche une erreur. 7-Zip et cette application le peuvent.',
+  withoutPassword: 'Sans le mot de passe, toute personne qui a le ZIP peut ouvrir les fichiers.',
+  keepPassword: 'Garder le mot de passe',
+  saveWithoutPassword: 'Enregistrer sans mot de passe',
   preparingDownload: 'Préparation du téléchargement',
   losesDot: (name) =>
     `Le navigateur enregistre ce fichier sous le nom « ${name} ». Remettez le point, ou téléchargez-le dans un fichier ZIP.`,
@@ -206,6 +219,8 @@ export const fr: Messages = {
   emptyPick: 'Ce dossier est vide.',
   noFolderPick: 'Ce navigateur ne peut pas ouvrir un dossier entier ici, mais uniquement des fichiers individuels.',
   insideItself: 'Un dossier ne peut pas se trouver à l’intérieur de lui-même.',
+  movedHalfway: (folder) =>
+    `Le déplacement s’est arrêté en cours de route. Certains fichiers sont déjà dans « ${folder} » et n’ont pas pu être remis en place. Les autres sont toujours à leur ancien emplacement.`,
   unfinishedStays: 'Une copie incomplète n’a pas pu être supprimée. Supprimez-la vous-même.',
   renamedHalfway: (name) => `C’est « ${name} ». Il porte ce nom parce que le renommage s’est arrêté en cours de route.`,
   originalInPlace: 'L’original reste à sa place.',
@@ -223,6 +238,7 @@ export const fr: Messages = {
   errors: {
     unknown: 'Une erreur s’est produite.',
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Cliquez à nouveau sur le dossier ajouté dans la liste et autorisez l’accès.',
+    noAnswer: 'Le navigateur n’a pas répondu. Réessayez.',
     notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
@@ -356,6 +372,7 @@ export const fr: Messages = {
   backToPreview: 'Retour à l’aperçu',
   fillForm: 'Remplir le formulaire',
   viewerHelp: 'Le texte et les dessins que vous ajoutez ci-dessous ne sont enregistrés qu’avec le bouton de téléchargement de la visionneuse.',
+  noViewerHelp: 'Ce navigateur ne peut pas afficher les PDF. Les pages ci-dessous sont donc des images. Les liens ne fonctionnent pas et le texte ne peut pas être sélectionné.',
   formScripts: 'Les calculs et les contrôles de ce formulaire ne fonctionnent pas ici.',
   formXfa: 'Il s’agit d’un ancien type de formulaire Adobe (XFA), qui ne peut pas être rempli ici.',
   formField: 'Champ',
@@ -397,16 +414,19 @@ export const fr: Messages = {
   pdfProblems: {
     password: 'Ce PDF est protégé par un mot de passe, il ne peut donc pas être modifié ici.',
     damaged: 'Ce PDF est peut-être endommagé.',
+    browser: 'Ce PDF ne peut pas être ouvert dans ce navigateur. Une mise à jour du navigateur peut aider.',
     unreadable: 'Une partie de ce PDF ne peut pas être lue ici. Rien n’a été modifié, car du texte pourrait disparaître.',
     characters: 'Le texte contient des caractères qui ne peuvent pas être insérés dans un PDF ici.',
     image: 'Cette image ne peut pas être insérée dans un PDF. Elle est peut-être endommagée ou dans un autre format.',
   },
 
   // Checksum
-  checksum: 'Somme de contrôle',
-  calculate: (algorithm: string) => `Calculer le ${algorithm}`,
+  checksum: 'Vérifier qu’un téléchargement est intact',
+  checksumHelp:
+    'Certains sites web affichent un long code (somme de contrôle) à côté d’un téléchargement. Collez-le ici. S’il correspond, le fichier est complet et inchangé.',
+  calculate: (algorithm: string) => `Afficher le code de ce fichier (${algorithm})`,
   calculating: 'Calcul en cours…',
-  expectedChecksum: 'Comparer avec la somme de contrôle du site web',
+  expectedChecksum: 'Code du site web',
   checksumMatches: 'Elles correspondent. Le fichier téléchargé est intact.',
   checksumDiffers: 'Elles ne correspondent pas. Le fichier est endommagé ou ce n’est pas celui que vous attendiez.',
   checksumSeveral: 'Cette liste contient plusieurs sommes de contrôle. Collez uniquement celle de ce fichier.',

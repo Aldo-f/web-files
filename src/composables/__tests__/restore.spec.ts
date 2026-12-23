@@ -2,7 +2,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDisk } from '@/lib/__tests__/fakeDisk'
 import { fakeLocks } from '@/lib/__tests__/fakeLocks'
-import { OLD_TRASH, ORIGIN, TRASH } from '@/lib/trash'
+import { DiskFolder } from '@/lib/folders'
+import { withLock } from '@/lib/locks'
+import { OLD_TRASH, ORIGIN, tidyTrash, TRASH, usingDeletion } from '@/lib/trash'
 
 vi.mock('@/lib/storage', () => ({
   loadFolders: async () => [],
@@ -10,6 +12,8 @@ vi.mock('@/lib/storage', () => ({
   forgetFolder: async () => {},
 }))
 
+/** The first step for a file when the browser copies it, and when it moves it. */
+const STEPS = ['create', 'move'] as const
 const DATED = '2025-01-02 03.04.05'
 
 /** One tab. Each has its own state, as after a reload. */
@@ -171,14 +175,15 @@ describe('restoring deleted files', () => {
     expect(disk.contents()).toEqual({ 'Work/a.txt': 'a' })
   })
 
-  it('keeps every file when it is stopped halfway, and can go on later', async () => {
+  it.each(STEPS)('keeps every file when it is stopped halfway at "%s", and can go on later', async (step) => {
+    disk.canMove = step === 'move'
     const all = ['1', '2', '3']
     for (const name of all) disk.write(`Work/${name}.txt`, name)
     const tab = await openTab()
     await tab.goTo('Work')
     await tab.remove(...all.map((name) => `${name}.txt`))
     const [deletion] = await tab.openTrash()
-    disk.when('create', '2.txt', () => tab.files.job.value?.cancel())
+    disk.when(step, '2.txt', () => tab.files.job.value?.cancel())
     await tab.restore(deletion!)
     expect(tab.files.job.value).toBeNull()
     expect(Object.values(disk.userContents()).sort()).toEqual(all)
@@ -417,7 +422,8 @@ describe('emptying the deleted files', () => {
     expect(tab.names()).toEqual(['b.txt'])
   })
 
-  it('keeps what another tab is deleting at that moment', async () => {
+  it.each(STEPS)('keeps what another tab is deleting at that moment, at "%s"', async (step) => {
+    disk.canMove = step === 'move'
     disk.write('old.txt', 'old')
     const all = Array.from({ length: 30 }, (_, index) => `new${index}.txt`)
     for (const name of all) disk.write(name, name)
@@ -429,7 +435,7 @@ describe('emptying the deleted files', () => {
     await tab.asked()
     // The answer comes while the other tab is busy.
     let isDeleting = true
-    disk.when('create', 'new1.txt', () => void tab.answer(''))
+    disk.when(step, 'new1.txt', () => void tab.answer(''))
     const deleting = other.remove(...all).finally(() => (isDeleting = false))
     await emptying
     expect(isDeleting).toBe(true)
@@ -438,8 +444,25 @@ describe('emptying the deleted files', () => {
   })
 })
 
+describe('cleaning up empty folders', () => {
+  it('waits for the tab that uses the deletion', async () => {
+    // Another tab just made this, and has yet to move the first file.
+    const info = `${TRASH}/${DATED}/${ORIGIN}`
+    disk.write(info, '{"from":[]}')
+    const base = new DiskFolder(disk.root)
+    const trash = await base.openFolder(TRASH)
+    await withLock(usingDeletion(DATED), async () => {
+      await tidyTrash(base, trash, DATED)
+      expect(Object.keys(disk.contents())).toEqual([info])
+    })
+    await tidyTrash(base, trash, DATED)
+    expect(disk.contents()).toEqual({})
+  })
+})
+
 describe('two tabs that restore', () => {
-  it('put back each file once', async () => {
+  it.each([false, true])('put back each file once (moved by the browser: %s)', async (canMove) => {
+    disk.canMove = canMove
     const all = Array.from({ length: 8 }, (_, index) => `${index}.txt`)
     for (const name of all) disk.write(`Work/${name}`, name)
     const first = await openTab()
@@ -453,14 +476,15 @@ describe('two tabs that restore', () => {
     expect(disk.contents()).toEqual(Object.fromEntries(all.map((name) => [`Work/${name}`, name])))
   })
 
-  it('leave a deletion alone that another tab is still making', async () => {
+  it.each(STEPS)('leave a deletion alone that another tab is still making, at "%s"', async (step) => {
+    disk.canMove = step === 'move'
     const all = ['1.txt', '2.txt', '3.txt']
     for (const name of all) disk.write(`Work/${name}`, name)
     const deleter = await openTab()
     const restorer = await openTab()
     await deleter.goTo('Work')
     let restoring: Promise<unknown> | undefined
-    disk.when('create', '2.txt', () => {
+    disk.when(step, '2.txt', () => {
       restoring = (async () => {
         await restorer.files.refresh()
         await restorer.restore(...(await restorer.openTrash()))
