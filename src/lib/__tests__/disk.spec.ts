@@ -4,7 +4,7 @@ import { DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type F
 import { copyEntries, deleteEntries, explainError, moveEntries, renameEntry, StoppedError } from '../operations'
 import { findLeftovers, removeLeftovers } from '../leftovers'
 import { DiskTrash, TRASH } from '../trash'
-import { FakeDisk } from './fakeDisk'
+import { FakeDisk, goneFile } from './fakeDisk'
 import { fakeLocks } from './fakeLocks'
 
 const text = (name: string, content: string) => fileEntry(new File([content], name))
@@ -152,8 +152,25 @@ describe('copying and moving on disk', () => {
     const source = new MemoryFolder('zip')
     source.add(['sub'], text('README', 'upper'))
     source.add(['sub'], text('readme', 'lower'))
-    expect(await copyEntries(await source.list(), folder)).toEqual([])
+    const newNames: string[] = []
+    const onNewName = (path: string) => newNames.push(path)
+    expect(await copyEntries(await source.list(), folder, { onNewName })).toEqual([])
     expect(disk.contents()).toEqual({ 'sub/README': 'upper', 'sub/readme (2)': 'lower' })
+    expect(newNames).toEqual(['sub/readme (2)'])
+  })
+
+  it('keeps such names on a disk of Linux after rename, delete and Undo', async () => {
+    disk = new FakeDisk('linux')
+    folder = new DiskFolder(disk.root)
+    for (const path of ['proj/README', 'proj/readme', 'A.txt', 'a.txt']) disk.write(path, path)
+    expect(await renameEntry(await find(folder, 'proj'), 'other', folder)).toEqual([])
+    expect(await renameEntry(await find(folder, 'a.txt'), 'A.txt', folder)).toHaveLength(1)
+    const before = disk.contents()
+    expect(before).toMatchObject({ 'other/README': 'proj/README', 'other/readme': 'proj/readme' })
+    const trash = new DiskTrash(disk.root)
+    expect(await trash.take(await folder.list(), folder, {})).toEqual([])
+    expect(await trash.restore(folder, {})).toEqual([])
+    expect(disk.contents()).toEqual(before)
   })
 
   it('leaves the original in place when one file in a folder fails', async () => {
@@ -282,6 +299,26 @@ describe('a project with a .git folder', () => {
     expect(failures).toMatchObject([{ name: 'code/app/.git' }])
     expect(failures[0]!.reason).toContain('doesn’t let sites create “.git”')
     expect(disk.contents()).toEqual({ ...PROJECT, 'to/code/app/a.txt': 'a', 'to/code/b.txt': 'b' })
+  })
+})
+
+describe('a file that can not be used', () => {
+  it.each([
+    ['NotFoundError', 'It no longer exists'],
+    ['NotReadableError', 'It can’t be read'],
+    ['AbortError', 'It can’t be read'],
+  ])('is not blamed on its name when reading gives %s', async (reason, message) => {
+    const failures = await copyEntries([fileEntry(goneFile('b.txt', reason)), text('c.txt', 'c')], folder)
+    expect(failures).toMatchObject([{ name: 'b.txt', reason: expect.stringContaining(message) }])
+    expect(disk.contents()).toEqual({ 'c.txt': 'c' })
+  })
+
+  it('still says when the browser refuses the name', async () => {
+    const refused = 'The browser doesn’t allow this file name or file type.'
+    expect(await copyEntries([text('a:b.txt', 'a')], folder)).toMatchObject([{ reason: refused }])
+    for (const make of [folder.put('a:b', text('a', 'a')), folder.createFolder('a:b'), folder.openFolder('a:b')]) {
+      expect(explainError(await make.catch((error: unknown) => error))).toBe(refused)
+    }
   })
 })
 
