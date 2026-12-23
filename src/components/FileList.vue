@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp } from '@lucide/vue'
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
 import { successor } from '@/lib/focus'
 import { DiskFolder, type Entry } from '@/lib/folders'
-import { extensionOf, formatDate, formatSize } from '@/lib/names'
+import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import EntryIcon from './EntryIcon.vue'
 import FileThumbnail from './FileThumbnail.vue'
@@ -42,8 +42,8 @@ function compare(a: Entry, b: Entry): number {
 }
 
 const matches = computed(() => {
-  const text = props.search.trim().toLowerCase()
-  return entries.value.filter((entry) => entry.name.toLowerCase().includes(text)).sort(compare)
+  const text = searchable(props.search.trim())
+  return entries.value.filter((entry) => searchable(entry.name).includes(text)).sort(compare)
 })
 const visible = computed(() => matches.value.slice(0, limit.value))
 const allSelected = computed(
@@ -51,6 +51,7 @@ const allSelected = computed(
 )
 
 watch([here, () => props.search], () => (limit.value = PAGE))
+watch(visible, () => (range = null))
 
 function sortBy(key: Column) {
   if (column.value === key) descending.value = !descending.value
@@ -61,10 +62,12 @@ function sortBy(key: Column) {
 }
 
 function toggle(name: string) {
+  range = null
   if (!selected.value.delete(name)) selected.value.add(name)
 }
 
 function selectAll(select: boolean) {
+  range = null
   selected.value = new Set(select ? matches.value.map((entry) => entry.name) : [])
 }
 
@@ -129,6 +132,17 @@ function step(key: string, from: number, buttons: HTMLButtonElement[]): number {
   return key === 'ArrowDown' ? from + columns : from - columns
 }
 
+/** What Shift selects: from `anchor` to `end`, next to what was selected before. */
+let range: { anchor: string; end: string; before: Set<string> } | null = null
+
+function selectTo(from: Entry, to: Entry) {
+  if (range?.end !== from.name) range = { anchor: from.name, end: from.name, before: new Set(selected.value) }
+  range.end = to.name
+  const names = visible.value.map(({ name }) => name)
+  const [first, last] = [names.indexOf(range.anchor), names.indexOf(to.name)].sort((a, b) => a - b)
+  selected.value = new Set([...range.before, ...names.slice(first, last! + 1)])
+}
+
 const MOVES = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End'])
 const GRID_MOVES = new Set(['ArrowLeft', 'ArrowRight'])
 
@@ -137,15 +151,15 @@ function keydown(event: KeyboardEvent) {
   const buttons = nameButtons()
   const index = rowOf(event.target as HTMLElement, buttons)
   const focused = visible.value[index]
-  const targets = selection.value.length ? selection.value : focused ? [focused] : []
+  // What is focused can be seen, and an old selection may be out of view.
+  const targets = focused && !selected.value.has(focused.name) ? [focused] : selection.value
 
   if (MOVES.has(key) || (props.grid && GRID_MOVES.has(key))) {
     const next = index < 0 ? 0 : step(key, index, buttons)
     const entry = visible.value[next]
     if (!entry) return
-    if (event.shiftKey) {
-      selected.value = new Set([...selected.value, ...(focused ? [focused.name] : []), entry.name])
-    }
+    if (event.shiftKey) selectTo(focused ?? entry, entry)
+    else range = null
     buttons[next]?.focus()
   } else if (key === 'Delete' && targets.length) {
     remove(targets, event.shiftKey)
@@ -174,7 +188,26 @@ watch(visible, (_, before) => (namesBefore = namesOf(before)))
 watch(opened, (file, before) => {
   if (!file && before) place = before.name
 }, { flush: 'sync' })
-watch(here, () => (place = null))
+/** The folder or zip that was just left to go up. */
+let cameFrom: string | null = null
+watch(path, (levels, before) => {
+  const parent = levels.length - 1
+  // Only on the way up the rest of the path stays the same.
+  const isGoingUp = parent >= 0 && before.length > levels.length && before[parent] === levels[parent]
+  cameFrom = isGoingUp ? before[parent + 1]!.folder.name : null
+  place = null
+})
+watch([path, loading], async () => {
+  if (loading.value || cameFrom === null) return
+  const index = matches.value.findIndex(({ name }) => name === cameFrom)
+  // A long list shows only its first part.
+  limit.value = Math.max(limit.value, Math.ceil((index + 1) / PAGE) * PAGE)
+  await nextTick()
+  if (cameFrom === null) return
+  place = cameFrom
+  cameFrom = null
+  focusRow()
+}, { flush: 'post' })
 
 function remember(event: FocusEvent) {
   const focused = visible.value[rowOf(event.target as HTMLElement, nameButtons())]

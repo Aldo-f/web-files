@@ -34,6 +34,7 @@ export const de: Messages = {
   // Toolbar
   path: 'Pfad',
   refresh: 'Aktualisieren',
+  reload: 'Neu laden',
   zipChanged: 'Diese ZIP-Datei enthält Änderungen, die noch nicht gespeichert wurden.',
   insideZip: 'Sie befinden sich in einer ZIP-Datei. Sie können sie wie einen Ordner bearbeiten.',
   extractAll: 'Alles entpacken',
@@ -162,6 +163,8 @@ export const de: Messages = {
   savingZip: 'ZIP-Datei wird gespeichert',
   saved: (name) => `Gespeichert: ${name}.`,
   preparingDownload: 'Download wird vorbereitet',
+  losesDot: (name) =>
+    `Der Browser speichert dies als „${name}“. Setzen Sie den Punkt wieder davor, oder laden Sie es als ZIP-Datei herunter.`,
   downloading: (what) => `Download: ${what}.`,
   downloadOthers: 'Die anderen herunterladen',
   downloadedRest: 'Die anderen sind bereit, ohne diese Dateien.',
@@ -227,6 +230,8 @@ export const de: Messages = {
     badName: 'Der Browser lässt diesen Dateinamen oder Dateityp nicht zu.',
     longName: 'Dieser Name ist zu lang. Der Browser kann ihn nicht schreiben.',
     unsafe: 'Der Browser hat diese Datei als unsicher blockiert.',
+    missingPart:
+      'Ein Teil von Web Files kann nicht geladen werden. Die Website wurde wahrscheinlich aktualisiert, oder es besteht keine Verbindung. Speichern oder laden Sie Ihre Arbeit herunter, und laden Sie dann diese Seite neu.',
   },
 
   // Changed by another program
