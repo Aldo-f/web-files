@@ -39,6 +39,22 @@ const contentSecurityPolicy: Plugin = {
   ],
 }
 
+const ZIP_FETCH = 'await fetch(uri)'
+
+/**
+ * zip.js fetches a program that is already part of its code, and uses that copy when fetching
+ * fails. The security policy blocks the request, so this leaves it out.
+ */
+const zipWithoutFetch: Plugin = {
+  name: 'zip-without-fetch',
+  apply: 'build',
+  transform(code, id) {
+    if (!/zlib-streams-loader\.js$/.test(id)) return
+    if (!code.includes(ZIP_FETCH)) this.error('zip.js loads its program in another way now.')
+    return { code: code.replace(ZIP_FETCH, "await Promise.reject(new Error('Not fetched'))"), map: null }
+  },
+}
+
 /** Adds a service worker that stores the whole site, so it opens without a connection. */
 const offline: Plugin = {
   name: 'offline',
@@ -65,7 +81,7 @@ const offline: Plugin = {
 export default defineConfig({
   // Relative addresses, so the site also works in a subfolder such as GitHub Pages.
   base: './',
-  plugins: [vue(), vueDevTools(), contentSecurityPolicy, offline],
+  plugins: [vue(), vueDevTools(), contentSecurityPolicy, zipWithoutFetch, offline],
   // The worker with 7-Zip is large, but only loads when it is needed.
   build: { chunkSizeWarningLimit: 4000 },
   resolve: {
