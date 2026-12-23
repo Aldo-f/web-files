@@ -172,6 +172,58 @@ describe('copying and moving on disk', () => {
     expect(disk.contents()).toEqual({ 'to/app/readme.txt': 'r', 'app/core.dll': 'd' })
   })
 
+  describe('with a hidden file deeper inside', () => {
+    beforeEach(() => {
+      disk.write('mix/a.txt', 'a')
+      disk.write('mix/deep/s.lnk', 's')
+      disk.write('mix/deep/z.txt', 'z')
+      disk.write('mix/sub/b.txt', 'b')
+      disk.write('mix/y.txt', 'y')
+    })
+
+    it.each([
+      ['move', 'to/mix', async () => moveEntries([await find(folder, 'mix')], folder, await folder.openFolder('to'))],
+      ['rename', 'new', async () => renameEntry(await find(folder, 'mix'), 'new', folder)],
+      ['change of case', 'Mix (2)', async () => renameEntry(await find(folder, 'mix'), 'Mix', folder)],
+    ])('only that file stays after a %s', async (_, target, run) => {
+      const failures = await run()
+      expect(failures[0]).toMatchObject({ name: 'mix' })
+      expect(failures[0]!.reason).toContain('browser hides')
+      expect(failures.slice(1).map(({ name }) => name)).toEqual(target === 'Mix (2)' ? [target] : [])
+      expect(disk.contents()).toEqual({
+        'mix/deep/s.lnk': 's',
+        [`${target}/a.txt`]: 'a',
+        [`${target}/deep/z.txt`]: 'z',
+        [`${target}/sub/b.txt`]: 'b',
+        [`${target}/y.txt`]: 'y',
+      })
+    })
+
+    it('only that file stays after a delete and undo', async () => {
+      const trash = new DiskTrash(disk.root)
+      expect(await trash.take([await find(folder, 'mix')], folder, {})).toHaveLength(1)
+      expect(await trash.restore(folder, {})).toEqual([])
+      expect(disk.contents()).toEqual({
+        'mix/deep/s.lnk': 's',
+        'mix (2)/a.txt': 'a',
+        'mix (2)/deep/z.txt': 'z',
+        'mix (2)/sub/b.txt': 'b',
+        'mix (2)/y.txt': 'y',
+      })
+    })
+  })
+
+  it('names every original that can not be removed, and removes the others', async () => {
+    for (const name of ['1', '2', '3']) disk.write(`from/${name}.txt`, name)
+    disk.fail('remove', '2.txt', 'NoModificationAllowedError')
+    const target = await folder.createFolder('to')
+    const failures = await moveEntries([await find(folder, 'from')], folder, target)
+    expect(failures).toMatchObject([{ name: 'from/2.txt', item: 'from' }])
+    expect(failures[0]!.reason).toContain('the original is still there')
+    const moved = { 'to/from/1.txt': '1', 'to/from/2.txt': '2', 'to/from/3.txt': '3' }
+    expect(disk.contents()).toEqual({ 'from/2.txt': '2', ...moved })
+  })
+
   it('renames when only the case changes', async () => {
     disk.write('a.txt', 'a')
     expect(await renameEntry(await find(folder, 'a.txt'), 'A.txt', folder)).toEqual([])

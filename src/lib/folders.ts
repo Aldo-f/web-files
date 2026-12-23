@@ -38,11 +38,7 @@ export class UnfinishedFileError extends Error {
 }
 
 /** Another program changed a file while the app was copying it. */
-export class ChangedError extends Error {
-  constructor(readonly path?: string) {
-    super('Changed')
-  }
-}
+export class ChangedError extends Error {}
 
 /** The user withdrew access to a folder while the app was using it. */
 export class AccessLostError extends Error {}
