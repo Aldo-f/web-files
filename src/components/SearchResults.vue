@@ -11,31 +11,46 @@ const MAX_RESULTS = 300
 /** Waits for a pause in typing, because searching reads folders and zips. */
 const DELAY = 300
 
-const props = defineProps<{ search: string }>()
-const { path, openResult } = useFiles()
+const props = defineProps<{ search: string; refreshes: number }>()
+const { path, job, openResult } = useFiles()
 
 const results = shallowRef<SearchResult[]>([])
 const searching = ref(false)
 /** Folders and zips that could not be read. */
 const skipped = ref(0)
 
+/** A finished job can have renamed, deleted or added something. */
+const jobsDone = ref(0)
+watch(job, (running) => {
+  if (!running) jobsDone.value++
+})
+
+// Not for every new list of files: that also changes when a result is opened or the tab gets
+// focus, and searching reads every folder and zip again.
 watch(
-  () => props.search,
-  async (search, _, onCleanup) => {
+  [() => props.search, () => props.refreshes, jobsDone] as const,
+  async ([search], [searchBefore], onCleanup) => {
     const controller = new AbortController()
     onCleanup(() => controller.abort())
     const { signal } = controller
     searching.value = true
-    await new Promise((resolve) => setTimeout(resolve, DELAY))
-    if (signal.aborted) return
-    results.value = []
+    if (search !== searchBefore) {
+      await new Promise((resolve) => setTimeout(resolve, DELAY))
+      if (signal.aborted) return
+      results.value = []
+    }
     skipped.value = 0
+    // The same search keeps its old results on screen until there are new ones.
+    let found: SearchResult[] = []
     for await (const result of searchBelow(path.value, search, signal, () => skipped.value++)) {
       if (signal.aborted) return
-      results.value = [...results.value, result]
-      if (results.value.length >= MAX_RESULTS) break
+      found = [...found, result]
+      results.value = found
+      if (found.length >= MAX_RESULTS) break
     }
-    if (!signal.aborted) searching.value = false
+    if (signal.aborted) return
+    results.value = found
+    searching.value = false
   },
   { immediate: true },
 )

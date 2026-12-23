@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { CodeXml } from '@lucide/vue'
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, ref, useId } from 'vue'
 import { t } from '@/i18n'
 
-const ADDRESS = 'https://github.com/KobeBrandt/web-files'
+const props = defineProps<{ address: string; label: string }>()
+const id = useId()
 
 /** A kiosk has no tabs and no Back, so another page would hide the app for good. */
 const fullScreen = window.matchMedia('(display-mode: fullscreen)')
@@ -16,7 +16,7 @@ const copied = ref(false)
 
 async function copy() {
   // The address is on screen too, for when the browser doesn't allow this.
-  copied.value = await navigator.clipboard.writeText(ADDRESS).then(
+  copied.value = await navigator.clipboard.writeText(props.address).then(
     () => true,
     () => false,
   )
@@ -24,20 +24,20 @@ async function copy() {
 </script>
 
 <template>
-  <div v-if="isFullScreen" class="source">
-    <p>{{ t.sourceCode }}: <span class="address">{{ ADDRESS }}</span></p>
-    <button type="button" class="button" @click="copy">
-      <span aria-live="polite">{{ copied ? t.addressCopied : t.copyAddress }}</span>
+  <div v-if="isFullScreen" class="full-screen">
+    <p><span :id="`${id}-label`">{{ label }}</span>: <span class="address">{{ address }}</span></p>
+    <button type="button" class="button" :aria-labelledby="`${id}-copy ${id}-label`" @click="copy">
+      <span :id="`${id}-copy`" aria-live="polite">{{ copied ? t.addressCopied : t.copyAddress }}</span>
     </button>
   </div>
   <!-- A new tab, so unsaved edits stay open. -->
-  <a v-else :href="ADDRESS" target="_blank" rel="noopener">
-    <CodeXml aria-hidden="true" />{{ t.sourceCode }}
+  <a v-else :href="address" target="_blank" rel="noopener">
+    <slot />{{ label }}
   </a>
 </template>
 
 <style scoped>
-.source {
+.full-screen {
   display: grid;
   justify-items: start;
   gap: 0.5rem;
@@ -62,7 +62,7 @@ a:hover {
   color: var(--text);
 }
 
-a svg {
+a :deep(svg) {
   flex: none;
   width: 1.125rem;
 }

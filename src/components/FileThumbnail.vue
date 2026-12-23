@@ -2,17 +2,28 @@
 /** Decoding photos is heavy, so only a few at a time. */
 const PARALLEL = 3
 let running = 0
-const waiting: (() => void)[] = []
+const waiting: (() => Promise<void>)[] = []
 
-async function inTurn(action: () => Promise<void>) {
-  if (running >= PARALLEL) await new Promise<void>((resolve) => waiting.push(resolve))
-  running++
-  try {
-    await action()
-  } finally {
-    running--
-    waiting.shift()?.()
+function startNext() {
+  while (running < PARALLEL && waiting.length) {
+    running++
+    // The newest goes first, because that one is on screen now.
+    waiting.pop()!().finally(() => {
+      running--
+      startNext()
+    })
   }
+}
+
+function leaveQueue(action: () => Promise<void>) {
+  const place = waiting.indexOf(action)
+  if (place >= 0) waiting.splice(place, 1)
+}
+
+function joinQueue(action: () => Promise<void>) {
+  leaveQueue(action)
+  waiting.push(action)
+  startNext()
 }
 </script>
 
@@ -34,11 +45,10 @@ const props = defineProps<{
 const box = useTemplateRef('box')
 const canvas = useTemplateRef('canvas')
 const ready = ref(false)
-let active = true
 
 async function draw() {
   const { entry } = props
-  if (!active || entry.kind !== 'file') return
+  if (entry.kind !== 'file') return
   const type = previewType(entry.name)
   const bitmap = await createImageBitmap(new File([await entry.read()], '', { type: type?.mime }))
   const scale = Math.min(1, SIZE / Math.max(bitmap.width, bitmap.height))
@@ -53,12 +63,17 @@ async function draw() {
   bitmap.close()
 }
 
+async function takeTurn() {
+  // From here it is finished, also when it goes out of view.
+  observer.disconnect()
+  // Without a thumbnail the icon simply stays.
+  await draw().catch(() => {})
+}
+
 const observer = new IntersectionObserver(
-  ([first]) => {
-    if (!first?.isIntersecting) return
-    observer.disconnect()
-    // Without a thumbnail the icon simply stays.
-    inTurn(draw).catch(() => {})
+  (changes) => {
+    if (changes.at(-1)?.isIntersecting) joinQueue(takeTurn)
+    else leaveQueue(takeTurn)
   },
   { rootMargin: '200px' },
 )
@@ -74,8 +89,8 @@ onMounted(() => {
   if (isPicture) observer.observe(box.value!)
 })
 onBeforeUnmount(() => {
-  active = false
   observer.disconnect()
+  leaveQueue(takeTurn)
 })
 </script>
 
