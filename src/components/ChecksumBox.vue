@@ -15,7 +15,14 @@ const problem = ref<string | null>(null)
 let controller = new AbortController()
 
 const wanted = computed(() => parseChecksum(expected.value))
-const matches = computed(() => wanted.value?.value === result.value)
+/** The algorithm of the pasted checksum, because different algorithms never give the same value. */
+const needed = computed<Algorithm>(() => wanted.value?.algorithm ?? 'SHA-256')
+/** Null when there is nothing to compare yet. */
+const matches = computed(() =>
+  wanted.value && result.value && wanted.value.algorithm === algorithm.value
+    ? wanted.value.value === result.value
+    : null,
+)
 
 async function calculate(next: Algorithm) {
   controller.abort()
@@ -40,13 +47,15 @@ watch(wanted, (next) => {
     calculate(next.algorithm)
   }
 })
-// The file changed, so the old result no longer counts.
+// The file changed, so the old result no longer counts. A pasted checksum is compared again.
 watch(
   () => props.entry,
   () => {
     controller.abort()
     busy.value = false
     result.value = ''
+    problem.value = null
+    if (wanted.value) calculate(needed.value)
   },
 )
 onBeforeUnmount(() => controller.abort())
@@ -60,8 +69,8 @@ onBeforeUnmount(() => controller.abort())
         {{ algorithm }}
         <code>{{ result }}</code>
       </p>
-      <button v-else type="button" class="button" :disabled="busy" @click="calculate('SHA-256')">
-        {{ busy ? t.calculating : t.calculate }}
+      <button v-else type="button" class="button" :disabled="busy" @click="calculate(needed)">
+        {{ busy ? t.calculating : t.calculate(needed) }}
       </button>
       <label>
         {{ t.expectedChecksum }}
@@ -70,7 +79,7 @@ onBeforeUnmount(() => controller.abort())
       <p role="status">
         <template v-if="problem">{{ problem }}</template>
         <template v-else-if="expected.trim() && !wanted">{{ t.checksumUnknown }}</template>
-        <strong v-else-if="wanted && result" :class="{ wrong: !matches }">
+        <strong v-else-if="matches !== null" :class="{ wrong: !matches }">
           {{ matches ? t.checksumMatches : t.checksumDiffers }}
         </strong>
       </p>
