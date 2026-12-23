@@ -2,6 +2,8 @@ import type { Locator, Page } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
 import { expect, openFiles, test, testFile } from './fixtures'
 
+test.use({ hasTouch: true })
+
 /** A finger on the screen. Places are parts of the width and height of an element. */
 interface Finger {
   move(x: number, y: number): Promise<void>
@@ -179,6 +181,70 @@ test('small text can be moved and resized, also at the edge of a page', async ({
   const [larger] = await boxes()
   expect(larger.width).toBeGreaterThan(text.width * 2)
   expect(Math.abs(larger.x + larger.width - text.x - text.width)).toBeLessThanOrEqual(2)
+})
+
+test('a tap on an empty spot moves the selected text there', async ({ page, browserName }) => {
+  await openEditor(page)
+  await page.getByRole('button', { name: 'Add text' }).click()
+  const sheet = page.locator('.stage canvas')
+  const stamps = page.locator('.stamp')
+  /** The middle of an item, as a part of the page. */
+  const middle = async (index = 0) => {
+    const [box, around] = [(await stamps.nth(index).boundingBox())!, (await sheet.boundingBox())!]
+    return [(box.x + box.width / 2 - around.x) / around.width, (box.y + box.height / 2 - around.y) / around.height] as const
+  }
+  const tap = async (x: number, y: number, by: 'touch' | 'mouse' = 'touch') => {
+    const { width, height } = (await sheet.boundingBox())!
+    const position = { x: width * x, y: height * y }
+    await (by === 'touch' ? sheet.tap({ position }) : sheet.click({ position }))
+  }
+  const isAt = async (x: number, y: number, index = 0) => {
+    const [right, down] = await middle(index)
+    expect(right).toBeCloseTo(x, 1)
+    expect(down).toBeCloseTo(y, 1)
+  }
+
+  // The first tap only closes the keyboard, because the text field is active.
+  const start = await middle()
+  await tap(0.8, 0.2)
+  await isAt(...start)
+  for (const [x, y] of [[0.8, 0.2], [0.2, 0.8], [0.5, 0.5]] as const) {
+    await tap(x, y)
+    await isAt(x, y)
+  }
+  await tap(0.3, 0.6, 'mouse')
+  await isAt(0.3, 0.6)
+
+  // Moving a finger or the mouse over the page is not a tap.
+  const touch = await touchScreen(page, browserName)
+  const finger = await touch(sheet, 0.7, 0.7)
+  await finger.move(0.7, 0.2)
+  await finger.lift()
+  const { x, y, width, height } = (await sheet.boundingBox())!
+  await page.mouse.move(x + width * 0.7, y + height * 0.7)
+  await page.mouse.down()
+  await page.mouse.move(x + width * 0.9, y + height * 0.2)
+  await page.mouse.up()
+  await isAt(0.3, 0.6)
+
+  // A tap on another item only selects it.
+  await page.getByRole('button', { name: 'Add text' }).click()
+  await page.keyboard.press('Tab')
+  await stamps.first().click()
+  await isAt(0.3, 0.6)
+  await tap(0.6, 0.3)
+  await isAt(0.6, 0.3)
+  await stamps.first().focus()
+  await page.keyboard.press('ArrowRight')
+  await isAt(0.61, 0.3)
+
+  // Also on a page that was turned after placing.
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Rotate right' }).click()
+  await page.getByRole('button', { name: 'Add text or signature' }).click()
+  await stamps.first().click()
+  await tap(0.25, 0.7)
+  await isAt(0.25, 0.7)
 })
 
 test('a second finger does not change the crop', async ({ page, browserName }) => {

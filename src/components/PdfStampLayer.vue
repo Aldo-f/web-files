@@ -131,7 +131,18 @@ function press(event: KeyboardEvent) {
   event.preventDefault()
 }
 
-defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor) })
+/** Puts the middle of the stamp at a place on the screen. */
+function moveMiddleTo(clientX: number, clientY: number) {
+  // The box on the screen is turned, but its middle is the same.
+  const { left, top, width, height } = layer.value!.getBoundingClientRect()
+  const angle = (-turned.value * Math.PI) / 2
+  const [x, y] = [clientX - left - width / 2, clientY - top - height / 2]
+  const right = x * Math.cos(angle) - y * Math.sin(angle) - itemSize.width / 2
+  const down = x * Math.sin(angle) + y * Math.cos(angle) - itemSize.height / 2
+  moveTo(right / layerSize.width + 0.5, down / layerSize.height + 0.5)
+}
+
+defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor), moveMiddleTo })
 </script>
 
 <template>

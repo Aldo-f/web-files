@@ -374,7 +374,7 @@ export const de: Messages = {
   signatureNote: 'Dies ist eine Zeichnung, keine zertifizierte digitale Signatur.',
   clear: 'Leeren',
   placeSignature: 'Auf der Seite platzieren',
-  stampHelp: 'Zum Verschieben ziehen oder die Pfeiltasten verwenden. Zum Ändern der Größe an der Ecke ziehen.',
+  stampHelp: 'Zum Verschieben ziehen, auf eine freie Stelle der Seite tippen oder die Pfeiltasten verwenden. Zum Ändern der Größe am Punkt ziehen.',
   larger: 'Größer',
   smaller: 'Kleiner',
   removeStamp: 'Von der Seite entfernen',

@@ -376,7 +376,7 @@ export const nl: Messages = {
   signatureNote: 'Dit is een tekening, geen gecertificeerde digitale handtekening.',
   clear: 'Wissen',
   placeSignature: 'Op pagina zetten',
-  stampHelp: 'Sleep om te verplaatsen of gebruik de pijltjestoetsen. Sleep de hoek om de grootte te wijzigen.',
+  stampHelp: 'Verplaats door te slepen, op een lege plek van de pagina te tikken of met de pijltjestoetsen. Sleep de stip om de grootte te wijzigen.',
   larger: 'Groter',
   smaller: 'Kleiner',
   removeStamp: 'Van pagina verwijderen',
