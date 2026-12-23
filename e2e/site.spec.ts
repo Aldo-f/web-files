@@ -257,6 +257,26 @@ test('opens a .7z', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue('from 7-Zip')
 })
 
+test('shows thumbnails after a zip is unlocked', async ({ page }) => {
+  const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  const writer = new ZipWriter(new BlobWriter(), { password: 'pass' })
+  for (const name of ['one.png', 'two.png']) {
+    await writer.add(name, new BlobReader(new Blob([Buffer.from(picture, 'base64')])))
+  }
+  const zip = new Uint8Array(await (await writer.close()).arrayBuffer())
+  await openFiles(page, testFile('photos.zip', zip))
+  await page.getByRole('button', { name: 'Thumbnails' }).click()
+  const pictures = page.locator('.thumbnail canvas')
+  await expect(pictures).toHaveCount(2)
+  await expect(pictures.first()).toBeHidden()
+
+  await page.getByRole('button', { name: 'one.png' }).click()
+  const password = page.getByRole('textbox', { name: 'Password' })
+  await password.fill('pass')
+  await password.press('Enter')
+  for (const shown of await pictures.all()) await expect(shown).toBeVisible()
+})
+
 test('keeps the password when a folder of a protected zip is downloaded', async ({ page }) => {
   const contents = { 'a.txt': 'a', 'dir/b.txt': 'b' }
   await openFiles(page, testFile('prot.zip', await makeZip(contents, { password: 'pass' })))

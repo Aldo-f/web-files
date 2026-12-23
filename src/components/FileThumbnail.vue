@@ -26,7 +26,11 @@ import EntryIcon from './EntryIcon.vue'
 const SIZE = 320
 const MAX_BYTES = 40 * 1024 * 1024
 
-const props = defineProps<{ entry: Entry }>()
+const props = defineProps<{
+  entry: Entry
+  /** Its contents can't be read yet. */
+  locked?: boolean
+}>()
 const box = useTemplateRef('box')
 const canvas = useTemplateRef('canvas')
 const ready = ref(false)
@@ -60,8 +64,9 @@ const observer = new IntersectionObserver(
 )
 
 onMounted(() => {
-  const { entry } = props
+  const { entry, locked } = props
   const isPicture =
+    !locked &&
     entry.kind === 'file' &&
     previewType(entry.name)?.kind === 'image' &&
     extensionOf(entry.name) !== 'svg' &&
