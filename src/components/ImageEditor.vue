@@ -250,6 +250,8 @@ canvas {
 }
 
 .crop {
+  /* A contrast theme would take away the shade over what is cut off. */
+  forced-color-adjust: none;
   position: absolute;
   inset: 0;
   overflow: hidden;
