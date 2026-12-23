@@ -106,7 +106,6 @@ describe('an archive with very many files', () => {
     await extracting
   })
 })
-})
 
 /** Lets the dialog pick a file on the disk, or fail. Like the browser, it empties that file. */
 function offerDialog(error?: string) {
