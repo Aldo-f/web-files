@@ -475,6 +475,15 @@ describe('deleted files on disk', () => {
     expect(disk.contents()).toEqual({ [`${TRASH}/2026-12-23 15.04.05/a.txt`]: 'first', 'a.txt': 'second' })
   })
 
+  it.each(['tool.dll', '2026-12-23 15.04.05/tool.dll'])('leave a hidden file in place: %s', async (path) => {
+    disk.write('a.txt', 'a')
+    const trash = new DiskTrash(disk.root)
+    await trash.take(await folder.list(), folder, {})
+    disk.write(`${TRASH}/${path}`, 'other')
+    expect(await trash.restore(folder, {})).toEqual([])
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', [`${TRASH}/${path}`]: 'other' })
+  })
+
   it('are kept when they can not be put back', async () => {
     disk.write('a.txt', 'a')
     const trash = new DiskTrash(disk.root)
