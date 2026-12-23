@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { checkPdf } from './pdf'
-import { openDocument } from './pdfPages'
+import { hasAllPictures, openDocument } from './pdfPages'
 
 export interface FormInfo {
   /** Adobe's older kind of form can't be filled in here. */
@@ -43,8 +43,8 @@ export interface PdfForm {
   hasScripts: boolean
   /** The size of a page as it is shown, in points. */
   size(index: number): Promise<{ width: number; height: number }>
-  /** Draws everything except the fields, with this width in pixels. */
-  draw(index: number, canvas: HTMLCanvasElement, width: number): Promise<void>
+  /** Draws everything except the fields, with this width in pixels. Tells whether all pictures could be read. */
+  draw(index: number, canvas: HTMLCanvasElement, width: number): Promise<boolean>
   /** Puts the fields of a page in this element. `unnamed` is read out for a field without a name. */
   addFields(index: number, layer: HTMLDivElement, unnamed: string): Promise<void>
   save(name: string): Promise<File>
@@ -104,6 +104,7 @@ export async function openForm(file: File): Promise<PdfForm> {
       canvas.height = Math.max(1, Math.round(scaled.height))
       const annotationMode = library.AnnotationMode.ENABLE_FORMS
       await page.render({ canvas, viewport: scaled, annotationMode }).promise
+      return hasAllPictures(page)
     },
     addFields: async (index, div, unnamed) => {
       const { page, viewport } = await open(index)
