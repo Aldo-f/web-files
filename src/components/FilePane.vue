@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, Download, FilePen, Pencil, X } from '@lucide/vue'
-import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { type Component, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
@@ -8,15 +8,19 @@ import { fitsInMemory, holdFile } from '@/lib/hold'
 import { formatSize } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
 import { explainError } from '@/lib/operations'
+import { isMissingPart } from '@/lib/parts'
 import { previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
 import { riskOf, type Risk } from '@/lib/risk'
 import ChecksumBox from './ChecksumBox.vue'
+import MissingPart from './MissingPart.vue'
 import RiskIcon from './RiskIcon.vue'
 
-const ImageEditor = defineAsyncComponent(() => import('./ImageEditor.vue'))
-const OfficePreview = defineAsyncComponent(() => import('./OfficePreview.vue'))
-const PdfEditor = defineAsyncComponent(() => import('./PdfEditor.vue'))
-const TextEditor = defineAsyncComponent(() => import('./TextEditor.vue'))
+const part = <T extends Component>(loader: () => Promise<{ default: T }>) =>
+  defineAsyncComponent<T>({ loader, errorComponent: MissingPart })
+const ImageEditor = part(() => import('./ImageEditor.vue'))
+const OfficePreview = part(() => import('./OfficePreview.vue'))
+const PdfEditor = part(() => import('./PdfEditor.vue'))
+const TextEditor = part(() => import('./TextEditor.vue'))
 
 /** Files inside a zip are unpacked into memory to show them. */
 const MEMORY_LIMIT = 300 * 1024 * 1024
@@ -103,7 +107,10 @@ async function load(entry: FileEntry) {
       return
     }
     const isBroken = !(error instanceof DOMException)
-    message.value = () => (isBroken ? brokenMessage() : t.value.cantShow(explainError(error)))
+    message.value = () => {
+      if (isMissingPart(error)) return explainError(error)
+      return isBroken ? brokenMessage() : t.value.cantShow(explainError(error))
+    }
   }
 }
 
