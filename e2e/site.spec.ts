@@ -301,6 +301,51 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test.describe('coming back with the Back button', () => {
+  /** Playwright turns off the cache behind Back, so this tells the page about it. */
+  async function goAwayFor(page: Page, time: string) {
+    const say = (type: string) =>
+      page.evaluate((name) => void window.dispatchEvent(new PageTransitionEvent(name, { persisted: true })), type)
+    await say('pagehide')
+    await expect(page.getByRole('button', { name: 'Open files' })).toBeHidden()
+    await page.clock.fastForward(time)
+    await say('pageshow')
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install()
+    await page.reload()
+    await openFiles(page, testFile('doc.txt', 'private'))
+  })
+  const field = (page: Page) => page.getByRole('textbox', { name: 'Contents of doc.txt' })
+
+  test('keeps the files after a short time', async ({ page }) => {
+    await goAwayFor(page, '00:30')
+    await expect(field(page)).toHaveValue('private')
+  })
+
+  test('shows the start screen after a longer time', async ({ page }) => {
+    await goAwayFor(page, '01:30')
+    await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+    await expect(page.getByText('doc.txt')).toHaveCount(0)
+  })
+
+  test('asks before changes are lost', async ({ page }) => {
+    await field(page).fill('typed')
+    await goAwayFor(page, '01:30')
+    const dialog = page.getByRole('dialog', { name: 'Continue with the files that were open?' })
+    await expect(dialog).toBeVisible()
+    await expect(field(page)).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(field(page)).toHaveValue('typed')
+
+    await goAwayFor(page, '01:30')
+    await dialog.getByRole('button', { name: 'Close everything' }).click()
+    await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+    await expect(page.getByText('doc.txt')).toHaveCount(0)
+  })
+})
+
 test('finds a name with accents from a Mac, in the list and below it', async ({ page }) => {
   const separate = 'résumé.txt'.normalize('NFD')
   const composed = 'résumé.txt'.normalize('NFC')
