@@ -8,6 +8,8 @@ export const test = base.extend<{ problems: string[] }>({
   problems: [
     async ({ page, baseURL }, use) => {
       const problems: string[] = []
+      // A test can't use the save dialog of the system, so files are downloaded as in Firefox.
+      await page.addInitScript(() => Object.assign(window, { showSaveFilePicker: undefined }))
       page.on('pageerror', (error) => problems.push(error.message))
       page.on('console', (message) => {
         if (message.type() === 'error' && !EXPECTED_MESSAGE.test(message.text())) {

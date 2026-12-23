@@ -13,6 +13,11 @@ interface Window {
     id?: string
     mode?: FileAccessMode
   }): Promise<FileSystemDirectoryHandle>
+  showSaveFilePicker?(options?: {
+    id?: string
+    startIn?: 'downloads'
+    suggestedName?: string
+  }): Promise<FileSystemFileHandle>
 }
 
 declare module '*.wasm?url&inline' {
