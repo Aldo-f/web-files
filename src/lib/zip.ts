@@ -5,6 +5,7 @@ import {
   ERR_INVALID_PASSWORD,
   ZipReader,
   ZipWriter,
+  type DirectoryEntry as ZipFolderEntry,
   type FileEntry as ZipFileEntry,
 } from '@zip.js/zip.js'
 import { shallowRef } from 'vue'
@@ -66,6 +67,10 @@ export class ZipArchive {
   /** Reactive, so warnings appear once the contents can be read. */
   private readonly encryption = shallowRef<Encryption>()
   private readonly encrypted: ZipFileEntry[] = []
+  /** Files and folders as they are in the zip itself. Anything that is added or edited isn't here. */
+  private readonly files = new WeakMap<FileEntry['read'], ZipFileEntry>()
+  private readonly folders = new WeakMap<object, ZipFolderEntry>()
+  private comment = new Uint8Array()
 
   private constructor(
     readonly root: MemoryFolder,
@@ -93,9 +98,10 @@ export class ZipArchive {
     const reader = new ZipReader(new BlobReader(file), { filenameValidation: 'tolerant' })
     for (const entry of await reader.getEntries()) {
       const path = zipPath(entry.filename)
-      if (entry.directory) archive.root.descend(path)
+      if (entry.directory) archive.folders.set(archive.root.descend(path), entry)
       else if (path.length) archive.add(path, entry)
     }
+    archive.comment = new Uint8Array(reader.comment)
     return archive
   }
 
@@ -151,9 +157,13 @@ export class ZipArchive {
     this.encryption.value = other.encryption.value
   }
 
-  /** The zip with all edits. A zip that had a password keeps it. */
+  /**
+   * The zip with all edits. A zip that had a password keeps it. What was not edited is copied as it
+   * is, with its date, permissions and comment, so a damaged file doesn't get in the way either.
+   */
   async toFile(name = this.name): Promise<FileEntry> {
-    return zipFile(name, await this.root.list(), this.encryption.value)
+    const { files, folders, comment } = this
+    return zipFile(name, await this.root.list(), this.encryption.value, undefined, { files, folders, comment })
   }
 
   /** An empty file has nothing that shows a wrong password. */
@@ -171,20 +181,29 @@ export class ZipArchive {
       signal,
     })
     if (entry.encrypted) this.encrypted.push(entry)
+    const read = async (signal?: AbortSignal) =>
+      new File([await entry.getData(new BlobWriter(), options(signal))], name, {
+        lastModified: entry.lastModDate.getTime(),
+      })
+    this.files.set(read, entry)
     this.root.add(path.slice(0, -1), {
       kind: 'file',
       name,
       size: entry.uncompressedSize,
       modified: entry.lastModDate,
-      read: async (signal) =>
-        new File([await entry.getData(new BlobWriter(), options(signal))], name, {
-          lastModified: entry.lastModDate.getTime(),
-        }),
+      read,
       writeTo: async (target, signal) => {
         await entry.getData(target, { ...options(signal), preventClose: true })
       },
     })
   }
+}
+
+/** What can be copied from the zip that is saved again. */
+interface Originals {
+  files: WeakMap<FileEntry['read'], ZipFileEntry>
+  folders: WeakMap<object, ZipFolderEntry>
+  comment: Uint8Array
 }
 
 /** Describes a zip of these entries. It is built when it is read or written. */
@@ -194,11 +213,12 @@ export function zipFile(
   encryption?: Encryption,
   /** Called for each file that can't be read, which is then left out. Without it, the zip fails. */
   onSkip?: (error: SourceError) => void,
+  originals?: Originals,
 ): FileEntry {
   const build = async (target: ByteSink | BlobWriter, signal?: AbortSignal) => {
     const writer = new ZipWriter(target, { ...encryption, preventClose: true, signal })
-    await addAll(writer, entries, '', signal, onSkip)
-    return writer.close()
+    await addAll({ writer, encryption, signal, onSkip, originals }, entries, '')
+    return writer.close(originals?.comment)
   }
   return {
     kind: 'file',
@@ -216,19 +236,26 @@ export function zipFile(
   }
 }
 
-async function addAll(
-  writer: ZipWriter<unknown>,
-  entries: Entry[],
-  path: string,
-  signal?: AbortSignal,
-  onSkip?: (error: SourceError) => void,
-) {
+interface Build {
+  writer: ZipWriter<unknown>
+  encryption?: Encryption
+  signal?: AbortSignal
+  onSkip?: (error: SourceError) => void
+  originals?: Originals
+}
+
+async function addAll(build: Build, entries: Entry[], path: string) {
+  const { writer, signal, onSkip, originals } = build
   for (const entry of entries) {
     signal?.throwIfAborted()
     if (entry.kind === 'directory') {
-      await writer.add(`${path}${entry.name}/`, undefined, { directory: true })
-      await addAll(writer, await (await entry.open()).list(), `${path}${entry.name}/`, signal, onSkip)
+      const folder = await entry.open()
+      const original = originals?.folders.get(folder)
+      await writer.add(`${path}${entry.name}/`, undefined, { directory: true, ...(original && { entry: original }) })
+      await addAll(build, await folder.list(), `${path}${entry.name}/`)
     } else {
+      const original = originals?.files.get(entry.read)
+      if (original && (await copyOriginal(build, original, path + entry.name))) continue
       const file = await readable(entry, path + entry.name, signal).catch((error: unknown) => {
         if (!onSkip || !(error instanceof SourceError)) throw error
         onSkip(error)
@@ -236,6 +263,35 @@ async function addAll(
       if (file) await addFile(writer, file, path + entry.name, signal)
     }
   }
+}
+
+/**
+ * Copies a file from the zip without unpacking it. Returns false when it has to be packed again,
+ * because its protection changes or it can't be read like this.
+ */
+async function copyOriginal(
+  { writer, encryption, signal }: Build,
+  entry: ZipFileEntry,
+  path: string,
+): Promise<boolean> {
+  const isProtectedAlike = entry.encrypted && encryption?.zipCrypto === entry.zipCrypto
+  if (entry.encrypted && !isProtectedAlike) return false
+  // A file without a password gets the one of the zip. That needs no unpacking either.
+  const passThrough = encryption && !entry.encrypted ? 'compressed' : true
+  let data: Blob
+  try {
+    data = await entry.getData(new BlobWriter(), { passThrough, signal })
+  } catch {
+    signal?.throwIfAborted()
+    return false
+  }
+  try {
+    await writer.add(path, new BlobReader(data), { entry, passThrough })
+  } catch (error) {
+    signal?.throwIfAborted()
+    throw new SourceError(path, error)
+  }
+  return true
 }
 
 /** The file, after a check that its contents can be read. */
