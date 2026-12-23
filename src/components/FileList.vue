@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp } from '@lucide/vue'
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
+import { successor } from '@/lib/focus'
 import type { Entry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
@@ -110,6 +111,11 @@ watch(
 const list = useTemplateRef('list')
 const nameButtons = () => [...(list.value?.querySelectorAll<HTMLButtonElement>('[data-entry]') ?? [])]
 
+function rowOf(element: HTMLElement, buttons: HTMLButtonElement[]) {
+  const row = element.closest('[data-row]')
+  return buttons.findIndex((button) => row?.contains(button))
+}
+
 /** Arrow keys move over what is on screen, so the number of columns follows the layout. */
 function step(key: string, from: number, buttons: HTMLButtonElement[]): number {
   if (key === 'Home') return 0
@@ -130,8 +136,7 @@ const GRID_MOVES = new Set(['ArrowLeft', 'ArrowRight'])
 function keydown(event: KeyboardEvent) {
   const { key } = event
   const buttons = nameButtons()
-  const row = (event.target as HTMLElement).closest('[data-row]')
-  const index = buttons.findIndex((button) => row?.contains(button))
+  const index = rowOf(event.target as HTMLElement, buttons)
   const focused = visible.value[index]
   const targets = selection.value.length ? selection.value : focused ? [focused] : []
 
@@ -159,26 +164,40 @@ function keydown(event: KeyboardEvent) {
   event.preventDefault()
 }
 
-// Opening a folder removes the button that had focus, so put it on the first item.
-watch(here, () => {
-  const stop = watch(
-    loading,
-    async (busy) => {
-      if (busy) return
-      stop()
-      await nextTick()
-      if (document.activeElement !== document.body) return
-      // An empty folder has no items, but the keys for going back should work.
-      const target = nameButtons()[0] ?? list.value
-      target?.focus({ preventScroll: true })
-    },
-    { flush: 'post' },
-  )
-})
+// --- Focus after an action -----------------------------------------------
+
+/** The file or folder that had focus last. */
+let place: string | null = null
+let namesBefore: string[] = []
+
+const namesOf = (shown: Entry[]) => shown.map(({ name }) => name)
+watch(visible, (_, before) => (namesBefore = namesOf(before)))
+watch(opened, (file, before) => {
+  if (!file && before) place = before.name
+}, { flush: 'sync' })
+watch(here, () => (place = null))
+
+function remember(event: FocusEvent) {
+  const focused = visible.value[rowOf(event.target as HTMLElement, nameButtons())]
+  if (focused) place = focused.name
+}
+
+/** Goes to the item that had focus last, or to what took its place. */
+function focusRow() {
+  const names = namesOf(visible.value)
+  const isKnown = place === null || names.includes(place)
+  const name = isKnown ? place : successor(namesBefore, names, place!)
+  const row = nameButtons()[Math.max(0, names.indexOf(name ?? ''))]
+  // An empty folder has no items, but the keys for going back should work.
+  const target = row ?? list.value
+  target?.focus({ preventScroll: place === null })
+}
+
+defineExpose({ focusRow })
 </script>
 
 <template>
-  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @keydown="keydown">
+  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @focusin="remember" @keydown="keydown">
     <template v-if="matches.length && grid">
       <div class="sort">
         <label>
@@ -292,9 +311,8 @@ watch(here, () => {
 
 <style scoped>
 .list {
-  flex: 1;
+  flex: 1 0 12rem;
   outline: none;
-  min-height: 0;
   overflow: auto;
 }
 
@@ -520,6 +538,12 @@ td.modified {
   padding: 0.125rem;
   border-radius: 4px;
   background: var(--surface);
+}
+
+@media (max-width: 48rem) {
+  .list {
+    overflow: visible;
+  }
 }
 
 .state {
