@@ -52,12 +52,78 @@ test('asks before it combines a damaged PDF', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Combined.pdf Not downloaded', exact: true })).toBeVisible()
 })
 
+test('says which attached files come along when combining', async ({ page }) => {
+  const invoice = async (count: number) => {
+    const document = await makePdf(1)
+    for (let index = 1; index <= count; index++) await document.attach(Buffer.from('<x/>'), `data${index}.xml`)
+    return document.save()
+  }
+  const combine = async (...names: string[]) => {
+    // The files of the previous time are still selected.
+    for (const name of ['one.pdf', 'many.pdf', 'plain.pdf', 'plain2.pdf']) {
+      await page.getByRole('checkbox', { name }).setChecked(names.includes(name))
+    }
+    await page.getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
+  }
+  await openFiles(
+    page,
+    testFile('one.pdf', await invoice(1)),
+    testFile('many.pdf', await invoice(4)),
+    testFile('plain.pdf', await invoice(0)),
+    testFile('plain2.pdf', await invoice(0)),
+  )
+  await combine('one.pdf', 'plain.pdf')
+  await expect(page.locator('.toast')).toHaveText(
+    'Created Combined.pdf. It also contains files that were attached to the originals: data1.xml.',
+  )
+  await combine('many.pdf', 'plain.pdf')
+  await expect(page.locator('.toast')).toContainText('It also contains 4 files that were attached to the originals.')
+  await combine('plain.pdf', 'plain2.pdf')
+  await expect(page.locator('.toast')).toHaveText('Created Combined (3).pdf.')
+})
+
 test('edits a PDF with a wrong list of positions', async ({ page }) => {
   const text = Buffer.from(await (await makePdf(3)).save({ useObjectStreams: false })).toString('latin1')
   const repaired = Buffer.from(text.replace(/startxref\n\d+/, 'startxref\n9'), 'latin1')
   await openFiles(page, testFile('repaired.pdf', repaired))
   await page.getByRole('button', { name: 'Edit pages' }).click()
   await expect(page.locator('canvas')).toHaveCount(3)
+})
+
+test('puts a photo in a PDF without its details, and with the same pixels', async ({ page }) => {
+  const picture = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(64, 32)
+    const context = canvas.getContext('2d')!
+    context.fillStyle = 'teal'
+    context.fillRect(8, 8, 30, 20)
+    const blob = await canvas.convertToBlob({ type: 'image/jpeg' })
+    return [...new Uint8Array(await blob.arrayBuffer())]
+  })
+  const details = Buffer.from('Exif\0\0MM\0*GPS 50.85 4.35', 'latin1')
+  const photo = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, details.length + 2]), details, Buffer.from(picture.slice(2)), Buffer.from('VIDEO'),
+  ])
+  await openFiles(page, testFile('photo.jpg', photo))
+  await page.getByRole('checkbox', { name: 'photo.jpg' }).check()
+  await page.getByRole('button', { name: 'Create PDF' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Create PDF' }).click()
+  await page.getByRole('button', { name: 'photo.pdf Not downloaded', exact: true }).click()
+  const saved = Buffer.from(await downloadOpened(page)).toString('latin1')
+  expect(saved).not.toContain('GPS')
+  expect(saved).not.toContain('VIDEO')
+  const from = saved.indexOf('\xff\xd8')
+  const found = [...Buffer.from(saved.slice(from, saved.indexOf('\xff\xd9', from) + 2), 'latin1')]
+  const same = await page.evaluate(async (files) => {
+    const pixels = async (bytes: number[]) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(bytes)]))
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      context.drawImage(image, 0, 0)
+      return context.getImageData(0, 0, image.width, image.height).data.join()
+    }
+    return (await pixels(files[0]!)) === (await pixels(files[1]!))
+  }, [picture, found])
+  expect(same).toBe(true)
 })
 
 test('keeps a page that is listed twice when the other one is deleted', async ({ page }) => {
