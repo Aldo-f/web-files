@@ -195,7 +195,7 @@ for (const viewport of SMALL_SCREENS) {
 
     await open('notes.txt')
     await pane.getByRole('button', { name: 'Find and replace' }).click()
-    await pane.getByText('Checksum', { exact: true }).click()
+    await pane.getByText('Check that a download is intact').click()
     await allReachable()
 
     await open('photo.png')

@@ -31,7 +31,7 @@ export const en = {
   checkDownloadsHelp:
     'Pick your Downloads folder to look through a copy of it. Deleting or editing here doesn’t change the real folder. The browser calls this “upload”, but your files stay on this PC.',
   addFolderHelp:
-    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser usually remembers the folder, and doesn’t allow this for Downloads itself.',
+    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser usually remembers the folder. It doesn’t let you add the Downloads folder itself. Use “Check Downloads” for that.',
   addFolderUnsupported:
     'This browser can’t work directly in a folder. Use Edge or Chrome on a computer for that.',
 
@@ -94,7 +94,7 @@ export const en = {
   previewFailed: 'The browser can’t show this file. It may be damaged or in another format.',
   viewOnly: {
     large: 'This file is large, so only the first 512 KB is shown.',
-    encoding: 'This file isn’t saved as UTF-8, so it can only be viewed.',
+    encoding: 'This text file is saved in an older format (not UTF-8), so you can view it but not edit it.',
   },
 
   // Choosing a destination
@@ -382,10 +382,12 @@ export const en = {
   },
 
   // Checksum
-  checksum: 'Checksum',
-  calculate: (algorithm: string) => `Calculate ${algorithm}`,
+  checksum: 'Check that a download is intact',
+  checksumHelp:
+    'Some websites show a long code (checksum) next to a download. Paste it here. If it matches, the file is complete and unchanged.',
+  calculate: (algorithm: string) => `Show the code of this file (${algorithm})`,
   calculating: 'Calculating…',
-  expectedChecksum: 'Compare with the checksum from the website',
+  expectedChecksum: 'Code from the website',
   checksumMatches: 'They match. The download is intact.',
   checksumDiffers: 'They don’t match. The file is damaged or not the one you expected.',
   checksumSeveral: 'This list has several checksums. Paste only the one for this file.',

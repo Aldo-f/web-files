@@ -33,7 +33,7 @@ export const fr: Messages = {
   checkDownloadsHelp:
     'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
   addFolderHelp:
-    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise généralement le dossier, mais n’autorise pas cela pour le dossier Téléchargements lui-même.',
+    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise généralement le dossier. Il ne permet pas d’ajouter le dossier Téléchargements lui-même. Pour cela, utilisez « Voir les téléchargements ».',
   addFolderUnsupported:
     'Ce navigateur ne peut pas travailler directement dans un dossier. Pour cela, utilisez Edge ou Chrome sur un ordinateur.',
 
@@ -96,7 +96,7 @@ export const fr: Messages = {
   previewFailed: 'Le navigateur ne peut pas afficher ce fichier. Il est peut-être endommagé ou dans un autre format.',
   viewOnly: {
     large: 'Ce fichier est volumineux, seuls les 512 premiers KB sont affichés.',
-    encoding: 'Ce fichier n’est pas enregistré au format UTF-8, il ne peut donc être que consulté.',
+    encoding: 'Ce fichier texte est enregistré dans un ancien format (pas en UTF-8). Vous pouvez le consulter, mais pas le modifier.',
   },
 
   // Choosing a destination
@@ -385,10 +385,12 @@ export const fr: Messages = {
   },
 
   // Checksum
-  checksum: 'Somme de contrôle',
-  calculate: (algorithm: string) => `Calculer le ${algorithm}`,
+  checksum: 'Vérifier qu’un téléchargement est intact',
+  checksumHelp:
+    'Certains sites web affichent un long code (somme de contrôle) à côté d’un téléchargement. Collez-le ici. S’il correspond, le fichier est complet et inchangé.',
+  calculate: (algorithm: string) => `Afficher le code de ce fichier (${algorithm})`,
   calculating: 'Calcul en cours…',
-  expectedChecksum: 'Comparer avec la somme de contrôle du site web',
+  expectedChecksum: 'Code du site web',
   checksumMatches: 'Elles correspondent. Le fichier téléchargé est intact.',
   checksumDiffers: 'Elles ne correspondent pas. Le fichier est endommagé ou ce n’est pas celui que vous attendiez.',
   checksumSeveral: 'Cette liste contient plusieurs sommes de contrôle. Collez uniquement celle de ce fichier.',

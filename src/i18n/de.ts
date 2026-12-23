@@ -33,7 +33,7 @@ export const de: Messages = {
   checkDownloadsHelp:
     'Wählen Sie Ihren Ordner „Downloads“ aus, um eine Kopie davon anzusehen. Das Löschen oder Bearbeiten hier hat keine Auswirkungen auf den eigentlichen Ordner. Der Browser bezeichnet dies als „Hochladen“, aber Ihre Dateien bleiben auf diesem PC.',
   addFolderHelp:
-    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens, lässt dies für den Ordner „Downloads“ selbst aber nicht zu.',
+    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens. Den Ordner „Downloads“ selbst können Sie nicht hinzufügen. Verwenden Sie dafür „Downloads ansehen“.',
   addFolderUnsupported:
     'Dieser Browser kann nicht direkt in einem Ordner arbeiten. Verwenden Sie dafür Edge oder Chrome auf einem Computer.',
 
@@ -96,7 +96,7 @@ export const de: Messages = {
   previewFailed: 'Der Browser kann diese Datei nicht anzeigen. Möglicherweise ist sie beschädigt oder liegt in einem anderen Format vor.',
   viewOnly: {
     large: 'Da diese Datei groß ist, werden nur die ersten 512 KB angezeigt.',
-    encoding: 'Diese Datei ist nicht im UTF-8-Format gespeichert, daher kann sie nur angezeigt werden.',
+    encoding: 'Diese Textdatei ist in einem älteren Format gespeichert (nicht UTF-8). Sie können sie ansehen, aber nicht bearbeiten.',
   },
 
   // Choosing a destination
@@ -385,10 +385,12 @@ export const de: Messages = {
   },
 
   // Checksum
-  checksum: 'Prüfsumme',
-  calculate: (algorithm: string) => `${algorithm} berechnen`,
+  checksum: 'Prüfen, ob ein Download unversehrt ist',
+  checksumHelp:
+    'Manche Websites zeigen neben einem Download einen langen Code (Prüfsumme) an. Fügen Sie ihn hier ein. Stimmt er überein, ist die Datei vollständig und unverändert.',
+  calculate: (algorithm: string) => `Code dieser Datei anzeigen (${algorithm})`,
   calculating: 'Wird berechnet…',
-  expectedChecksum: 'Mit der Prüfsumme auf der Website vergleichen',
+  expectedChecksum: 'Code von der Website',
   checksumMatches: 'Sie stimmen überein. Der Download ist unversehrt.',
   checksumDiffers: 'Sie stimmen nicht überein. Die Datei ist beschädigt oder nicht die, die Sie erwartet haben.',
   checksumSeveral: 'Diese Liste enthält mehrere Prüfsummen. Fügen Sie nur die für diese Datei ein.',
