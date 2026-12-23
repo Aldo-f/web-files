@@ -37,13 +37,17 @@ const TEXT_EXTENSIONS = new Set(
   ).split(' '),
 )
 
+/** Text files whose whole name tells what they are, without a leading dot. */
+const TEXT_NAMES = new Set('gitignore env editorconfig npmrc readme license dockerfile makefile'.split(' '))
+
 export const TEXT_LIMIT = 512 * 1024
 
 export function previewType(name: string): { kind: PreviewKind; mime: string } | null {
   const extension = extensionOf(name)
   const known = Object.hasOwn(TYPES, extension) ? TYPES[extension] : undefined
   if (known) return { kind: known[0], mime: known[1] }
-  if (TEXT_EXTENSIONS.has(extension)) return { kind: 'text', mime: 'text/plain' }
+  const isTextName = !extension && TEXT_NAMES.has(name.replace(/^\./, '').toLowerCase())
+  if (isTextName || TEXT_EXTENSIONS.has(extension)) return { kind: 'text', mime: 'text/plain' }
   return null
 }
 
