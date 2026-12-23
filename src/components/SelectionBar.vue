@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  Archive, ChevronUp, Copy, Download, Files, FolderInput, PackagePlus, Pencil, Trash2, X,
+  Archive, Check, ChevronUp, Copy, Download, Files, FolderInput, PackagePlus, Pencil, Trash2, X,
 } from '@lucide/vue'
 import {
   computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type FunctionalComponent,
@@ -60,9 +60,11 @@ const row = useTemplateRef('row')
 const more = useTemplateRef('more')
 /** How many actions are in the row. The others are under "More", so the bar never gets higher. */
 const fitting = ref(Infinity)
+/** Without room for the first action, the bar shows only the number of files. */
+const isTight = ref(false)
 
-function measure() {
-  if (!row.value) return
+function countFitting() {
+  if (!row.value) return 0
   row.value.classList.add('measuring')
   const end = row.value.getBoundingClientRect().right
   const gap = parseFloat(getComputedStyle(row.value).columnGap)
@@ -70,7 +72,17 @@ function measure() {
   const roomForMore = more.value!.getBoundingClientRect().width + gap
   row.value.classList.remove('measuring')
   const fits = (limit: number) => ends.filter((right) => right <= limit + 0.5).length
-  fitting.value = fits(end) === ends.length ? ends.length : fits(end - roomForMore)
+  return fits(end) === ends.length ? ends.length : fits(end - roomForMore)
+}
+
+function measure() {
+  if (!row.value) return
+  bar.value!.classList.remove('tight')
+  fitting.value = countFitting()
+  isTight.value = !fitting.value
+  if (!isTight.value) return
+  bar.value!.classList.add('tight')
+  fitting.value = countFitting()
 }
 
 const resized = new ResizeObserver(measure)
@@ -114,9 +126,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
 </script>
 
 <template>
-  <div ref="bar" class="bar" role="group" :aria-label="t.selectionActions">
+  <div ref="bar" class="bar" :class="{ tight: isTight }" role="group" :aria-label="t.selectionActions">
     <template v-if="selection.length">
-      <span class="count">{{ t.selectedCount(selection.length) }}</span>
+      <span class="count">
+        <span class="full">{{ t.selectedCount(selection.length) }}</span>
+        <span class="number" aria-hidden="true"><Check />{{ selection.length }}</span>
+      </span>
       <div ref="row" class="row">
         <button
           v-for="(action, index) in actions"
@@ -166,8 +181,33 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
 }
 
 .count {
+  display: flex;
   flex: none;
+  align-items: center;
   font-variant-numeric: tabular-nums;
+}
+
+.bar:not(.tight) .number {
+  display: none;
+}
+
+.tight .full {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.number {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.number svg {
+  width: 1.125rem;
 }
 
 .row {

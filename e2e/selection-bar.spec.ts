@@ -101,9 +101,15 @@ for (const width of [320, 390, 640, 1366]) {
   })
 }
 
-for (const width of [360, 390]) {
-  test(`Download is next to More at ${width} px, also for many files`, async ({ page }) => {
+// Not every phone has the same font, so the texts can be wider than here.
+for (const { width, spacing } of [{ width: 360, spacing: '0' }, { width: 390, spacing: '0' }, { width: 360, spacing: '0.08em' }]) {
+  test(`Download is next to More at ${width} px with ${spacing} between letters`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
+    await page.evaluate((value) => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(`* { letter-spacing: ${value} !important }`)
+      document.adoptedStyleSheets = [sheet]
+    }, spacing)
     await openFiles(page, ...manyFiles)
     const texts = { en: 'Download', nl: 'Downloaden', fr: 'Télécharger', de: 'Herunterladen' }
     for (const [language, text] of Object.entries(texts)) {
@@ -116,6 +122,7 @@ for (const width of [360, 390]) {
           for (let index = 0; index < count; index++) await page.locator('[data-row] input').nth(index).check()
         }
         await expect(bar(page).locator('.count')).toContainText(String(count))
+        if (spacing !== '0' && language === 'nl') await expect(bar(page).locator('.number')).toBeVisible()
         const download = bar(page).locator('[data-action]').first()
         await expect(download, `${language} ${count}`).toBeVisible()
         expect((await download.innerText()).trim()).toBe(text)
