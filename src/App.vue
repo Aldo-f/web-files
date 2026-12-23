@@ -195,6 +195,12 @@ onBeforeUnmount(() => {
             <Save aria-hidden="true" />{{ saveLabel }}
           </button>
         </div>
+        <div v-else-if="files.editedIn(current).length" class="zip">
+          <span>{{ t.onlyInTab(files.editedIn(current).length) }}</span>
+          <button type="button" class="button primary" @click="files.downloadEdited">
+            <Download aria-hidden="true" />{{ t.downloadEdited }}
+          </button>
+        </div>
         <p v-else-if="!current?.onDisk" class="zip">
           {{ t.workingCopyHelp }}
         </p>

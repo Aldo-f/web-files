@@ -49,7 +49,7 @@ test('asks before it combines a damaged PDF', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Combined.pdf', exact: true })).toHaveCount(0)
   await combine()
   await page.getByRole('button', { name: 'Continue anyway' }).click()
-  await expect(page.getByRole('button', { name: 'Combined.pdf', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Combined.pdf Not downloaded', exact: true })).toBeVisible()
 })
 
 test('edits a PDF with a wrong list of positions', async ({ page }) => {
