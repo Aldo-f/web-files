@@ -9,7 +9,7 @@ vi.stubGlobal('ResizeObserver', class {
 
 it('has working tools only after the whole photo is loaded', async () => {
   const editor = mount(ImageEditor, {
-    props: { name: 'a.png', url: 'blob:a', mime: 'image/png', changed: false, saving: false },
+    props: { name: 'a.png', url: 'blob:a', file: new File([], 'a'), mime: 'image/png', changed: false, saving: false },
   })
   const areDisabled = () =>
     ['Rotate left', 'Rotate right', 'Crop', 'Resize'].map(
@@ -26,7 +26,7 @@ it.each([
 ])('has tools for WebP only when the browser can write it: %s', (written, hasTools) => {
   const write = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(written)
   const editor = mount(ImageEditor, {
-    props: { name: 'a.webp', url: 'blob:a', mime: 'image/webp', changed: false, saving: false },
+    props: { name: 'a.webp', url: 'blob:a', file: new File([], 'a'), mime: 'image/webp', changed: false, saving: false },
   })
   expect(editor.find('footer').exists()).toBe(hasTools)
   expect(editor.text().includes('can’t save WebP')).toBe(!hasTools)

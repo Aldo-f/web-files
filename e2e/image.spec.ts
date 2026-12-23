@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { crc32 } from 'node:zlib'
 import { type Page } from '@playwright/test'
 import { expect, openFiles, test, testFile } from './fixtures'
@@ -130,4 +131,69 @@ test('changes a WebP and saves it as WebP', async ({ page }) => {
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved photo.webp.')).toBeVisible()
   await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 40)
+})
+
+/** A JPG with a date and the given orientation in its details. */
+function withDetails(photo: Uint8Array, orientation: number) {
+  const date = Buffer.from('2024:05:06 07:08:09\0')
+  const details = Buffer.concat([
+    Buffer.from('Exif\0\0MM\0*'), numbers(8),
+    Buffer.from([0, 2, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0x01, 0x32, 0, 2]), numbers(date.length, 38, 0), date,
+  ])
+  const length = Buffer.from([0xff, 0xe1, 0, details.length + 2])
+  return Buffer.concat([photo.subarray(0, 2), length, details, photo.subarray(2)])
+}
+
+/** The colors of the four corners, rounded because JPG changes them a little. */
+const corners = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((element) => {
+    const picture = element as HTMLImageElement | HTMLCanvasElement
+    const [width, height] = picture instanceof HTMLImageElement ? [picture.naturalWidth, picture.naturalHeight] : [picture.width, picture.height]
+    const canvas = document.createElement('canvas')
+    Object.assign(canvas, { width, height })
+    const context = canvas.getContext('2d')!
+    context.drawImage(picture, 0, 0)
+    return [[4, 4], [width - 5, 4], [4, height - 5], [width - 5, height - 5]].map(([x, y]) =>
+      [...context.getImageData(x!, y!, 1, 1).data].map((value) => (value > 127 ? 1 : 0)).join(''),
+    )
+  })
+
+/** The picture itself, without what is written about it. */
+const pictureOf = (jpg: Buffer) => jpg.subarray(jpg.indexOf(Buffer.from([0xff, 0xda])))
+
+test('turns a JPG without losing its date or quality', async ({ page }) => {
+  const photo = await makePhoto(page, 64, 32, 'image/jpeg')
+  for (const orientation of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    await page.goto('./')
+    const original = withDetails(photo, orientation)
+    await openFiles(page, testFile('photo.jpg', original))
+    await page.getByRole('button', { name: 'Rotate right' }).click()
+    const wanted = await corners(page, '.stage canvas')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', orientation < 5 ? 32 : 64)
+    expect(await corners(page, '.stage img')).toEqual(wanted)
+
+    const download = page.waitForEvent('download')
+    await page.locator('section').getByRole('button', { name: 'Download', exact: true }).click()
+    const saved = await readFile(await (await download).path())
+    expect(saved.length).toBe(original.length)
+    expect(pictureOf(saved)).toEqual(pictureOf(original))
+  }
+})
+
+test('keeps the date of a cropped JPG, and shows it upright', async ({ page }) => {
+  const photo = withDetails(await makePhoto(page, 64, 32, 'image/jpeg'), 6)
+  await openFiles(page, testFile('photo.jpg', photo))
+  await page.getByRole('button', { name: 'Crop' }).click()
+  await page.getByLabel('Height').fill('48')
+  await page.getByRole('button', { name: 'Apply' }).click()
+  const wanted = await corners(page, '.stage canvas')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.stage img')).toHaveJSProperty('naturalHeight', 48)
+  await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 32)
+  expect(await corners(page, '.stage img')).toEqual(wanted)
+
+  const download = page.waitForEvent('download')
+  await page.locator('section').getByRole('button', { name: 'Download', exact: true }).click()
+  expect(await readFile(await (await download).path(), 'latin1')).toContain('2024:05:06 07:08:09')
 })

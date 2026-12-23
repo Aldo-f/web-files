@@ -2,6 +2,7 @@
 import { Crop, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
+import { copyDetails, turnPhoto } from '@/lib/photoDetails'
 
 /** Formats the browser can write. GIF and vector images would lose what makes them special. */
 const EDITABLE = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -11,7 +12,7 @@ const canWrite = (mime: string) =>
   mime !== 'image/webp' || document.createElement('canvas').toDataURL(mime).startsWith(`data:${mime}`)
 const MAX_SIDE = 16_384
 
-const props = defineProps<{ name: string; url: string; mime: string; animated?: boolean; changed: boolean; saving: boolean }>()
+const props = defineProps<{ name: string; url: string; file: File; mime: string; animated?: boolean; changed: boolean; saving: boolean }>()
 const emit = defineEmits<{ change: [changed: boolean]; save: []; failed: [] }>()
 
 /** Why the tools are left out, when a person could expect them. */
@@ -27,6 +28,8 @@ const stage = useTemplateRef('stage')
 const isLoaded = ref(false)
 const edited = ref(false)
 const problem = ref(false)
+/** Quarter turns to the right, or null when the photo is changed in another way too. */
+let turns: number | null = 0
 const tool = ref<'crop' | 'resize' | null>(null)
 /** An empty number field gives an empty text, which counts as 0. */
 type Typed = number | ''
@@ -42,7 +45,7 @@ const naturalSize = () =>
     : { width: image.value!.naturalWidth, height: image.value!.naturalHeight }
 
 /** Draws the current picture in a new size, and continues with the result. */
-function change(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void) {
+function change(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void, turned: number | null = null) {
   const next = document.createElement('canvas')
   next.width = width
   next.height = height
@@ -58,6 +61,7 @@ function change(width: number, height: number, draw: (context: CanvasRenderingCo
   view.height = height
   view.getContext('2d')!.drawImage(next, 0, 0)
   edited.value = true
+  turns = turns === null || turned === null ? null : turns + turned
   problem.value = false
   tool.value = null
   emit('change', true)
@@ -70,7 +74,7 @@ function rotate(direction: 1 | -1) {
     context.translate(height / 2, width / 2)
     context.rotate((direction * Math.PI) / 2)
     context.drawImage(source, -width / 2, -height / 2)
-  })
+  }, direction)
 }
 
 function measure() {
@@ -160,6 +164,7 @@ function drag(event: PointerEvent) {
 
 function startOver() {
   edited.value = false
+  turns = 0
   problem.value = false
   tool.value = null
   emit('change', false)
@@ -185,9 +190,15 @@ async function makeFile(): Promise<File | null> {
       return null
     }
   }
+  const original = props.mime === 'image/jpeg' ? new Uint8Array(await props.file.arrayBuffer()) : null
+  const turned = original && turns !== null && turnPhoto(original, turns)
+  if (turned) return new File([turned], props.name, { type: props.mime })
   const blob = await new Promise<Blob | null>((resolve) => canvas.value!.toBlob(resolve, props.mime, QUALITY))
   // The browser falls back to PNG for formats it can't write.
-  if (blob?.type === props.mime) return new File([blob], props.name, { type: props.mime })
+  if (blob?.type === props.mime) {
+    const contents = original ? copyDetails(original, new Uint8Array(await blob.arrayBuffer())) : blob
+    return new File([contents], props.name, { type: props.mime })
+  }
   problem.value = true
   return null
 }

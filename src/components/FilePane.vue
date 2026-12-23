@@ -22,7 +22,7 @@ const TextEditor = defineAsyncComponent(() => import('./TextEditor.vue'))
 const MEMORY_LIMIT = 300 * 1024 * 1024
 
 type Preview =
-  | { kind: 'image'; url: string; mime: string; isAnimated: boolean }
+  | { kind: 'image'; url: string; file: File; mime: string; isAnimated: boolean }
   | { kind: 'video' | 'audio'; url: string; mime: string }
   | { kind: 'pdf'; url: string; file: File }
   | { kind: 'text'; content: TextContent }
@@ -70,7 +70,7 @@ async function read(entry: FileEntry): Promise<Preview> {
   const typed = new File([file], entry.name, { type: mime })
   const url = await previewUrl(typed)
   if (kind === 'pdf') return { kind, url, file: typed }
-  return kind === 'image' ? { kind, mime, url, isAnimated: await isAnimated(typed) } : { kind, mime, url }
+  return kind === 'image' ? { kind, mime, url, file: typed, isAnimated: await isAnimated(typed) } : { kind, mime, url }
 }
 
 /** Reads the risk when it is shown, because that check can finish after the preview fails. */
@@ -173,6 +173,7 @@ function failed() {
         :key="preview.url"
         :name="opened.name"
         :url="preview.url"
+        :file="preview.file"
         :mime="preview.mime"
         :animated="preview.isAnimated"
         :changed="editorChanged"
