@@ -24,6 +24,7 @@ const COLUMNS = [
 const props = defineProps<{ search: string; grid: boolean }>()
 const { entries, editedHere, selected, selection, opened, loading, here, path, archive, open, goUp, rename, remove } =
   useFiles()
+const locked = computed(() => !!archive.value?.locked)
 
 // Newest first, because checking recent downloads is the main job.
 const column = ref<Column>('modified')
@@ -301,8 +302,12 @@ defineExpose({ focusRow, focusEntry })
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
         >
           <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" @click="clicked($event, entry)">
-            <!-- A changed file gets a new thumbnail. -->
-            <FileThumbnail :key="entry.kind === 'file' ? `${entry.modified}${entry.size}` : ''" :entry="entry" />
+            <!-- A changed or unlocked file gets a new thumbnail. -->
+            <FileThumbnail
+              :key="entry.kind === 'file' ? `${entry.modified}${entry.size}${locked}` : ''"
+              :entry="entry"
+              :locked="locked"
+            />
             <span class="label">{{ entry.name }}</span>
             <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>

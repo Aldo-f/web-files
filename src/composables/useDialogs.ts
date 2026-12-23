@@ -18,6 +18,8 @@ export interface Question {
   /** Another way to go on. Its value becomes the answer. */
   alternative?: { label: string; value: string }
   danger?: boolean
+  /** Focuses the confirm button, so Enter chooses it. Otherwise the focus is on cancel. */
+  prefersConfirm?: boolean
   input?: {
     label: string
     value?: string
@@ -35,9 +37,19 @@ interface OpenQuestion extends Question {
 
 const question = shallowRef<OpenQuestion | null>(null)
 
-/** Resolves to the typed value ('' without an input), or null when cancelled. */
+let last: Promise<unknown> = Promise.resolve()
+
+/**
+ * Resolves to the typed value ('' without an input), or null when cancelled. Waits until the
+ * open question is answered, so nobody loses what they are typing.
+ */
 function ask(options: Question): Promise<string | null> {
-  question.value?.answer(null)
+  const answer = question.value ? last.then(() => show(options)) : show(options)
+  last = answer
+  return answer
+}
+
+function show(options: Question): Promise<string | null> {
   return new Promise((resolve) => {
     question.value = {
       ...options,
