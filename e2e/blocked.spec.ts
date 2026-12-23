@@ -38,7 +38,7 @@ const REAL = 'Changes are made right away.'
 
 test('turns off what changes a blocked folder, and says why', async ({ page }) => {
   await openRealFolder(page, 'denied')
-  await expect(page.getByRole('main').getByText(BLOCKED)).toBeVisible()
+  await expect(page.locator('.above').getByText(BLOCKED)).toBeVisible()
   await expect(page.getByText(REAL)).toHaveCount(0)
   for (const name of ['Add files', 'New folder']) await expect(button(page, name)).toBeDisabled()
 
@@ -74,7 +74,7 @@ test('changes nothing in a folder that is not blocked, until access is taken awa
 
   await page.evaluate(() => Object.assign(window, { access: 'denied' }))
   await button(page, 'New folder').click()
-  await expect(page.getByRole('main').getByText(BLOCKED)).toBeVisible()
+  await expect(page.locator('.above').getByText(BLOCKED)).toBeVisible()
   await expect(button(page, 'New folder')).toBeDisabled()
   await page.evaluate(() => Object.assign(window, { access: 'granted' }))
   await button(page, 'Refresh').click()

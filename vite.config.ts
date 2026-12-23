@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, type Plugin } from 'vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
+import { licenses } from './licenses/plugin.ts'
+
+const notices = licenses()
 
 /**
  * `connect-src 'none'` makes the browser enforce that files stay on this PC: the page
@@ -40,17 +44,27 @@ const contentSecurityPolicy: Plugin = {
 }
 
 /** Adds a service worker that stores the whole site, so it opens without a connection. */
+let publicFolder = ''
 const offline: Plugin = {
   name: 'offline',
   apply: 'build',
   enforce: 'post',
+  configResolved: ({ publicDir }) => void (publicFolder = publicDir),
   generateBundle(_, bundle) {
     const template = readFileSync(new URL('./src/serviceWorker.js', import.meta.url), 'utf8')
     // The worker contains 7-Zip already, so the separate .wasm file is never used.
     const built = Object.keys(bundle).filter((file) => !/^index\.html$|\.wasm$/.test(file))
-    const files = ['./', ...built, ...readdirSync('public')]
-    const contents = Object.values(bundle).map((file) => ('code' in file ? file.code : file.source))
-    const version = createHash('sha256').update(contents.join()).digest('hex').slice(0, 12)
+    const extra = readdirSync(publicFolder).sort()
+    const files = ['./', ...built, ...extra]
+    // The names of files in `public/` never change, so without their contents here
+    // a new icon would not reach people who visited before.
+    const contents = [
+      ...Object.values(bundle).map((file) => ('code' in file ? file.code : file.source)),
+      ...extra.map((file) => readFileSync(join(publicFolder, file))),
+    ]
+    const hash = createHash('sha256')
+    for (const content of contents) hash.update(content)
+    const version = hash.digest('hex').slice(0, 12)
     this.emitFile({
       type: 'asset',
       fileName: 'sw.js',
@@ -65,9 +79,15 @@ const offline: Plugin = {
 export default defineConfig({
   // Relative addresses, so the site also works in a subfolder such as GitHub Pages.
   base: './',
-  plugins: [vue(), vueDevTools(), contentSecurityPolicy, offline],
-  // The worker with 7-Zip is large, but only loads when it is needed.
-  build: { chunkSizeWarningLimit: 4000 },
+  // The notices come first, so they are stored for use without a connection too.
+  plugins: [vue(), vueDevTools(), contentSecurityPolicy, notices.main, offline],
+  worker: { plugins: () => [notices.worker] },
+  build: {
+    // The same versions as under "Browsers" in the README.
+    target: ['chrome111', 'edge111', 'firefox115', 'safari16.4'],
+    // The worker with 7-Zip is large, but only loads when it is needed.
+    chunkSizeWarningLimit: 4000,
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
