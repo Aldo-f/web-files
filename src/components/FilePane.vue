@@ -6,7 +6,7 @@ import { locale, t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
 import { fitsInMemory, holdFile } from '@/lib/hold'
 import { formatSize } from '@/lib/names'
-import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet } from '@/lib/office'
+import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
 import { explainError } from '@/lib/operations'
 import { previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
 import { riskOf, type Risk } from '@/lib/risk'
@@ -25,7 +25,7 @@ type Preview =
   | { kind: 'image' | 'video' | 'audio'; url: string; mime: string }
   | { kind: 'pdf'; url: string; file: File }
   | { kind: 'text'; content: TextContent }
-  | { kind: 'document'; html: string }
+  | { kind: 'document'; word: WordPreview }
   | { kind: 'sheet'; sheets: Sheet[] }
 
 const { opened, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, isJustSaved, downloadItems } = useFiles()
@@ -63,7 +63,7 @@ async function read(entry: FileEntry): Promise<Preview> {
   const file = await entry.read()
   showsContents(entry, file)
   if (kind === 'text') return { kind, content: await readText(file) }
-  if (kind === 'document') return { kind, html: await readDocument(file) }
+  if (kind === 'document') return { kind, word: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
   // Changed pages are saved from this file, also when its original was changed or replaced meanwhile.
   const canChange = entry.version || !location.value?.onDisk
@@ -211,7 +211,7 @@ function failed() {
           @change="editorChanged = true"
           @save="save"
         />
-        <OfficePreview v-else-if="preview.kind === 'document'" :html="preview.html" />
+      <OfficePreview v-else-if="preview.kind === 'document'" :word="preview.word" />
         <OfficePreview v-else-if="preview.kind === 'sheet'" :key="request" :sheets="preview.sheets" />
       </template>
 
