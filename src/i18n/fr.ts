@@ -207,6 +207,8 @@ export const fr: Messages = {
   emptyPick: 'Ce dossier est vide.',
   noFolderPick: 'Ce navigateur ne peut pas ouvrir un dossier entier ici, mais uniquement des fichiers individuels.',
   insideItself: 'Un dossier ne peut pas se trouver à l’intérieur de lui-même.',
+  movedHalfway: (folder) =>
+    `Le déplacement s’est arrêté en cours de route. Certains fichiers sont déjà dans « ${folder} » et n’ont pas pu être remis en place. Les autres sont toujours à leur ancien emplacement.`,
   unfinishedStays: 'Une copie incomplète n’a pas pu être supprimée. Supprimez-la vous-même.',
   renamedHalfway: (name) => `C’est « ${name} ». Il porte ce nom parce que le renommage s’est arrêté en cours de route.`,
   originalInPlace: 'L’original reste à sa place.',
@@ -226,6 +228,7 @@ export const fr: Messages = {
   errors: {
     unknown: 'Une erreur s’est produite.',
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Cliquez à nouveau sur le dossier ajouté dans la liste et autorisez l’accès.',
+    noAnswer: 'Le navigateur n’a pas répondu. Réessayez.',
     notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
