@@ -112,6 +112,8 @@ export const de: Messages = {
   hasPassword: (name) => `${name} hat ein Passwort`,
   password: 'Passwort',
   unlock: 'Entsperren',
+  enterPassword: 'Geben Sie ein Passwort ein.',
+  checkingPassword: 'Das Passwort wird geprüft…',
   wrongPassword: 'Dieses Passwort ist falsch.',
   wrongPasswordOrDamaged: 'Dieses Passwort ist falsch oder das Archiv ist beschädigt.',
   closeTitle: (name) => `${name} schließen?`,

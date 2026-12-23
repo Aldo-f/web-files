@@ -112,6 +112,8 @@ export const fr: Messages = {
   hasPassword: (name) => `${name} est protégé par un mot de passe`,
   password: 'Mot de passe',
   unlock: 'Déverrouiller',
+  enterPassword: 'Saisissez un mot de passe.',
+  checkingPassword: 'Vérification du mot de passe…',
   wrongPassword: 'Ce mot de passe est incorrect.',
   wrongPasswordOrDamaged: 'Ce mot de passe est incorrect, ou l’archive est endommagée.',
   closeTitle: (name) => `Fermer ${name} ?`,

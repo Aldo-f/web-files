@@ -19,14 +19,23 @@ export class ArchiveError extends Error {
   }
 }
 
-export async function openArchive(file: File, name: string, password = ''): Promise<ZipArchive> {
+export interface OpenOptions {
+  password?: string
+  signal?: AbortSignal
+}
+
+export async function openArchive(
+  file: File,
+  name: string,
+  { password = '', signal }: OpenOptions = {},
+): Promise<ZipArchive> {
   if (extensionOf(name) === 'zip') {
     return ZipArchive.open(file, name).catch((error: unknown) => {
       throw error instanceof DOMException ? error : new ArchiveError('damaged')
     })
   }
   if (file.size > MEMORY_LIMIT) throw new ArchiveError('large')
-  const result = await unpack({ file, name, password, limit: MEMORY_LIMIT })
+  const result = await unpack({ file, name, password, limit: MEMORY_LIMIT }, signal)
   if (result.status !== 'done') throw new ArchiveError(result.status)
 
   const root = new MemoryFolder(name)
@@ -37,14 +46,16 @@ export async function openArchive(file: File, name: string, password = ''): Prom
   return ZipArchive.fromFolder(root)
 }
 
-async function unpack(request: UnpackRequest): Promise<UnpackResult> {
+async function unpack(request: UnpackRequest, signal?: AbortSignal): Promise<UnpackResult> {
   // Loaded only when needed, because it is large.
   const { default: Worker } = await import('./sevenZip.worker?worker&inline')
+  signal?.throwIfAborted()
   const worker = new Worker()
   try {
     return await new Promise((resolve, reject) => {
       worker.onmessage = ({ data }: MessageEvent<UnpackResult>) => resolve(data)
       worker.onerror = () => reject(new ArchiveError('damaged'))
+      signal?.addEventListener('abort', () => reject(signal.reason))
       worker.postMessage(request)
     })
   } finally {

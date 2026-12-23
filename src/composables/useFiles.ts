@@ -36,7 +36,7 @@ import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
 import { DiskTrash, MemoryTrash, TRASH } from '@/lib/trash'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
 import { type ZipArchive, zipFile } from '@/lib/zip'
-import { useDialogs } from './useDialogs'
+import { type CheckOptions, useDialogs } from './useDialogs'
 
 export interface Location {
   id: string
@@ -399,15 +399,16 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
     }
     let opened: ZipArchive | null = null
     let failure: unknown
-    await askPassword(entry.name, async (password) => {
+    const answered = await askPassword(entry.name, async (password, options) => {
       try {
-        opened = remember(await openArchive(file, entry.name, password))
+        opened = remember(await openArchive(file, entry.name, { password, signal: options?.signal }))
       } catch (error) {
         if (error instanceof ArchiveError && error.problem === 'password') return t.value.wrongPasswordOrDamaged
         failure = error
       }
       return null
     })
+    if (!answered) return null
     return failure ? fail(failure) : opened
   } catch (error) {
     return fail(error)
@@ -441,7 +442,7 @@ async function closeFile() {
 async function askPassword(
   name: string,
   /** Returns what is wrong with the password, or null when it is right. */
-  check: (password: string) => Promise<string | null>,
+  check: (password: string, options?: CheckOptions) => Promise<string | null>,
 ): Promise<boolean> {
   const answer = await ask({
     title: t.value.hasPassword(name),
@@ -449,9 +450,11 @@ async function askPassword(
     input: {
       label: t.value.password,
       type: 'password',
-      check: async (value) => {
+      checking: t.value.checkingPassword,
+      check: async (value, options) => {
+        if (!value) return t.value.enterPassword
         try {
-          return await check(value)
+          return await check(value, options)
         } catch (error) {
           return explainError(error)
         }
@@ -463,8 +466,8 @@ async function askPassword(
 
 const unlocked = async (zip: ZipArchive | null) =>
   !zip?.locked ||
-  askPassword(zip.name, async (password) => {
-    const result = await zip.unlock(password)
+  askPassword(zip.name, async (password, options) => {
+    const result = await zip.unlock(password, options)
     if (result === 'open') return null
     return result === 'wrong' ? t.value.wrongPassword : t.value.wrongPasswordOrDamaged
   })

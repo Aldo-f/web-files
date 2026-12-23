@@ -110,6 +110,8 @@ export const en = {
   hasPassword: (name: string) => `${name} has a password`,
   password: 'Password',
   unlock: 'Unlock',
+  enterPassword: 'Enter a password.',
+  checkingPassword: 'Checking the password…',
   wrongPassword: 'This password is wrong.',
   wrongPasswordOrDamaged: 'This password is wrong, or the archive is damaged.',
   closeTitle: (name: string) => `Close ${name}?`,

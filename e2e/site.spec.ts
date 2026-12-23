@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import SevenZip from '7z-wasm'
@@ -106,6 +106,59 @@ test('asks again after a wrong password for an older zip', async ({ page }) => {
   await password.fill('pass')
   await password.press('Enter')
   await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveValue(/^secret/)
+})
+
+test('shows that it checks the password of a large older zip, and can stop', async ({ page }, testInfo) => {
+  // Stops halfway while it checks the password, so a fast computer isn't done before the message.
+  await page.addInitScript(() => {
+    const { stream, arrayBuffer } = Blob.prototype
+    let total = 0
+    const read = async (size: number) => {
+      if (!document.querySelector('dialog[open]')) return
+      total += size
+      if (total > 3_000_000) await new Promise(() => {})
+    }
+    // zip.js uses one or the other, depending on the browser.
+    Blob.prototype.arrayBuffer = async function () {
+      await read(this.size)
+      return arrayBuffer.call(this)
+    }
+    Blob.prototype.stream = function () {
+      const slow = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+        async transform(whole, controller) {
+          // Firefox gives contents in memory as one part.
+          for (let start = 0; start < whole.length; start += 65_536) {
+            const part = whole.slice(start, start + 65_536)
+            await read(part.length)
+            controller.enqueue(part)
+          }
+        },
+      })
+      return stream.call(this).pipeThrough(slow)
+    }
+  })
+  await page.reload()
+  const content = 'x'.repeat(6 * 1024 * 1024)
+  const zip = await makeZip({ 'a.txt': content }, { password: 'pass', zipCrypto: true, level: 0 })
+  // Firefox reads a file on disk in parts, but one from memory all at once.
+  const path = testInfo.outputPath('old.zip')
+  await writeFile(path, zip)
+  await openFiles(page, path)
+  const file = page.getByRole('button', { name: 'a.txt', exact: true })
+  const dialog = page.getByRole('dialog')
+  await file.click()
+  await dialog.getByRole('button', { name: 'Unlock' }).click()
+  await expect(dialog.getByText('Enter a password.')).toBeVisible()
+
+  await dialog.getByRole('textbox').fill('pass')
+  await dialog.getByRole('button', { name: 'Unlock' }).click()
+  await expect(dialog.getByRole('status')).toHaveText(/^Checking the password… \d+%$/)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+
+  await file.click()
+  await expect(dialog.getByRole('status')).toBeEmpty()
+  await expect(dialog.getByRole('button', { name: 'Unlock' })).toBeEnabled()
 })
 
 test('warns before closing a tab with a new zip, but not after only viewing', async ({ page }) => {

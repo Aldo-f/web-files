@@ -24,12 +24,30 @@ interface Encryption {
 /** `unsure`: the password seemed right, but the contents can't be read with it. */
 export type UnlockResult = 'open' | 'wrong' | 'unsure'
 
+export interface UnlockOptions {
+  signal?: AbortSignal
+  /** Gets a number from 0 to 1. */
+  onProgress?(part: number): void
+}
+
 /** Archive paths are untrusted: drop anything that could climb out of the folder. */
 export function zipPath(filename: string): string[] {
   return filename
     .split(/[/\\]/)
     .filter((part) => part && part !== '.' && part !== '..')
     .map(safeName)
+}
+
+const BUSY_LIMIT = 50
+
+/** Waits a moment when the page has been busy, because the older encryption is undone in this thread. */
+function pauses(): () => Promise<void> {
+  let last = performance.now()
+  return async () => {
+    if (performance.now() - last < BUSY_LIMIT) return
+    await new Promise((resolve) => setTimeout(resolve))
+    last = performance.now()
+  }
 }
 
 /** An opened archive. Its contents can be edited; `toFile` describes the resulting zip. */
@@ -74,16 +92,28 @@ export class ZipArchive {
     return this.encrypted.length > 0 && !this.encryption.value
   }
 
-  async unlock(password: string): Promise<UnlockResult> {
-    const smallest = this.smallestToCheck()
+  async unlock(password: string, { signal, onProgress }: UnlockOptions = {}): Promise<UnlockResult> {
+    const checked = this.encrypted.find((entry) => !entry.zipCrypto) ?? this.smallestToCheck()
+    const letPageRespond = pauses()
     try {
-      // Reading a whole entry also verifies its checksum. The quick password check
-      // of the older zip encryption accepts 1 in 256 wrong passwords.
-      await smallest.getData(new WritableStream(), { password, checkSignature: true })
+      await checked.getData(new WritableStream(), {
+        password,
+        checkSignature: true,
+        // The quick check of AES accepts 1 in 65,536 wrong passwords, and that of the older zip
+        // encryption 1 in 256. So for the older one, the checksum of the whole file is needed too.
+        checkPasswordOnly: !checked.zipCrypto,
+        signal,
+        onprogress: async (done, total) => {
+          onProgress?.(done / total)
+          await letPageRespond()
+        },
+      })
+      signal?.throwIfAborted()
     } catch (error) {
+      signal?.throwIfAborted()
       if (error instanceof Error && error.message === ERR_INVALID_PASSWORD) return 'wrong'
       // A DOMException comes from the browser, for example when the zip itself can't be read.
-      if (!smallest.zipCrypto || error instanceof DOMException) throw error
+      if (!checked.zipCrypto || error instanceof DOMException) throw error
       return 'unsure'
     }
     this.encryption.value = { password, zipCrypto: this.encrypted.every((entry) => entry.zipCrypto) }
