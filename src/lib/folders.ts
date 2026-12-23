@@ -1,5 +1,5 @@
 import { withLock } from './locks'
-import { NameSet } from './names'
+import { isGitName, NameSet } from './names'
 
 export type ByteSink = WritableStream<Uint8Array<ArrayBuffer>>
 
@@ -39,6 +39,9 @@ export class UnfinishedFileError extends Error {
 
 /** Another program changed a file while the app was copying it. */
 export class ChangedError extends Error {}
+
+/** The browser never lets a site make something with this name. */
+export class RefusedNameError extends Error {}
 
 /** The user withdrew access to a folder while the app was using it. */
 export class AccessLostError extends Error {}
@@ -235,6 +238,18 @@ export class DiskFolder implements Folder {
     else await this.createFile(name, entry, signal)
   }
 
+  /** The path of the first thing called .git in this folder, or null. */
+  async findGit(signal?: AbortSignal): Promise<string | null> {
+    for await (const child of this.handle.values()) {
+      signal?.throwIfAborted()
+      if (isGitName(child.name)) return child.name
+      if (child.kind !== 'directory') continue
+      const inner = await new DiskFolder(child as FileSystemDirectoryHandle, this.root).findGit(signal)
+      if (inner) return `${child.name}/${inner}`
+    }
+    return null
+  }
+
   /** Null when there is no file with this name. */
   async versionOf(name: string): Promise<string | null> {
     try {
@@ -264,7 +279,9 @@ export class DiskFolder implements Folder {
   private claim<T>(name: string, make: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     const checkAndMake = async () => {
       await this.checkFree(name)
-      return make()
+      return make().catch((error: unknown) => {
+        throw isError(error, 'SecurityError') ? new RefusedNameError(name) : error
+      })
     }
     const take = () => answered(checkAndMake(), this.root, 'readwrite', signal)
     return withLock('new name', take, signal)

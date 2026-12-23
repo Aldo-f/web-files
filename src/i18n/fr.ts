@@ -175,6 +175,7 @@ export const fr: Messages = {
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Reconnectez le dossier et autorisez l’accès.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
+    refusedName: (name: string) => `Le navigateur ne laisse pas les sites créer « ${name} ». Faites-le dans votre gestionnaire de fichiers.`,
     changed: 'Un autre programme l’a modifié entre-temps.',
     inUse: 'Un autre programme est en train de l’utiliser. Fermez ce programme et réessayez.',
     noSpace: 'L’espace libre est insuffisant.',

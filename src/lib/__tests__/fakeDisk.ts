@@ -263,6 +263,7 @@ class FakeFolderHandle extends FakeHandle {
     let node = this.node.children.get(this.disk.key(name))
     if (!node) {
       if (!options?.create) throw missing()
+      if (this.disk.key(name) === this.disk.key('.git')) throw new DOMException('Refused', 'SecurityError')
       node = wanted
       this.node.children.set(this.disk.key(name), node)
     }

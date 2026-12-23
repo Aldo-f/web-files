@@ -12,6 +12,9 @@ const nameKey = (name: string) => name.normalize('NFC').toUpperCase().toLowerCas
 
 export const sameName = (a: string, b: string) => nameKey(a) === nameKey(b)
 
+/** Chromium shows an existing folder with this name, but doesn't let a site make one. */
+export const isGitName = (name: string) => sameName(name, '.git')
+
 export function splitName(name: string): { base: string; extension: string } {
   const dot = name.lastIndexOf('.')
   if (dot <= 0) return { base: name, extension: '' }

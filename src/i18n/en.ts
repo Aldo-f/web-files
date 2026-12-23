@@ -173,6 +173,7 @@ export const en = {
     notAllowed: 'The browser has no permission for this. Reconnect the folder and allow access.',
     notFound: 'It no longer exists. Refresh the list.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
+    refusedName: (name: string) => `The browser doesn’t let sites create “${name}”. Do this in your file manager.`,
     changed: 'Another program changed it in the meantime.',
     inUse: 'Another program is using it. Close that program and try again.',
     noSpace: 'There is not enough free space.',

@@ -2,15 +2,17 @@ import { t } from '@/i18n'
 import {
   AccessLostError,
   ChangedError,
+  DiskFolder,
   isNotEmpty,
   NameTakenError,
+  RefusedNameError,
   removeMade,
   UnfinishedFileError,
   type Entry,
   type FileEntry,
   type Folder,
 } from './folders'
-import { NameSet, sameName } from './names'
+import { isGitName, NameSet, sameName } from './names'
 import { PdfError } from './pdf'
 
 export interface Progress {
@@ -55,6 +57,7 @@ export function explainError(error: unknown): string {
   if (error instanceof AccessLostError) return t.value.errors.notAllowed
   if (!(error instanceof Error)) return t.value.errors.unknown
   if (error instanceof NameTakenError) return t.value.nameTaken
+  if (error instanceof RefusedNameError) return t.value.errors.refusedName(error.message)
   if (error instanceof ChangedError) return t.value.errors.changed
   if (error instanceof PdfError) return t.value.pdfProblems[error.problem]
   switch (error.name) {
@@ -250,6 +253,12 @@ class Job {
     name: string,
     taken?: NameSet,
   ): Promise<Outcome> {
+    this.item = entry.name
+    const git = target instanceof DiskFolder && (await findGit(entry, this.options.signal))
+    if (git) {
+      this.fail(git, new RefusedNameError('.git'))
+      return 'failed'
+    }
     const copied = await this.copy(entry, target, name, taken, true)
     if (!copied) return 'failed'
     // From here on the copy may be the only one, so it always stays.
@@ -277,6 +286,15 @@ class Job {
       return false
     }
   }
+}
+
+/** Looks before anything is copied, because a move that can't be finished must not begin. */
+async function findGit(entry: Entry, signal?: AbortSignal): Promise<string | null> {
+  if (isGitName(entry.name)) return entry.name
+  if (entry.kind !== 'directory') return null
+  const folder = await entry.open()
+  const path = folder instanceof DiskFolder && (await folder.findGit(signal))
+  return path ? `${entry.name}/${path}` : null
 }
 
 /** Newest first, so a folder is empty when it is its turn. Returns what could not be removed. */
