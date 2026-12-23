@@ -51,11 +51,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="combine-title" @close="emit('close')">
+  <dialog ref="dialog" aria-labelledby="combine-title" aria-describedby="combine-help" @close="emit('close')">
     <form @submit.prevent="submit">
       <h2 id="combine-title">{{ title }}</h2>
-      <p v-if="order.length > 1" class="help">{{ t.combineHelp }}</p>
-      <p v-if="pdfs" class="help">{{ pdfs > 1 ? t.combineLossSeveral : t.combineLoss }}</p>
+      <div id="combine-help">
+        <p v-if="order.length > 1" class="help">{{ t.combineHelp }}</p>
+        <p v-if="pdfs" class="help">{{ pdfs > 1 ? t.combineLossSeveral : t.combineLoss }}</p>
+      </div>
       <ol ref="list">
         <li v-for="(item, index) in order" :key="item.name">
           <span class="number">{{ index + 1 }}</span>
