@@ -29,12 +29,12 @@ it.each(['MD5', 'SHA-1', 'SHA-512'] as const)('compares a pasted %s again after 
 
 it('names the algorithm that it calculates, also after an error', async () => {
   const { box, says } = await open('hello')
-  expect(box.get('button').text()).toBe('Calculate SHA-256')
+  expect(box.get('button').text()).toBe('Show the code of this file (SHA-256)')
 
   const md5 = await checksum(text('hello'), 'MD5')
   await box.setProps({ entry: { ...text('hello'), writeTo: () => Promise.reject(new Error('Unreadable')) } })
   await box.get('.field').setValue(md5)
-  await vi.waitFor(() => expect(box.get('button').text()).toBe('Calculate MD5'))
+  await vi.waitFor(() => expect(box.get('button').text()).toBe('Show the code of this file (MD5)'))
 
   await box.setProps({ entry: text('hello') })
   await says(MATCH)
@@ -78,7 +78,7 @@ it('shows how far it is, and stops when asked or when the file is closed', async
 
   await box.get('button').trigger('click')
   expect(signals[0]!.aborted).toBe(true)
-  expect(box.get('button').text()).toBe('Calculate SHA-256')
+  expect(box.get('button').text()).toBe('Show the code of this file (SHA-256)')
   expect(box.get('[role=status]').text()).toBe('')
 
   await box.get('button').trigger('click')
