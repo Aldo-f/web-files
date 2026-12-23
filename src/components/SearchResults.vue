@@ -76,6 +76,12 @@ section {
   overflow: auto;
 }
 
+@media (max-width: 48rem) {
+  section {
+    overflow: visible;
+  }
+}
+
 .summary {
   padding: 0.25rem 1rem 0.5rem;
   color: var(--muted);

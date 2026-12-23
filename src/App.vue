@@ -92,6 +92,32 @@ function choose(target: Folder, level: Level) {
   else if (choice) files.transfer(choice.action, choice.items, target, level)
 }
 
+// --- Place on the page ---------------------------------------------------
+
+// On small screens the page scrolls, and an opened file takes the place of the list.
+const work = useTemplateRef('work')
+let listPosition = 0
+let bottom = 0
+
+/** Keeps Save under the pointer when a message comes in above it, or goes away. */
+const message = () => [job.value, notice.value, downloadsToCheck.value]
+watch(message, () => (bottom = work.value!.getBoundingClientRect().bottom))
+watch(message, () => {
+  const isUsingHeader = !!document.activeElement?.closest('header')
+  if (opened.value && !isUsingHeader) window.scrollBy(0, work.value!.getBoundingClientRect().bottom - bottom)
+}, { flush: 'post' })
+
+watch(opened, (file, before) => {
+  if (file && !before) listPosition = window.scrollY
+}, { flush: 'sync' })
+
+watch([opened, here], ([file, folder], [fileBefore, folderBefore]) => {
+  const top = work.value!.getBoundingClientRect().top
+  const isOtherFolder = folder !== folderBefore
+  if ((file && !fileBefore) || (isOtherFolder && top < 0)) window.scrollBy(0, top)
+  else if (!file && !isOtherFolder) window.scrollTo(0, listPosition)
+}, { flush: 'post' })
+
 // --- Dropping files ------------------------------------------------------
 
 type DropState = 'ready' | 'job' | 'dialog'
@@ -166,7 +192,7 @@ onBeforeUnmount(() => {
   <div class="app" :class="{ 'with-pane': opened }">
     <LocationList :inert="!!job" />
 
-    <div class="work">
+    <div ref="work" class="work">
       <main :inert="!!job">
         <template v-if="here">
           <nav class="path" :aria-label="t.path">
@@ -217,15 +243,15 @@ onBeforeUnmount(() => {
             </p>
           </div>
 
-          <div v-if="incomplete.length" class="risks incomplete">
-            <TriangleAlert aria-hidden="true" />
-            <p>
-              {{ t.incompleteFiles(incomplete.length) }}
-              <strong>{{ incomplete.slice(0, 3).map(({ name }) => name).join(', ') }}</strong>
-              <template v-if="incomplete.length > 3">&hellip;</template>
-            </p>
-            <button type="button" class="button" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
-          </div>
+        <div v-if="incomplete.length" class="risks incomplete">
+          <TriangleAlert aria-hidden="true" />
+          <p>
+            {{ t.incompleteFiles(incomplete.length) }}
+            <strong>{{ incomplete.slice(0, 3).map(({ name }) => name).join(', ') }}</strong>
+            <template v-if="incomplete.length > 3">&hellip;</template>
+          </p>
+          <button type="button" class="button" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
+        </div>
 
           <div class="tools">
             <template v-if="selection.length">
@@ -315,9 +341,9 @@ onBeforeUnmount(() => {
               </li>
             </ul>
           </div>
-          <button v-if="notice.otherAction" type="button" class="button" @click="notice.otherAction.run">
-            {{ notice.otherAction.label }}
-          </button>
+        <button v-if="notice.otherAction" type="button" class="button" @click="notice.otherAction.run">
+          {{ notice.otherAction.label }}
+        </button>
           <button v-if="notice.action" type="button" class="button" @click="notice.action.run">
             {{ notice.action.label }}
           </button>
@@ -632,25 +658,51 @@ dd {
   }
 }
 
+/* The page scrolls as a whole, because there is no room for parts that scroll on their own. */
 @media (max-width: 48rem) {
-  .app,
-  .app.with-pane {
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .app > aside {
-    grid-row: auto;
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
   }
 
   .work {
     display: flex;
+    flex: 1 0 auto;
     flex-direction: column;
-    min-height: 0;
+    min-width: 0;
+  }
+
+  .with-pane .work {
+    min-height: 100dvh;
+    /* Not every browser does this well, so the script keeps the place. */
+    overflow-anchor: none;
   }
 
   main {
-    flex: 1;
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+
+  .status {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+  }
+
+  .with-pane .status {
+    top: 0;
+    bottom: auto;
+  }
+
+  .toast > div {
+    max-height: 40dvh;
+    overflow: auto;
+  }
+
+  .toast ul {
+    max-height: none;
   }
 }
 </style>
