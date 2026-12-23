@@ -604,18 +604,22 @@ async function rename(entry: Entry) {
  * asked to, or when the items are already in that folder.
  */
 async function remove(
-  items: Entry[],
+  chosen: Entry[],
   forGood = false,
   folder = here.value,
   level = container.value,
 ) {
-  if (!folder || !items.length || !(await mayCloseEditor())) return
+  if (!folder || !chosen.length || !(await mayCloseEditor())) return
   const onDisk = folder instanceof DiskFolder
-  const permanent = onDisk && (forGood || inTrash.value || items.some((item) => item.name === TRASH))
+  const isTrash = ({ name }: Entry) => onDisk && folder.handle === folder.root && name === TRASH
+  const others = chosen.filter((item) => !isTrash(item))
+  const permanent = onDisk && (forGood || inTrash.value || !others.length)
+  // Select all includes the earlier deleted files. Those stay, so everything can still come back.
+  const items = permanent ? chosen : others
   if (permanent) {
     const answer = await ask({
       title: t.value.deleteTitle(count(items)),
-      body: t.value.deleteFromDisk,
+      body: others.length ? t.value.deleteFromDisk : t.value.emptyTrash,
       list: items.length > 1 ? items.slice(0, SHOWN_NAMES).map(({ name }) => ({ name, text: '' })) : [],
       more: items.length - SHOWN_NAMES,
       confirm: t.value.deleteForGood,
