@@ -314,5 +314,20 @@ describe('Excel sizes', () => {
     expect(sheetIsTooLarge('<row r="1"><c r="A1"/><c r="C1"/></row>')).toBe(false)
     expect(sheetIsTooLarge('<row r="1"><c r="A1"/></row><row><c r="XFD1048576"/></row>')).toBe(true)
     expect(sheetIsTooLarge('<c r="&#88;FD1048576"/>')).toBe(true)
+    expect(sheetIsTooLarge('<x:row><x:c s="1" r="XFD1048576"></x:c></x:row>')).toBe(true)
+    expect(sheetIsTooLarge(`<c x="a>b" y='"' r='XFD1048576'/>`)).toBe(true)
+  })
+
+  it('does not take text in a cell for a place', () => {
+    const text = '<row r="1"><c r="A1" t="inlineStr"><is><t>radius r = "5 cm"</t></is></c>'
+    expect(sheetIsTooLarge(`${text}<c r="B1"><f>IF(A1=" r='x'",1,2)</f><v>1</v></c><col r="x"/></row>`)).toBe(false)
+  })
+
+  it('checks a hostile sheet quickly', () => {
+    const start = performance.now()
+    sheetIsTooLarge('<c '.repeat(40_000))
+    sheetIsTooLarge(`<c ${'a="'.repeat(40_000)}`)
+    sheetIsTooLarge(`<c${' r '.repeat(40_000)}>`)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 })
