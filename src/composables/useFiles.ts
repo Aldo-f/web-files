@@ -630,12 +630,19 @@ async function remove(
     return { label: t.value.deleteForGood, run: removeRest }
   }
   const trash = onDisk ? new DiskTrash(folder.root) : new MemoryTrash()
-  const undo = () =>
-    runJob(t.value.restoring, withNewName(t.value.restored(count(items))), async (options) => {
+  // An Undo that fails, such as on a full disk, can be tried again for the rest.
+  const offerUndo: Offer = {
+    undo: () => (trash.canRestore ? { label: t.value.undo, run: undo } : undefined),
+    note: () => (onDisk && trash.canRestore ? t.value.restInTrash(TRASH) : undefined),
+  }
+  const undo = () => {
+    const restore = async (options: JobOptions) => {
       const failures = await trash.restore(folder, options)
       undownloaded.value = new Set([...undownloaded.value, ...edited])
       return failures
-    })
+    }
+    return runJob(t.value.restoring, withNewName(t.value.restored(count(items))), restore, offerUndo)
+  }
   await runJob(
     t.value.deleting,
     onDisk ? t.value.movedToTrash(count(items), TRASH) : t.value.deleted(count(items)),
@@ -643,11 +650,7 @@ async function remove(
       markChanged(level)
       return trash.take(items, folder, options)
     },
-    {
-      undo: () => (trash.canRestore ? { label: t.value.undo, run: undo } : undefined),
-      note: () => (onDisk && trash.canRestore ? t.value.restInTrash(TRASH) : undefined),
-      failed: onDisk ? offerRest : undefined,
-    },
+    { ...offerUndo, failed: onDisk ? offerRest : undefined },
   )
 }
 
