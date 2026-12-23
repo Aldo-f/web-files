@@ -176,6 +176,8 @@ export const de: Messages = {
   emptyPick: 'Dieser Ordner ist leer.',
   noFolderPick: 'Dieser Browser kann hier keinen ganzen Ordner öffnen, sondern nur einzelne Dateien.',
   insideItself: 'Ein Ordner kann nicht in sich selbst enthalten sein.',
+  unfinishedStays: 'Eine unvollständige Kopie konnte nicht gelöscht werden. Löschen Sie sie selbst.',
+  renamedHalfway: (name) => `Das ist „${name}“. Es hat diesen Namen, weil das Umbenennen auf halbem Weg gestoppt wurde.`,
   originalStays: (reason) => `Kopiert, aber das Original ist noch da. ${reason}`,
   hiddenFilesStay:
     'Dieser Ordner enthält Dateien, die der Browser vor dieser Website verbirgt, wie beispielsweise .dll-, .ini- oder .lnk-Dateien. Der Rest wurde verschoben, diese Dateien sind jedoch an ihrem ursprünglichen Speicherort geblieben.',

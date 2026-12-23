@@ -176,6 +176,8 @@ export const fr: Messages = {
   emptyPick: 'Ce dossier est vide.',
   noFolderPick: 'Ce navigateur ne peut pas ouvrir un dossier entier ici, mais uniquement des fichiers individuels.',
   insideItself: 'Un dossier ne peut pas se trouver à l’intérieur de lui-même.',
+  unfinishedStays: 'Une copie incomplète n’a pas pu être supprimée. Supprimez-la vous-même.',
+  renamedHalfway: (name) => `C’est « ${name} ». Il porte ce nom parce que le renommage s’est arrêté en cours de route.`,
   originalStays: (reason) => `Copié, mais l’original est toujours là. ${reason}`,
   hiddenFilesStay:
     'Ce dossier contient des fichiers que le navigateur cache à ce site, tels que les fichiers .dll, .ini ou .lnk. Les autres ont été déplacés, tandis que ceux-là sont restés à leur emplacement d’origine.',

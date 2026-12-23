@@ -179,6 +179,8 @@ export const nl: Messages = {
   emptyPick: 'Die map is leeg.',
   noFolderPick: 'Deze browser kan hier geen hele map openen, alleen losse bestanden.',
   insideItself: 'Een map kan niet in zichzelf staan.',
+  unfinishedStays: 'Een onvolledige kopie kon niet worden verwijderd. Verwijder die zelf.',
+  renamedHalfway: (name) => `Dit is ‘${name}’. Het heeft deze naam omdat het hernoemen halverwege is gestopt.`,
   originalStays: (reason) => `Gekopieerd, maar het origineel staat er nog. ${reason}`,
   hiddenFilesStay:
     'Deze map bevat bestanden die de browser voor deze site verbergt, zoals .dll, .ini of .lnk. De rest is verplaatst, maar die bestanden zijn blijven staan.',

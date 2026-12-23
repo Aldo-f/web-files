@@ -174,6 +174,8 @@ export const en = {
   emptyPick: 'That folder is empty.',
   noFolderPick: 'This browser can’t open a whole folder here, only separate files.',
   insideItself: 'A folder can’t go inside itself.',
+  unfinishedStays: 'An incomplete copy could not be removed. Delete it yourself.',
+  renamedHalfway: (name: string) => `This is “${name}”. It has this name because renaming stopped halfway.`,
   originalStays: (reason: string) => `Copied, but the original is still there. ${reason}`,
   hiddenFilesStay:
     'This folder contains files that the browser hides from this site, such as .dll, .ini or .lnk. The rest was moved, and those stayed where they were.',

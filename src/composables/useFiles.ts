@@ -18,6 +18,7 @@ import {
   copyEntries,
   deleteEntries,
   explainError,
+  leftBehind,
   makeNew,
   moveEntries,
   renameEntry,
@@ -527,8 +528,7 @@ async function runJob(
       notice.value = { kind: 'done', text: typeof done === 'string' ? done : done(), action: offer.done }
     }
   } catch (error) {
-    if (controller.signal.aborted) problem(t.value.stopped)
-    else problem(explainError(error))
+    problem(controller.signal.aborted ? t.value.stopped : explainError(error), leftBehind(error))
   } finally {
     await findUndownloaded()
     job.value = null

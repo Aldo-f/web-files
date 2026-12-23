@@ -30,7 +30,7 @@ export class FakeDisk {
   readonly tree = folderNode('disk')
   permission: PermissionState = 'granted'
   answer: PermissionState = 'granted'
-  private readonly failures = new Map<string, string>()
+  private readonly failures = new Map<string, { error: string; times: number }>()
 
   constructor(private readonly system: 'windows' | 'mac' = 'windows') {}
 
@@ -48,9 +48,9 @@ export class FakeDisk {
     return new FakeFolderHandle(this, this.tree) as unknown as FileSystemDirectoryHandle
   }
 
-  /** Lets a step fail for every file with this name, with the given kind of error. */
-  fail(step: Step, name: string, error: string) {
-    this.failures.set(`${step} ${this.key(name)}`, error)
+  /** Lets a step fail for every file with this name, always or only the first few times. */
+  fail(step: Step, name: string, error: string, times = Infinity) {
+    this.failures.set(`${step} ${this.key(name)}`, { error, times })
   }
 
   repair() {
@@ -58,8 +58,8 @@ export class FakeDisk {
   }
 
   check(step: Step, name: string) {
-    const error = this.failures.get(`${step} ${this.key(name)}`)
-    if (error) throw new DOMException(`${step} failed`, error)
+    const failure = this.failures.get(`${step} ${this.key(name)}`)
+    if (failure && failure.times-- > 0) throw new DOMException(`${step} failed`, failure.error)
   }
 
   /** Puts a file on the disk without the app, as another program would. */
