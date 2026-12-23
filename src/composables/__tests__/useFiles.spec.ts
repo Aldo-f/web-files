@@ -151,6 +151,21 @@ describe('saving', () => {
   })
 })
 
+describe('unlocking', () => {
+  it('always blames the password when it is wrong', async () => {
+    const contents = { 'a.txt': 'secret' }
+    await files.openUploads([await makeZip('a.zip', contents, { password: 'pass', zipCrypto: true })])
+    const opening = files.open(entry('a.txt'))
+    const { check } = (await vi.waitFor(() => dialogs.question.value!.input))!
+    for (let number = 0; number < 2000; number++) {
+      expect(await check!(`w${number}`)).toMatch(/^This password is wrong/)
+    }
+    await answer('pass')
+    await opening
+    expect(files.opened.value?.name).toBe('a.txt')
+  })
+})
+
 describe('deleting', () => {
   it('can be undone on disk', async () => {
     disk.write('a.txt', 'a')

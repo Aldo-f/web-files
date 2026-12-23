@@ -246,11 +246,11 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
       try {
         opened = await openArchive(file, entry.name, password)
       } catch (error) {
-        if (error instanceof ArchiveError && error.problem === 'password') return false
+        if (error instanceof ArchiveError && error.problem === 'password') return t.value.wrongPasswordOrDamaged
         failure = error
       }
-      return true
-    }, t.value.wrongPasswordOrDamaged)
+      return null
+    })
     return failure ? fail(failure) : opened
   } catch (error) {
     return fail(error)
@@ -283,8 +283,8 @@ async function closeFile() {
 
 async function askPassword(
   name: string,
-  check: (password: string) => Promise<boolean>,
-  wrong = t.value.wrongPassword,
+  /** Returns what is wrong with the password, or null when it is right. */
+  check: (password: string) => Promise<string | null>,
 ): Promise<boolean> {
   const answer = await ask({
     title: t.value.hasPassword(name),
@@ -294,7 +294,7 @@ async function askPassword(
       type: 'password',
       check: async (value) => {
         try {
-          return (await check(value)) ? null : wrong
+          return await check(value)
         } catch (error) {
           return explainError(error)
         }
@@ -305,7 +305,12 @@ async function askPassword(
 }
 
 const unlocked = async (zip: ZipArchive | null) =>
-  !zip?.locked || askPassword(zip.name, (password) => zip.unlock(password))
+  !zip?.locked ||
+  askPassword(zip.name, async (password) => {
+    const result = await zip.unlock(password)
+    if (result === 'open') return null
+    return result === 'wrong' ? t.value.wrongPassword : t.value.wrongPasswordOrDamaged
+  })
 
 // --- Locations -----------------------------------------------------------
 
