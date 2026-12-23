@@ -1,5 +1,6 @@
 import { t } from '@/i18n'
-import { fileEntry, type Folder, type MemoryFolder } from './folders'
+import { fileEntry, type FileEntry, type Folder, type MemoryFolder } from './folders'
+import { cellTags, parsePlace, trimSheet } from './sheetCells'
 import { addListNumbers, attribute, find } from './wordNumbers'
 import { showAllText } from './wordParts'
 import { ZipArchive, zipFile } from './zip'
@@ -12,8 +13,6 @@ export interface Sheet {
 }
 
 export const OFFICE_LIMIT = 30 * 1024 * 1024
-const MAX_ROWS = 500
-const MAX_COLUMNS = 50
 
 export class OfficeTooLargeError extends Error {}
 
@@ -34,20 +33,6 @@ async function openPackage(file: File): Promise<MemoryFolder> {
   return root
 }
 
-const columnNumber = (letters: string) =>
-  [...letters].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0)
-
-/** A whole tag of a row or cell. A quoted value can have a > in it, so look past those. */
-const CELL_TAG = /<(?:\w+:)?(?:c|row)\b((?:[^<>"']|"[^"<]*"|'[^'<]*')*)>/g
-const REFERENCE = /(?:^|\s)r\s*=\s*(?:"([^"]*)"|'([^']*)')/g
-
-/** The places of all rows and cells, but not text in a cell that looks like one. */
-function* references(xml: string) {
-  for (const [, attributes = ''] of xml.matchAll(CELL_TAG)) {
-    for (const [, double, single] of attributes.matchAll(REFERENCE)) yield double ?? single ?? ''
-  }
-}
-
 /**
  * The Excel library makes room for every cell up to the last one. One cell in the far corner
  * of a sheet would then take billions of cells.
@@ -55,23 +40,14 @@ function* references(xml: string) {
 export function sheetIsTooLarge(xml: string): boolean {
   let rows = 0
   let columns = 0
-  for (const reference of references(xml)) {
-    const parts = /^([A-Z]{0,3})(\d{1,7})$/i.exec(reference.trim())
+  for (const reference of Array.from(cellTags(xml), (tag) => tag.references).flat()) {
+    const place = parsePlace(reference)
     // Excel never writes references in another way, so don't trust them.
-    if (!parts) return true
-    columns = Math.max(columns, columnNumber(parts[1]!.toUpperCase()))
-    rows = Math.max(rows, Number(parts[2]))
+    if (!place) return true
+    columns = Math.max(columns, place.column)
+    rows = Math.max(rows, place.row)
   }
   return rows * Math.max(columns, 1) > CELL_LIMIT
-}
-
-async function checkSheets(file: File) {
-  const sheets = (await openPackage(file)).descend(['xl', 'worksheets'])
-  for (const entry of await sheets.list()) {
-    if (entry.kind === 'file' && sheetIsTooLarge(await (await entry.read()).text())) {
-      throw new OfficeTooLargeError()
-    }
-  }
 }
 
 /** Matches what mammoth writes. Text in a document can't look like this, because its `<` is escaped. */
@@ -80,7 +56,18 @@ const CHECKBOX = /<input type="checkbox"( checked="checked")? \/>/g
 /** Form fields are removed from the preview, so a checkbox becomes a character. */
 const showCheckboxes = (html: string) => html.replace(CHECKBOX, (_, checked) => (checked ? '☒' : '☐'))
 
-/** A part of a Word document, such as word/styles.xml. */
+async function findFile(root: MemoryFolder, path: string): Promise<{ folder: MemoryFolder; file: FileEntry } | undefined> {
+  const folders = path.split('/').filter(Boolean)
+  const name = folders.pop()
+  const folder = root.descend(folders)
+  const file = (await folder.list()).find((entry) => entry.kind === 'file' && entry.name === name)
+  return file?.kind === 'file' ? { folder, file } : undefined
+}
+
+const replaceFile = (folder: MemoryFolder, name: string, text: string) =>
+  folder.put(name, fileEntry(new File([text], name)))
+
+/** A part of an Office file, such as word/styles.xml. */
 class Part {
   private constructor(
     private readonly folder: MemoryFolder,
@@ -89,30 +76,41 @@ class Part {
   ) {}
 
   static async read(root: MemoryFolder, path: string): Promise<Part | undefined> {
-    const folders = path.split('/').filter(Boolean)
-    const name = folders.pop()
-    const folder = root.descend(folders)
-    const entry = (await folder.list()).find((found) => found.kind === 'file' && found.name === name)
-    if (entry?.kind !== 'file') return undefined
-    const xml = new DOMParser().parseFromString(await (await entry.read()).text(), 'application/xml')
-    return xml.querySelector('parsererror') ? undefined : new Part(folder, entry.name, xml)
+    const found = await findFile(root, path)
+    if (!found) return undefined
+    const xml = new DOMParser().parseFromString(await (await found.file.read()).text(), 'application/xml')
+    return xml.querySelector('parsererror') ? undefined : new Part(found.folder, found.file.name, xml)
   }
 
   save() {
-    return this.folder.put(this.name, fileEntry(new File([new XMLSerializer().serializeToString(this.xml)], this.name)))
+    return replaceFile(this.folder, this.name, new XMLSerializer().serializeToString(this.xml))
   }
 }
 
-/** Finds a part by what it is for, because its name is up to the program that made the file. */
-async function findPart(root: MemoryFolder, folder: string, owner: string, kind: string) {
-  const links = await Part.read(root, `${folder}_rels/${owner}.rels`)
-  const link = Array.from(links?.xml.documentElement.children ?? []).find((found) =>
-    found.getAttribute('Type')?.endsWith(`/relationships/${kind}`),
-  )
-  const target = link?.getAttribute('Target')
-  if (!target) return undefined
-  return target.startsWith('/') ? target.slice(1) : folder + target
+interface Link {
+  id: string
+  /** What the part is for, such as "styles". */
+  kind: string
+  path: string
 }
+
+/** The parts that a part uses. Their names are up to the program that made the file. */
+async function linksOf(root: MemoryFolder, path: string): Promise<Link[]> {
+  const split = path.lastIndexOf('/') + 1
+  const folder = path.slice(0, split)
+  const links = await Part.read(root, `${folder}_rels/${path.slice(split)}.rels`)
+  return Array.from(links?.xml.documentElement.children ?? [], (link) => {
+    const target = link.getAttribute('Target') ?? ''
+    return {
+      id: link.getAttribute('Id') ?? '',
+      kind: link.getAttribute('Type')?.split('/').at(-1) ?? '',
+      path: target.startsWith('/') ? target.slice(1) : folder + target,
+    }
+  })
+}
+
+const pathOfMain = async (root: MemoryFolder) =>
+  (await linksOf(root, '')).find(({ kind }) => kind === 'officeDocument')?.path
 
 export interface WordPreview {
   html: string
@@ -123,11 +121,11 @@ export interface WordPreview {
 /** Changes what the converter would leave out or show in a wrong way. */
 async function prepareDocument(file: File): Promise<{ prepared: File; isIncomplete: boolean }> {
   const root = await openPackage(file)
-  const path = (await findPart(root, '', '', 'officeDocument')) ?? 'word/document.xml'
-  const split = path.lastIndexOf('/') + 1
+  const path = (await pathOfMain(root)) ?? 'word/document.xml'
+  const links = await linksOf(root, path)
   const related = async (kind: string) => {
-    const found = await findPart(root, path.slice(0, split), path.slice(split), kind)
-    return found ? Part.read(root, found) : undefined
+    const found = links.find((link) => link.kind === kind)
+    return found && Part.read(root, found.path)
   }
   const body = await Part.read(root, path)
   if (!body) return { prepared: file, isIncomplete: false }
@@ -182,9 +180,44 @@ export async function readDocument(file: File): Promise<WordPreview> {
   return { html, isIncomplete }
 }
 
+interface SheetInfo {
+  path: string
+  cut: boolean
+}
+
+/** The sheets in the order of the file. */
+async function listSheets(root: MemoryFolder): Promise<SheetInfo[]> {
+  const path = (await pathOfMain(root)) ?? 'xl/workbook.xml'
+  const [workbook, links] = [await Part.read(root, path), await linksOf(root, path)]
+  return (workbook ? find(workbook.xml, 'sheet') : []).map((sheet) => {
+    const id = Array.from(sheet.attributes).find(({ localName, prefix }) => prefix && localName === 'id')?.value
+    return { path: links.find((link) => link.id === id)?.path ?? '', cut: false }
+  })
+}
+
+/** Leaves out what is not shown, so the Excel library only makes room for the rest. */
+async function prepareSheets(file: File): Promise<{ prepared: File; sheets: SheetInfo[] }> {
+  const root = await openPackage(file)
+  const sheets = await listSheets(root)
+  const others = (await root.descend(['xl', 'worksheets']).names()).map((name) => `xl/worksheets/${name}`)
+  let isChanged = false
+  for (const path of new Set([...sheets.map((sheet) => sheet.path), ...others])) {
+    const found = await findFile(root, path)
+    if (!found) continue
+    const original = await (await found.file.read()).text()
+    const { xml, cut } = trimSheet(original)
+    if (sheetIsTooLarge(xml)) throw new OfficeTooLargeError()
+    for (const sheet of sheets) if (sheet.path === path) sheet.cut = cut
+    if (xml === original) continue
+    isChanged = true
+    await replaceFile(found.folder, found.file.name, xml)
+  }
+  return { prepared: isChanged ? await zipFile(file.name, await root.list()).read() : file, sheets }
+}
+
 /** Reads the values of an Excel file. Formulas show their last result. */
 export async function readSheets(file: File, locale: string): Promise<Sheet[]> {
-  await checkSheets(file)
+  const { prepared, sheets } = await prepareSheets(file)
   const { default: readExcelFile } = await import('read-excel-file/universal-single-thread')
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' })
   const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
@@ -194,9 +227,9 @@ export async function readSheets(file: File, locale: string): Promise<Sheet[]> {
     if (typeof value === 'number') return value.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 10 })
     return String(value)
   }
-  return (await readExcelFile(file)).map(({ sheet, data }) => ({
+  return (await readExcelFile(prepared)).map(({ sheet, data }, index) => ({
     name: sheet,
-    rows: data.slice(0, MAX_ROWS).map((row) => row.slice(0, MAX_COLUMNS).map(show)),
-    cut: data.length > MAX_ROWS || data.some((row) => row.length > MAX_COLUMNS),
+    rows: data.map((row) => row.map(show)),
+    cut: sheets[index]?.cut ?? false,
   }))
 }
