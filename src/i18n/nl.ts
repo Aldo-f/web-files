@@ -82,8 +82,8 @@ export const nl: Messages = {
   notSaved: 'Nog niet opgeslagen',
   contentsOf: (name) => `Inhoud van ${name}`,
   loadingPreview: 'Voorbeeld laden…',
-  noPreview:
-    'Voor dit soort bestand is er geen voorbeeld. Je kunt het wel downloaden, kopiëren of verplaatsen.',
+  noPreview: 'Voor dit soort bestand is er geen voorbeeld.',
+  canStillDownload: 'Je kunt het wel downloaden, kopiëren of verplaatsen.',
   tooLargeInZip: 'Dit bestand is te groot om in het archief te bekijken. Pak het eerst uit.',
   cantShow: (reason) => `Dit bestand kan niet worden getoond. ${reason}`,
   previewFailed:
@@ -201,9 +201,12 @@ export const nl: Messages = {
 
   // Suspicious files
   risks: {
-    hiddenDirection: () => 'Door verborgen tekens in de naam lijkt dit een ander soort bestand. Open dit niet.',
-    doubleExtension: () => 'Een programma dat zich voordoet als document of afbeelding. Open dit niet.',
-    hiddenProgram: () => 'De inhoud is een programma, maar de naam zegt iets anders. Open dit niet.',
+    hiddenDirection: () =>
+      'Door verborgen tekens in de naam lijkt dit een ander soort bestand. Hier bekijken is veilig, maar open het niet op je pc. Verwijderen is het veiligst.',
+    doubleExtension: () =>
+      'Een programma dat zich voordoet als document of afbeelding. Hier bekijken is veilig, maar open het niet op je pc. Verwijderen is het veiligst.',
+    hiddenProgram: () =>
+      'De inhoud is een programma, maar de naam zegt iets anders. Hier bekijken is veilig, maar open het niet op je pc. Verwijderen is het veiligst.',
     program: () => 'Dit is een programma. Start het alleen als je de bron vertrouwt.',
     script: () => 'Dit is een script dat je pc kan wijzigen. Start het alleen als je de bron vertrouwt.',
     shortcut: () => 'Dit is een snelkoppeling. Die kan iets anders starten dan er staat.',
@@ -211,8 +214,10 @@ export const nl: Messages = {
     diskImage: () => 'Dit is een schijfkopie. Voor bestanden hierin geeft Windows niet de waarschuwing die je bij downloads krijgt.',
     loader: () => 'Dit soort document kan andere programma’s starten of downloaden. Open het alleen als je de bron vertrouwt.',
     macros: () => 'Dit document kan macro’s bevatten. Dat zijn kleine programma’s.',
-    mismatch: (actual) => `De inhoud is van het type ${actual}. Dat past niet bij de naam.`,
+    mismatch: (actual) =>
+      `De inhoud is van het type ${actual}. Dat past niet bij de naam. Had je dit niet verwacht, vraag het dan aan de afzender.`,
   },
+  deleteOriginal: 'Verwijder ook het origineel, bijvoorbeeld in je map Downloads.',
   riskLevels: { danger: 'Gevaarlijk', caution: 'Let op' },
   risksTitle: (count) => (count === 1 ? '1 verdacht bestand' : `${count} verdachte bestanden`),
   risksBody: 'Dit is een snelle controle van namen en bestandstypes, geen virusscan.',

@@ -81,7 +81,8 @@ export const fr: Messages = {
   notSaved: 'Pas encore enregistré',
   contentsOf: (name) => `Contenu de ${name}`,
   loadingPreview: 'Chargement de l’aperçu…',
-  noPreview: 'Il n’y a pas d’aperçu pour ce type de fichier. Vous pouvez néanmoins le télécharger, le copier ou le déplacer.',
+  noPreview: 'Il n’y a pas d’aperçu pour ce type de fichier.',
+  canStillDownload: 'Vous pouvez néanmoins le télécharger, le copier ou le déplacer.',
   tooLargeInZip: 'Ce fichier est trop volumineux pour être consulté dans l’archive. Veuillez d’abord l’extraire.',
   cantShow: (reason) => `Impossible d’afficher ce fichier. ${reason}`,
   previewFailed: 'Le navigateur ne peut pas afficher ce fichier. Il est peut-être endommagé ou dans un autre format.',
@@ -198,9 +199,12 @@ export const fr: Messages = {
 
   // Suspicious files
   risks: {
-    hiddenDirection: () => 'Le nom contient des caractères cachés pour faire croire qu’il s’agit d’un autre type de fichier. Ne l’ouvrez pas.',
-    doubleExtension: () => 'Un programme qui se fait passer pour un document ou une image. Ne l’ouvrez pas.',
-    hiddenProgram: () => 'Le fichier contient un programme, mais son nom laisse entendre le contraire. Ne l’ouvrez pas.',
+    hiddenDirection: () =>
+      'Le nom contient des caractères cachés pour faire croire qu’il s’agit d’un autre type de fichier. Le consulter ici est sans danger, mais ne l’ouvrez pas sur votre PC. Il est préférable de le supprimer.',
+    doubleExtension: () =>
+      'Un programme qui se fait passer pour un document ou une image. Le consulter ici est sans danger, mais ne l’ouvrez pas sur votre PC. Il est préférable de le supprimer.',
+    hiddenProgram: () =>
+      'Le fichier contient un programme, mais son nom laisse entendre le contraire. Le consulter ici est sans danger, mais ne l’ouvrez pas sur votre PC. Il est préférable de le supprimer.',
     program: () => 'Il s’agit d’un programme. Ne l’exécutez que si vous faites confiance à sa provenance.',
     script: () => 'Il s’agit d’un script qui peut modifier votre PC. Ne l’exécutez que si vous faites confiance à sa provenance.',
     shortcut: () => 'Il s’agit d’un raccourci. Il peut ouvrir autre chose que ce qu’il indique.',
@@ -208,8 +212,10 @@ export const fr: Messages = {
     diskImage: () => 'Il s’agit d’une image disque. Les fichiers qu’elle contient échappent à l’avertissement que Windows affiche pour les téléchargements.',
     loader: () => 'Ce type de document peut lancer ou télécharger d’autres programmes. Ne l’ouvrez que si vous faites confiance à sa provenance.',
     macros: () => 'Ce document peut contenir des macros, qui sont de petits programmes.',
-    mismatch: (actual) => `Le contenu est de type ${actual}, ce qui ne correspond pas au nom.`,
+    mismatch: (actual) =>
+      `Le contenu est de type ${actual}, ce qui ne correspond pas au nom. Si vous ne vous y attendiez pas, demandez à l’expéditeur.`,
   },
+  deleteOriginal: 'Supprimez aussi l’original, par exemple dans votre dossier Téléchargements.',
   riskLevels: { danger: 'Dangereux', caution: 'Soyez prudent' },
   risksTitle: (count) => (count === 1 ? '1 fichier suspect' : `${count} fichiers suspects`),
   risksBody: 'Il s’agit d’une vérification rapide des noms et des types de fichiers, et non d’une analyse antivirus.',

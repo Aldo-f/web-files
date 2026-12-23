@@ -49,8 +49,8 @@ function clear() {
 function obstacle(entry: FileEntry): (() => string) | null {
   const type = previewType(entry.name)
   const size = entry.size ?? 0
-  if (!type) return () => t.value.noPreview
-  if (archive.value && size > MEMORY_LIMIT) return () => t.value.tooLargeInZip
+  if (!type) return () => t.value.noPreview + (isDangerous() ? '' : ` ${t.value.canStillDownload}`)
+  if (archive.value && size > MEMORY_LIMIT) return () => (isDangerous() ? t.value.cantShow('').trim() : t.value.tooLargeInZip)
   if (type.mime === 'image/svg+xml' && size > SVG_LIMIT) return () => t.value.officeLarge
   if ((type.kind === 'document' || type.kind === 'sheet') && size > OFFICE_LIMIT) {
     return () => t.value.officeLarge
@@ -71,9 +71,11 @@ async function read(entry: FileEntry): Promise<Preview> {
   return kind === 'pdf' ? { kind, url, file: typed } : { kind, mime, url }
 }
 
-/** Reads the risk when it is shown, because that check can finish after the preview fails. */
+/** Only use this when a text is shown, because the check can finish after the preview fails. */
+const isDangerous = () => risk.value?.level === 'danger'
+
 function brokenMessage() {
-  return risk.value?.level === 'danger' ? t.value.cantShow('').trim() : t.value.previewFailed
+  return isDangerous() ? t.value.cantShow('').trim() : t.value.previewFailed
 }
 
 async function load(entry: FileEntry) {
@@ -154,7 +156,7 @@ function failed() {
 
     <p v-if="risk" class="risk" :class="risk.level">
       <RiskIcon :risk="risk" aria-hidden="true" />
-      <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}</span>
+      <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}<template v-if="risk.level === 'danger' && !location?.onDisk">{{ ` ${t.deleteOriginal}` }}</template></span>
     </p>
 
     <p v-if="message" class="message" role="status">{{ message() }}</p>

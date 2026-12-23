@@ -182,6 +182,18 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test('gives safe advice for a dangerous file', async ({ page }) => {
+  await openFiles(page, testFile('invoice.pdf.exe', 'x'))
+  const pane = page.locator('section', { hasText: 'Dangerous.' })
+  await expect(pane).toContainText('Looking at it here is safe, but don’t open it on your PC. It’s best to delete it.')
+  await expect(pane).toContainText('Delete the original too')
+  await expect(pane).toContainText('There is no preview for this kind of file.')
+  await expect(pane).not.toContainText('You can still')
+
+  await openFiles(page, testFile('model.blend', 'x'))
+  await expect(page.getByText('There is no preview for this kind of file. You can still download, copy or move it.')).toBeVisible()
+})
+
 test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()

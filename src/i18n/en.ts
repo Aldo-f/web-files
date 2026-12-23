@@ -79,7 +79,8 @@ export const en = {
   notSaved: 'Not saved yet',
   contentsOf: (name: string) => `Contents of ${name}`,
   loadingPreview: 'Loading preview…',
-  noPreview: 'There is no preview for this kind of file. You can still download, copy or move it.',
+  noPreview: 'There is no preview for this kind of file.',
+  canStillDownload: 'You can still download, copy or move it.',
   tooLargeInZip: 'This file is too large to view inside the archive. Extract it first.',
   cantShow: (reason: string) => `Can’t show this file. ${reason}`,
   previewFailed: 'The browser can’t show this file. It may be damaged or in another format.',
@@ -196,9 +197,12 @@ export const en = {
 
   // Suspicious files
   risks: {
-    hiddenDirection: () => 'The name uses hidden characters to look like another kind of file. Don’t open it.',
-    doubleExtension: () => 'A program that pretends to be a document or picture. Don’t open it.',
-    hiddenProgram: () => 'The contents are a program, but the name says otherwise. Don’t open it.',
+    hiddenDirection: () =>
+      'The name uses hidden characters to look like another kind of file. Looking at it here is safe, but don’t open it on your PC. It’s best to delete it.',
+    doubleExtension: () =>
+      'A program that pretends to be a document or picture. Looking at it here is safe, but don’t open it on your PC. It’s best to delete it.',
+    hiddenProgram: () =>
+      'The contents are a program, but the name says otherwise. Looking at it here is safe, but don’t open it on your PC. It’s best to delete it.',
     program: () => 'This is a program. Only run it if you trust where it came from.',
     script: () => 'This is a script that can change your PC. Only run it if you trust where it came from.',
     shortcut: () => 'This is a shortcut. It can open something other than what it says.',
@@ -206,8 +210,10 @@ export const en = {
     diskImage: () => 'This is a disk image. Files inside it skip the warning that Windows gives for downloads.',
     loader: () => 'This kind of document can start or download other programs. Only open it if you trust where it came from.',
     macros: () => 'This document can contain macros, which are small programs.',
-    mismatch: (actual?: string) => `The contents are ${actual}, which doesn’t match the name.`,
+    mismatch: (actual?: string) =>
+      `The contents are ${actual}, which doesn’t match the name. If you didn’t expect this, ask the sender.`,
   },
+  deleteOriginal: 'Delete the original too, for example in your Downloads folder.',
   riskLevels: { danger: 'Dangerous', caution: 'Be careful' },
   risksTitle: (count: number) => (count === 1 ? '1 suspicious file' : `${count} suspicious files`),
   risksBody: 'This is a quick check of names and file types, not a virus scan.',
