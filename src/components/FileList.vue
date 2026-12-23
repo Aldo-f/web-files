@@ -51,6 +51,7 @@ const allSelected = computed(
 )
 
 watch([here, () => props.search], () => (limit.value = PAGE))
+watch(visible, () => (range = null))
 
 function sortBy(key: Column) {
   if (column.value === key) descending.value = !descending.value
@@ -61,10 +62,12 @@ function sortBy(key: Column) {
 }
 
 function toggle(name: string) {
+  range = null
   if (!selected.value.delete(name)) selected.value.add(name)
 }
 
 function selectAll(select: boolean) {
+  range = null
   selected.value = new Set(select ? matches.value.map((entry) => entry.name) : [])
 }
 
@@ -129,6 +132,17 @@ function step(key: string, from: number, buttons: HTMLButtonElement[]): number {
   return key === 'ArrowDown' ? from + columns : from - columns
 }
 
+/** What Shift selects: from `anchor` to `end`, next to what was selected before. */
+let range: { anchor: string; end: string; before: Set<string> } | null = null
+
+function selectTo(from: Entry, to: Entry) {
+  if (range?.end !== from.name) range = { anchor: from.name, end: from.name, before: new Set(selected.value) }
+  range.end = to.name
+  const names = visible.value.map(({ name }) => name)
+  const [first, last] = [names.indexOf(range.anchor), names.indexOf(to.name)].sort((a, b) => a - b)
+  selected.value = new Set([...range.before, ...names.slice(first, last! + 1)])
+}
+
 const MOVES = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End'])
 const GRID_MOVES = new Set(['ArrowLeft', 'ArrowRight'])
 
@@ -144,9 +158,8 @@ function keydown(event: KeyboardEvent) {
     const next = index < 0 ? 0 : step(key, index, buttons)
     const entry = visible.value[next]
     if (!entry) return
-    if (event.shiftKey) {
-      selected.value = new Set([...selected.value, ...(focused ? [focused.name] : []), entry.name])
-    }
+    if (event.shiftKey) selectTo(focused ?? entry, entry)
+    else range = null
     buttons[next]?.focus()
   } else if (key === 'Delete' && targets.length) {
     remove(targets, event.shiftKey)

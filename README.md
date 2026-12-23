@@ -67,7 +67,7 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 |---|---|
 | Arrow keys, Home, End | Move through the files |
 | Enter | Open |
-| Shift + arrow keys | Select more files |
+| Shift + arrow keys, Home, End | Select more or fewer files |
 | Ctrl + A | Select everything |
 | Esc | Clear the selection |
 | F2 | Rename |
