@@ -4,6 +4,7 @@ import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'v
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
+import { fitsInMemory, holdFile } from '@/lib/hold'
 import { formatSize } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet } from '@/lib/office'
 import { explainError } from '@/lib/operations'
@@ -27,7 +28,7 @@ type Preview =
   | { kind: 'document'; html: string }
   | { kind: 'sheet'; sheets: Sheet[] }
 
-const { opened, openedIsOutdated, showsContents, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, isJustSaved, downloadItems } = useFiles()
+const { opened, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, isJustSaved, downloadItems } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
@@ -64,9 +65,10 @@ async function read(entry: FileEntry): Promise<Preview> {
   if (kind === 'text') return { kind, content: await readText(file) }
   if (kind === 'document') return { kind, html: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
-  // Keep the contents of a PDF, or edits can't be saved any more once another program changes the file.
-  const isKept = kind === 'pdf' && entry.version && file.size <= MEMORY_LIMIT
-  const typed = new File([isKept ? await file.arrayBuffer() : file], entry.name, { type: mime })
+  // Changed pages are saved from this file, also when its original was changed or replaced meanwhile.
+  const canChange = entry.version || !location.value?.onDisk
+  const isHeld = kind === 'pdf' && canChange && fitsInMemory(file.size)
+  const typed = new File([isHeld ? await holdFile(file) : file], entry.name, { type: mime })
   const url = await previewUrl(typed)
   return kind === 'pdf' ? { kind, url, file: typed } : { kind, mime, url }
 }

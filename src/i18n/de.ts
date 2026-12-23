@@ -169,6 +169,10 @@ export const de: Messages = {
   allowOpen: (name) => `Lassen Sie den Zugriff zu, um „${name}“ zu öffnen.`,
   allowChanges: (name) => `Lassen Sie dazu Änderungen an „${name}“ zu.`,
   zipDamaged: 'Das Archiv ist möglicherweise beschädigt.',
+  zipSourceGone:
+    'Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Deshalb kann diese ZIP-Datei nicht erstellt werden. Die Dateien, die Sie darin bearbeitet haben, können Sie noch herunterladen.',
+  pdfSourceGone:
+    'Speichern nicht möglich. Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Öffnen Sie die PDF erneut und wiederholen Sie Ihre Änderungen.',
   emptyPick: 'Dieser Ordner ist leer.',
   noFolderPick: 'Dieser Browser kann hier keinen ganzen Ordner öffnen, sondern nur einzelne Dateien.',
   insideItself: 'Ein Ordner kann nicht in sich selbst enthalten sein.',

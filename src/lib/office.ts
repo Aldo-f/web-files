@@ -60,6 +60,12 @@ async function checkSheets(file: File) {
   }
 }
 
+/** Matches what mammoth writes. Text in a document can't look like this, because its `<` is escaped. */
+const CHECKBOX = /<input type="checkbox"( checked="checked")? \/>/g
+
+/** Form fields are removed from the preview, so a checkbox becomes a character. */
+const showCheckboxes = (html: string) => html.replace(CHECKBOX, (_, checked) => (checked ? '☒' : '☐'))
+
 /** Turns a Word document into safe HTML: no scripts, styles, forms or links. */
 export async function readDocument(file: File): Promise<string> {
   await openPackage(file)
@@ -68,7 +74,7 @@ export async function readDocument(file: File): Promise<string> {
     import('dompurify'),
   ])
   const { value } = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() })
-  return purify.sanitize(value, {
+  return purify.sanitize(showCheckboxes(value), {
     ALLOWED_TAGS:
       'p h1 h2 h3 h4 h5 h6 strong em b i u s sub sup br ul ol li table thead tbody tr th td img blockquote pre'.split(' '),
     ALLOWED_ATTR: ['src', 'alt', 'colspan', 'rowspan'],
