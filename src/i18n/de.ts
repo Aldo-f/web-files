@@ -113,7 +113,7 @@ export const de: Messages = {
   wrongPassword: 'Dieses Passwort ist falsch.',
   wrongPasswordOrDamaged: 'Dieses Passwort ist falsch oder das Archiv ist beschädigt.',
   closeTitle: (name) => `${name} schließen?`,
-  closeBody: 'Hier gibt es bearbeitete Dateien, die Sie nicht heruntergeladen haben. Diese Änderungen gehen verloren.',
+  closeBody: 'Hier gibt es Änderungen, die Sie nicht heruntergeladen haben. Diese gehen verloren.',
   closeConfirm: 'Schließen und Änderungen verwerfen',
   createFolder: 'Ordner erstellen',
   renameTitle: (name) => `${name} umbenennen`,

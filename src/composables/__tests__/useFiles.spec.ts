@@ -2,7 +2,7 @@
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDisk } from '@/lib/__tests__/fakeDisk'
-import { fileEntry } from '@/lib/folders'
+import { fileEntry, type FileEntry } from '@/lib/folders'
 
 const downloads = vi.hoisted(() => [] as File[])
 
@@ -339,17 +339,106 @@ describe('edits that are not downloaded yet', () => {
   })
 })
 
-// Remove `.fails` when the issue is solved.
-describe('known bugs', () => {
-  it.fails('#6 warns when a working copy has a new zip', async () => {
-    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+describe('other changes that are not downloaded yet', () => {
+  const [plain, other] = [text('a.txt', 'a'), text('b.txt', 'b')]
+
+  async function createFolder(name: string) {
+    const making = files.createFolder()
+    await answer(name)
+    await making
+  }
+
+  async function folderAt(name: string) {
+    const found = entry(name)
+    if (found.kind !== 'directory') throw new Error('Not a folder')
+    return found.open()
+  }
+
+  /** Expects a warning until this item is downloaded. */
+  async function expectToKeep(name: string) {
+    expect(files.unsaved.value).toBe(true)
+    const closing = files.removeLocation(files.current.value!)
+    await answer(null)
+    await closing
+    await files.downloadItems([entry(name)])
+    expect(files.unsaved.value).toBe(false)
+  }
+
+  it('#6 warns when a working copy has a new zip', async () => {
+    await files.openUploads([plain, other])
     const zipping = files.createZip([entry('a.txt')])
     await answer('new.zip')
     await zipping
     expect(names()).toContain('new.zip')
-    expect(files.unsaved.value).toBe(true)
+    await expectToKeep('new.zip')
   })
 
+  it('counts extracted files', async () => {
+    await files.openUploads([await makeZip('a.zip', { 'a.txt': 'a', 'sub/b.txt': 'b' }), plain])
+    await files.extract(entry('a.zip') as FileEntry, files.here.value!, files.path.value[0]!)
+    await expectToKeep('a')
+  })
+
+  it('counts what is copied out of a zip', async () => {
+    await files.openUploads([await makeZip('a.zip', { 'in.txt': 'in' })])
+    const level = files.path.value[0]!
+    await files.transfer('copy', [entry('in.txt')], level.folder, level)
+    await files.goUp(0)
+    await expectToKeep('in.txt')
+  })
+
+  it('counts renamed files', async () => {
+    await files.openUploads([plain, other])
+    const renaming = files.rename(entry('a.txt'))
+    await answer('A.txt')
+    await renaming
+    await expectToKeep('A.txt')
+  })
+
+  it('counts moved files, and only those', async () => {
+    await files.openUploads([plain, other])
+    await createFolder('sub')
+    await files.transfer('move', [entry('a.txt')], await folderAt('sub'), files.path.value[0]!)
+    await files.downloadItems([entry('b.txt')])
+    await expectToKeep('sub')
+  })
+
+  it('is settled by downloading everything', async () => {
+    await files.openUploads([plain, other])
+    await createFolder('sub')
+    await files.transfer('move', [entry('a.txt')], await folderAt('sub'), files.path.value[0]!)
+    const zipping = files.createZip([entry('b.txt')])
+    await answer('new.zip')
+    await zipping
+    await files.downloadItems(files.entries.value)
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('does not warn after only viewing, deleting or making an empty folder', async () => {
+    await files.openUploads([plain, other])
+    await files.open(entry('a.txt'))
+    expect(files.unsaved.value).toBe(false)
+    await createFolder('sub')
+    expect(files.unsaved.value).toBe(false)
+    await files.remove([entry('a.txt')])
+    expect(files.unsaved.value).toBe(false)
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(names()).toContain('a.txt'))
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('does not count changes on this PC', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    const renaming = files.rename(entry('a.txt'))
+    await answer('c.txt')
+    await renaming
+    expect(files.unsaved.value).toBe(false)
+  })
+})
+
+// Remove `.fails` when the issue is solved.
+describe('known bugs', () => {
   it.fails('#8 does not overwrite what another program saved', async () => {
     disk.write('a.txt', 'old')
     await openDisk()
