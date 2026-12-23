@@ -41,7 +41,6 @@ let request = 0
 function clear() {
   if (preview.value && 'url' in preview.value) URL.revokeObjectURL(preview.value.url)
   preview.value = null
-  risk.value = null
   editingPages.value = false
 }
 
@@ -68,9 +67,15 @@ async function read(entry: FileEntry): Promise<Preview> {
   return kind === 'pdf' ? { kind, url, file: typed } : { kind, mime, url }
 }
 
+/** Reads the risk when it is shown, because that check can finish after the preview fails. */
+function brokenMessage() {
+  return risk.value?.level === 'danger' ? t.value.cantShow('').trim() : t.value.previewFailed
+}
+
 async function load(entry: FileEntry) {
   const current = ++request
   clear()
+  risk.value = null
   riskOf(entry).then((found) => {
     if (current === request) risk.value = found
   })
@@ -92,7 +97,7 @@ async function load(entry: FileEntry) {
       return
     }
     const isBroken = !(error instanceof DOMException)
-    message.value = () => (isBroken ? t.value.previewFailed : t.value.cantShow(explainError(error)))
+    message.value = () => (isBroken ? brokenMessage() : t.value.cantShow(explainError(error)))
   }
 }
 
@@ -121,7 +126,7 @@ async function togglePages() {
 
 function failed() {
   clear()
-  message.value = () => t.value.previewFailed
+  message.value = brokenMessage
 }
 </script>
 

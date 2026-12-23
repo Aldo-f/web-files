@@ -85,6 +85,27 @@ test('shows the pages of a PDF', async ({ page }) => {
   await expect(page.locator('canvas')).toHaveCount(2)
 })
 
+for (const name of ['photo.jpg', 'photo.png', 'clip.mp4', 'song.mp3']) {
+  test(`keeps warning about a program named ${name}`, async ({ page }) => {
+    const program = new Uint8Array(508)
+    program.set([0x4d, 0x5a, 0x90])
+    await openFiles(page, testFile(name, program))
+    await expect(page.getByText('Can’t show this file.')).toBeVisible()
+    await expect(page.getByText('Dangerous.')).toBeVisible()
+    await expect(page.getByText('It may be damaged')).toHaveCount(0)
+  })
+}
+
+test('shows no warning for a damaged photo, also after a dangerous one', async ({ page }) => {
+  const program = testFile('program.jpg', new Uint8Array([0x4d, 0x5a, 0x90, 0]))
+  await openFiles(page, program, testFile('damaged.jpg', 'not a photo'))
+  await page.getByRole('button', { name: 'program.jpg', exact: true }).click()
+  await expect(page.getByText('Dangerous.')).toBeVisible()
+  await page.getByRole('button', { name: 'damaged.jpg', exact: true }).click()
+  await expect(page.getByText('It may be damaged')).toBeVisible()
+  await expect(page.getByText('Dangerous.')).toHaveCount(0)
+})
+
 test('opens without a connection after the first visit', async ({ page, context }) => {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
