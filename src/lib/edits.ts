@@ -1,6 +1,6 @@
-import type { Entry, FileEntry } from './folders'
+import type { Entry, FileEntry, Folder } from './folders'
 
-/** A version of a file that only exists in this tab, until it is kept somewhere else. */
+/** A version or place of a file that only exists in this tab, until it is kept somewhere else. */
 export interface Edit {
   kept: boolean
 }
@@ -11,12 +11,16 @@ export interface Edit {
  * when one of them is downloaded, the edit is safe.
  */
 export interface TrackedFile extends FileEntry {
+  /** The contents are nowhere else. */
   edited?: Edit
+  /** Only the name or folder is new. The original still has the contents. */
+  moved?: Edit
 }
 
 export const asEdited = (entry: FileEntry): TrackedFile => ({ ...entry, edited: { kept: false } })
 
-export const editsOf = ({ edited }: TrackedFile): Edit[] => (edited && !edited.kept ? [edited] : [])
+export const editsOf = ({ edited, moved }: TrackedFile): Edit[] =>
+  [edited, moved].filter((edit) => edit !== undefined && !edit.kept) as Edit[]
 
 /** All files in these items and in their folders. */
 export async function filesIn(items: Entry[]): Promise<TrackedFile[]> {
@@ -26,4 +30,21 @@ export async function filesIn(items: Entry[]): Promise<TrackedFile[]> {
     else found.push(...(await filesIn(await (await item.open()).list())))
   }
   return found
+}
+
+/** Marks every file that the action puts in the folder, also when it fails or stops halfway. */
+export async function markNew<T>(
+  folder: Folder,
+  mark: 'edited' | 'moved',
+  action: () => Promise<T>,
+): Promise<T> {
+  // A folder in memory makes a new object for each file that is put in it.
+  const before = new Set(await filesIn(await folder.list()))
+  try {
+    return await action()
+  } finally {
+    for (const file of await filesIn(await folder.list())) {
+      if (!before.has(file)) file[mark] = { kept: false }
+    }
+  }
 }
