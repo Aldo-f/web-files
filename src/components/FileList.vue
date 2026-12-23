@@ -137,7 +137,8 @@ function keydown(event: KeyboardEvent) {
   const buttons = nameButtons()
   const index = rowOf(event.target as HTMLElement, buttons)
   const focused = visible.value[index]
-  const targets = selection.value.length ? selection.value : focused ? [focused] : []
+  // What is focused can be seen, and an old selection may be out of view.
+  const targets = focused && !selected.value.has(focused.name) ? [focused] : selection.value
 
   if (MOVES.has(key) || (props.grid && GRID_MOVES.has(key))) {
     const next = index < 0 ? 0 : step(key, index, buttons)
