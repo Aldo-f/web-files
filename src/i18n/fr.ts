@@ -297,6 +297,9 @@ export const fr: Messages = {
   signedTitle: 'Ce PDF comporte une signature numérique',
   signedBody: 'L’enregistrement des modifications rend cette signature invalide.',
   saveAnyway: 'Enregistrer quand même',
+  missingPagesTitle: (name) => `${name} est endommagé`,
+  missingPagesBody: (readable, total) =>
+    `Seules ${readable} pages sur ${total} peuvent être lues. Les autres seront manquantes.`,
   pdfProblems: {
     password: 'Ce PDF est protégé par un mot de passe, il ne peut donc pas être modifié ici.',
     damaged: 'Ce PDF est peut-être endommagé.',

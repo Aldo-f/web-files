@@ -295,6 +295,9 @@ export const en = {
   signedTitle: 'This PDF has a digital signature',
   signedBody: 'Saving changes makes that signature invalid.',
   saveAnyway: 'Save anyway',
+  missingPagesTitle: (name: string) => `${name} is damaged`,
+  missingPagesBody: (readable: number, total: number) =>
+    `Only ${readable} of ${total} pages can be read. The others will be missing.`,
   pdfProblems: {
     password: 'This PDF is protected with a password, so it can’t be changed here.',
     damaged: 'This PDF may be damaged.',

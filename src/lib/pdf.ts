@@ -87,15 +87,21 @@ async function openPdf(lib: Library, file: Blob): Promise<PDFDocument> {
   return doc
 }
 
-/** Fails when the file can't be edited, and tells whether it has a digital signature. */
-export async function checkPdf(file: Blob): Promise<{ signed: boolean }> {
+/** The number of pages the file says it has. The library leaves out pages that it can't read. */
+function statedPageCount(lib: Library, doc: PDFDocument) {
+  const count = doc.catalog.Pages().lookup(lib.PDFName.of('Count'))
+  return count instanceof lib.PDFNumber ? count.asNumber() : 0
+}
+
+/** Fails when the file can't be edited. Tells how many pages can be saved, and whether it has a digital signature. */
+export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: number }> {
   const lib = await loadLibrary()
   const doc = await openPdf(lib, file)
   const range = lib.PDFName.of('ByteRange')
   const signed = doc.context
     .enumerateIndirectObjects()
     .some(([, object]) => object instanceof lib.PDFDict && object.has(range))
-  return { signed }
+  return { signed, count: doc.getPageCount() }
 }
 
 // --- Combining -----------------------------------------------------------
@@ -131,12 +137,35 @@ export interface PdfSource {
   read(signal?: AbortSignal): Promise<Blob>
 }
 
+/** A damaged PDF, of which only some pages can be read. */
+export interface MissingPages {
+  name: string
+  readable: number
+  total: number
+}
+
+export interface CombineOptions {
+  signal?: AbortSignal
+  onProgress?(progress: { name: string; files: number }): void
+  /** Decides whether to continue without the missing pages. */
+  acceptsMissing?(missing: MissingPages): Promise<boolean>
+}
+
+async function openComplete(lib: Library, file: Blob, name: string, { acceptsMissing }: CombineOptions) {
+  const doc = await openPdf(lib, file)
+  const readable = doc.getPageCount()
+  const total = statedPageCount(lib, doc)
+  if (total > readable && !(await acceptsMissing?.({ name, readable, total }))) throw new PdfError('damaged')
+  return doc
+}
+
 /** Puts PDFs and images after each other. Every image becomes a page of its own size. */
 export async function combine(
   sources: PdfSource[],
   name: string,
-  { signal, onProgress }: { signal?: AbortSignal; onProgress?(progress: { name: string; files: number }): void } = {},
+  options: CombineOptions = {},
 ): Promise<File> {
+  const { signal, onProgress } = options
   const lib = await loadLibrary()
   const target = await lib.PDFDocument.create()
   for (const [files, source] of sources.entries()) {
@@ -144,7 +173,7 @@ export async function combine(
     onProgress?.({ name: source.name, files })
     try {
       const file = await source.read(signal)
-      if (isPdf(source.name)) appendPages(lib, target, await openPdf(lib, file))
+      if (isPdf(source.name)) appendPages(lib, target, await openComplete(lib, file, source.name, options))
       else await appendImage(lib, target, file)
     } catch (error) {
       throw error instanceof PdfError ? new PdfError(error.problem, source.name) : error

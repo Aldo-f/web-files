@@ -297,6 +297,9 @@ export const de: Messages = {
   signedTitle: 'Diese PDF-Datei hat eine digitale Signatur',
   signedBody: 'Durch das Speichern der Änderungen wird diese Signatur ungültig.',
   saveAnyway: 'Trotzdem speichern',
+  missingPagesTitle: (name) => `${name} ist beschädigt`,
+  missingPagesBody: (readable, total) =>
+    `Nur ${readable} von ${total} Seiten können gelesen werden. Die anderen werden fehlen.`,
   pdfProblems: {
     password: 'Diese PDF-Datei ist passwortgeschützt, daher kann sie hier nicht geändert werden.',
     damaged: 'Diese PDF-Datei ist möglicherweise beschädigt.',
