@@ -260,9 +260,12 @@ test('offers to remove an incomplete file, but not while another tab writes it',
   const remove = other.getByRole('button', { name: 'Remove incomplete files' })
   await expect(remove).toHaveCount(0)
 
-  // As when the browser stops halfway.
+  // As when the browser stops halfway. It can take a moment before the other tab is really gone.
   await page.close()
-  await other.getByRole('button', { name: 'Refresh' }).click()
+  await expect(async () => {
+    await other.getByRole('button', { name: 'Refresh' }).click()
+    await expect(remove).toBeVisible({ timeout: 500 })
+  }).toPass()
   await remove.click()
   await other.getByRole('dialog').getByRole('button', { name: 'Remove incomplete files' }).click()
   await expect(other.getByText('The incomplete files are removed.')).toBeVisible()
