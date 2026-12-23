@@ -5,6 +5,8 @@ interface FileNode {
   name: string
   bytes: Uint8Array<ArrayBuffer>
   modified: number
+  /** A symbolic link, to something that exists or is gone. */
+  link?: 'works' | 'broken'
 }
 
 interface FolderNode {
@@ -23,31 +25,64 @@ const wrongKind = () => new DOMException('Wrong kind', 'TypeMismatchError')
 const folderNode = (name: string): FolderNode => ({ kind: 'directory', name, children: new Map() })
 
 /**
- * A disk in memory with the File System Access API. Names ignore case, as on Windows,
- * and `fail` makes one step go wrong.
+ * A disk in memory with the File System Access API. Names ignore case, as on Windows, or also
+ * the way accents are written, as on macOS. `fail` makes one step go wrong.
  */
 export class FakeDisk {
   readonly tree = folderNode('disk')
   permission: PermissionState = 'granted'
   answer: PermissionState = 'granted'
-  private readonly failures = new Map<string, string>()
+  private readonly failures = new Map<string, { error: string; times: number }>()
+
+  private readonly stalled = new Set<string>()
+  private readonly events = new Map<string, () => void>()
+
+  constructor(private readonly system: 'windows' | 'mac' = 'windows') {}
+
+  /** Names with the same key are the same file. */
+  key(name: string) {
+    return this.stored(name).toUpperCase()
+  }
+
+  /** Older Mac disks keep every name in this form, whatever a program asks for. */
+  stored(name: string) {
+    return this.system === 'mac' ? name.normalize('NFD') : name
+  }
 
   get root(): FileSystemDirectoryHandle {
     return new FakeFolderHandle(this, this.tree) as unknown as FileSystemDirectoryHandle
   }
 
-  /** Lets a step fail for every file with this name, with the given kind of error. */
-  fail(step: Step, name: string, error: string) {
-    this.failures.set(`${step} ${name.toLowerCase()}`, error)
+  /** Lets a step fail for every file with this name, always or only the first few times. */
+  fail(step: Step, name: string, error: string, times = Infinity) {
+    this.failures.set(`${step} ${this.key(name)}`, { error, times })
   }
 
   repair() {
     this.failures.clear()
   }
 
+  /** Does something once when a step begins, such as what another program does at that moment. */
+  when(step: Step, name: string, action: () => void) {
+    this.events.set(`${step} ${this.key(name)}`, action)
+  }
+
+  /** Never answers a write to this file, as when access is withdrawn in the browser. */
+  stall(name: string) {
+    this.stalled.add(this.key(name))
+  }
+
+  async answered(name: string) {
+    if (this.stalled.has(this.key(name))) await new Promise(() => {})
+  }
+
   check(step: Step, name: string) {
-    const error = this.failures.get(`${step} ${name.toLowerCase()}`)
-    if (error) throw new DOMException(`${step} failed`, error)
+    const event = `${step} ${this.key(name)}`
+    const action = this.events.get(event)
+    this.events.delete(event)
+    action?.()
+    const failure = this.failures.get(`${step} ${this.key(name)}`)
+    if (failure && failure.times-- > 0) throw new DOMException(`${step} failed`, failure.error)
   }
 
   /** Puts a file on the disk without the app, as another program would. */
@@ -55,13 +90,28 @@ export class FakeDisk {
     const parts = path.split('/')
     const name = parts.pop()!
     const folder = parts.reduce((parent, part) => {
-      const child = parent.children.get(part.toLowerCase()) ?? folderNode(part)
+      const child = parent.children.get(this.key(part)) ?? folderNode(this.stored(part))
       if (child.kind !== 'directory') throw wrongKind()
-      parent.children.set(part.toLowerCase(), child)
+      parent.children.set(this.key(part), child)
       return child
     }, this.tree)
     const bytes = new TextEncoder().encode(content)
-    folder.children.set(name.toLowerCase(), { kind: 'file', name, bytes, modified })
+    const existing = folder.children.get(this.key(name))
+    if (existing?.kind === 'file') {
+      Object.assign(existing, { bytes, modified })
+      return
+    }
+    folder.children.set(this.key(name), { kind: 'file', name: this.stored(name), bytes, modified })
+  }
+
+  /** Makes a symbolic link. The browser hides it, and refuses to remove its folder. */
+  link(path: string, link: FileNode['link'] = 'works') {
+    this.write(path, '')
+    const node = path.split('/').reduce<DiskNode>(
+      (parent, part) => (parent as FolderNode).children.get(this.key(part))!,
+      this.tree,
+    )
+    Object.assign(node, { link })
   }
 
   /** Everything on the disk by path, hidden files included. Folders end with a slash. */
@@ -78,6 +128,20 @@ export class FakeDisk {
     }
     visit(this.tree, '')
     return found
+  }
+}
+
+function checkEmpty({ children }: FolderNode) {
+  if (!children.size) return
+  const isBroken = [...children.values()].every((child) => child.kind === 'file' && child.link === 'broken')
+  throw new DOMException('Not empty', isBroken ? 'InvalidStateError' : 'InvalidModificationError')
+}
+
+function removeUnlinked({ children }: FolderNode) {
+  for (const [key, child] of children) {
+    if (child.kind === 'directory') removeUnlinked(child)
+    const isLeft = child.kind === 'directory' ? child.children.size : child.link
+    if (!isLeft) children.delete(key)
   }
 }
 
@@ -121,8 +185,9 @@ class FakeFileHandle extends FakeHandle {
     this.disk.check('create', this.name)
     const parts: Uint8Array<ArrayBuffer>[] = []
     return new WritableStream<Uint8Array<ArrayBuffer>>({
-      write: (part) => {
+      write: async (part) => {
         this.disk.check('write', this.name)
+        await this.disk.answered(this.name)
         parts.push(part.slice())
       },
       close: async () => {
@@ -138,8 +203,10 @@ class FakeFolderHandle extends FakeHandle {
   declare readonly node: FolderNode
 
   async *values() {
+    if (this.disk.permission !== 'granted') throw new DOMException('No access', 'NotAllowedError')
     for (const child of [...this.node.children.values()]) {
-      if (!HIDDEN.test(child.name)) yield this.handleOf(child)
+      const isHidden = HIDDEN.test(child.name) || (child.kind === 'file' && child.link)
+      if (!isHidden) yield this.handleOf(child)
     }
   }
 
@@ -150,24 +217,26 @@ class FakeFolderHandle extends FakeHandle {
   getFileHandle(name: string, options?: { create?: boolean }) {
     return this.get(name, options, () => ({
       kind: 'file',
-      name,
+      name: this.disk.stored(name),
       bytes: new Uint8Array(),
       modified: Date.now(),
     }))
   }
 
   getDirectoryHandle(name: string, options?: { create?: boolean }) {
-    return this.get(name, options, () => folderNode(name))
+    return this.get(name, options, () => folderNode(this.disk.stored(name)))
   }
 
   async removeEntry(name: string, options?: { recursive?: boolean }) {
     this.disk.check('remove', name)
-    const node = this.node.children.get(name.toLowerCase())
+    const node = this.node.children.get(this.disk.key(name))
     if (!node) throw missing()
-    if (node.kind === 'directory' && node.children.size && !options?.recursive) {
-      throw new DOMException('Not empty', 'InvalidModificationError')
+    if (node.kind === 'directory' && !options?.recursive) checkEmpty(node)
+    if (node.kind === 'directory') {
+      removeUnlinked(node)
+      if (node.children.size) throw new DOMException('Has links', 'InvalidModificationError')
     }
-    this.node.children.delete(name.toLowerCase())
+    this.node.children.delete(this.disk.key(name))
   }
 
   async resolve(other: FakeHandle): Promise<string[] | null> {
@@ -191,11 +260,12 @@ class FakeFolderHandle extends FakeHandle {
 
   private async get(name: string, options: { create?: boolean } | undefined, make: () => DiskNode) {
     const wanted = make()
-    let node = this.node.children.get(name.toLowerCase())
+    let node = this.node.children.get(this.disk.key(name))
     if (!node) {
       if (!options?.create) throw missing()
+      if (this.disk.key(name) === this.disk.key('.git')) throw new DOMException('Refused', 'SecurityError')
       node = wanted
-      this.node.children.set(name.toLowerCase(), node)
+      this.node.children.set(this.disk.key(name), node)
     }
     if (node.kind !== wanted.kind) throw wrongKind()
     return this.handleOf(node)
