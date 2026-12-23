@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, X } from '@lucide/vue'
-import { useFiles } from '@/composables/useFiles'
+import { FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, X } from '@lucide/vue'
+import { nextTick, useTemplateRef } from 'vue'
+import { useFiles, type Location } from '@/composables/useFiles'
 import { currentLanguage, LANGUAGES, t } from '@/i18n'
 import { fileEntry } from '@/lib/folders'
 import FilePicker from './FilePicker.vue'
+import SourceLink from './SourceLink.vue'
 
 const { locations, current, editedIn, supportsDisk, goTo, addDiskFolder, removeLocation, openUploads, openFolderCopy } =
   useFiles()
@@ -12,10 +14,23 @@ async function add() {
   const location = await addDiskFolder()
   if (location) await goTo(location)
 }
+
+const sidebar = useTemplateRef('sidebar')
+
+/** Goes on to the next location, because the button that was used is gone. */
+async function remove(location: Location) {
+  const index = locations.value.indexOf(location)
+  await removeLocation(location)
+  if (locations.value.includes(location)) return
+  await nextTick()
+  const others = sidebar.value!.querySelectorAll<HTMLElement>('.location')
+  const next = others[Math.min(index, others.length - 1)] ?? sidebar.value!.querySelector<HTMLElement>('.add button')
+  next?.focus()
+}
 </script>
 
 <template>
-  <aside>
+  <aside ref="sidebar">
     <h1><img src="/favicon.svg" alt="" width="24" height="24" />Web Files</h1>
 
     <nav v-if="locations.length" :aria-label="t.locations">
@@ -38,7 +53,7 @@ async function add() {
             class="icon-button"
             :aria-label="t.removeLocation(location.name)"
             :title="location.onDisk ? t.removeFromList : t.closeWorkingCopy"
-            @click="removeLocation(location)"
+            @click="remove(location)"
           >
             <X aria-hidden="true" />
           </button>
@@ -67,10 +82,7 @@ async function add() {
         </select>
       </label>
       <p>{{ t.privacy }}</p>
-      <!-- A new tab, so unsaved edits stay open. -->
-      <a href="https://github.com/KobeBrandt/web-files" target="_blank" rel="noopener">
-        <CodeXml aria-hidden="true" />{{ t.sourceCode }}
-      </a>
+      <SourceLink />
     </div>
   </aside>
 </template>
@@ -161,20 +173,6 @@ small {
   align-items: center;
   gap: 0.5rem;
   max-width: 14rem;
-}
-
-.bottom a {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: 0.5rem;
-  min-height: 1.5rem;
-  color: inherit;
-  text-underline-offset: 0.2em;
-}
-
-.bottom a:hover {
-  color: var(--text);
 }
 
 .bottom svg {
