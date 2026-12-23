@@ -77,7 +77,7 @@ test('puts a photo in a PDF without its details, and with the same pixels', asyn
   await page.getByRole('checkbox', { name: 'photo.jpg' }).check()
   await page.getByRole('button', { name: 'Create PDF' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Create PDF' }).click()
-  await page.getByRole('button', { name: 'photo.pdf', exact: true }).click()
+  await page.getByRole('button', { name: 'photo.pdf Not downloaded', exact: true }).click()
   const saved = Buffer.from(await downloadOpened(page)).toString('latin1')
   expect(saved).not.toContain('GPS')
   expect(saved).not.toContain('VIDEO')
