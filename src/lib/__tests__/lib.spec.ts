@@ -72,7 +72,7 @@ describe('operations', () => {
     const source = new MemoryFolder('source')
     const target = new MemoryFolder('target')
     await source.put('a.txt', text('a.txt', 'a'))
-    target.put = async () => {
+    target.createFile = async () => {
       throw new DOMException('full', 'QuotaExceededError')
     }
     expect(await moveEntries(await source.list(), source, target)).toHaveLength(1)

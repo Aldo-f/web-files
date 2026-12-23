@@ -31,7 +31,7 @@ export class DiskTrash implements Trash {
 
   async take(items: Entry[], from: Folder, options: JobOptions) {
     // Two deletions in the same second must not end up together.
-    const trash = await new DiskFolder(this.root).createFolder(TRASH)
+    const trash = await new DiskFolder(this.root).openFolder(TRASH)
     this.name = new NameSet(await trash.names()).claim(this.name)
     const folder = await this.open()
     try {
@@ -51,14 +51,14 @@ export class DiskTrash implements Trash {
   }
 
   private async open() {
-    const trash = await new DiskFolder(this.root).createFolder(TRASH)
-    return trash.createFolder(this.name)
+    const trash = await new DiskFolder(this.root).openFolder(TRASH)
+    return trash.openFolder(this.name)
   }
 
   /** Removes the folders again when nothing is left in them. */
   private async tidy(folder: DiskFolder) {
     const root = new DiskFolder(this.root)
-    const trash = await root.createFolder(TRASH)
+    const trash = await root.openFolder(TRASH)
     if (!(await folder.names()).length) await trash.remove(this.name)
     if (!(await trash.names()).length) await root.remove(TRASH)
   }

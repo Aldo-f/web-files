@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import type { Entry, Folder } from './folders'
+import { NameTakenError, type Entry, type Folder } from './folders'
 import { NameSet, sameName } from './names'
 import { PdfError } from './pdf'
 
@@ -20,6 +20,7 @@ export interface JobOptions {
 
 export function explainError(error: unknown): string {
   if (!(error instanceof Error)) return t.value.errors.unknown
+  if (error instanceof NameTakenError) return t.value.nameTaken
   if (error instanceof PdfError) return t.value.pdfProblems[error.problem]
   switch (error.name) {
     case 'NotAllowedError':
@@ -60,7 +61,7 @@ class Job {
     this.options.onProgress?.({ name: path, files: this.files })
     try {
       if (entry.kind === 'file') {
-        await target.put(name, entry, this.options.signal)
+        await target.createFile(name, entry, this.options.signal)
         this.files++
         return { name: entry.name }
       }
@@ -158,18 +159,19 @@ export async function renameEntry(
 ): Promise<Failure[]> {
   if (entry.name === newName) return []
   const taken = new NameSet(await folder.names())
-  const onlyCaseChanges = sameName(entry.name, newName)
-  if (!onlyCaseChanges && taken.has(newName)) {
+  const isSameFile = sameName(entry.name, newName)
+  if (!isSameFile && taken.has(newName)) {
     return [{ name: newName, reason: t.value.nameTaken }]
   }
 
   // "a.txt" and "A.txt" are one file on Windows, so go through a temporary name.
-  const steps = onlyCaseChanges ? [taken.claim(newName), newName] : [newName]
+  // On macOS that also goes for the two ways to write "é".
+  const steps = isSameFile ? [taken.claim(newName), newName] : [newName]
   let current = entry
   for (const name of steps) {
     const job = new Job(options)
     if (!(await job.move(current, folder, folder, name))) return job.failures
-    current = (await folder.list()).find((item) => item.name === name) ?? current
+    current = (await folder.list()).find((item) => sameName(item.name, name)) ?? current
   }
   return []
 }

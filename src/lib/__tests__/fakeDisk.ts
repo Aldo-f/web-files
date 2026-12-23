@@ -23,8 +23,8 @@ const wrongKind = () => new DOMException('Wrong kind', 'TypeMismatchError')
 const folderNode = (name: string): FolderNode => ({ kind: 'directory', name, children: new Map() })
 
 /**
- * A disk in memory with the File System Access API. Names ignore case, as on Windows,
- * and `fail` makes one step go wrong.
+ * A disk in memory with the File System Access API. Names ignore case, as on Windows, or also
+ * the way accents are written, as on macOS. `fail` makes one step go wrong.
  */
 export class FakeDisk {
   readonly tree = folderNode('disk')
@@ -32,13 +32,25 @@ export class FakeDisk {
   answer: PermissionState = 'granted'
   private readonly failures = new Map<string, string>()
 
+  constructor(private readonly system: 'windows' | 'mac' = 'windows') {}
+
+  /** Names with the same key are the same file. */
+  key(name: string) {
+    return this.stored(name).toUpperCase()
+  }
+
+  /** Older Mac disks keep every name in this form, whatever a program asks for. */
+  stored(name: string) {
+    return this.system === 'mac' ? name.normalize('NFD') : name
+  }
+
   get root(): FileSystemDirectoryHandle {
     return new FakeFolderHandle(this, this.tree) as unknown as FileSystemDirectoryHandle
   }
 
   /** Lets a step fail for every file with this name, with the given kind of error. */
   fail(step: Step, name: string, error: string) {
-    this.failures.set(`${step} ${name.toLowerCase()}`, error)
+    this.failures.set(`${step} ${this.key(name)}`, error)
   }
 
   repair() {
@@ -46,7 +58,7 @@ export class FakeDisk {
   }
 
   check(step: Step, name: string) {
-    const error = this.failures.get(`${step} ${name.toLowerCase()}`)
+    const error = this.failures.get(`${step} ${this.key(name)}`)
     if (error) throw new DOMException(`${step} failed`, error)
   }
 
@@ -55,13 +67,13 @@ export class FakeDisk {
     const parts = path.split('/')
     const name = parts.pop()!
     const folder = parts.reduce((parent, part) => {
-      const child = parent.children.get(part.toLowerCase()) ?? folderNode(part)
+      const child = parent.children.get(this.key(part)) ?? folderNode(this.stored(part))
       if (child.kind !== 'directory') throw wrongKind()
-      parent.children.set(part.toLowerCase(), child)
+      parent.children.set(this.key(part), child)
       return child
     }, this.tree)
     const bytes = new TextEncoder().encode(content)
-    folder.children.set(name.toLowerCase(), { kind: 'file', name, bytes, modified })
+    folder.children.set(this.key(name), { kind: 'file', name: this.stored(name), bytes, modified })
   }
 
   /** Everything on the disk by path, hidden files included. Folders end with a slash. */
@@ -150,24 +162,24 @@ class FakeFolderHandle extends FakeHandle {
   getFileHandle(name: string, options?: { create?: boolean }) {
     return this.get(name, options, () => ({
       kind: 'file',
-      name,
+      name: this.disk.stored(name),
       bytes: new Uint8Array(),
       modified: Date.now(),
     }))
   }
 
   getDirectoryHandle(name: string, options?: { create?: boolean }) {
-    return this.get(name, options, () => folderNode(name))
+    return this.get(name, options, () => folderNode(this.disk.stored(name)))
   }
 
   async removeEntry(name: string, options?: { recursive?: boolean }) {
     this.disk.check('remove', name)
-    const node = this.node.children.get(name.toLowerCase())
+    const node = this.node.children.get(this.disk.key(name))
     if (!node) throw missing()
     if (node.kind === 'directory' && node.children.size && !options?.recursive) {
       throw new DOMException('Not empty', 'InvalidModificationError')
     }
-    this.node.children.delete(name.toLowerCase())
+    this.node.children.delete(this.disk.key(name))
   }
 
   async resolve(other: FakeHandle): Promise<string[] | null> {
@@ -191,11 +203,11 @@ class FakeFolderHandle extends FakeHandle {
 
   private async get(name: string, options: { create?: boolean } | undefined, make: () => DiskNode) {
     const wanted = make()
-    let node = this.node.children.get(name.toLowerCase())
+    let node = this.node.children.get(this.disk.key(name))
     if (!node) {
       if (!options?.create) throw missing()
       node = wanted
-      this.node.children.set(name.toLowerCase(), node)
+      this.node.children.set(this.disk.key(name), node)
     }
     if (node.kind !== wanted.kind) throw wrongKind()
     return this.handleOf(node)
