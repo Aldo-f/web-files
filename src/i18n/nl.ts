@@ -116,7 +116,7 @@ export const nl: Messages = {
   wrongPassword: 'Dit wachtwoord klopt niet.',
   wrongPasswordOrDamaged: 'Dit wachtwoord klopt niet, of het archief is beschadigd.',
   closeTitle: (name) => `${name} sluiten?`,
-  closeBody: 'Er zijn bewerkte bestanden die je niet hebt gedownload. Die wijzigingen gaan verloren.',
+  closeBody: 'Er zijn wijzigingen die je niet hebt gedownload. Die gaan verloren.',
   closeConfirm: 'Sluiten zonder opslaan',
   createFolder: 'Map maken',
   renameTitle: (name) => `Naam van ${name} wijzigen`,
