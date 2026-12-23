@@ -4,6 +4,7 @@ import { DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type F
 import { copyEntries, deleteEntries, moveEntries, renameEntry } from '../operations'
 import { DiskTrash, TRASH } from '../trash'
 import { FakeDisk } from './fakeDisk'
+import { fakeLocks } from './fakeLocks'
 
 const text = (name: string, content: string) => fileEntry(new File([content], name))
 
@@ -238,6 +239,81 @@ describe('names that a disk sees as equal', () => {
     folder.names = async () => ['a.txt']
     expect(await renameEntry(await find(folder, 'a.txt'), 'b.txt', folder)).toHaveLength(1)
     expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
+  })
+})
+
+describe('names that appear during a job', () => {
+  it('make a file and a folder get a number', async () => {
+    disk.write('from/a.txt', 'mine')
+    disk.write('from/sub/b.txt', 'mine')
+    const target = await folder.createFolder('to')
+    const appear = ({ name }: { name: string }) => {
+      if (name === 'a.txt') disk.write('to/a.txt', 'other')
+      if (name === 'sub') disk.write('to/sub/b.txt', 'other')
+    }
+    const items = await (await openFolder(folder, 'from')).list()
+    expect(await copyEntries(items, target, { onProgress: appear })).toEqual([])
+    expect(disk.contents()).toMatchObject({
+      'to/a.txt': 'other',
+      'to/a (2).txt': 'mine',
+      'to/sub/b.txt': 'other',
+      'to/sub (2)/b.txt': 'mine',
+    })
+  })
+
+  it('never replace a file that the browser hides', async () => {
+    disk.write('to/desktop.ini', 'other')
+    const target = await openFolder(folder, 'to')
+    expect(await copyEntries([text('desktop.ini', 'mine')], target)).toEqual([])
+    expect(disk.contents()).toEqual({ 'to/desktop.ini': 'other', 'to/desktop (2).ini': 'mine' })
+  })
+})
+
+describe('two tabs', () => {
+  beforeEach(() => void vi.stubGlobal('navigator', { locks: fakeLocks() }))
+  afterEach(() => void vi.unstubAllGlobals())
+
+  it('keep every file when both move the same names to one folder', async () => {
+    const names = Array.from({ length: 10 }, (_, index) => `f${index}.txt`)
+    for (const name of names) {
+      disk.write(`one/${name}`, `one ${name}`)
+      disk.write(`two/${name}`, `two ${name}`)
+    }
+    const move = async (from: string) => {
+      const tab = new DiskFolder(disk.root)
+      const source = await openFolder(tab, from)
+      return moveEntries(await source.list(), source, await tab.openFolder('to'))
+    }
+    expect(await Promise.all([move('one'), move('two')])).toEqual([[], []])
+    const expected = names.flatMap((name) => [`one ${name}`, `two ${name}`])
+    expect(Object.values(disk.contents()).filter(Boolean).sort()).toEqual(expected.sort())
+  })
+
+  it('keep both files when they delete the same name at the same moment', async () => {
+    disk.write('one/a.txt', 'one')
+    disk.write('two/a.txt', 'two')
+    vi.useFakeTimers({ now: new Date(2026, 11, 23), toFake: ['Date'] })
+    const take = async (from: string) => {
+      const source = await openFolder(new DiskFolder(disk.root), from)
+      const trash = new DiskTrash(disk.root)
+      expect(await trash.take(await source.list(), source, {})).toEqual([])
+      return () => trash.restore(source, {})
+    }
+    const undo = await Promise.all([take('one'), take('two')])
+    vi.useRealTimers()
+    await Promise.all(undo.map((run) => run()))
+    expect(disk.contents()).toEqual({ 'one/a.txt': 'one', 'two/a.txt': 'two' })
+  })
+
+  it('can stop while waiting for the other one', async () => {
+    let release = () => {}
+    navigator.locks.request('web-files new name', {}, () => new Promise<void>((done) => (release = done)))
+    const controller = new AbortController()
+    const job = copyEntries([text('a.txt', 'a')], folder, { signal: controller.signal })
+    controller.abort()
+    release()
+    await expect(job).rejects.toThrow()
+    expect(disk.contents()).toEqual({})
   })
 })
 

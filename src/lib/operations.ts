@@ -44,6 +44,24 @@ export function explainError(error: unknown): string {
   }
 }
 
+/** Makes a new item, with the next free number when the name is taken. Returns its name. */
+export async function makeNew(
+  name: string,
+  taken: NameSet,
+  make: (name: string) => Promise<unknown>,
+): Promise<string> {
+  for (;;) {
+    const free = taken.claim(name)
+    try {
+      await make(free)
+      return free
+    } catch (error) {
+      // Another program or tab took it after `taken` was made.
+      if (!(error instanceof NameTakenError)) throw error
+    }
+  }
+}
+
 /** What was copied, so that a move removes exactly that and nothing else. */
 interface Copied {
   name: string
@@ -56,24 +74,39 @@ class Job {
 
   constructor(private readonly options: JobOptions) {}
 
-  async copy(entry: Entry, target: Folder, name: string, path = name): Promise<Copied | null> {
+  /** Uses exactly this name when there is no `taken`. */
+  async copy(
+    entry: Entry,
+    target: Folder,
+    name: string,
+    taken?: NameSet,
+    parentPath = '',
+  ): Promise<Copied | null> {
+    let path = parentPath + name
+    const place = async (make: (name: string) => Promise<unknown>) => {
+      const makeAs = (free: string) => {
+        path = parentPath + free
+        return make(free)
+      }
+      await (taken ? makeNew(name, taken, makeAs) : makeAs(name))
+    }
     this.options.signal?.throwIfAborted()
     this.options.onProgress?.({ name: path, files: this.files })
     try {
       if (entry.kind === 'file') {
-        await target.createFile(name, entry, this.options.signal)
+        await place((free) => target.createFile(free, entry, this.options.signal))
         this.files++
         return { name: entry.name }
       }
       const source = await entry.open()
       const entries = await source.list()
-      const folder = await target.createFolder(name)
-      const taken = new NameSet()
+      let folder!: Folder
+      await place(async (free) => (folder = await target.createFolder(free)))
+      // A zip can hold two names that Windows sees as one.
+      const names = new NameSet()
       const children: Copied[] = []
       for (const child of entries) {
-        // A zip can hold two names that Windows sees as one.
-        const childName = taken.claim(child.name)
-        const copied = await this.copy(child, folder, childName, `${path}/${childName}`)
+        const copied = await this.copy(child, folder, child.name, names, `${path}/`)
         if (copied) children.push(copied)
       }
       return { name: entry.name, folder: { source, children } }
@@ -85,9 +118,15 @@ class Job {
   }
 
   /** Copies an entry, and removes the original only when everything in it was copied. */
-  async move(entry: Entry, source: Folder, target: Folder, name: string): Promise<boolean> {
+  async move(
+    entry: Entry,
+    source: Folder,
+    target: Folder,
+    name: string,
+    taken?: NameSet,
+  ): Promise<boolean> {
     const failuresBefore = this.failures.length
-    const copied = await this.copy(entry, target, name)
+    const copied = await this.copy(entry, target, name, taken)
     if (!copied || this.failures.length > failuresBefore) return false
     try {
       await removeCopied(copied, source)
@@ -144,9 +183,8 @@ async function transfer(
       job.failures.push({ name: entry.name, reason: t.value.insideItself })
       continue
     }
-    const name = taken.claim(entry.name)
-    if (source) await job.move(entry, source, target, name)
-    else await job.copy(entry, target, name)
+    if (source) await job.move(entry, source, target, entry.name, taken)
+    else await job.copy(entry, target, entry.name, taken)
   }
   return job.failures
 }

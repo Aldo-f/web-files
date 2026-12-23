@@ -1,6 +1,7 @@
 import { DiskFolder, MemoryFolder, type Entry, type Folder } from './folders'
+import { withLock } from './locks'
 import { NameSet } from './names'
-import { moveEntries, type Failure, type JobOptions } from './operations'
+import { makeNew, moveEntries, type Failure, type JobOptions } from './operations'
 
 /** Holds deleted files, at the top of an added folder. The name is the same in every language. */
 export const TRASH = 'Web Files - Deleted'
@@ -30,10 +31,7 @@ export class DiskTrash implements Trash {
   constructor(private readonly root: FileSystemDirectoryHandle) {}
 
   async take(items: Entry[], from: Folder, options: JobOptions) {
-    // Two deletions in the same second must not end up together.
-    const trash = await new DiskFolder(this.root).openFolder(TRASH)
-    this.name = new NameSet(await trash.names()).claim(this.name)
-    const folder = await this.open()
+    const folder = await withLock(TRASH, () => this.create(), options.signal)
     try {
       return await moveEntries(items, from, folder, options)
     } finally {
@@ -50,16 +48,27 @@ export class DiskTrash implements Trash {
     }
   }
 
+  private async create() {
+    const trash = await new DiskFolder(this.root).openFolder(TRASH)
+    const taken = new NameSet(await trash.names())
+    // Two deletions in the same second must not end up together, also not from two tabs.
+    this.name = await makeNew(this.name, taken, (name) => trash.createFolder(name))
+    return trash.openFolder(this.name)
+  }
+
   private async open() {
     const trash = await new DiskFolder(this.root).openFolder(TRASH)
     return trash.openFolder(this.name)
   }
 
   /** Removes the folders again when nothing is left in them. */
-  private async tidy(folder: DiskFolder) {
-    const root = new DiskFolder(this.root)
-    const trash = await root.openFolder(TRASH)
-    if (!(await folder.names()).length) await trash.remove(this.name)
-    if (!(await trash.names()).length) await root.remove(TRASH)
+  private tidy(folder: DiskFolder) {
+    // Otherwise another tab could just have made its own folder in here.
+    return withLock(TRASH, async () => {
+      const root = new DiskFolder(this.root)
+      const trash = await root.openFolder(TRASH)
+      if (!(await folder.names()).length) await trash.remove(this.name)
+      if (!(await trash.names()).length) await root.remove(TRASH)
+    })
   }
 }
