@@ -148,6 +148,8 @@ export const nl: Messages = {
   preparingDownload: 'Download voorbereiden',
   downloading: (what) => `Downloaden: ${what}.`,
   downloadName: 'Bestanden',
+  readyToSave: (name) => `${name} is klaar`,
+  chooseWhere: 'Kies waar je het opslaat',
   onlyInTab: (count) =>
     `${count === 1 ? '1 bewerkt bestand staat' : `${count} bewerkte bestanden staan`} alleen in dit browsertabblad. Download ${count === 1 ? 'het' : 'ze'} om je wijzigingen te bewaren.`,
   downloadEdited: 'Bewerkte bestanden downloaden',

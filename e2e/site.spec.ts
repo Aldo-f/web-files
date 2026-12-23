@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import SevenZip from '7z-wasm'
 import { PDFDocument } from 'pdf-lib'
+import type { Page } from '@playwright/test'
 import { expect, openFiles, test, testFile } from './fixtures'
 
 async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
@@ -82,6 +83,48 @@ test('warns before closing a tab with a new zip, but not after only viewing', as
   await page.close({ runBeforeUnload: true })
   expect((await question).type()).toBe('beforeunload')
   await (await question).dismiss()
+})
+
+test.describe('with a save dialog', () => {
+  /** Picks a file that only this site can see, and tells whether a recent click counted. */
+  const offerDialog = (page: Page) =>
+    page.evaluate(() => {
+      const showSaveFilePicker = async ({ suggestedName }: { suggestedName: string }) => {
+        document.title = navigator.userActivation.isActive ? 'clicked' : 'not clicked'
+        return (await navigator.storage.getDirectory()).getFileHandle(suggestedName, { create: true })
+      }
+      Object.assign(window, { showSaveFilePicker })
+    })
+  const saved = (page: Page, name: string) =>
+    page.evaluate(async (file) => {
+      const handle = await (await navigator.storage.getDirectory()).getFileHandle(file)
+      return (await handle.getFile()).text()
+    }, name)
+
+  test('saves in the chosen place and stops warning', async ({ page }) => {
+    await offerDialog(page)
+    await openFiles(page, testFile('doc.txt', 'old'))
+    await page.getByRole('textbox', { name: 'Contents of doc.txt' }).fill('new')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('button', { name: 'Download edited files' }).click()
+    await expect(page.getByRole('button', { name: 'doc.txt Not downloaded' })).toBeHidden()
+    await expect(page.getByRole('button', { name: 'doc.txt', exact: true })).toBeVisible()
+    expect(await saved(page, 'doc.txt')).toBe('new')
+    await expect(page).toHaveTitle('clicked')
+    await expect(page.getByText('Is it in your Downloads folder?')).toBeHidden()
+  })
+
+  test('still counts the click after a warning', async ({ page }) => {
+    await offerDialog(page)
+    await openFiles(page, testFile('box.zip', await makeZip({ 'invoice.pdf.exe': 'x' })))
+    await page.getByRole('checkbox', { name: 'Select invoice.pdf.exe' }).check()
+    await page.getByRole('button', { name: 'Download', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Continue anyway' })).toBeVisible()
+    await expect(page).not.toHaveTitle('clicked')
+    await page.getByRole('button', { name: 'Continue anyway' }).click()
+    await expect(page.getByText('Saved invoice.pdf.exe.')).toBeVisible()
+    await expect(page).toHaveTitle('clicked')
+  })
 })
 
 test.describe('when the browser refuses downloads', () => {
