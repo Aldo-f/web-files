@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import SevenZip from '7z-wasm'
 import { PDFDocument } from 'pdf-lib'
+import type { Page } from '@playwright/test'
 import { expect, openFiles, test, testFile } from './fixtures'
 
 async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
@@ -63,6 +64,119 @@ test('edits a file in a zip and keeps the others', async ({ page }) => {
     if (!entry.directory) found[entry.filename] = await entry.getData(new TextWriter())
   }
   expect(found).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
+})
+
+test('warns before closing a tab with a new zip, but not after only viewing', async ({ page }) => {
+  await openFiles(page, testFile('a.txt', 'a'), testFile('b.txt', 'b'))
+  await page.getByRole('button', { name: 'a.txt', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toBeVisible()
+  const wouldAsk = () =>
+    page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  expect(await wouldAsk()).toBe(false)
+
+  await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
+  await page.getByRole('button', { name: 'Create zip' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Create zip' }).click()
+  await expect(page.getByText('Created a.zip.')).toBeVisible()
+  expect(await wouldAsk()).toBe(true)
+  const question = page.waitForEvent('dialog')
+  await page.close({ runBeforeUnload: true })
+  expect((await question).type()).toBe('beforeunload')
+  await (await question).dismiss()
+})
+
+test.describe('with a save dialog', () => {
+  /** Picks a file that only this site can see, and tells whether a recent click counted. */
+  const offerDialog = (page: Page) =>
+    page.evaluate(() => {
+      const showSaveFilePicker = async ({ suggestedName }: { suggestedName: string }) => {
+        document.title = navigator.userActivation.isActive ? 'clicked' : 'not clicked'
+        return (await navigator.storage.getDirectory()).getFileHandle(suggestedName, { create: true })
+      }
+      Object.assign(window, { showSaveFilePicker })
+    })
+  const saved = (page: Page, name: string) =>
+    page.evaluate(async (file) => {
+      const handle = await (await navigator.storage.getDirectory()).getFileHandle(file)
+      return (await handle.getFile()).text()
+    }, name)
+
+  test('saves in the chosen place and stops warning', async ({ page }) => {
+    await offerDialog(page)
+    await openFiles(page, testFile('doc.txt', 'old'))
+    await page.getByRole('textbox', { name: 'Contents of doc.txt' }).fill('new')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('button', { name: 'Download edited files' }).click()
+    await expect(page.getByRole('button', { name: 'doc.txt Not downloaded' })).toBeHidden()
+    await expect(page.getByRole('button', { name: 'doc.txt', exact: true })).toBeVisible()
+    expect(await saved(page, 'doc.txt')).toBe('new')
+    await expect(page).toHaveTitle('clicked')
+    await expect(page.getByText('Is it in your Downloads folder?')).toBeHidden()
+  })
+
+  test('still counts the click after a warning', async ({ page }) => {
+    await offerDialog(page)
+    await openFiles(page, testFile('box.zip', await makeZip({ 'invoice.pdf.exe': 'x' })))
+    await page.getByRole('checkbox', { name: 'Select invoice.pdf.exe' }).check()
+    await page.getByRole('button', { name: 'Download', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Continue anyway' })).toBeVisible()
+    await expect(page).not.toHaveTitle('clicked')
+    await page.getByRole('button', { name: 'Continue anyway' }).click()
+    await expect(page.getByText('Saved invoice.pdf.exe.')).toBeVisible()
+    await expect(page).toHaveTitle('clicked')
+  })
+})
+
+test.describe('when the browser refuses downloads', () => {
+  test.use({ acceptDownloads: false })
+
+  test('keeps warning after a blocked download, until the person says it is there', async ({ page }) => {
+    const wouldAsk = () =>
+      page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+    await openFiles(page, testFile('doc.txt', 'old'))
+    await page.getByRole('textbox', { name: 'Contents of doc.txt' }).fill('new')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    const downloadButton = page.locator('section').getByRole('button', { name: 'Download', exact: true })
+
+    const blocked = page.waitForEvent('download')
+    await downloadButton.click()
+    expect(await (await blocked).failure()).not.toBeNull()
+    await expect(page.getByText('The browser is saving doc.txt.')).toBeVisible()
+    expect(await wouldAsk()).toBe(true)
+    await page.getByRole('button', { name: 'No', exact: true }).click()
+    await expect(page.getByText('Downloads may be blocked on this PC.')).toBeVisible()
+    expect(await wouldAsk()).toBe(true)
+
+    await page.getByRole('button', { name: 'Dismiss' }).click()
+    await downloadButton.click()
+    await page.getByRole('button', { name: 'Yes, it’s there' }).click()
+    await expect(page.getByText('The browser is saving doc.txt.')).toBeHidden()
+    expect(await wouldAsk()).toBe(false)
+  })
+})
+
+test('shows which files are not downloaded yet', async ({ page }) => {
+  await openFiles(page, testFile('a.txt', 'old'), testFile('b.txt', 'old'))
+  await page.getByRole('button', { name: 'a.txt', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Contents of a.txt' }).fill('new')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+  const row = page.getByRole('button', { name: 'a.txt Not downloaded', exact: true })
+  const banner = page.getByText('1 edited file is only in this browser tab.')
+  const sidebar = page.getByText('Working copy, 1 not downloaded')
+  for (const part of [row, banner, sidebar]) await expect(part).toBeVisible()
+  await expect(page.getByRole('button', { name: 'b.txt', exact: true })).toBeVisible()
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  expect(violations.map(({ id }) => id)).toEqual([])
+  await page.getByRole('button', { name: 'Thumbnails' }).click()
+  await expect(page.getByRole('button', { name: /^a\.txt Not downloaded/ })).toBeVisible()
+  await page.getByRole('button', { name: 'List', exact: true }).click()
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download edited files' }).click()
+  expect(await readFile(await (await download).path(), 'utf8')).toBe('new')
+  await page.getByRole('button', { name: 'Yes, it’s there' }).click()
+  for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
 test('opens a .7z', async ({ page }) => {
