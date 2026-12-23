@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, shallowRef, useTemplateRef } from 'vue'
 import { followDrag, type Drag } from '@/lib/drag'
+import { handlePlace, handleSide, TARGET, type HandleSide } from '@/lib/handlePlace'
 import { LINE_HEIGHT, quarterTurns, type Stamp } from '@/lib/pdf'
 
 const MIN_SIZE = 4
@@ -39,12 +40,54 @@ function moveTo(x: number, y: number) {
   emit('change', { ...props.stamp, x: clamp(x, 0, EDGE), y: clamp(y, 0, EDGE) })
 }
 
-function resize(original: Stamp, factor: number) {
+/** Makes the stamp larger or smaller. The side with the handle moves, and the other side stays. */
+function resize(original: Stamp, factor: number, side?: HandleSide) {
+  const before = resizing.value?.size ?? itemSize
+  const place = (real: number) => ({
+    x: side?.right === false ? clamp(original.x + (before.width * (1 - real)) / layerSize.width, 0, EDGE) : original.x,
+    y: side?.below === false ? clamp(original.y + (before.height * (1 - real)) / layerSize.height, 0, EDGE) : original.y,
+  })
   if (original.kind === 'text') {
     const size = clamp(Math.round(original.size * factor * 2) / 2, MIN_SIZE, MAX_SIZE)
-    emit('change', { ...original, size })
-  } else emit('change', { ...original, width: clamp(original.width * factor, MIN_WIDTH, 1) })
+    emit('change', { ...original, ...place(size / original.size), size })
+  } else {
+    const width = clamp(original.width * factor, MIN_WIDTH, 1)
+    emit('change', { ...original, ...place(width / original.width), width })
+  }
 }
+
+// --- The handle ----------------------------------------------------------
+
+const layerSize = reactive({ width: 0, height: 0 })
+const itemSize = reactive({ width: 0, height: 0 })
+/** While resizing, the handle stays at the same side. */
+const resizing = shallowRef<{ side: HandleSide; size: { width: number; height: number } } | null>(null)
+
+const itemBox = computed(() => ({ x: props.stamp.x * layerSize.width, y: props.stamp.y * layerSize.height, ...itemSize }))
+const side = computed(() => resizing.value?.side ?? handleSide(itemBox.value, layerSize))
+const handleStyle = computed(() => {
+  const { x, y } = handlePlace(itemBox.value, side.value, layerSize)
+  const isDiagonal = (side.value.right === side.value.below) !== onItsSide.value
+  return {
+    left: `${x - itemBox.value.x}px`,
+    top: `${y - itemBox.value.y}px`,
+    width: `${TARGET}px`,
+    height: `${TARGET}px`,
+    cursor: isDiagonal ? 'nwse-resize' : 'nesw-resize',
+  }
+})
+
+const observer = new ResizeObserver(() => {
+  if (!layer.value || !item.value) return
+  Object.assign(layerSize, { width: layer.value.offsetWidth, height: layer.value.offsetHeight })
+  Object.assign(itemSize, { width: item.value.offsetWidth, height: item.value.offsetHeight })
+})
+onMounted(() => {
+  if (!props.editable) return
+  observer.observe(layer.value!)
+  observer.observe(item.value!)
+})
+onBeforeUnmount(() => observer.disconnect())
 
 /** Follows the pointer. Distances are measured along the stamp, also when it is turned. */
 function follow(event: PointerEvent, move: (right: number, down: number) => void): Drag {
@@ -65,8 +108,12 @@ function startMove(event: PointerEvent) {
 
 function startResize(event: PointerEvent) {
   const original = props.stamp
-  const width = item.value!.offsetWidth
-  return follow(event, (right) => resize(original, Math.max(0, (width + right) / width)))
+  const start = { side: side.value, size: { ...itemSize } }
+  const { width } = start.size
+  const outward = start.side.right ? 1 : -1
+  resizing.value = start
+  const { move } = follow(event, (right) => resize(original, Math.max(0, (width + right * outward) / width), start.side))
+  return { move, end: () => (resizing.value = null) }
 }
 
 const ARROWS: Record<string, [number, number]> = {
@@ -104,7 +151,7 @@ defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor) })
     >
       <template v-if="stamp.kind === 'text'">{{ stamp.text || '\u00a0' }}</template>
       <img v-else :src="stamp.image" alt="" draggable="false" />
-      <span v-if="editable && active" class="handle" @pointerdown.stop.prevent="followDrag($event, () => startResize($event))"></span>
+      <span v-if="editable && active" class="handle" :style="handleStyle" @pointerdown.stop.prevent="followDrag($event, () => startResize($event))"></span>
     </div>
   </div>
 </template>
@@ -139,6 +186,13 @@ defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor) })
   outline: 2px solid #14624f;
 }
 
+/* Small text can be grabbed around it too. */
+.editable::before {
+  position: absolute;
+  inset: min(0px, (100% - 24px) / 2);
+  content: '';
+}
+
 img {
   display: block;
   width: 100%;
@@ -147,14 +201,15 @@ img {
 
 .handle {
   position: absolute;
-  right: -0.625rem;
-  bottom: -0.625rem;
-  width: 1.25rem;
-  height: 1.25rem;
+  touch-action: none;
+}
+
+.handle::before {
+  position: absolute;
+  inset: 3px;
   border: 2px solid #fff;
   border-radius: 50%;
   background: #14624f;
-  cursor: nwse-resize;
-  touch-action: none;
+  content: '';
 }
 </style>
