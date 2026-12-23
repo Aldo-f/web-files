@@ -1,0 +1,36 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Don't attach files with personal information.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What goes wrong?
+      description: Also say what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a zip
+        2. Click ...
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      placeholder: Edge 140 on Windows 11
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: File type and size
+      description: If the problem is with a specific file.
+      placeholder: .7z, 40 MB
