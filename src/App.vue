@@ -24,7 +24,7 @@ import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, downloadsToCheck } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, incomplete, downloadsToCheck } = files
 
 const search = ref('')
 const below = ref(false)
@@ -170,7 +170,7 @@ const dropState = (): DropState => {
 }
 
 // As a popover it also shows above an open dialog.
-watch(dropMessage, (element) => element?.showPopover(), { flush: 'post' })
+watch(dropMessage, (element) => element?.showPopover?.(), { flush: 'post' })
 
 const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files')
 
@@ -286,6 +286,16 @@ onBeforeUnmount(() => {
               </p>
             </div>
 
+            <div v-if="incomplete.length" class="risks incomplete">
+              <TriangleAlert aria-hidden="true" />
+              <p>
+                {{ t.incompleteFiles(incomplete.length) }}
+                <strong>{{ incomplete.slice(0, 3).map(({ name }) => name).join(', ') }}</strong>
+                <template v-if="incomplete.length > 3">&hellip;</template>
+              </p>
+              <button type="button" class="button" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
+            </div>
+
             <div class="tools">
               <template v-if="selection.length">
                 <span class="count">{{ t.selectedCount(selection.length) }}</span>
@@ -375,6 +385,9 @@ onBeforeUnmount(() => {
               </li>
             </ul>
           </div>
+        <button v-if="notice.otherAction" type="button" class="button" @click="notice.otherAction.run">
+          {{ notice.otherAction.label }}
+        </button>
           <button v-if="notice.action" type="button" class="button" @click="notice.action.run">
             {{ notice.action.label }}
           </button>
@@ -555,6 +568,16 @@ onBeforeUnmount(() => {
 
 .risks strong {
   font-weight: 600;
+}
+
+.incomplete {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Leaves room for the icon, so the button goes below the text on a small screen. */
+.incomplete p {
+  flex: 1 1 14rem;
 }
 
 .view {

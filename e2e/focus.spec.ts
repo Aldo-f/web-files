@@ -201,7 +201,7 @@ test('keeps focus on the checksum button, and announces the result', async ({ pa
   await page.getByText('Checksum', { exact: true }).click()
   const button = page.getByRole('button', { name: 'Calculate SHA-256' })
   await button.press('Enter')
-  await expect(page.getByRole('status').filter({ hasText: '982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1' })).toBeVisible()
+  await expect(page.locator('[aria-live=polite]').filter({ hasText: '982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1' })).toBeVisible()
   await expect(button).toBeFocused()
 })
 
