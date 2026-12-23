@@ -286,15 +286,15 @@ onBeforeUnmount(() => {
               </p>
             </div>
 
-        <div v-if="incomplete.length" class="risks incomplete">
-          <TriangleAlert aria-hidden="true" />
-          <p>
-            {{ t.incompleteFiles(incomplete.length) }}
-            <strong>{{ incomplete.slice(0, 3).map(({ name }) => name).join(', ') }}</strong>
-            <template v-if="incomplete.length > 3">&hellip;</template>
-          </p>
-          <button type="button" class="button" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
-        </div>
+            <div v-if="incomplete.length" class="risks incomplete">
+              <TriangleAlert aria-hidden="true" />
+              <p>
+                {{ t.incompleteFiles(incomplete.length) }}
+                <strong>{{ incomplete.slice(0, 3).map(({ name }) => name).join(', ') }}</strong>
+                <template v-if="incomplete.length > 3">&hellip;</template>
+              </p>
+              <button type="button" class="button" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
+            </div>
 
             <div class="tools">
               <template v-if="selection.length">
