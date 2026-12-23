@@ -22,7 +22,7 @@ import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved, inTrash, archiveRisks } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved, inTrash, archiveRisks, downloadsToCheck } = files
 
 const search = ref('')
 const below = ref(false)
@@ -305,6 +305,17 @@ onBeforeUnmount(() => {
           <X aria-hidden="true" />
         </button>
       </div>
+      <div v-else-if="downloadsToCheck.length" class="toast">
+        <div>
+          <p>{{ t.checkDownload(downloadsToCheck) }}</p>
+          <div class="answers">
+            <button type="button" class="button primary" @click="files.confirmDownloads">
+              {{ t.downloadArrived(downloadsToCheck.length) }}
+            </button>
+            <button type="button" class="button" @click="files.denyDownloads">{{ t.no }}</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div v-if="dropping" ref="dropMessage" class="drop" popover="manual">
@@ -506,6 +517,12 @@ dd {
   flex: 1;
   min-width: 0;
   padding-block: 0.375rem;
+}
+
+.answers {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
 .toast.problem {

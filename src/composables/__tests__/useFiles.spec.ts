@@ -101,6 +101,7 @@ describe('leaving with changes', () => {
     expect(files.unsaved.value).toBe(true)
     await files.downloadItems([entry('a.txt')])
     expect(await downloads[0]!.text()).toBe('edited')
+    await files.confirmDownloads()
     expect(files.unsaved.value).toBe(false)
   })
 })
@@ -270,6 +271,7 @@ describe('edits that are not downloaded yet', () => {
     await files.open(entry('sub'))
     await files.downloadItems([entry('a.txt')])
     expect(await downloads[0]!.text()).toBe('edited')
+    await files.confirmDownloads()
     expect(files.unsaved.value).toBe(false)
     expect(await asksToClose()).toBe(false)
   })
@@ -278,6 +280,7 @@ describe('edits that are not downloaded yet', () => {
     await openEdited()
     await move(['a.txt'], 'sub')
     await files.downloadItems([entry('sub')])
+    await files.confirmDownloads()
     expect(files.unsaved.value).toBe(false)
   })
 
@@ -298,8 +301,10 @@ describe('edits that are not downloaded yet', () => {
     await move(['sub', 'a.txt'], 'sub')
     expect(files.notice.value?.failures).toHaveLength(1)
     await files.downloadItems([entry('sub')])
+    await files.confirmDownloads()
     expect(files.unsaved.value).toBe(true)
     await files.downloadItems([entry('b.txt')])
+    await files.confirmDownloads()
     expect(files.unsaved.value).toBe(false)
   })
 
@@ -310,6 +315,7 @@ describe('edits that are not downloaded yet', () => {
     await renameTo('sub', 'other')
     expect(files.unsaved.value).toBe(true)
     await files.downloadItems([entry('other')])
+    await files.confirmDownloads()
     expect(files.unsaved.value).toBe(false)
   })
 
@@ -324,8 +330,10 @@ describe('edits that are not downloaded yet', () => {
     await vi.waitFor(() => expect(files.job.value).toBeNull())
     expect(files.unsaved.value).toBe(true)
     await files.downloadItems([entry('a.txt')])
+    await files.confirmDownloads()
     expect(files.unsaved.value).toBe(true)
     await files.downloadItems([entry('a (2).txt')])
+    await files.confirmDownloads()
     expect(files.unsaved.value).toBe(false)
   })
 
@@ -361,6 +369,7 @@ describe('other changes that are not downloaded yet', () => {
     await answer(null)
     await closing
     await files.downloadItems([entry(name)])
+    await files.confirmDownloads()
     expect(files.unsaved.value).toBe(false)
   }
 
@@ -400,6 +409,7 @@ describe('other changes that are not downloaded yet', () => {
     await createFolder('sub')
     await files.transfer('move', [entry('a.txt')], await folderAt('sub'), files.path.value[0]!)
     await files.downloadItems([entry('b.txt')])
+    await files.confirmDownloads()
     await expectToKeep('sub')
   })
 
@@ -411,6 +421,7 @@ describe('other changes that are not downloaded yet', () => {
     await answer('new.zip')
     await zipping
     await files.downloadItems(files.entries.value)
+    await files.confirmDownloads()
     expect(files.unsaved.value).toBe(false)
   })
 
@@ -434,6 +445,86 @@ describe('other changes that are not downloaded yet', () => {
     await answer('c.txt')
     await renaming
     expect(files.unsaved.value).toBe(false)
+  })
+})
+
+describe('a download that may not have arrived', () => {
+  async function openEdited(name = 'a.txt') {
+    await files.openUploads([text(name, 'old')])
+    await files.saveFile(new File(['edited'], name))
+  }
+
+  it('keeps the warning until the person says that it is there', async () => {
+    await openEdited()
+    await files.downloadItems([entry('a.txt')])
+    expect(downloads).toHaveLength(1)
+    expect(files.notice.value).toBeNull()
+    expect(files.downloadsToCheck.value).toEqual(['a.txt'])
+    expect(files.unsaved.value).toBe(true)
+
+    const closing = files.removeLocation(files.current.value!)
+    expect((await answer(null)).question.body).toContain('Close only when a.txt')
+    await closing
+
+    await files.confirmDownloads()
+    expect(files.downloadsToCheck.value).toEqual([])
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('keeps the warning and explains when it is not there', async () => {
+    await openEdited()
+    await files.downloadItems([entry('a.txt')])
+    files.denyDownloads()
+    expect(files.notice.value?.kind).toBe('problem')
+    expect(files.notice.value?.text).toContain('Add folder')
+    expect(files.downloadsToCheck.value).toEqual([])
+    expect(files.unsaved.value).toBe(true)
+  })
+
+  it('works for several files', async () => {
+    await openEdited('a.txt')
+    await openEdited('b.txt')
+    await files.downloadItems(files.entries.value)
+    expect(files.downloadsToCheck.value).toEqual(['Opened files.zip'])
+    expect(files.unsaved.value).toBe(true)
+    await files.confirmDownloads()
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('works for "Save and download zip"', async () => {
+    await files.openUploads([await makeZip('a.zip', { 'in.txt': 'old' })])
+    await files.open(entry('in.txt'))
+    await files.saveFile(new File(['edited'], 'in.txt'))
+    await files.saveZip()
+    expect(files.notice.value).toBeNull()
+    expect(files.downloadsToCheck.value).toEqual(['a.zip'])
+    expect(files.unsaved.value).toBe(true)
+    await files.confirmDownloads()
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('does not settle a version that was saved after the download', async () => {
+    await openEdited()
+    await files.downloadItems([entry('a.txt')])
+    await files.saveFile(new File(['newer'], 'a.txt'))
+    expect(files.downloadsToCheck.value).toEqual([])
+    await files.confirmDownloads()
+    expect(files.unsaved.value).toBe(true)
+  })
+
+  it('asks about every download that has no answer yet', async () => {
+    await openEdited('a.txt')
+    await openEdited('b.txt')
+    await files.downloadItems([entry('a.txt')])
+    await files.downloadItems([entry('b.txt')])
+    expect(files.downloadsToCheck.value).toEqual(['a.txt', 'b.txt'])
+  })
+
+  it('asks nothing when there is nothing to lose', async () => {
+    await files.openUploads([text('a.txt', 'a')])
+    await files.downloadItems([entry('a.txt')])
+    expect(files.downloadsToCheck.value).toEqual([])
+    expect(files.notice.value?.text).toBe('Downloading a.txt.')
   })
 })
 

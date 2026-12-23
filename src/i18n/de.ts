@@ -114,6 +114,8 @@ export const de: Messages = {
   wrongPasswordOrDamaged: 'Dieses Passwort ist falsch oder das Archiv ist beschädigt.',
   closeTitle: (name) => `${name} schließen?`,
   closeBody: 'Hier gibt es Änderungen, die Sie nicht heruntergeladen haben. Diese gehen verloren.',
+  closeWhenDownloaded: (names) =>
+    `Schließen Sie nur, wenn ${names.join(', ')} in Ihrem Ordner „Downloads“ ${names.length === 1 ? 'ist' : 'sind'}.`,
   closeConfirm: 'Schließen und Änderungen verwerfen',
   createFolder: 'Ordner erstellen',
   renameTitle: (name) => `${name} umbenennen`,
@@ -143,6 +145,13 @@ export const de: Messages = {
   preparingDownload: 'Download wird vorbereitet',
   downloading: (what) => `Download: ${what}.`,
   downloadName: 'Dateien',
+  checkDownload: (names) =>
+    `Der Browser speichert ${names.join(', ')}. ${names.length === 1 ? 'Ist die Datei' : 'Sind die Dateien'} in Ihrem Ordner „Downloads“?`,
+  downloadArrived: (count) => (count === 1 ? 'Ja, sie ist da' : 'Ja, sie sind da'),
+  no: 'Nein',
+  downloadBlocked: 'Downloads sind auf diesem PC vielleicht gesperrt. Fragen Sie den Administrator.',
+  downloadBlockedUseFolder:
+    'Downloads sind auf diesem PC vielleicht gesperrt. Fragen Sie den Administrator, oder speichern Sie in einem Ordner mit „Ordner hinzufügen“.',
 
   // Problems
   someFailed: 'Einige Elemente konnten nicht fertiggestellt werden.',
