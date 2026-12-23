@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { readFile, writeFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import SevenZip from '7z-wasm'
@@ -6,8 +7,8 @@ import { PDFDocument } from 'pdf-lib'
 import type { Locator, Page } from '@playwright/test'
 import { expect, openFiles, test, testFile } from './fixtures'
 
-async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
-  const writer = new ZipWriter(new BlobWriter())
+async function makeZip(files: Record<string, string>, options = {}): Promise<Uint8Array<ArrayBuffer>> {
+  const writer = new ZipWriter(new BlobWriter(), options)
   for (const [name, content] of Object.entries(files)) await writer.add(name, new TextReader(content))
   return new Uint8Array(await (await writer.close()).arrayBuffer())
 }
@@ -41,6 +42,19 @@ test.beforeEach(async ({ page }) => {
   await page.goto('./')
 })
 
+test('finds the file in a pasted list of checksums', async ({ page }) => {
+  const line = (name: string) => `${createHash('sha256').update(name).digest('hex')}  ${name}\n`
+  await openFiles(page, testFile('two.txt', 'two.txt'))
+  await page.getByText('Checksum', { exact: true }).click()
+  const field = page.getByRole('textbox', { name: 'Compare with the checksum' })
+  await field.fill(line('one.txt') + line('two.txt'))
+  await expect(page.getByText('They match.')).toBeVisible()
+
+  await field.fill(line('one.txt') + line('three.txt'))
+  await expect(page.getByText('This list has several checksums.')).toBeVisible()
+  await expect(page.getByText('damaged')).toBeHidden()
+})
+
 test('edits a text file and downloads the result', async ({ page }) => {
   await openFiles(page, testFile('notes.txt', 'old text'))
   const editor = page.getByRole('textbox', { name: 'Contents of notes.txt' })
@@ -68,6 +82,83 @@ test('edits a file in a zip and keeps the others', async ({ page }) => {
     if (!entry.directory) found[entry.filename] = await entry.getData(new TextWriter())
   }
   expect(found).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
+})
+
+/** A wrong password that the quick check of the older encryption accepts, as 1 in 256 does. */
+async function passwordPastQuickCheck(zip: Uint8Array<ArrayBuffer>): Promise<string> {
+  const [entry] = await new ZipReader(new BlobReader(new Blob([zip]))).getEntries()
+  if (!entry || entry.directory) throw new Error('No file')
+  for (let number = 0; ; number++) {
+    const password = `w${number}`
+    const options = { password, checkPasswordOnly: true }
+    if (await entry.getData(new BlobWriter(), options).then(() => true, () => false)) return password
+  }
+}
+
+test('asks again after a wrong password for an older zip', async ({ page }) => {
+  const zip = await makeZip({ 'a.txt': 'secret '.repeat(100) }, { password: 'pass', zipCrypto: true })
+  await openFiles(page, testFile('old.zip', zip))
+  await page.getByRole('button', { name: 'a.txt', exact: true }).click()
+  const password = page.getByRole('textbox', { name: 'Password' })
+  await password.fill(await passwordPastQuickCheck(zip))
+  await password.press('Enter')
+  await expect(page.getByText('This password is wrong, or the archive is damaged.')).toBeVisible()
+  await password.fill('pass')
+  await password.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveValue(/^secret/)
+})
+
+test('shows that it checks the password of a large older zip, and can stop', async ({ page }, testInfo) => {
+  // Stops halfway while it checks the password, so a fast computer isn't done before the message.
+  await page.addInitScript(() => {
+    const { stream, arrayBuffer } = Blob.prototype
+    let total = 0
+    const read = async (size: number) => {
+      if (!document.querySelector('dialog[open]')) return
+      total += size
+      if (total > 3_000_000) await new Promise(() => {})
+    }
+    // zip.js uses one or the other, depending on the browser.
+    Blob.prototype.arrayBuffer = async function () {
+      await read(this.size)
+      return arrayBuffer.call(this)
+    }
+    Blob.prototype.stream = function () {
+      const slow = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+        async transform(whole, controller) {
+          // Firefox gives contents in memory as one part.
+          for (let start = 0; start < whole.length; start += 65_536) {
+            const part = whole.slice(start, start + 65_536)
+            await read(part.length)
+            controller.enqueue(part)
+          }
+        },
+      })
+      return stream.call(this).pipeThrough(slow)
+    }
+  })
+  await page.reload()
+  const content = 'x'.repeat(6 * 1024 * 1024)
+  const zip = await makeZip({ 'a.txt': content }, { password: 'pass', zipCrypto: true, level: 0 })
+  // Firefox reads a file on disk in parts, but one from memory all at once.
+  const path = testInfo.outputPath('old.zip')
+  await writeFile(path, zip)
+  await openFiles(page, path)
+  const file = page.getByRole('button', { name: 'a.txt', exact: true })
+  const dialog = page.getByRole('dialog')
+  await file.click()
+  await dialog.getByRole('button', { name: 'Unlock' }).click()
+  await expect(dialog.getByText('Enter a password.')).toBeVisible()
+
+  await dialog.getByRole('textbox').fill('pass')
+  await dialog.getByRole('button', { name: 'Unlock' }).click()
+  await expect(dialog.getByRole('status')).toHaveText(/^Checking the password… \d+%$/)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+
+  await file.click()
+  await expect(dialog.getByRole('status')).toBeEmpty()
+  await expect(dialog.getByRole('button', { name: 'Unlock' })).toBeEnabled()
 })
 
 test('warns before closing a tab with a new zip, but not after only viewing', async ({ page }) => {
@@ -274,6 +365,7 @@ test('opens a .7z', async ({ page }) => {
 test('shows a Word document', async ({ page }) => {
   await openFiles(page, testFile('letter.docx', await makeDocument(paragraph('Dear reader'))))
   await expect(page.getByText('Dear reader')).toBeVisible()
+  await expect(page.getByText('headers, footers and comments are left out')).toBeVisible()
 })
 
 test('shows the checkboxes of a Word document', async ({ page }) => {

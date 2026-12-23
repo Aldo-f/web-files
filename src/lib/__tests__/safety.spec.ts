@@ -15,7 +15,7 @@ import type { UnpackResult } from '../sevenZip.worker'
 import { forgetFolder, loadFolders, saveFolder } from '../storage'
 import { ZipArchive } from '../zip'
 
-const fakes = vi.hoisted(() => ({ html: '', unpacked: null as unknown }))
+const fakes = vi.hoisted(() => ({ html: '', unpacked: null as unknown, terminated: 0 }))
 
 vi.mock('mammoth', () => ({ default: { convertToHtml: async () => ({ value: fakes.html }) } }))
 vi.mock('dompurify', async (original) => {
@@ -26,9 +26,11 @@ vi.mock('../sevenZip.worker?worker&inline', () => ({
   default: class {
     onmessage?: (event: { data: unknown }) => void
     postMessage() {
-      queueMicrotask(() => this.onmessage?.({ data: fakes.unpacked }))
+      if (fakes.unpacked) queueMicrotask(() => this.onmessage?.({ data: fakes.unpacked }))
     }
-    terminate() {}
+    terminate() {
+      fakes.terminated++
+    }
   },
 }))
 
@@ -48,7 +50,7 @@ describe('Word preview', () => {
       '<form action="https://example.com"><input name="a"></form><style>p{}</style>' +
       '<a href="https://example.com">link</a><img src="https://example.com/a.png">' +
       '<img src="data:image/png;base64,AAAA">'
-    const html = await readDocument(await makeZip({ 'word/document.xml': '<x/>' }))
+    const { html } = await readDocument(await makeZip({ 'word/document.xml': '<x/>' }))
     expect(html).toContain('<p>Text</p>')
     expect(html).toContain('data:image/png;base64,AAAA')
     expect(html).not.toMatch(/script|iframe|form|input|style|onclick|href|example\.com/)
@@ -81,6 +83,17 @@ describe('archives read by 7-Zip', () => {
     const error = await openArchive(archive, 'a.7z').catch((reason: unknown) => reason)
     expect(error).toBeInstanceOf(ArchiveError)
     expect(error).toMatchObject({ problem: status })
+  })
+
+  it('stop unpacking when that is cancelled', async () => {
+    // Never answers.
+    fakes.unpacked = null
+    const before = fakes.terminated
+    const controller = new AbortController()
+    const opening = openArchive(archive, 'a.7z', { password: 'pass', signal: controller.signal })
+    setTimeout(() => controller.abort(), 10)
+    await expect(opening).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fakes.terminated).toBe(before + 1)
   })
 
   it('are refused above the size limit, without reading them', async () => {
@@ -158,6 +171,26 @@ describe('text', () => {
 })
 
 describe('checksums', () => {
+  it('gives the page a turn in between, and stops in the middle of a large part', async () => {
+    let now = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 30))
+    const content = new Uint8Array(8 * 1024 * 1024)
+    const entry: FileEntry = {
+      ...fileEntry(new File([content], 'a')),
+      writeTo: async (target) => target.getWriter().write(content),
+    }
+    const parts: number[] = []
+    const value = await checksum(entry, 'SHA-256', { onProgress: (part) => parts.push(part) })
+    expect(value).toBe(createHash('sha256').update(content).digest('hex'))
+    expect(parts).toEqual([0.25, 0.5, 0.75, 1])
+
+    const controller = new AbortController()
+    const onProgress = vi.fn(() => controller.abort())
+    await expect(checksum(entry, 'SHA-256', { signal: controller.signal, onProgress })).rejects.toThrow()
+    expect(onProgress).toHaveBeenCalledTimes(1)
+    clock.mockRestore()
+  })
+
   it.each([
     ['MD5', 'md5'],
     ['SHA-1', 'sha1'],
