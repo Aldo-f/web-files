@@ -86,6 +86,8 @@ export const nl: Messages = {
     'Voor dit soort bestand is er geen voorbeeld. Je kunt het wel downloaden, kopiëren of verplaatsen.',
   tooLargeInZip: 'Dit bestand is te groot om in het archief te bekijken. Pak het eerst uit.',
   cantShow: (reason) => `Dit bestand kan niet worden getoond. ${reason}`,
+  onlySound:
+    'De browser kan alleen het geluid van deze video afspelen, of de video heeft alleen geluid. Open de video in een ander programma als er beeld bij hoort.',
   previewFailed:
     'De browser kan dit bestand niet tonen. Misschien is het beschadigd of heeft het een andere indeling.',
   viewOnly: {
