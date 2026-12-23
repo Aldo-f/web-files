@@ -304,6 +304,9 @@ onBeforeUnmount(() => {
             </li>
           </ul>
         </div>
+        <button v-if="notice.otherAction" type="button" class="button" @click="notice.otherAction.run">
+          {{ notice.otherAction.label }}
+        </button>
         <button v-if="notice.action" type="button" class="button" @click="notice.action.run">
           {{ notice.action.label }}
         </button>

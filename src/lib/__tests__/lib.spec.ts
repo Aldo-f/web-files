@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { pickLanguage } from '@/i18n'
 import { checksum, parseChecksum } from '../checksum'
 import { fileEntry, MemoryFolder, type Entry, type FileEntry, type Folder } from '../folders'
-import { formatSize, nameProblem, NameSet, safeName } from '../names'
+import { formatSize, nameProblem, NameSet, safeName, splitName } from '../names'
 import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
 import { previewType, readText } from '../preview'
@@ -72,7 +72,7 @@ describe('operations', () => {
     const source = new MemoryFolder('source')
     const target = new MemoryFolder('target')
     await source.put('a.txt', text('a.txt', 'a'))
-    target.put = async () => {
+    target.createFile = async () => {
       throw new DOMException('full', 'QuotaExceededError')
     }
     expect(await moveEntries(await source.list(), source, target)).toHaveLength(1)
@@ -176,6 +176,19 @@ describe('text', () => {
     const { content } = await roundTrip(new Uint8Array([0x63, 0x61, 0x66, 0xe9]))
     expect(content.text).toBe('caf\u00e9')
     expect(content.viewOnly).not.toBeNull()
+  })
+
+  it.each(['.gitignore', '.env', '.editorconfig', '.npmrc', 'README', 'LICENSE', 'Dockerfile', 'Makefile'])(
+    'opens %s as text',
+    (name) => {
+      expect(previewType(name)).toEqual({ kind: 'text', mime: 'text/plain' })
+      expect(splitName(name)).toEqual({ base: name, extension: '' })
+    },
+  )
+
+  it('has no preview for other names without an extension', () => {
+    expect(previewType('.DS_Store')).toBeNull()
+    expect(previewType('program')).toBeNull()
   })
 
   it('shows HTML as text', () => {
