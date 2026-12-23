@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import { checksum, parseChecksum, type Algorithm } from '@/lib/checksum'
+import { checksum, parseChecksums, type Algorithm } from '@/lib/checksum'
 import type { FileEntry } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
 
@@ -14,13 +14,13 @@ const busy = ref(false)
 const problem = ref<string | null>(null)
 let controller = new AbortController()
 
-const wanted = computed(() => parseChecksum(expected.value))
+const wanted = computed(() => parseChecksums(expected.value, props.entry.name))
 /** The algorithm of the pasted checksum, because different algorithms never give the same value. */
 const needed = computed<Algorithm>(() => wanted.value?.algorithm ?? 'SHA-256')
 /** Null when there is nothing to compare yet. */
 const matches = computed(() =>
   wanted.value && result.value && wanted.value.algorithm === algorithm.value
-    ? wanted.value.value === result.value
+    ? wanted.value.values.includes(result.value)
     : null,
 )
 
@@ -74,11 +74,13 @@ onBeforeUnmount(() => controller.abort())
       </button>
       <label>
         {{ t.expectedChecksum }}
-        <input v-model="expected" class="field" autocomplete="off" spellcheck="false" />
+        <!-- An input would remove the line breaks of a list. -->
+        <textarea v-model="expected" class="field" rows="2" autocomplete="off" spellcheck="false"></textarea>
       </label>
       <p role="status">
         <template v-if="problem">{{ problem }}</template>
         <template v-else-if="expected.trim() && !wanted">{{ t.checksumUnknown }}</template>
+        <template v-else-if="matches === false && !wanted?.isForThisFile">{{ t.checksumSeveral }}</template>
         <strong v-else-if="matches !== null" :class="{ wrong: !matches }">
           {{ matches ? t.checksumMatches : t.checksumDiffers }}
         </strong>
@@ -112,6 +114,11 @@ summary:hover {
 
 label {
   width: 100%;
+}
+
+textarea {
+  display: block;
+  resize: vertical;
 }
 
 code {

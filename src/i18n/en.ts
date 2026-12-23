@@ -358,7 +358,8 @@ export const en = {
   expectedChecksum: 'Compare with the checksum from the website',
   checksumMatches: 'They match. The download is intact.',
   checksumDiffers: 'They don’t match. The file is damaged or not the one you expected.',
-  checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256 or SHA-512 checksum.',
+  checksumSeveral: 'This list has several checksums. Paste only the one for this file.',
+  checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256, SHA-384 or SHA-512 checksum.',
 }
 
 export type Messages = typeof en

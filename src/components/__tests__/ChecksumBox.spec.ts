@@ -39,3 +39,20 @@ it('names the algorithm that it calculates, also after an error', async () => {
   await box.setProps({ entry: text('hello') })
   await says(MATCH)
 })
+
+it('compares with the line of the file in a list, and never blames it for another line', async () => {
+  const { box, says } = await open('hello')
+  const right = await checksum(text('hello'), 'SHA-256')
+  const wrong = await checksum(text('other'), 'SHA-256')
+  const field = box.get('.field')
+
+  await field.setValue(`${wrong}  b.txt\n${right}  a.txt`)
+  expect(field.element).toHaveProperty('value', `${wrong}  b.txt\n${right}  a.txt`)
+  await says(MATCH)
+  await field.setValue(`${right}  b.txt\n${wrong}  a.txt`)
+  await says(NO_MATCH)
+  await field.setValue(`${wrong}  b.txt\n${right}  c.txt`)
+  await says(MATCH)
+  await field.setValue(`${wrong}  b.txt\n${await checksum(text('third'), 'SHA-256')}  c.txt`)
+  await says('This list has several checksums. Paste only the one for this file.')
+})

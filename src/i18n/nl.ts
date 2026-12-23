@@ -363,5 +363,6 @@ export const nl: Messages = {
   expectedChecksum: 'Vergelijken met de controlesom van de website',
   checksumMatches: 'Ze komen overeen. De download is in orde.',
   checksumDiffers: 'Ze komen niet overeen. Het bestand is beschadigd of niet het verwachte bestand.',
-  checksumUnknown: 'Dit is geen volledige controlesom van het type MD5, SHA-1, SHA-256 of SHA-512.',
+  checksumSeveral: 'Deze lijst heeft meerdere controlesommen. Plak alleen die van dit bestand.',
+  checksumUnknown: 'Dit is geen volledige controlesom van het type MD5, SHA-1, SHA-256, SHA-384 of SHA-512.',
 }
