@@ -85,6 +85,29 @@ function remove(id: number) {
 
 const scale = (factor: number) => activeLayer()?.scale(factor)
 
+// --- Moving with a tap ---------------------------------------------------
+
+/** More movement than this is scrolling or dragging. */
+const TAP = 10
+let pressed: { x: number; y: number } | null = null
+
+const isEmptySpot = ({ target }: Event) => !(target as Element).closest('.stamp')
+
+function startTap(event: PointerEvent) {
+  // On a touch screen the first tap next to a text field is often only to close the keyboard.
+  const closesKeyboard = event.pointerType === 'touch' && document.activeElement === field.value
+  pressed = event.isPrimary && isEmptySpot(event) && !closesKeyboard ? { x: event.clientX, y: event.clientY } : null
+}
+
+/** A click also comes after a tap, but not after scrolling. */
+function endTap(event: MouseEvent) {
+  const start = pressed
+  pressed = null
+  if (!start || signing.value || !isEmptySpot(event)) return
+  if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP) return
+  activeLayer()?.moveMiddleTo(event.clientX, event.clientY)
+}
+
 const labelOf = (stamp: Stamp) => (stamp.kind === 'text' ? `${t.value.text}${t.value.colon}${stamp.text}` : t.value.signature)
 
 function done() {
@@ -143,7 +166,7 @@ watch(
     </div>
 
     <div class="stage">
-      <PdfPage v-slot="{ size }" class="sheet" :pages="pages" :index="index" :turn="turn" :width="DRAW_WIDTH" :stamps="[]" :label="t.page(number)">
+      <PdfPage v-slot="{ size }" class="sheet" :pages="pages" :index="index" :turn="turn" :width="DRAW_WIDTH" :stamps="[]" :label="t.page(number)" @pointerdown="startTap" @click="endTap">
         <PdfStampLayer
           v-for="stamp in stamps"
           :key="stamp.id"
