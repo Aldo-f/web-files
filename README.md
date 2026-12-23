@@ -67,6 +67,9 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 |---|---|
 | Arrow keys, Home, End | Move through the files |
 | Enter | Open |
+| Space | Select or deselect |
+| Tab | Leave the files, for example to the opened file |
+| F6 | Go from the opened file back to the files, but not from the preview of a PDF |
 | Shift + arrow keys, Home, End | Select more or fewer files |
 | Ctrl + A | Select everything |
 | Esc | Clear the selection |

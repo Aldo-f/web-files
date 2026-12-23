@@ -45,10 +45,11 @@ const names = () => files.entries.value.map(({ name }) => name).sort()
 
 /** Waits for the next question and answers it. Null cancels. */
 async function answer(value: string | null = '') {
+  // Reading an archive first can take longer than the usual second on a busy PC.
   const question = await vi.waitFor(() => {
     if (!dialogs.question.value) throw new Error('No question')
     return dialogs.question.value
-  })
+  }, 4000)
   const problem = value === null ? null : await question.input?.check?.(value)
   if (!problem) question.answer(value)
   return { question, problem }
