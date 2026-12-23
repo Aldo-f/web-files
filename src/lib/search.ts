@@ -1,6 +1,6 @@
 import { isArchive, openArchive } from './archives'
 import type { Entry, Folder } from './folders'
-import { extensionOf } from './names'
+import { extensionOf, searchable } from './names'
 import type { ZipArchive } from './zip'
 
 export interface Level {
@@ -26,7 +26,7 @@ export async function* searchBelow(
   /** Called for each folder or zip that is left out. */
   onSkipped?: () => void,
 ): AsyncGenerator<SearchResult> {
-  const wanted = text.trim().toLowerCase()
+  const wanted = searchable(text.trim())
   // Level by level, so the closest results come first.
   const queue: (() => Promise<Level[]>)[] = [async () => levels]
   for (const next of queue) {
@@ -43,7 +43,7 @@ export async function* searchBelow(
     const isInZip = inner.some((level) => level.archive)
     for (const entry of entries) {
       if (signal.aborted) return
-      if (entry.name.toLowerCase().includes(wanted)) yield { entry, levels: inner }
+      if (searchable(entry.name).includes(wanted)) yield { entry, levels: inner }
       if (entry.kind === 'directory') {
         queue.push(async () => [...inner, { folder: await entry.open() }])
       } else if (isArchive(entry) && extensionOf(entry.name) === 'zip') {
