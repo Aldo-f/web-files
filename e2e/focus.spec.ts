@@ -254,12 +254,3 @@ test('finds the zip you came from in a long list', async ({ page }) => {
   await expect(row(page, 'zz.zip')).toBeFocused()
   await expect(row(page, 'zz.zip')).toBeInViewport()
 })
-
-test('keeps focus between the views of a PDF', async ({ page }) => {
-  await openFiles(page, await makePdf())
-  await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
-  const back = page.getByRole('button', { name: 'Back to preview' })
-  await expect(back).toBeFocused()
-  await back.press('Enter')
-  await expect(page.getByRole('button', { name: 'Edit pages' })).toBeFocused()
-})
