@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 import vue from '@vitejs/plugin-vue'
@@ -40,17 +41,27 @@ const contentSecurityPolicy: Plugin = {
 }
 
 /** Adds a service worker that stores the whole site, so it opens without a connection. */
+let publicFolder = ''
 const offline: Plugin = {
   name: 'offline',
   apply: 'build',
   enforce: 'post',
+  configResolved: ({ publicDir }) => void (publicFolder = publicDir),
   generateBundle(_, bundle) {
     const template = readFileSync(new URL('./src/serviceWorker.js', import.meta.url), 'utf8')
     // The worker contains 7-Zip already, so the separate .wasm file is never used.
     const built = Object.keys(bundle).filter((file) => !/^index\.html$|\.wasm$/.test(file))
-    const files = ['./', ...built, ...readdirSync('public')]
-    const contents = Object.values(bundle).map((file) => ('code' in file ? file.code : file.source))
-    const version = createHash('sha256').update(contents.join()).digest('hex').slice(0, 12)
+    const extra = readdirSync(publicFolder).sort()
+    const files = ['./', ...built, ...extra]
+    // The names of files in `public/` never change, so without their contents here
+    // a new icon would not reach people who visited before.
+    const contents = [
+      ...Object.values(bundle).map((file) => ('code' in file ? file.code : file.source)),
+      ...extra.map((file) => readFileSync(join(publicFolder, file))),
+    ]
+    const hash = createHash('sha256')
+    for (const content of contents) hash.update(content)
+    const version = hash.digest('hex').slice(0, 12)
     this.emitFile({
       type: 'asset',
       fileName: 'sw.js',
