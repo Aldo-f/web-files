@@ -3,7 +3,7 @@ import {
   Archive, ChevronRight, Copy, Download, FilePlus, Files, FolderInput, FolderPlus, LayoutGrid, List,
   PackagePlus, Pencil, RefreshCw, Save, Trash2, TriangleAlert, X,
 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
@@ -13,19 +13,30 @@ import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import { useFiles, type Level } from '@/composables/useFiles'
+import { useFocus } from '@/composables/useFocus'
 import { t } from '@/i18n'
 import { isArchive } from '@/lib/archives'
 import { droppedEntries } from '@/lib/drop'
+import { isFocusLost } from '@/lib/focus'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
+import { onMissingPart } from '@/lib/parts'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved, inTrash, archiveRisks, incomplete, downloadsToCheck } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, incomplete, downloadsToCheck } = files
 
 const search = ref('')
 const below = ref(false)
+/** Counts clicks on Refresh, because the search below it has to start again. */
+const refreshes = ref(0)
+
+function refresh() {
+  refreshes.value++
+  files.refresh()
+}
+
 const GRID_KEY = 'web-files-grid'
 const grid = ref(readGrid())
 
@@ -92,6 +103,70 @@ function choose(target: Folder, level: Level) {
   else if (choice) files.transfer(choice.action, choice.items, target, level)
 }
 
+// --- Place on the page ---------------------------------------------------
+
+// On small screens the page scrolls, and an opened file takes the place of the list.
+const work = useTemplateRef('work')
+let listPosition = 0
+let bottom = 0
+
+/** Keeps Save under the pointer when a message comes in above it, or goes away. */
+const message = () => [job.value, notice.value, downloadsToCheck.value]
+watch(message, () => (bottom = work.value!.getBoundingClientRect().bottom))
+watch(message, () => {
+  const isUsingHeader = !!document.activeElement?.closest('header')
+  if (opened.value && !isUsingHeader) window.scrollBy(0, work.value!.getBoundingClientRect().bottom - bottom)
+}, { flush: 'post' })
+
+watch(opened, (file, before) => {
+  if (file && !before) listPosition = window.scrollY
+}, { flush: 'sync' })
+
+watch([opened, here], ([file, folder], [fileBefore, folderBefore]) => {
+  const top = work.value!.getBoundingClientRect().top
+  const isOtherFolder = folder !== folderBefore
+  if ((file && !fileBefore) || (isOtherFolder && top < 0)) window.scrollBy(0, top)
+  else if (!file && !isOtherFolder) window.scrollTo(0, listPosition)
+}, { flush: 'post' })
+
+// --- Keyboard focus ------------------------------------------------------
+
+const folder = useTemplateRef('folder')
+const list = useTemplateRef('list')
+const pane = useTemplateRef('pane')
+
+useFocus(
+  computed(() => !!job.value || loading.value),
+  () => [opened.value, selection.value.length, notice.value, downloadsToCheck.value],
+  (surroundings) => {
+    const wasInFile = !!opened.value && surroundings.includes(pane.value?.$el)
+    if (!wasInFile) list.value?.focusRow()
+    // The list can be hidden or absent.
+    if (isFocusLost()) pane.value?.focusTitle()
+    if (isFocusLost()) folder.value?.focus()
+  },
+)
+
+// --- Room above the list ------------------------------------------------
+
+const above = useTemplateRef('above')
+
+/**
+ * With an opened file next to the list, the texts and buttons above it need more lines. Always
+ * keeps that much room, so the list doesn't move when a file opens.
+ */
+function reserveRoom() {
+  // The buttons for a selection take the place of the search field, and need room of their own.
+  if (!above.value || selection.value.length) return
+  above.value.classList.add('as-with-pane')
+  const { height } = above.value.getBoundingClientRect()
+  above.value.classList.remove('as-with-pane')
+  above.value.style.setProperty('--room', `${height}px`)
+}
+
+onMounted(reserveRoom)
+onUpdated(reserveRoom)
+
 // --- Dropping files ------------------------------------------------------
 
 type DropState = 'ready' | 'job' | 'dialog'
@@ -104,7 +179,7 @@ const dropState = (): DropState => {
 }
 
 // As a popover it also shows above an open dialog.
-watch(dropMessage, (element) => element?.showPopover(), { flush: 'post' })
+watch(dropMessage, (element) => element?.showPopover?.(), { flush: 'post' })
 
 const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files')
 
@@ -144,6 +219,7 @@ function warnBeforeClosing(event: BeforeUnloadEvent) {
   if (unsaved.value || job.value) event.preventDefault()
 }
 
+onBeforeUnmount(onMissingPart(files.offerReload))
 onMounted(() => {
   files.restoreLocations()
   // On the window, because dialogs are outside the app element.
@@ -151,6 +227,7 @@ onMounted(() => {
   window.addEventListener('dragleave', dragLeave)
   window.addEventListener('drop', drop)
   window.addEventListener('focus', comeBack)
+  window.addEventListener('resize', reserveRoom)
   window.addEventListener('beforeunload', warnBeforeClosing)
 })
 onBeforeUnmount(() => {
@@ -158,6 +235,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('dragleave', dragLeave)
   window.removeEventListener('drop', drop)
   window.removeEventListener('focus', comeBack)
+  window.removeEventListener('resize', reserveRoom)
   window.removeEventListener('beforeunload', warnBeforeClosing)
 })
 </script>
@@ -166,176 +244,180 @@ onBeforeUnmount(() => {
   <div class="app" :class="{ 'with-pane': opened }">
     <LocationList :inert="!!job" />
 
-    <main :inert="!!job">
-      <template v-if="here">
-        <nav class="path" :aria-label="t.path">
-          <ol>
-            <li v-for="(level, index) in path" :key="index">
-              <ChevronRight v-if="index" aria-hidden="true" />
-              <button
-                type="button"
-                :aria-current="index === path.length - 1 ? 'page' : undefined"
-                @click="files.goUp(index)"
-              >
-                {{ index ? level.folder.name : current?.name }}
+    <main ref="work" class="work">
+      <div ref="folder" class="folder" tabindex="-1" :inert="!!job">
+        <template v-if="here">
+          <div ref="above" class="above">
+            <nav class="path" :aria-label="t.path">
+              <ol>
+                <li v-for="(level, index) in path" :key="index">
+                  <ChevronRight v-if="index" aria-hidden="true" />
+                  <button
+                    type="button"
+                    :aria-current="index === path.length - 1 ? 'page' : undefined"
+                    @click="files.goUp(index)"
+                  >
+                    {{ index ? level.folder.name : current?.name }}
+                  </button>
+                </li>
+              </ol>
+              <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="refresh">
+                <RefreshCw aria-hidden="true" />
               </button>
-            </li>
-          </ol>
-          <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="files.refresh">
-            <RefreshCw aria-hidden="true" />
-          </button>
-        </nav>
+            </nav>
 
-        <div v-if="archive" class="zip">
-          <span>{{ archiveChanged ? t.zipChanged : archive.isZip ? t.insideZip : t.insideArchive }}</span>
-          <button type="button" class="button" @click="destination = { action: 'extract', zip: null }">
-            <Archive aria-hidden="true" />{{ t.extractAll }}
-          </button>
-          <button type="button" class="button primary" :disabled="!archiveChanged && archive.isZip" @click="files.saveZip">
-            <Save aria-hidden="true" />{{ saveLabel }}
-          </button>
-        </div>
-        <div v-else-if="files.editedIn(current).length" class="zip">
-          <span>{{ t.onlyInTab(files.editedIn(current).length) }}</span>
-          <button type="button" class="button primary" @click="files.downloadEdited">
-            <Download aria-hidden="true" />{{ t.downloadEdited }}
-          </button>
-        </div>
-        <p v-else-if="!current?.onDisk" class="zip">
-          {{ t.workingCopyHelp }}
-        </p>
-        <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
-        <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
-
-        <div v-if="archive && archiveRisks.length" class="risks">
-          <TriangleAlert aria-hidden="true" />
-          <p>
-            {{ t.risksInArchive(archiveRisks.length) }}
-            <strong>{{ archiveRisks.slice(0, 3).map(({ path: file }) => file).join(', ') }}</strong>
-            <template v-if="archiveRisks.length > 3">&hellip;</template>
-          </p>
-        </div>
-
-        <div v-if="incomplete.length" class="risks incomplete">
-          <TriangleAlert aria-hidden="true" />
-          <p>
-            {{ t.incompleteFiles(incomplete.length) }}
-            <strong>{{ incomplete.slice(0, 3).map(({ name }) => name).join(', ') }}</strong>
-            <template v-if="incomplete.length > 3">&hellip;</template>
-          </p>
-          <button type="button" class="button" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
-        </div>
-
-        <div class="tools">
-          <template v-if="selection.length">
-            <span class="count">{{ t.selectedCount(selection.length) }}</span>
-            <button v-if="selectedZip" type="button" class="button" @click="destination = { action: 'extract', zip: selectedZip }">
-              <Archive aria-hidden="true" />{{ t.extract }}
-            </button>
-            <button type="button" class="button" @click="files.downloadItems(selection)">
-              <Download aria-hidden="true" />{{ selection.length > 1 ? t.downloadAsZip : t.download }}
-            </button>
-            <button type="button" class="button" @click="files.createZip(selection)">
-              <PackagePlus aria-hidden="true" />{{ t.createZip }}
-            </button>
-            <button v-if="pdfSources" type="button" class="button" @click="combining = { items: pdfSources, title: pdfLabel }">
-              <Files aria-hidden="true" />{{ pdfLabel }}
-            </button>
-            <button type="button" class="button" @click="destination = { action: 'copy', items: selection }">
-              <Copy aria-hidden="true" />{{ t.copyTo }}
-            </button>
-            <button type="button" class="button" @click="destination = { action: 'move', items: selection }">
-              <FolderInput aria-hidden="true" />{{ t.moveTo }}
-            </button>
-            <button v-if="selection.length === 1" type="button" class="button" title="F2" @click="files.rename(selection[0]!)">
-              <Pencil aria-hidden="true" />{{ t.rename }}
-            </button>
-            <button type="button" class="button" title="Delete" @click="files.remove(selection)">
-              <Trash2 aria-hidden="true" />{{ inTrash ? t.deleteForGood : t.delete }}
-            </button>
-            <button type="button" class="icon-button" :title="t.clearSelection" :aria-label="t.clearSelection" @click="selected = new Set()">
-              <X aria-hidden="true" />
-            </button>
-          </template>
-          <template v-else>
-            <input v-model="search" class="field" type="search" :placeholder="t.search" :aria-label="t.search" />
-            <FilePicker @pick="(picked) => files.addEntries(picked.map((file) => fileEntry(file)))"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
-            <button type="button" class="button" @click="files.createFolder">
-              <FolderPlus aria-hidden="true" />{{ t.newFolder }}
-            </button>
-            <span class="view" role="group" :aria-label="t.view">
-              <button type="button" class="icon-button" :title="t.listView" :aria-label="t.listView" :aria-pressed="!grid" @click="showGrid(false)">
-                <List aria-hidden="true" />
+            <div v-if="archive" class="zip">
+              <span>{{ archiveChanged ? t.zipChanged : archive.isZip ? t.insideZip : t.insideArchive }}</span>
+              <button type="button" class="button" @click="destination = { action: 'extract', zip: null }">
+                <Archive aria-hidden="true" />{{ t.extractAll }}
               </button>
-              <button type="button" class="icon-button" :title="t.gridView" :aria-label="t.gridView" :aria-pressed="grid" @click="showGrid(true)">
-                <LayoutGrid aria-hidden="true" />
+              <button type="button" class="button primary" :disabled="!archiveChanged && archive.isZip" @click="files.saveZip">
+                <Save aria-hidden="true" />{{ saveLabel }}
               </button>
-            </span>
-            <label v-if="search.trim()" class="below">
-              <input v-model="below" type="checkbox" />{{ t.searchBelow }}
-            </label>
-          </template>
+            </div>
+            <div v-else-if="files.editedIn(current).length" class="zip">
+              <span>{{ t.onlyInTab(files.editedIn(current).length) }}</span>
+              <button type="button" class="button primary" @click="files.downloadEdited">
+                <Download aria-hidden="true" />{{ t.downloadEdited }}
+              </button>
+            </div>
+            <p v-else-if="!current?.onDisk" class="zip">
+              {{ t.workingCopyHelp }}
+            </p>
+            <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
+            <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
+
+            <div v-if="archive && archiveRisks.length" class="risks">
+              <TriangleAlert aria-hidden="true" />
+              <p>
+                {{ t.risksInArchive(archiveRisks.length) }}
+                <strong>{{ archiveRisks.slice(0, 3).map(({ path: file }) => file).join(', ') }}</strong>
+                <template v-if="archiveRisks.length > 3">&hellip;</template>
+              </p>
+            </div>
+
+            <div v-if="incomplete.length" class="risks incomplete">
+              <TriangleAlert aria-hidden="true" />
+              <p>
+                {{ t.incompleteFiles(incomplete.length) }}
+                <strong>{{ incomplete.slice(0, 3).map(({ name }) => name).join(', ') }}</strong>
+                <template v-if="incomplete.length > 3">&hellip;</template>
+              </p>
+              <button type="button" class="button" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
+            </div>
+
+            <div class="tools">
+              <template v-if="selection.length">
+                <span class="count">{{ t.selectedCount(selection.length) }}</span>
+                <button v-if="selectedZip" type="button" class="button" @click="destination = { action: 'extract', zip: selectedZip }">
+                  <Archive aria-hidden="true" />{{ t.extract }}
+                </button>
+                <button type="button" class="button" @click="files.downloadItems(selection)">
+                  <Download aria-hidden="true" />{{ selection.length > 1 ? t.downloadAsZip : t.download }}
+                </button>
+                <button type="button" class="button" @click="files.createZip(selection)">
+                  <PackagePlus aria-hidden="true" />{{ t.createZip }}
+                </button>
+                <button v-if="pdfSources" type="button" class="button" @click="combining = { items: pdfSources, title: pdfLabel }">
+                  <Files aria-hidden="true" />{{ pdfLabel }}
+                </button>
+                <button type="button" class="button" @click="destination = { action: 'copy', items: selection }">
+                  <Copy aria-hidden="true" />{{ t.copyTo }}
+                </button>
+                <button type="button" class="button" @click="destination = { action: 'move', items: selection }">
+                  <FolderInput aria-hidden="true" />{{ t.moveTo }}
+                </button>
+                <button v-if="selection.length === 1" type="button" class="button" title="F2" @click="files.rename(selection[0]!)">
+                  <Pencil aria-hidden="true" />{{ t.rename }}
+                </button>
+                <button type="button" class="button" title="Delete" @click="files.remove(selection)">
+                  <Trash2 aria-hidden="true" />{{ inTrash ? t.deleteForGood : t.delete }}
+                </button>
+                <button type="button" class="icon-button" :title="t.clearSelection" :aria-label="t.clearSelection" @click="selected = new Set()">
+                  <X aria-hidden="true" />
+                </button>
+              </template>
+              <template v-else>
+                <input v-model="search" class="field" type="search" :placeholder="t.search" :aria-label="t.search" />
+                <FilePicker @pick="(picked) => files.addEntries(picked.map((file) => fileEntry(file)))"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
+                <button type="button" class="button" @click="files.createFolder">
+                  <FolderPlus aria-hidden="true" />{{ t.newFolder }}
+                </button>
+                <span class="view" role="group" :aria-label="t.view">
+                  <button type="button" class="icon-button" :title="t.listView" :aria-label="t.listView" :aria-pressed="!grid" @click="showGrid(false)">
+                    <List aria-hidden="true" />
+                  </button>
+                  <button type="button" class="icon-button" :title="t.gridView" :aria-label="t.gridView" :aria-pressed="grid" @click="showGrid(true)">
+                    <LayoutGrid aria-hidden="true" />
+                  </button>
+                </span>
+                <label v-if="search.trim()" class="below">
+                  <input v-model="below" type="checkbox" />{{ t.searchBelow }}
+                </label>
+              </template>
+            </div>
+          </div>
+
+          <SearchResults v-if="below && search.trim() && !selection.length" :search="search" :refreshes="refreshes" />
+          <FileList v-else ref="list" :search="search" :grid="grid" />
+        </template>
+
+        <div v-else class="welcome">
+          <h2>{{ t.welcomeTitle }}</h2>
+          <dl>
+            <dt>{{ t.openFiles }}</dt>
+            <dd>{{ t.openFilesHelp }}</dd>
+            <dt>{{ t.checkDownloads }}</dt>
+            <dd>{{ t.checkDownloadsHelp }}</dd>
+            <dt>{{ t.addFolder }}</dt>
+            <dd>{{ files.supportsDisk ? t.addFolderHelp : t.addFolderUnsupported }}</dd>
+          </dl>
         </div>
-
-        <SearchResults v-if="below && search.trim() && !selection.length" :search="search" />
-        <FileList v-else :search="search" :grid="grid" />
-      </template>
-
-      <div v-else class="welcome">
-        <h2>{{ t.welcomeTitle }}</h2>
-        <dl>
-          <dt>{{ t.openFiles }}</dt>
-          <dd>{{ t.openFilesHelp }}</dd>
-          <dt>{{ t.checkDownloads }}</dt>
-          <dd>{{ t.checkDownloadsHelp }}</dd>
-          <dt>{{ t.addFolder }}</dt>
-          <dd>{{ files.supportsDisk ? t.addFolderHelp : t.addFolderUnsupported }}</dd>
-        </dl>
       </div>
-    </main>
 
-    <FilePane v-if="opened" :inert="!!job" />
+      <FilePane v-if="opened" ref="pane" :inert="!!job" />
 
-    <div class="status" aria-live="polite">
-      <div v-if="job" class="toast">
-        <div>
-          <strong>{{ job.label }}</strong>
-          <p class="progress">{{ job.progress.name }}</p>
-          <p v-if="job.progress.files">{{ t.filesDone(job.progress.files) }}</p>
+      <div class="status" aria-live="polite">
+        <div v-if="job" class="toast">
+          <div>
+            <strong>{{ job.label }}</strong>
+            <p class="progress">{{ job.progress.name }}</p>
+            <p v-if="job.progress.files">{{ t.filesDone(job.progress.files) }}</p>
+          </div>
+          <button type="button" class="button" @click="job.cancel">{{ t.stop }}</button>
         </div>
-        <button type="button" class="button" @click="job.cancel">{{ t.stop }}</button>
-      </div>
-      <div v-else-if="notice" class="toast" :class="notice.kind">
-        <div>
-          <p>{{ notice.text }}</p>
-          <ul v-if="notice.failures">
-            <li v-for="failure in notice.failures" :key="failure.name">
-              <strong>{{ failure.name }}</strong>: {{ failure.reason }}
-            </li>
-          </ul>
-        </div>
+        <div v-else-if="notice" class="toast" :class="notice.kind">
+          <div>
+            <p>{{ notice.text }}</p>
+            <ul v-if="notice.failures">
+              <li v-for="failure in notice.failures" :key="failure.name">
+                <strong>{{ failure.name }}</strong>: {{ failure.reason }}
+              </li>
+            </ul>
+          </div>
         <button v-if="notice.otherAction" type="button" class="button" @click="notice.otherAction.run">
           {{ notice.otherAction.label }}
         </button>
-        <button v-if="notice.action" type="button" class="button" @click="notice.action.run">
-          {{ notice.action.label }}
-        </button>
-        <button type="button" class="icon-button" :aria-label="t.dismiss" @click="notice = null">
-          <X aria-hidden="true" />
-        </button>
-      </div>
-      <div v-else-if="downloadsToCheck.length" class="toast">
-        <div>
-          <p>{{ t.checkDownload(downloadsToCheck) }}</p>
-          <div class="answers">
-            <button type="button" class="button primary" @click="files.confirmDownloads">
-              {{ t.downloadArrived(downloadsToCheck.length) }}
-            </button>
-            <button type="button" class="button" @click="files.denyDownloads">{{ t.no }}</button>
+          <button v-if="notice.action" type="button" class="button" @click="notice.action.run">
+            {{ notice.action.label }}
+          </button>
+          <button type="button" class="icon-button" :aria-label="t.dismiss" @click="notice = null">
+            <X aria-hidden="true" />
+          </button>
+        </div>
+        <div v-else-if="downloadsToCheck.length" class="toast">
+          <div>
+            <p>{{ t.checkDownload(downloadsToCheck) }}</p>
+            <div class="answers">
+              <button type="button" class="button primary" @click="files.confirmDownloads">
+                {{ t.downloadArrived(downloadsToCheck.length) }}
+              </button>
+              <button type="button" class="button" @click="files.denyDownloads">{{ t.no }}</button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </main>
 
     <div v-if="dropping" ref="dropMessage" class="drop" popover="manual">
       <template v-if="dropping === 'job'">{{ t.dropDuringJob }}</template>
@@ -364,21 +446,63 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .app {
+  --sidebar: 15rem;
+  --pane-min: 20rem;
+
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
   height: 100dvh;
 }
 
-.app.with-pane {
-  grid-template-columns: 15rem minmax(0, 1fr) minmax(20rem, 38%);
+.app > aside {
+  grid-row: 1 / -1;
 }
 
-main {
+/* The list, the opened file and the messages are placed in the grid themselves. */
+.work {
+  display: contents;
+}
+
+.app.with-pane {
+  grid-template-columns: var(--sidebar) minmax(0, 1fr) minmax(var(--pane-min), 38%);
+}
+
+.folder {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  outline: none;
+  overflow-y: auto;
   container-type: inline-size;
+}
+
+.folder > * {
+  flex-shrink: 0;
+}
+
+.above {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Takes the room that is left over. */
+.above .zip {
+  flex: 1 0 auto;
+}
+
+/* Up to this width an opened file takes the place of the list. */
+@media (min-width: 64.01rem) {
+  .above {
+    min-height: var(--room);
+  }
+
+  /* Only for measuring. As wide as the list is next to an opened file. */
+  .above.as-with-pane {
+    width: calc(100vw - var(--sidebar) - max(var(--pane-min), 38vw));
+    min-height: 0;
+  }
 }
 
 .path {
@@ -520,13 +644,11 @@ dd {
   color: var(--muted);
 }
 
+/* Part of the layout, so a message never covers a button. */
 .status {
-  position: fixed;
-  z-index: 2;
-  bottom: 1rem;
-  left: 50%;
-  width: min(30rem, calc(100vw - 2rem));
-  transform: translateX(-50%);
+  grid-row: 2;
+  grid-column: 2;
+  min-width: 0;
 }
 
 .toast {
@@ -534,11 +656,12 @@ dd {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
+  width: min(30rem, 100% - 2rem);
+  margin: 0.5rem auto 1rem;
   padding: 0.75rem 0.75rem 0.75rem 1rem;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
   overflow-wrap: anywhere;
 }
 
@@ -550,6 +673,7 @@ dd {
 
 .answers {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
@@ -594,19 +718,72 @@ dd {
 
 @media (max-width: 64rem) {
   .app.with-pane {
-    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-columns: var(--sidebar) minmax(0, 1fr);
   }
 
-  .app.with-pane main {
+  .app.with-pane .folder {
     display: none;
+  }
+
+  /* Between the name and the contents of the file, so the buttons above and below stay in place. */
+  .with-pane .status {
+    order: 2;
+    grid-row: auto;
+    background: var(--panel);
+  }
+
+  .with-pane .toast {
+    margin-top: 0;
+    margin-bottom: 0.75rem;
   }
 }
 
+/* The page scrolls as a whole, because there is no room for parts that scroll on their own. */
 @media (max-width: 48rem) {
-  .app,
-  .app.with-pane {
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-columns: minmax(0, 1fr);
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .work {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .with-pane .work {
+    min-height: 100dvh;
+    /* Not every browser does this well, so the script keeps the place. */
+    overflow-anchor: none;
+  }
+
+  .folder {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+
+  .status {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+  }
+
+  .with-pane .status {
+    top: 0;
+    bottom: auto;
+  }
+
+  .toast > div {
+    max-height: 40dvh;
+    overflow: auto;
+  }
+
+  .toast ul {
+    max-height: none;
   }
 }
 </style>

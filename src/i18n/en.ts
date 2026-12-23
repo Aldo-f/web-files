@@ -15,27 +15,31 @@ export const en = {
     'Your files are never sent to a server. The browser may call opening them “upload”, but they stay on this PC.',
   language: 'Language',
   sourceCode: 'Source code on GitHub',
+  copyAddress: 'Copy address',
+  addressCopied: 'Copied',
+  licenses: 'Licenses',
 
   // Welcome
   welcomeTitle: 'Open a file, a zip or a folder',
   openFilesHelp:
-    'View or edit copies of files and zips. The originals never change, even when you delete something here. Download the result to keep your edits. You can also drop files here.',
+    'View or edit copies of files and zips. The originals don’t change, even when you delete something here, unless you choose to replace one when you save. Download the result to keep your edits. You can also drop files here.',
   checkDownloadsHelp:
     'Pick your Downloads folder to look through a copy of it. Deleting or editing here doesn’t change the real folder. The browser calls this “upload”, but your files stay on this PC.',
   addFolderHelp:
-    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser remembers the folder, and doesn’t allow this for Downloads itself.',
+    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser usually remembers the folder, and doesn’t allow this for Downloads itself.',
   addFolderUnsupported:
     'This browser can’t work directly in a folder. Use Edge or Chrome on a computer for that.',
 
   // Toolbar
   path: 'Path',
   refresh: 'Refresh',
+  reload: 'Reload',
   zipChanged: 'This zip has edits that are not saved yet.',
   insideZip: 'You are inside a zip. You can edit it like a folder.',
   extractAll: 'Extract all',
   saveZip: 'Save zip',
   saveAndDownloadZip: 'Save and download zip',
-  workingCopyHelp: 'This is a working copy. The originals don’t change. Download files to keep your edits. Leave the originals in place while this tab is open.',
+  workingCopyHelp: 'This is a working copy. The originals don’t change, unless you choose to replace one when you save. Download files to keep your edits. Leave the originals in place while this tab is open.',
   onDiskHelp: (trash: string) =>
     `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
@@ -101,15 +105,18 @@ export const en = {
   // Questions
   cancel: 'Cancel',
   discardTitle: (names: string) => `Discard changes to ${names}?`,
-  discardText: 'The text you changed has not been saved.',
+  discardText: 'Your changes to this file have not been saved.',
   discardZip: 'Your edits are not saved in the zip yet.',
   discard: 'Discard changes',
   keepEditing: 'Keep editing',
   hasPassword: (name: string) => `${name} has a password`,
   password: 'Password',
   unlock: 'Unlock',
+  enterPassword: 'Enter a password.',
+  checkingPassword: 'Checking the password…',
   wrongPassword: 'This password is wrong.',
   wrongPasswordOrDamaged: 'This password is wrong, or the archive is damaged.',
+  accentsCanFail: 'Passwords with accents can fail when the zip was made by an older program.',
   closeTitle: (name: string) => `Close ${name}?`,
   closeBody: 'It has changes that you have not downloaded. Those changes will be lost.',
   closeWhenDownloaded: (names: string[]) =>
@@ -129,7 +136,7 @@ export const en = {
     `These files are empty. The full version may still be in its old place or in “${folder}”. You can’t undo this.`,
   incompleteRemoved: 'The incomplete files are removed.',
   emptyTrash: 'This permanently deletes all files that you deleted earlier from this folder. You can’t undo it.',
-  deleteFromDisk: 'This permanently deletes the selection from this PC. You can\u2019t undo it.',
+  deleteFromDisk: 'This permanently deletes the selection from this PC. In folders, this includes files that the browser hides from this site. You can’t undo it.',
 
   // Jobs
   items: (count: number) => `${count} items`,
@@ -152,6 +159,8 @@ export const en = {
   savingZip: 'Saving zip',
   saved: (name: string) => `Saved ${name}.`,
   preparingDownload: 'Preparing download',
+  losesDot: (name: string) =>
+    `The browser saves this as “${name}”. Put the dot back, or download it as a zip.`,
   downloading: (what: string) => `Downloading ${what}.`,
   downloadOthers: 'Download the others',
   downloadedRest: 'The others are ready, without these files.',
@@ -195,7 +204,7 @@ export const en = {
   originalInPlace: 'It stays where it is.',
   originalStays: (reason: string) => `Copied, but the original is still there. ${reason}`,
   hiddenFilesStay:
-    'This folder contains files or links that the browser hides from this site, such as .dll, .ini or .lnk files, or symbolic links. The rest was moved, and those stayed where they were. Move or delete them in your file manager.',
+    'This folder contains files or links that the browser hides from this site, such as .lnk or .url files, desktop.ini, Thumbs.db or symbolic links. The rest was moved, and those stayed where they were. Move or delete them in your file manager.',
   hiddenFilesLeft:
     'This folder contains files or links that the browser hides from this site, such as symbolic links, so it can’t be removed here. Its other files are deleted. Delete the rest in your file manager.',
   nameTaken: 'This name is already used here.',
@@ -206,7 +215,7 @@ export const en = {
   nameTooLong: 'This name is too long.',
   errors: {
     unknown: 'Something went wrong.',
-    notAllowed: 'The browser has no permission for this. Reconnect the folder and allow access.',
+    notAllowed: 'The browser has no permission for this. Click the added folder in the list again and allow access.',
     noAnswer: 'The browser didn’t answer. Try again.',
     notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',
@@ -217,6 +226,8 @@ export const en = {
     noSpace: 'There is not enough free space.',
     badName: 'The browser doesn’t allow this file name or file type.',
     unsafe: 'The browser blocked this file as unsafe.',
+    missingPart:
+      'A part of Web Files can’t be loaded. The site was probably updated, or there is no connection. Save or download your work, then reload this page.',
   },
 
   // Changed by another program
@@ -279,10 +290,16 @@ export const en = {
   searchResults: 'Search results',
 
   // Office files
-  officeNote: 'Simple view: the layout can differ from the real file.',
+  officeNote: 'Simple view: the layout can differ from the real file, and some numbers are shown without their format.',
+  documentNote: 'Simple view: the layout can differ, and headers, footers and comments are left out.',
+  documentIncomplete:
+    'Some parts, such as formulas or charts, can’t be shown here. Open the file in Word to see everything.',
+  formula: '[formula]',
   officeLarge: 'This file is too large to show here.',
   sheetCut: 'Only the first 500 rows and 50 columns are shown.',
   emptySheet: 'This sheet is empty.',
+  hiddenSheet: (name: string) => `${name} (hidden)`,
+  chartSheet: 'This sheet is a chart, which can’t be shown here.',
   sheets: 'Sheets',
 
   // Editing text
@@ -362,12 +379,13 @@ export const en = {
 
   // Checksum
   checksum: 'Checksum',
-  calculate: 'Calculate SHA-256',
+  calculate: (algorithm: string) => `Calculate ${algorithm}`,
   calculating: 'Calculating…',
   expectedChecksum: 'Compare with the checksum from the website',
   checksumMatches: 'They match. The download is intact.',
   checksumDiffers: 'They don’t match. The file is damaged or not the one you expected.',
-  checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256 or SHA-512 checksum.',
+  checksumSeveral: 'This list has several checksums. Paste only the one for this file.',
+  checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256, SHA-384 or SHA-512 checksum.',
 }
 
 export type Messages = typeof en

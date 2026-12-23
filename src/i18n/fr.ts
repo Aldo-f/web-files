@@ -17,27 +17,31 @@ export const fr: Messages = {
     'Vos fichiers ne sont jamais envoyés vers un serveur. Le navigateur peut parler d’« importer » quand vous les ouvrez, mais ils restent sur ce PC.',
   language: 'Langue',
   sourceCode: 'Code source sur GitHub',
+  copyAddress: 'Copier l’adresse',
+  addressCopied: 'Copié',
+  licenses: 'Licences',
 
   // Welcome
   welcomeTitle: 'Ouvrez un fichier, un fichier ZIP ou un dossier',
   openFilesHelp:
-    'Consultez ou modifiez des copies de fichiers et de fichiers ZIP. Les originaux ne sont jamais modifiés, même si vous supprimez un élément ici. Téléchargez le résultat pour conserver vos modifications. Vous pouvez également déposer des fichiers ici.',
+    'Consultez ou modifiez des copies de fichiers et de fichiers ZIP. Les originaux ne sont pas modifiés, même si vous supprimez un élément ici, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez le résultat pour conserver vos modifications. Vous pouvez également déposer des fichiers ici.',
   checkDownloadsHelp:
     'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
   addFolderHelp:
-    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise le dossier, mais n’autorise pas cela pour le dossier Téléchargements lui-même.',
+    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise généralement le dossier, mais n’autorise pas cela pour le dossier Téléchargements lui-même.',
   addFolderUnsupported:
     'Ce navigateur ne peut pas travailler directement dans un dossier. Pour cela, utilisez Edge ou Chrome sur un ordinateur.',
 
   // Toolbar
   path: 'Chemin d’accès',
   refresh: 'Actualiser',
+  reload: 'Recharger',
   zipChanged: 'Ce fichier ZIP contient des modifications qui n’ont pas encore été enregistrées.',
   insideZip: 'Vous êtes dans un fichier ZIP. Vous pouvez le modifier comme un dossier.',
   extractAll: 'Tout extraire',
   saveZip: 'Enregistrer le ZIP',
   saveAndDownloadZip: 'Enregistrer et télécharger le ZIP',
-  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés. Téléchargez les fichiers pour conserver vos modifications. Laissez les originaux à leur place tant que cet onglet est ouvert.',
+  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications. Laissez les originaux à leur place tant que cet onglet est ouvert.',
   onDiskHelp: (trash) =>
     `Ce sont les vrais fichiers de ce PC. Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
   selectedCount: (count) => `Sélection : ${count}`,
@@ -103,15 +107,18 @@ export const fr: Messages = {
   // Questions
   cancel: 'Annuler',
   discardTitle: (names) => `Abandonner les modifications de ${names} ?`,
-  discardText: 'Le texte que vous avez modifié n’a pas été enregistré.',
+  discardText: 'Vos modifications de ce fichier n’ont pas été enregistrées.',
   discardZip: 'Vos modifications ne sont pas encore enregistrées dans le fichier ZIP.',
   discard: 'Abandonner les modifications',
   keepEditing: 'Continuer à modifier',
   hasPassword: (name) => `${name} est protégé par un mot de passe`,
   password: 'Mot de passe',
   unlock: 'Déverrouiller',
+  enterPassword: 'Saisissez un mot de passe.',
+  checkingPassword: 'Vérification du mot de passe…',
   wrongPassword: 'Ce mot de passe est incorrect.',
   wrongPasswordOrDamaged: 'Ce mot de passe est incorrect, ou l’archive est endommagée.',
+  accentsCanFail: 'Les mots de passe avec des accents peuvent échouer si le ZIP a été créé par un ancien programme.',
   closeTitle: (name) => `Fermer ${name} ?`,
   closeBody: 'Cet emplacement contient des modifications que vous n’avez pas téléchargées. Elles seront perdues.',
   closeWhenDownloaded: (names) =>
@@ -131,7 +138,7 @@ export const fr: Messages = {
     `Ces fichiers sont vides. La version complète se trouve peut-être encore à son ancien emplacement ou dans « ${folder} ». Vous ne pourrez pas revenir en arrière.`,
   incompleteRemoved: 'Les fichiers incomplets ont été supprimés.',
   emptyTrash: 'Cette opération supprime définitivement tous les fichiers que vous avez déjà supprimés de ce dossier. Vous ne pourrez pas revenir en arrière.',
-  deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Vous ne pourrez pas revenir en arrière.',
+  deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Dans les dossiers, cela comprend les fichiers que le navigateur cache à ce site. Vous ne pourrez pas revenir en arrière.',
 
   // Jobs
   items: (count) => `${count} éléments`,
@@ -154,6 +161,8 @@ export const fr: Messages = {
   savingZip: 'Enregistrement du ZIP',
   saved: (name) => `Enregistré : ${name}.`,
   preparingDownload: 'Préparation du téléchargement',
+  losesDot: (name) =>
+    `Le navigateur enregistre ce fichier sous le nom « ${name} ». Remettez le point, ou téléchargez-le dans un fichier ZIP.`,
   downloading: (what) => `Téléchargement : ${what}.`,
   downloadOthers: 'Télécharger les autres',
   downloadedRest: 'Les autres sont prêts, sans ces fichiers.',
@@ -197,7 +206,7 @@ export const fr: Messages = {
   originalInPlace: 'L’original reste à sa place.',
   originalStays: (reason) => `Copié, mais l’original est toujours là. ${reason}`,
   hiddenFilesStay:
-    'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que les fichiers .dll, .ini ou .lnk, ou des liens symboliques. Le reste a été déplacé, tandis que ceux-là sont restés à leur emplacement d’origine. Déplacez-les ou supprimez-les dans votre gestionnaire de fichiers.',
+    'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que les fichiers .lnk ou .url, desktop.ini, Thumbs.db ou des liens symboliques. Le reste a été déplacé, tandis que ceux-là sont restés à leur emplacement d’origine. Déplacez-les ou supprimez-les dans votre gestionnaire de fichiers.',
   hiddenFilesLeft:
     'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que des liens symboliques, et ne peut donc pas être supprimé ici. Ses autres fichiers sont supprimés. Supprimez le reste dans votre gestionnaire de fichiers.',
   nameTaken: 'Ce nom est déjà utilisé ici.',
@@ -208,7 +217,7 @@ export const fr: Messages = {
   nameTooLong: 'Ce nom est trop long.',
   errors: {
     unknown: 'Une erreur s’est produite.',
-    notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Reconnectez le dossier et autorisez l’accès.',
+    notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Cliquez à nouveau sur le dossier ajouté dans la liste et autorisez l’accès.',
     noAnswer: 'Le navigateur n’a pas répondu. Réessayez.',
     notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
@@ -219,6 +228,8 @@ export const fr: Messages = {
     noSpace: 'L’espace libre est insuffisant.',
     badName: 'Le navigateur n’autorise pas ce nom de fichier ou ce type de fichier.',
     unsafe: 'Le navigateur a bloqué ce fichier, le jugeant dangereux.',
+    missingPart:
+      'Une partie de Web Files ne peut pas être chargée. Le site a probablement été mis à jour, ou il n’y a pas de connexion. Enregistrez ou téléchargez votre travail, puis rechargez cette page.',
   },
 
   // Changed by another program
@@ -281,10 +292,17 @@ export const fr: Messages = {
   searchResults: 'Résultats de la recherche',
 
   // Office files
-  officeNote: 'Affichage simplifié : la mise en page peut différer de celle du fichier réel.',
+  officeNote: 'Affichage simplifié : la mise en page peut différer de celle du fichier réel, et certains nombres sont affichés sans leur format.',
+  documentNote:
+    'Affichage simplifié : la mise en page peut différer, et les en-têtes, pieds de page et commentaires sont omis.',
+  documentIncomplete:
+    'Certains éléments, comme des formules ou des graphiques, ne peuvent pas être affichés ici. Ouvrez le fichier dans Word pour tout voir.',
+  formula: '[formule]',
   officeLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
   sheetCut: 'Seules les 500 premières lignes et les 50 premières colonnes sont affichées.',
   emptySheet: 'Cette feuille est vide.',
+  hiddenSheet: (name: string) => `${name} (masquée)`,
+  chartSheet: 'Cette feuille est un graphique, qui ne peut pas être affiché ici.',
   sheets: 'Feuilles',
 
   // Editing text
@@ -364,10 +382,11 @@ export const fr: Messages = {
 
   // Checksum
   checksum: 'Somme de contrôle',
-  calculate: 'Calculer le SHA-256',
+  calculate: (algorithm: string) => `Calculer le ${algorithm}`,
   calculating: 'Calcul en cours…',
   expectedChecksum: 'Comparer avec la somme de contrôle du site web',
   checksumMatches: 'Elles correspondent. Le fichier téléchargé est intact.',
   checksumDiffers: 'Elles ne correspondent pas. Le fichier est endommagé ou ce n’est pas celui que vous attendiez.',
-  checksumUnknown: 'Il ne s’agit pas d’une somme de contrôle MD5, SHA-1, SHA-256 ou SHA-512 complète.',
+  checksumSeveral: 'Cette liste contient plusieurs sommes de contrôle. Collez uniquement celle de ce fichier.',
+  checksumUnknown: 'Il ne s’agit pas d’une somme de contrôle MD5, SHA-1, SHA-256, SHA-384 ou SHA-512 complète.',
 }

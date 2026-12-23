@@ -16,6 +16,7 @@ import {
   type Folder,
 } from './folders'
 import { extensionOf, isGitName, NameSet, sameName } from './names'
+import { isMissingPart } from './parts'
 import { PdfError } from './pdf'
 
 export interface Progress {
@@ -74,6 +75,7 @@ export function explainError(error: unknown): string {
   if (error instanceof SourceError) return t.value.unreadableFile
   if (error instanceof BadNameError) return t.value.errors.badName
   if (!(error instanceof Error)) return t.value.errors.unknown
+  if (isMissingPart(error)) return t.value.errors.missingPart
   if (error instanceof NameTakenError) return t.value.nameTaken
   if (error instanceof RefusedNameError) return t.value.errors.refusedName(error.message)
   if (error instanceof ChangedError) return t.value.errors.changed
