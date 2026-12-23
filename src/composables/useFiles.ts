@@ -7,6 +7,7 @@ import {
   ChangedError,
   DiskFolder,
   fileEntry,
+  SourceError,
   folderFromFiles,
   MemoryFolder,
   type Entry,
@@ -15,7 +16,7 @@ import {
   versionOf,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
-import { nameProblem, NameSet } from '@/lib/names'
+import { nameProblem, type NameSet } from '@/lib/names'
 import {
   copyEntries,
   deleteEntries,
@@ -37,7 +38,7 @@ import type { Level, SearchResult } from '@/lib/search'
 import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
 import { DiskTrash, MemoryTrash, TRASH } from '@/lib/trash'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
-import { type ZipArchive, zipFile } from '@/lib/zip'
+import { readable, type ZipArchive, zipFile } from '@/lib/zip'
 import { type CheckOptions, useDialogs } from './useDialogs'
 
 export interface Location {
@@ -76,7 +77,9 @@ interface Offer {
   undo?(): Action | undefined
   /** For what failed. */
   failed?(failures: Failure[]): Action | undefined
-  /** Added to the text when not everything is done. */
+  /** Replaces the text for when not everything is done. */
+  problem?(): string | undefined
+  /** Added to that text. */
   note?(): string | undefined
   undoes?: Undoes
 }
@@ -228,7 +231,8 @@ const withNote = (text: string, note?: string) => (note ? `${text} ${note}` : te
 
 /**
  * Saves the file in the chosen place, or else gives it to the browser as a download. `note` is
- * something to know about the file, and is told together with the result.
+ * something to know about the file, and is told together with the result. Returns false when that
+ * failed, after showing why.
  */
 async function deliver(
   file: File,
@@ -246,11 +250,12 @@ async function deliver(
     if (place && (await writeTo(place, file, signal))) {
       for (const edit of edits) edit.kept = true
       notice.value = { kind: 'done', text: withNote(t.value.saved(place.name), note) }
-      return
+      return true
     }
   } catch (error) {
     signal?.throwIfAborted()
-    return problem(t.value.cantSave(file.name, explainError(error)))
+    problem(t.value.cantSave(file.name, explainError(error)))
+    return false
   }
   download(file)
   const name = downloadedName(file.name)
@@ -259,6 +264,7 @@ async function deliver(
     const action = { label: t.value.downloadAsZip, run: downloadAsZip }
     notice.value = { kind: 'done', text: withNote(t.value.losesDot(name), note), action }
   } else if (!edits.length) notice.value = { kind: 'done', text: withNote(t.value.downloading(what), note) }
+  return true
 }
 
 /** Only these versions are safe. What was changed after the download still counts. */
@@ -634,7 +640,7 @@ function markChanged(level: Level | null) {
 async function runJob(
   label: string,
   /** A function when the name is only known afterwards, and null when something else tells the result. */
-  done: string | ((placed: Placed[]) => string) | null,
+  done: string | ((placed: Placed[], newNames: string[]) => string) | null,
   action: (options: JobOptions) => Promise<Failure[]>,
   offer: Offer = {},
 ) {
@@ -642,7 +648,8 @@ async function runJob(
   const controller = new AbortController()
   const cancel = () => controller.abort()
   const placed: Placed[] = []
-  const withNote = (text: string) => [text, offer.note?.()].filter(Boolean).join(' ')
+  const newNames: string[] = []
+  const withNote = (text: string) => [text, namesNote(newNames), offer.note?.()].filter(Boolean).join(' ')
   job.value = { label, progress: { name: '', files: 0 }, cancel }
   notice.value = null
   try {
@@ -650,13 +657,14 @@ async function runJob(
       signal: controller.signal,
       onProgress: (progress) => (job.value = { label, progress, cancel }),
       onDone: (item) => placed.push(item),
+      onNewName: (path) => newNames.push(path),
     })
     if (failures.length) {
-      const text = withNote(t.value.someFailed)
+      const text = withNote(offer.problem?.() ?? t.value.someFailed)
       const [action, otherAction] = [offer.failed?.(failures), offer.undo?.()]
       notice.value = { kind: 'problem', text, failures, action, otherAction }
     } else if (done) {
-      const text = typeof done === 'string' ? done : done(placed)
+      const text = typeof done === 'string' ? done : done(placed, newNames)
       notice.value = { kind: 'done', text, action: offer.undo?.() }
     }
   } catch (error) {
@@ -687,16 +695,19 @@ async function canChange(folder: Folder | null): Promise<boolean> {
 
 const count = (items: Entry[]) => (items.length === 1 ? items[0]!.name : t.value.items(items.length))
 
-/** Adds the new name of a single item, when its own name was taken. */
-const withNewName = (text: string) => (placed: Placed[]) => {
-  const [only, ...others] = placed
-  return only && !others.length && only.from !== only.to ? `${text} ${t.value.gotName(only.to)}` : text
+const namesNote = (names: string[]) => (names.length ? t.value.namesChanged(names.length, names[0]!) : '')
+
+/** Adds the new name of a single item, or how many names changed. */
+const withNewNames = (text: string) => (placed: Placed[], names: string[]) => {
+  const isSingle = placed.length === 1 && names.length === 1 && names[0] === placed[0]!.to
+  const note = isSingle ? t.value.gotName(names[0]!) : namesNote(names)
+  return note ? `${text} ${note}` : text
 }
 
 async function createFolder() {
   const folder = here.value
   if (!folder) return
-  const taken = new NameSet(await folder.names())
+  const taken = folder.nameSet(await folder.names())
   const name = await ask({
     title: t.value.newFolder,
     confirm: t.value.createFolder,
@@ -718,7 +729,7 @@ async function addEntries(added: Entry[]) {
   const folder = here.value
   if (!folder || !added.length || !(await canChange(folder))) return
   const level = container.value
-  await runJob(t.value.addingFiles, withNewName(t.value.added(count(added))), (options) => {
+  await runJob(t.value.addingFiles, withNewNames(t.value.added(count(added))), (options) => {
     markChanged(level)
     return copyEntries(added, folder, options)
   })
@@ -727,7 +738,7 @@ async function addEntries(added: Entry[]) {
 async function rename(entry: Entry) {
   const folder = here.value
   if (!folder) return
-  const taken = new NameSet((await folder.names()).filter((name) => name !== entry.name))
+  const taken = folder.nameSet((await folder.names()).filter((name) => name !== entry.name))
   const name = await ask({
     title: t.value.renameTitle(entry.name),
     confirm: t.value.rename,
@@ -821,7 +832,7 @@ async function remove(
   }
   const undo = () => {
     const restore = (options: JobOptions) => trash.restore(folder, options)
-    return runJob(t.value.restoring, withNewName(t.value.restored(count(items))), restore, offerUndo)
+    return runJob(t.value.restoring, withNewNames(t.value.restored(count(items))), restore, offerUndo)
   }
   await runJob(
     t.value.deleting,
@@ -874,12 +885,12 @@ async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder,
   // What comes out of an archive, or leaves this PC, has no original outside this tab.
   const mark = archive.value || source instanceof DiskFolder ? 'edited' : 'moved'
   if (action === 'move') {
-    await runJob(t.value.moving, withNewName(t.value.moved(count(items), target.name)), (options) => {
+    await runJob(t.value.moving, withNewNames(t.value.moved(count(items), target.name)), (options) => {
       markChanged(level)
       return track(target, level, mark, () => moveEntries(items, source, target, options))
     })
   } else {
-    await runJob(t.value.copying, withNewName(t.value.copied(count(items), target.name)), async (options) => {
+    await runJob(t.value.copying, withNewNames(t.value.copied(count(items), target.name)), async (options) => {
       markChanged(level)
       const copy = () => (level.archive ? copyEntries(items, target, options) : copyToKeep(items, target, options))
       // A copy from this PC is like adding a file: the original stays where it was.
@@ -914,7 +925,11 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   const zip = entry ? await readArchive(entry) : archive.value
   if (!zip || !(await unlocked(zip)) || !(await acceptsRisks(await zip.root.list())) || !(await canChange(target))) return
   const folderName = zip.baseName || t.value.extractedFolder
-  const extracted = ([folder]: Placed[]) => t.value.extracted(folder?.to ?? folderName)
+  const extracted = ([folder]: Placed[], names: string[]) => {
+    const name = folder?.to ?? folderName
+    // The new name of the folder itself is in the text already.
+    return [t.value.extracted(name), namesNote(names.filter((path) => path !== name))].filter(Boolean).join(' ')
+  }
   await runJob(t.value.extracting, extracted, (options) => {
     markChanged(level)
     const folder: Entry = { kind: 'directory', name: folderName, open: async () => zip.root }
@@ -935,7 +950,7 @@ const putZip = async (
 async function createZip(items: Entry[]) {
   const folder = here.value
   if (!folder || !items.length || !(await mayCloseEditor()) || !(await unlocked(archive.value))) return
-  const taken = new NameSet(await folder.names())
+  const taken = folder.nameSet(await folder.names())
   const only = items.length === 1 ? items[0]!.name.replace(/\.\w+$/, '') : folder.name.replace(/\.zip$/i, '')
   const withEnding = (name: string) => (/\.zip$/i.test(name) ? name : `${name}.zip`)
   const answer = await ask({
@@ -943,7 +958,7 @@ async function createZip(items: Entry[]) {
     confirm: t.value.createZip,
     input: {
       label: t.value.name,
-      value: new NameSet(await folder.names()).claim(`${only}.zip`),
+      value: folder.nameSet(await folder.names()).claim(`${only}.zip`),
       check: (value) =>
         nameProblem(value) ?? (taken.has(withEnding(value)) ? t.value.nameTaken : null),
     },
@@ -968,18 +983,26 @@ const withPdfEnding = (name: string) => (/\.pdf$/i.test(name) ? name : `${name}.
 const newPdfProblem = (name: string, taken: NameSet) =>
   nameProblem(name) ?? (taken.has(withPdfEnding(name)) ? t.value.nameTaken : null)
 
+/** More attached files than this are counted instead of named. */
+const MAX_NAMED = 3
+
 /** Puts a new PDF in the open folder. */
-async function addPdf(typed: string, make: (name: string, options: JobOptions) => Promise<File>) {
+async function addPdf(
+  typed: string,
+  make: (name: string, options: JobOptions) => Promise<File>,
+  /** What else to say afterwards. */
+  more = () => '',
+) {
   const folder = here.value
   if (!folder || !(await canChange(folder))) return
   let name = withPdfEnding(typed)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
-  await runJob(t.value.creatingPdf, () => t.value.created(name), async (options) => {
+  await runJob(t.value.creatingPdf, () => `${t.value.created(name)} ${more()}`.trim(), async (options) => {
     try {
       const made = fileEntry(await make(name, options))
       const pdf = inWorkingCopy ? asEdited(made) : made
-      const taken = new NameSet(await folder.names())
+      const taken = folder.nameSet(await folder.names())
       name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
     } catch (error) {
       if (error instanceof PdfError && error.file) return [{ name: error.file, reason: explainError(error) }]
@@ -1001,23 +1024,35 @@ async function acceptsMissing({ name, readable, total }: MissingPages) {
   return answer !== null
 }
 
+/** Attached files are easy to miss, and can hold more than someone wants to share. */
+function attachedText(names: string[]) {
+  if (!names.length) return ''
+  return names.length > MAX_NAMED ? t.value.attachedCount(names.length) : t.value.attachedNames(names.join(', '))
+}
+
 /** Makes one PDF from PDFs and images, in this order. */
 async function combinePdfs(items: FileEntry[], name: string) {
   if (!(await mayCloseEditor()) || !(await unlocked(archive.value))) return
-  await addPdf(name, (fullName, options) => combine(items, fullName, { ...options, acceptsMissing }))
+  let attached: string[] = []
+  const onAttachments = (names: string[]) => (attached = names)
+  await addPdf(
+    name,
+    (fullName, options) => combine(items, fullName, { ...options, acceptsMissing, onAttachments }),
+    () => attachedText(attached),
+  )
 }
 
 /** Asks for a name, and saves a PDF made from the open file next to it. */
 async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>) {
   const folder = here.value
   if (!folder) return
-  const taken = new NameSet(await folder.names())
+  const taken = folder.nameSet(await folder.names())
   const name = await ask({
     title: t.value.extractPages,
     confirm: t.value.save,
     input: {
       label: t.value.name,
-      value: new NameSet(await folder.names()).claim(suggestion),
+      value: folder.nameSet(await folder.names()).claim(suggestion),
       check: (value) => newPdfProblem(value, taken),
     },
   })
@@ -1070,7 +1105,7 @@ async function saveOnDisk(folder: DiskFolder, entry: FileEntry, file: File): Pro
   const contents = fileEntry(file)
   let name = entry.name
   if (asCopy) {
-    const taken = new NameSet(await folder.names())
+    const taken = folder.nameSet(await folder.names())
     name = await makeNew(name, taken, (free) => folder.createFile(free, contents))
   } else if (version === null) await folder.put(name, contents)
   else await folder.put(name, unlessChanged(contents, folder, name, version))
@@ -1115,18 +1150,25 @@ async function saveFile(file: File) {
   return true
 }
 
-/** Asks whether the names of files, which the original hides, may be readable in the new zip. */
-async function acceptsReadableNames(zip: ZipArchive): Promise<boolean> {
-  if (!zip.hidesNames) return true
+/** Asks whether a new zip gets the password of `source`. Returns null when the person cancels. */
+async function choosePassword(zip: ZipArchive, source: ZipArchive): Promise<{ keep: boolean } | null> {
+  const about = [
+    zip.hidesNames && t.value.zipShowsNames,
+    !source.opensInExplorer && t.value.withPassword,
+    t.value.withoutPassword,
+  ]
   const answer = await ask({
-    title: t.value.readableNamesTitle,
-    body: t.value.readableNamesBody(zip.name),
-    confirm: t.value.saveAsZip,
+    title: t.value.keepPasswordTitle(source.name),
+    body: about.filter(Boolean).join(' '),
+    confirm: t.value.keepPassword,
+    alternative: { label: t.value.saveWithoutPassword, value: 'without' },
+    prefersConfirm: true,
   })
-  return answer !== null
+  return answer === null ? null : { keep: answer !== 'without' }
 }
 
-const passwordNote = (source: ZipArchive | null) => (source ? t.value.samePassword(source.name) : '')
+const passwordNote = (source: ZipArchive | null) =>
+  source ? withNote(t.value.samePassword(source.name), source.opensInExplorer ? '' : t.value.explorerCantOpen) : ''
 
 /** The zip on this PC, that the other files in it are read from, is not the one that was opened. */
 const isSourceGone = (error: unknown) =>
@@ -1136,7 +1178,10 @@ const isSourceGone = (error: unknown) =>
 async function saveZip() {
   const zip = archive.value
   if (!zip || !(await mayCloseEditor()) || !(await unlocked(zip))) return
-  if (!(await acceptsReadableNames(zip))) return
+  // Other archives become a new zip, and that can have the same password.
+  const original = zip.isZip ? null : passwordSource.value
+  const choice = original && (await choosePassword(zip, original))
+  if (original && !choice) return
   const before = path.value
   const index = before.findIndex((level) => level.archive === zip)
   const parent = before[index - 1]!.folder
@@ -1149,14 +1194,15 @@ async function saveZip() {
   let name = zip.isZip ? zip.name : `${zip.baseName}.zip`
   const version = zip.isZip && parent instanceof DiskFolder ? zipVersions.get(zip) : undefined
   const outdated = [{ name, reason: t.value.zipOutdated }]
-  const source = zip.isZip ? zip : (passwordSource.value ?? zip)
-  const samePassword = passwordNote(zip.isZip ? null : passwordSource.value)
-  const note = !zip.isZip && zip.hasPassword ? withNote(samePassword, t.value.openProtectedZip) : samePassword
+  const keepsPassword = !original || choice?.keep
+  const source = keepsPassword ? (original ?? zip) : null
+  const newZipNote = original && (keepsPassword ? passwordNote(original) : t.value.noPassword)
+  const note = newZipNote ?? undefined
 
   const done = isUpload ? null : () => withNote(t.value.saved(name), note)
   await runJob(t.value.savingZip, done, async ({ signal }) => {
     // The save dialog shows the name, so it has to be known before that.
-    if (isUpload && !zip.isZip) name = new NameSet(await parent.names()).claim(name)
+    if (isUpload && !zip.isZip) name = parent.nameSet(await parent.names()).claim(name)
     const zipped = await zip.toFile(name, source)
     let contents: File | null = null
     try {
@@ -1175,7 +1221,7 @@ async function saveZip() {
         return parent.put(name, unlessChanged(file, parent, name, version), signal)
       }
       if (zip.isZip) return putZip(parent, name, file, signal)
-      const taken = new NameSet(await parent.names())
+      const taken = parent.nameSet(await parent.names())
       name = await makeNew(name, taken, (free) => putZip(parent, free, file, signal, 'createFile'))
     }
     try {
@@ -1191,7 +1237,7 @@ async function saveZip() {
     const saved = (await parent.list()).find((item) => item.name === name) as FileEntry
     const written = await saved.read()
     const fresh = await openArchive(written, name)
-    fresh.unlockLike(source)
+    if (source) fresh.unlockLike(source)
     if (saved.version) zipVersions.set(fresh, versionOf(written))
     const levels: Level[] = [...before.slice(0, index), { folder: fresh.root, archive: fresh }]
     for (const depth of inside.keys()) {
@@ -1222,21 +1268,51 @@ async function downloadEdited() {
   await sendItems(await folder.list(), current.value?.name ?? t.value.downloadName)
 }
 
+/**
+ * How to download: a single file as it is and the rest as a zip, always as a zip, or without the
+ * files that can't be read. The last one says which ones.
+ */
+type Sending = 'normal' | 'zip' | 'rest'
+
 /** `source` is the archive that the items come from, if a new zip of them gets its password. */
-async function sendItems(items: Entry[], baseName: string, source: ZipArchive | null = null, asZip = false) {
-  const only = items.length === 1 ? items[0]! : null
-  const edits = current.value?.onDisk ? [] : await editsIn(items)
+async function sendItems(
+  items: Entry[],
+  baseName: string,
+  source: ZipArchive | null = null,
+  sending: Sending = 'normal',
+) {
+  const [first] = items
+  const only = items.length === 1 && first?.kind === 'file' && sending !== 'zip' ? first : null
   const zipName = `${downloadedName(baseName) || t.value.downloadName}.zip`
-  const single = only?.kind === 'file' && !asZip ? only : null
-  const note = single ? '' : passwordNote(source)
-  await runJob(t.value.preparingDownload, null, async ({ signal }) => {
-    const entry = single ?? zipFile(zipName, items, source)
-    const contents = await entry.read(signal)
-    const prepared = new File([contents], entry.name, { type: 'application/octet-stream' })
+  const note = only ? '' : passwordNote(source)
+  const skipped: Failure[] = []
+  const onSkip = sending === 'rest' ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
+  let isSent = false
+
+  const send = async ({ signal }: JobOptions) => {
+    const [name, contents] = only
+      ? [only.name, await readable(only, only.name, signal)]
+      : [zipName, await zipFile(zipName, items, source, onSkip).read(signal)]
+    const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
+    const included = (await filesIn(items)).filter((found) => !isSkipped(found))
+    if (skipped.length && !included.length) return skipped
+    const edits = current.value?.onDisk ? [] : included.flatMap(({ file }) => editsOf(file))
+    const prepared = new File([contents], name, { type: 'application/octet-stream' })
     const { file, place } = await chooseFor(prepared, signal)
-    const downloadAsZip = () => sendItems(items, baseName, source, true)
-    if (place !== 'cancelled') await deliver(file, place, edits, { what: count(items), note, downloadAsZip }, signal)
-    return []
+    if (place === 'cancelled') return []
+    const downloadAsZip = () => sendItems(items, baseName, source, 'zip')
+    isSent = await deliver(file, place, edits, { what: count(items), note, downloadAsZip }, signal)
+    return isSent ? skipped : []
+  }
+  const action = (options: JobOptions) =>
+    send(options).catch((error: unknown) => {
+      if (error instanceof SourceError) return leftBehind(error)!
+      throw error
+    })
+  const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, source, 'rest') }
+  await runJob(t.value.preparingDownload, null, action, {
+    problem: () => (isSent ? withNote(t.value.downloadedRest, note) : undefined),
+    failed: () => (only || sending === 'rest' ? undefined : others),
   })
 }
 
