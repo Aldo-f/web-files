@@ -112,6 +112,7 @@ export const en = {
   checkingPassword: 'Checking the password…',
   wrongPassword: 'This password is wrong.',
   wrongPasswordOrDamaged: 'This password is wrong, or the archive is damaged.',
+  accentsCanFail: 'Passwords with accents can fail when the zip was made by an older program.',
   closeTitle: (name: string) => `Close ${name}?`,
   closeBody: 'It has edited files that you have not downloaded. Those edits will be lost.',
   closeConfirm: 'Close and lose edits',

@@ -161,6 +161,20 @@ describe('unlocking', () => {
     expect(files.opened.value).toBeNull()
   })
 
+  it('explains that accents can fail', async () => {
+    const contents = { 'a.txt': 'secret text' }
+    await files.openUploads([await makeZip('a.zip', contents, { password: 'pass', zipCrypto: true })])
+    const opening = files.open(entry('a.txt'))
+    expect((await answer('wrong')).problem).toMatch(/^This password is wrong.*\.$/)
+    expect((await answer('wrong')).problem).not.toContain('accents')
+    expect((await answer('pass\u00e9')).problem).toMatch(
+      /^This password is wrong.*\. Passwords with accents can fail when the zip was made by an older program\.$/,
+    )
+    await answer('pass')
+    await opening
+    expect(files.opened.value?.name).toBe('a.txt')
+  })
+
   it('always blames the password when it is wrong', async () => {
     const contents = { 'a.txt': 'secret' }
     await files.openUploads([await makeZip('a.zip', contents, { password: 'pass', zipCrypto: true })])

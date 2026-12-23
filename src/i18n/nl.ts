@@ -117,6 +117,7 @@ export const nl: Messages = {
   checkingPassword: 'Het wachtwoord wordt gecontroleerd…',
   wrongPassword: 'Dit wachtwoord klopt niet.',
   wrongPasswordOrDamaged: 'Dit wachtwoord klopt niet, of het archief is beschadigd.',
+  accentsCanFail: 'Wachtwoorden met accenten werken soms niet als de zip met een ouder programma is gemaakt.',
   closeTitle: (name) => `${name} sluiten?`,
   closeBody: 'Er zijn bewerkte bestanden die je niet hebt gedownload. Die wijzigingen gaan verloren.',
   closeConfirm: 'Sluiten zonder opslaan',

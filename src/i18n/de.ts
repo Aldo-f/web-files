@@ -114,6 +114,7 @@ export const de: Messages = {
   checkingPassword: 'Das Passwort wird geprüft…',
   wrongPassword: 'Dieses Passwort ist falsch.',
   wrongPasswordOrDamaged: 'Dieses Passwort ist falsch oder das Archiv ist beschädigt.',
+  accentsCanFail: 'Passwörter mit Umlauten oder Akzenten funktionieren manchmal nicht, wenn die ZIP-Datei mit einem älteren Programm erstellt wurde.',
   closeTitle: (name) => `${name} schließen?`,
   closeBody: 'Hier gibt es bearbeitete Dateien, die Sie nicht heruntergeladen haben. Diese Änderungen gehen verloren.',
   closeConfirm: 'Schließen und Änderungen verwerfen',

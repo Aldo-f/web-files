@@ -10,13 +10,15 @@ import {
 import { shallowRef } from 'vue'
 import { MemoryFolder, type ByteSink, type Entry, type FileEntry } from './folders'
 import { safeName } from './names'
+import { passwordForms } from './passwords'
 
 // The browser already decompresses off the main thread, and the content security
 // policy of this app blocks workers.
 configure({ useWebWorkers: false, useCompressionStream: true })
 
 interface Encryption {
-  password: string
+  /** The form of the password that the original used, so the same programs open the saved zip. */
+  rawPassword: Uint8Array
   /** The older zip encryption. Kept when every file used it, so the same programs open it. */
   zipCrypto: boolean
 }
@@ -92,12 +94,28 @@ export class ZipArchive {
     return this.encrypted.length > 0 && !this.encryption.value
   }
 
-  async unlock(password: string, { signal, onProgress }: UnlockOptions = {}): Promise<UnlockResult> {
+  async unlock(password: string, options: UnlockOptions = {}): Promise<UnlockResult> {
+    const results: UnlockResult[] = []
+    for (const rawPassword of passwordForms(password)) {
+      const result = await this.check(rawPassword, options)
+      if (result === 'open') {
+        this.encryption.value = { rawPassword, zipCrypto: this.encrypted.every((entry) => entry.zipCrypto) }
+        return 'open'
+      }
+      results.push(result)
+    }
+    return results.includes('unsure') ? 'unsure' : 'wrong'
+  }
+
+  private async check(
+    rawPassword: Uint8Array,
+    { signal, onProgress }: UnlockOptions,
+  ): Promise<UnlockResult> {
     const checked = this.encrypted.find((entry) => !entry.zipCrypto) ?? this.smallestToCheck()
     const letPageRespond = pauses()
     try {
       await checked.getData(new WritableStream(), {
-        password,
+        rawPassword,
         checkSignature: true,
         // The quick check of AES accepts 1 in 65,536 wrong passwords, and that of the older zip
         // encryption 1 in 256. So for the older one, the checksum of the whole file is needed too.
@@ -116,7 +134,6 @@ export class ZipArchive {
       if (!checked.zipCrypto || error instanceof DOMException) throw error
       return 'unsure'
     }
-    this.encryption.value = { password, zipCrypto: this.encrypted.every((entry) => entry.zipCrypto) }
     return 'open'
   }
 
@@ -140,7 +157,7 @@ export class ZipArchive {
   private add(path: string[], entry: ZipFileEntry) {
     const name = path[path.length - 1]!
     const options = (signal?: AbortSignal) => ({
-      password: this.encryption.value?.password,
+      rawPassword: this.encryption.value?.rawPassword,
       checkSignature: true,
       signal,
     })
