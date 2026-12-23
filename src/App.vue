@@ -20,6 +20,7 @@ import { droppedEntries } from '@/lib/drop'
 import { isFocusLost } from '@/lib/focus'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
+import { onMissingPart } from '@/lib/parts'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
@@ -28,6 +29,14 @@ const { current, path, here, archive, archiveChanged, selection, selected, opene
 
 const search = ref('')
 const below = ref(false)
+/** Counts clicks on Refresh, because the search below it has to start again. */
+const refreshes = ref(0)
+
+function refresh() {
+  refreshes.value++
+  files.refresh()
+}
+
 const GRID_KEY = 'web-files-grid'
 const grid = ref(readGrid())
 
@@ -217,6 +226,7 @@ function warnBeforeClosing(event: BeforeUnloadEvent) {
   if (unsaved.value || job.value) event.preventDefault()
 }
 
+onBeforeUnmount(onMissingPart(files.offerReload))
 onMounted(() => {
   files.restoreLocations()
   // On the window, because dialogs are outside the app element.
@@ -258,7 +268,7 @@ onBeforeUnmount(() => {
                   </button>
                 </li>
               </ol>
-              <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="files.refresh">
+              <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="refresh">
                 <RefreshCw aria-hidden="true" />
               </button>
             </nav>
@@ -355,7 +365,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <SearchResults v-if="below && search.trim() && !selection.length" :search="search" />
+          <SearchResults v-if="below && search.trim() && !selection.length" :search="search" :refreshes="refreshes" />
           <FileList v-else ref="list" :search="search" :grid="grid" />
         </template>
 
