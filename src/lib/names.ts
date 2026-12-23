@@ -4,8 +4,16 @@ import { locale, t } from '@/i18n'
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f]/
 
-/** Windows treats names that only differ in case as the same file. */
-export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+/**
+ * Names with the same key can be one file. Windows ignores case, and macOS also sees an accented
+ * letter and a letter with a separate accent as equal. Upper case first, because "σ" and "ς" share it.
+ */
+const nameKey = (name: string) => name.normalize('NFC').toUpperCase().toLowerCase()
+
+export const sameName = (a: string, b: string) => nameKey(a) === nameKey(b)
+
+/** Chromium shows an existing folder with this name, but doesn't let a site make one. */
+export const isGitName = (name: string) => sameName(name, '.git')
 
 export function splitName(name: string): { base: string; extension: string } {
   const dot = name.lastIndexOf('.')
@@ -31,22 +39,22 @@ export function safeName(name: string): string {
   return WINDOWS_RESERVED.test(cleaned) ? `_${cleaned}` : cleaned
 }
 
-/** The names in a folder, compared the way Windows does. */
+/** The names in a folder, compared the way Windows and macOS do. */
 export class NameSet {
   private readonly names: Set<string>
 
   constructor(names: Iterable<string> = []) {
-    this.names = new Set([...names].map((name) => name.toLowerCase()))
+    this.names = new Set([...names].map(nameKey))
   }
 
-  has = (name: string) => this.names.has(name.toLowerCase())
+  has = (name: string) => this.names.has(nameKey(name))
 
   /** Reserves a free name by adding a number: "photo.jpg" becomes "photo (2).jpg". */
   claim(name: string): string {
     const { base, extension } = splitName(name)
     let free = name
     for (let number = 2; this.has(free); number++) free = `${base} (${number})${extension}`
-    this.names.add(free.toLowerCase())
+    this.names.add(nameKey(free))
     return free
   }
 }

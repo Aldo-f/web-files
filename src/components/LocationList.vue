@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, X } from '@lucide/vue'
+import { FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, X } from '@lucide/vue'
 import { nextTick, useTemplateRef } from 'vue'
 import { useFiles, type Location } from '@/composables/useFiles'
 import { currentLanguage, LANGUAGES, t } from '@/i18n'
 import { fileEntry } from '@/lib/folders'
 import FilePicker from './FilePicker.vue'
+import SourceLink from './SourceLink.vue'
 
 const { locations, current, editedIn, supportsDisk, goTo, addDiskFolder, removeLocation, openUploads, openFolderCopy } =
   useFiles()
@@ -81,10 +82,7 @@ async function remove(location: Location) {
         </select>
       </label>
       <p>{{ t.privacy }}</p>
-      <!-- A new tab, so unsaved edits stay open. -->
-      <a href="https://github.com/KobeBrandt/web-files" target="_blank" rel="noopener">
-        <CodeXml aria-hidden="true" />{{ t.sourceCode }}
-      </a>
+      <SourceLink />
     </div>
   </aside>
 </template>
@@ -175,20 +173,6 @@ small {
   align-items: center;
   gap: 0.5rem;
   max-width: 14rem;
-}
-
-.bottom a {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: 0.5rem;
-  min-height: 1.5rem;
-  color: inherit;
-  text-underline-offset: 0.2em;
-}
-
-.bottom a:hover {
-  color: var(--text);
 }
 
 .bottom svg {
