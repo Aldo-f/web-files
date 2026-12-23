@@ -16,10 +16,14 @@ const built = readdirSync('dist/assets')
 class Site {
   private version = 1
   private missing = ''
+  /** The folder with the site. Other folders have another copy, which is never updated. */
+  private folder = '/'
   private readonly server: Server = createServer(({ url = '/' }, response) => {
     const path = decodeURIComponent(new URL(url, 'http://localhost').pathname)
-    const file = path === '/' ? '/index.html' : path
-    const original = built.find((name) => `/assets/${this.renamed(name)}` === file)
+    const isUpdated = path.startsWith(this.folder)
+    const inFolder = path.replace(/^\/copy-\w+(?=\/)/, '')
+    const file = inFolder === '/' ? '/index.html' : inFolder
+    const original = built.find((name) => `/assets/${isUpdated ? this.renamed(name) : name}` === file)
     const isAsset = file.startsWith('/assets/')
     response.setHeader('cache-control', 'no-store')
     if ((isAsset && !original) || (this.missing && file.includes(this.missing))) {
@@ -27,7 +31,7 @@ class Site {
     }
     const bytes = readFileSync(join('dist', original ? `assets/${original}` : file))
     response.setHeader('content-type', TYPES[extname(file)] ?? 'application/octet-stream')
-    response.end(extname(file) in TYPES ? this.update(bytes.toString('utf8')) : bytes)
+    response.end(isUpdated && extname(file) in TYPES ? this.update(bytes.toString('utf8')) : bytes)
   })
 
   async open() {
@@ -41,7 +45,8 @@ class Site {
   }
 
   /** `missing` leaves out a file, as in an update that went wrong. */
-  publish(version: number, missing = '') {
+  publish(version: number, missing = '', folder = '/') {
+    this.folder = folder
     this.version = version
     this.missing = missing
   }
@@ -171,4 +176,23 @@ test('a failed update leaves the stored versions alone', async ({ page, context,
   const visitor = await context.newPage()
   await visit(visitor, address)
   await expect.poll(() => versions(visitor)).toEqual(['1', '3'])
+})
+
+test('another copy on the same address keeps working offline', async ({ page, context, site, address }) => {
+  await visit(page, `${address}copy-a/`)
+  await expect.poll(() => versions(page)).toEqual(['1'])
+  for (const version of [1, 2, 3]) {
+    site.publish(version, '', '/copy-b/')
+    const visitor = await context.newPage()
+    await visit(visitor, `${address}copy-b/`)
+    await expect.poll(() => versions(visitor)).toContain(String(version))
+    // Only then are old versions removed.
+    const isActive = () =>
+      visitor.evaluate(async () => (await navigator.serviceWorker.ready).active?.state === 'activated')
+    await expect.poll(isActive).toBe(true)
+    await visitor.close()
+  }
+  site.close()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
 })
