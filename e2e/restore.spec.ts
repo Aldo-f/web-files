@@ -103,3 +103,31 @@ test('Empty in the banner deletes everything after a question', async ({ page })
   await expect(page.getByText('All deleted files are permanently deleted.')).toBeVisible()
   expect(await contentsOf(page)).toEqual({ 'b.txt': 'b' })
 })
+
+for (const width of [320, 390, 1280]) {
+  test(`the message about a deletion fits at ${width} pixels in every language`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 })
+    await openDisk(page)
+    const names = ['en', 'nl', 'fr', 'de'].map((language) => `${language} ${'a-long-name-'.repeat(8)}.txt`)
+    await writeFiles(page, Object.fromEntries(names.map((name) => [name, 'text'])))
+    await addFolder(page)
+    for (const name of names) {
+      const language = name.slice(0, 2)
+      await page.getByRole('combobox').selectOption(language)
+      await page.getByRole('checkbox', { name }).check()
+      await page.keyboard.press('Delete')
+      const message = page.locator('.toast.done')
+      await expect(message).toContainText(TRASH)
+      await message.scrollIntoViewIfNeeded()
+      for (const part of [message, ...(await message.getByRole('button').all())]) {
+        const { x, y, width: partWidth, height } = (await part.boundingBox())!
+        expect(x, language).toBeGreaterThanOrEqual(0)
+        expect(x + partWidth, language).toBeLessThanOrEqual(width)
+        expect(y, language).toBeGreaterThanOrEqual(0)
+        expect(y + height, language).toBeLessThanOrEqual(640)
+      }
+      expect(await message.evaluate((element) => element.scrollWidth - element.clientWidth), language).toBe(0)
+      await message.getByRole('button').last().click()
+    }
+  })
+}

@@ -271,7 +271,8 @@ export const nl: Messages = {
   undo: 'Ongedaan maken',
   restoring: 'Terugzetten',
   restored: (what) => `Teruggezet: ${what}.`,
-  movedToTrash: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
+  movedToTrash: (what, folder) =>
+    `Verplaatst naar ‘${folder}’: ${what}. Een website kan de prullenbak van deze computer niet gebruiken.`,
   restInTrash: (folder) => `Wat is verwijderd, staat in ‘${folder}’.`,
   deleteForGood: 'Definitief verwijderen',
   inTrash: 'Dit zijn verwijderde bestanden. Zet ze terug, of verwijder ze definitief om ruimte vrij te maken.',
