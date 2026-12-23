@@ -223,8 +223,11 @@ describe('unlocking', () => {
     await files.openUploads([await makeZip('a.zip', contents, { password: 'pass', zipCrypto: true })])
     const opening = files.open(entry('a.txt'))
     const { check } = (await vi.waitFor(() => dialogs.question.value!.input))!
-    for (let number = 0; number < 2000; number++) {
-      expect(await check!(`w${number}`)).toMatch(/^This password is wrong/)
+    // Until one gets past the quick check, as 1 in 256 does.
+    let problem: string | null = ''
+    for (let number = 0; !problem?.includes('damaged'); number++) {
+      problem = await check!(`w${number}`)
+      expect(problem).toMatch(/^This password is wrong/)
     }
     await answer('pass')
     await opening
