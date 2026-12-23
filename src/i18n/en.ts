@@ -208,6 +208,8 @@ export const en = {
   riskLevels: { danger: 'Dangerous', caution: 'Be careful' },
   risksTitle: (count: number) => (count === 1 ? '1 suspicious file' : `${count} suspicious files`),
   risksBody: 'This is a quick check of names and file types, not a virus scan.',
+  partlyChecked: 'Not every file was checked',
+  checkedOnly: (count: number) => `The contents of only the first ${count} files were checked.`,
   risksInArchive: (count: number) =>
     count === 1 ? '1 file in here looks suspicious:' : `${count} files in here look suspicious:`,
   continueAnyway: 'Continue anyway',

@@ -111,10 +111,12 @@ export function contentRisk(name: string, head: Uint8Array): Risk | null {
   return { level: 'caution', reason: 'mismatch', actual: TYPE_NAMES[type] }
 }
 
+const hasExpectedType = (name: string) => Object.hasOwn(EXPECTED, extensionOf(name))
+
 /** Checks the name, and the start of the contents when those can be read. */
 export async function riskOf(entry: FileEntry): Promise<Risk | null> {
   const byName = nameRisk(entry.name)
-  if (byName || !Object.hasOwn(EXPECTED, extensionOf(entry.name))) return byName
+  if (byName || !hasExpectedType(entry.name)) return byName
   const head = await readHead(entry, HEAD_LENGTH).catch(() => null)
   return head && contentRisk(entry.name, head)
 }
@@ -124,23 +126,39 @@ export interface Finding {
   risk: Risk
 }
 
-const CONTENT_CHECKS = 500
+export interface RiskReport {
+  /** Most dangerous first. */
+  findings: Finding[]
+  /** How many contents were checked, when there were too many to check them all. */
+  checkedOnly: number | null
+}
 
-/** Looks through items and everything below them, most dangerous first. */
-export async function findRisks(items: Entry[], readContents: boolean): Promise<Finding[]> {
-  const findings: Finding[] = []
-  let checked = 0
+/** Reading the start of a file in a zip takes about 2.6 ms, so this takes 5 seconds at most. */
+const CONTENT_CHECKS = 2000
+
+/** Looks through items and everything below them. */
+export async function findRisks(
+  items: Entry[],
+  readContents: boolean,
+  limit = CONTENT_CHECKS,
+): Promise<RiskReport> {
+  const files: { path: string; entry: FileEntry; risk: Risk | null }[] = []
   const visit = async (entries: Entry[], path: string) => {
     for (const entry of entries) {
       if (entry.kind === 'directory') {
         await visit(await (await entry.open()).list(), `${path}${entry.name}/`)
         continue
       }
-      const risk =
-        readContents && checked++ < CONTENT_CHECKS ? await riskOf(entry) : nameRisk(entry.name)
-      if (risk) findings.push({ path: path + entry.name, risk })
+      files.push({ path: path + entry.name, entry, risk: nameRisk(entry.name) })
     }
   }
   await visit(items, '')
-  return findings.sort((a, b) => b.risk.level.localeCompare(a.risk.level))
+  const unread = readContents ? files.filter(({ entry, risk }) => !risk && hasExpectedType(entry.name)) : []
+  for (const file of unread.slice(0, limit)) file.risk = await riskOf(file.entry)
+  return {
+    findings: files
+      .flatMap(({ path, risk }) => (risk ? { path, risk } : []))
+      .sort((a, b) => b.risk.level.localeCompare(a.risk.level)),
+    checkedOnly: unread.length > limit ? limit : null,
+  }
 }

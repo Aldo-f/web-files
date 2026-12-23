@@ -2,7 +2,7 @@
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDisk } from '@/lib/__tests__/fakeDisk'
-import { fileEntry, type FileEntry } from '@/lib/folders'
+import { fileEntry, MemoryFolder, type FileEntry } from '@/lib/folders'
 
 const downloads = vi.hoisted(() => [] as File[])
 
@@ -60,6 +60,20 @@ async function makeZip(name: string, contents: Record<string, string>, options =
   for (const [path, content] of Object.entries(contents)) await writer.add(path, new TextReader(content))
   return fileEntry(new File([await writer.close()], name))
 }
+
+describe('an archive with very many files', () => {
+  it('says that not everything was checked, also before extracting', { timeout: 60_000 }, async () => {
+    const many = Object.fromEntries(Array.from({ length: 2001 }, (_, index) => [`${index}.txt`, 'x']))
+    await files.openUploads([await makeZip('many.zip', many)])
+    await vi.waitFor(() => expect(files.archiveRisks.value).toEqual({ findings: [], checkedOnly: 2000 }), 30_000)
+    const extracting = files.extract(null, new MemoryFolder('target'), files.path.value[0]!)
+    await vi.waitFor(() => expect(dialogs.question.value).toBeTruthy(), 30_000)
+    const { question } = await answer(null)
+    expect(question.title).toBe('Not every file was checked')
+    expect(question.body).toContain('The contents of only the first 2000 files were checked.')
+    await extracting
+  })
+})
 
 describe('leaving with changes', () => {
   it('asks before text that was typed is lost', async () => {

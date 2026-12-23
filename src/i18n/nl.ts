@@ -213,6 +213,8 @@ export const nl: Messages = {
   riskLevels: { danger: 'Gevaarlijk', caution: 'Let op' },
   risksTitle: (count) => (count === 1 ? '1 verdacht bestand' : `${count} verdachte bestanden`),
   risksBody: 'Dit is een snelle controle van namen en bestandstypes, geen virusscan.',
+  partlyChecked: 'Niet elk bestand is gecontroleerd',
+  checkedOnly: (count) => `Alleen de inhoud van de eerste ${count} bestanden is gecontroleerd.`,
   risksInArchive: (count) =>
     count === 1 ? '1 bestand hierin lijkt verdacht:' : `${count} bestanden hierin lijken verdacht:`,
   continueAnyway: 'Toch doorgaan',

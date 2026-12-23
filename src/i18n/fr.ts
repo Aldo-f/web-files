@@ -210,6 +210,8 @@ export const fr: Messages = {
   riskLevels: { danger: 'Dangereux', caution: 'Soyez prudent' },
   risksTitle: (count) => (count === 1 ? '1 fichier suspect' : `${count} fichiers suspects`),
   risksBody: 'Il s’agit d’une vérification rapide des noms et des types de fichiers, et non d’une analyse antivirus.',
+  partlyChecked: 'Tous les fichiers n’ont pas été vérifiés',
+  checkedOnly: (count) => `Seul le contenu des ${count} premiers fichiers a été vérifié.`,
   risksInArchive: (count) =>
     count === 1 ? '1 fichier présent ici semble suspect :' : `${count} fichiers présents ici semblent suspects :`,
   continueAnyway: 'Continuer quand même',

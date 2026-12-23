@@ -230,7 +230,25 @@ describe('suspicious files', () => {
     expect((await readHead(entry, 10)).length).toBe(10)
     expect((await riskOf(entry))?.reason).toBe('hiddenProgram')
     expect(await contents(zip.root, 'b.txt')).toBe('b')
-    expect((await findRisks(await zip.root.list(), true)).map(({ path }) => path)).toEqual(['a.pdf'])
+    expect((await findRisks(await zip.root.list(), true)).findings.map(({ path }) => path)).toEqual(['a.pdf'])
+  })
+})
+
+describe('the limit on checking contents', () => {
+  const program = (name: string) => text(name, 'MZ\0program')
+
+  it('is not used up by files without an expected type', async () => {
+    const others = Array.from({ length: 520 }, (_, index) => text(`m${index}.js.map`, 'x'))
+    const report = await findRisks([...others, program('invoice.pdf')], true, 1)
+    expect(report).toMatchObject({ findings: [{ path: 'invoice.pdf' }], checkedOnly: null })
+  })
+
+  it('is reported when it is reached', async () => {
+    const files = [text('a.txt', 'a'), text('b.txt', 'b'), program('invoice.pdf'), text('run.exe', 'x')]
+    const report = await findRisks(files, true, 2)
+    expect(report).toMatchObject({ findings: [{ path: 'run.exe' }], checkedOnly: 2 })
+    expect((await findRisks(files, true, 3)).findings.map(({ path }) => path)).toEqual(['invoice.pdf', 'run.exe'])
+    expect((await findRisks(files, false, 2)).checkedOnly).toBeNull()
   })
 })
 

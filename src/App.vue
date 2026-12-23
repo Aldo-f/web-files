@@ -207,12 +207,17 @@ onBeforeUnmount(() => {
         <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
         <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
 
-        <div v-if="archive && archiveRisks.length" class="risks">
+        <div v-if="archive && (archiveRisks.findings.length || archiveRisks.checkedOnly)" class="risks">
           <TriangleAlert aria-hidden="true" />
           <p>
-            {{ t.risksInArchive(archiveRisks.length) }}
-            <strong>{{ archiveRisks.slice(0, 3).map(({ path: file }) => file).join(', ') }}</strong>
-            <template v-if="archiveRisks.length > 3">&hellip;</template>
+            <template v-if="archiveRisks.findings.length">
+              {{ t.risksInArchive(archiveRisks.findings.length) }}
+              <strong>{{ archiveRisks.findings.slice(0, 3).map(({ path: file }) => file).join(', ') }}</strong>
+              <template v-if="archiveRisks.findings.length > 3">&hellip;</template>
+            </template>
+            <template v-if="archiveRisks.checkedOnly">
+              {{ t.checkedOnly(archiveRisks.checkedOnly) }}
+            </template>
           </p>
         </div>
 
