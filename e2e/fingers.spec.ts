@@ -1,0 +1,143 @@
+import type { Locator, Page } from '@playwright/test'
+import { PDFDocument } from 'pdf-lib'
+import { expect, openFiles, test, testFile } from './fixtures'
+
+/** A finger on the screen. Places are parts of the width and height of an element. */
+interface Finger {
+  move(x: number, y: number): Promise<void>
+  lift(): Promise<void>
+}
+
+/** Real touches in Chromium. Firefox has no way to send them, so there the events are made here. */
+async function touchScreen(page: Page, browserName: string) {
+  const touches = new Map<number, { x: number; y: number }>()
+  const isReal = browserName === 'chromium'
+  const session = isReal ? await page.context().newCDPSession(page) : null
+  if (!isReal) await page.evaluate(() => (Element.prototype.setPointerCapture = () => {}))
+  let last = 0
+
+  return async (target: Locator, x: number, y: number): Promise<Finger> => {
+    const id = ++last
+    const box = (await target.boundingBox())!
+    const at = (right: number, down: number) => ({ x: box.x + box.width * right, y: box.y + box.height * down })
+    const send = async (type: 'start' | 'move' | 'end') => {
+      if (session) {
+        // At the end only the lifted finger is named, and otherwise every finger on the screen.
+        const named = [...touches].filter(([touch]) => type !== 'end' || touch === id)
+        const touchPoints = named.map(([touch, place]) => ({ ...place, id: touch }))
+        const names = { start: 'touchStart', move: 'touchMove', end: 'touchEnd' } as const
+        await session.send('Input.dispatchTouchEvent', { type: names[type], touchPoints })
+        return
+      }
+      const { x: clientX, y: clientY } = touches.get(id)!
+      const name = { start: 'pointerdown', move: 'pointermove', end: 'pointerup' }[type]
+      const options = { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', button: 0, clientX, clientY }
+      await target.evaluate((element, [event, init]) => element.dispatchEvent(new PointerEvent(event, init)), [name, options] as const)
+    }
+    touches.set(id, at(x, y))
+    await send('start')
+    return {
+      move: async (right, down) => {
+        touches.set(id, at(right, down))
+        await send('move')
+      },
+      lift: async () => {
+        await send('end')
+        touches.delete(id)
+      },
+    }
+  }
+}
+
+async function openEditor(page: Page) {
+  const document = await PDFDocument.create()
+  document.addPage([400, 400])
+  await openFiles(page, testFile('one.pdf', await document.save()))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  await page.getByRole('button', { name: 'Page 1' }).click()
+  await page.getByRole('button', { name: 'Add text or signature' }).click()
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('./')
+})
+
+test('a resting hand does not change a signature', async ({ page, browserName }) => {
+  await openEditor(page)
+  await page.getByRole('button', { name: 'Add signature' }).click()
+  const touch = await touchScreen(page, browserName)
+  const pad = page.locator('.pad canvas')
+  const drawing = () => pad.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  const draw = async (y: number) => {
+    const finger = await touch(pad, 0.2, y)
+    for (const x of [0.3, 0.5, 0.7]) await finger.move(x, y)
+    return finger
+  }
+  await (await draw(0.3)).lift()
+  await (await draw(0.6)).lift()
+  const alone = await drawing()
+
+  await page.getByRole('button', { name: 'Clear' }).click()
+  const before = await touch(pad, 0.9, 0.9)
+  await (await draw(0.3)).lift()
+  await (await draw(0.6)).lift()
+  await before.move(0.8, 0.8)
+  await before.lift()
+  expect(await drawing() === alone).toBe(true)
+
+  await page.getByRole('button', { name: 'Clear' }).click()
+  const first = await draw(0.3)
+  const during = await touch(pad, 0.9, 0.9)
+  await during.move(0.8, 0.8)
+  await first.lift()
+  await (await draw(0.6)).lift()
+  await during.lift()
+  expect(await drawing() === alone).toBe(true)
+})
+
+test('a second finger does not move or resize text', async ({ page, browserName }) => {
+  await openEditor(page)
+  await page.getByRole('button', { name: 'Add text' }).click()
+  for (let times = 0; times < 14; times++) await page.getByRole('button', { name: 'Larger' }).click()
+  const touch = await touchScreen(page, browserName)
+  const stamp = page.locator('.stamp')
+  const start = (await stamp.boundingBox())!
+  const finger = await touch(stamp, 0.3, 0.5)
+  await finger.move(0.5, 0.5)
+  const second = await touch(page.locator('.handle'), 0.5, 0.5)
+  await second.move(4, 4)
+  await finger.move(0.6, 0.5)
+  await second.lift()
+  await finger.lift()
+  const end = (await stamp.boundingBox())!
+  expect(end.width).toBeCloseTo(start.width, 0)
+  expect(end.x - start.x).toBeCloseTo(start.width * 0.3, 0)
+  expect(end.y).toBeCloseTo(start.y, 0)
+})
+
+test('a second finger does not change the crop', async ({ page, browserName }) => {
+  const picture = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(1000, 500)
+    canvas.getContext('2d')!.fillRect(0, 0, 1000, 500)
+    return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())]
+  })
+  await openFiles(page, testFile('photo.png', Uint8Array.from(picture)))
+  await page.getByRole('button', { name: 'Crop' }).click()
+  const touch = await touchScreen(page, browserName)
+  const photo = page.getByRole('img', { name: 'photo.png' })
+  const area = page.locator('.crop')
+  const [inner, outer] = [(await photo.boundingBox())!, (await area.boundingBox())!]
+  const place = (x: number, y: number) =>
+    [(inner.x + inner.width * x - outer.x) / outer.width, (inner.y + inner.height * y - outer.y) / outer.height] as const
+  const finger = await touch(area, ...place(0.2, 0.2))
+  await finger.move(...place(0.5, 0.5))
+  const second = await touch(area, ...place(0.9, 0.1))
+  await second.move(...place(0.8, 0.3))
+  await finger.move(...place(0.7, 0.7))
+  await second.lift()
+  await finger.lift()
+  for (const [name, value] of [['Left', 200], ['Top', 100], ['Width', 500], ['Height', 250]] as const) {
+    const shown = Number(await page.getByRole('spinbutton', { name, exact: true }).inputValue())
+    expect(Math.abs(shown - value)).toBeLessThanOrEqual(3)
+  }
+})
