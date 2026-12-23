@@ -260,7 +260,14 @@ function focusRow() {
   target?.focus({ preventScroll: last === null })
 }
 
-defineExpose({ focusRow })
+/** Returns whether that worked, because the list can be hidden or show other items. */
+function focusEntry(name: string): boolean {
+  const row = nameButtons()[namesOf(visible.value).indexOf(name)]
+  row?.focus()
+  return !!row && row === document.activeElement
+}
+
+defineExpose({ focusRow, focusEntry })
 </script>
 
 <template>

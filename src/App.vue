@@ -138,6 +138,13 @@ useFocus(
   },
 )
 
+/** From the opened file back to its row. Where the list is hidden, F6 stays a key of the browser. */
+function goToRow(event: KeyboardEvent) {
+  const { shiftKey, ctrlKey, altKey, metaKey } = event
+  if (shiftKey || ctrlKey || altKey || metaKey) return
+  if (list.value?.focusEntry(opened.value!.name)) event.preventDefault()
+}
+
 // --- Room above the list ------------------------------------------------
 
 const above = useTemplateRef('above')
@@ -365,7 +372,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <FilePane v-if="opened" ref="pane" :inert="!!job" />
+      <FilePane v-if="opened" ref="pane" :inert="!!job" @keydown.f6="goToRow" />
 
       <div class="status" aria-live="polite">
         <div v-if="job" class="toast">
