@@ -39,8 +39,8 @@ export const testFile = (name: string, content: string | Uint8Array): TestFile =
   buffer: Buffer.from(content as string),
 })
 
-/** Takes made-up files, or the path of one on disk. */
-export async function openFiles(page: Page, ...files: TestFile[] | [string]) {
+/** Takes made-up files, or the paths of real ones on this PC. */
+export async function openFiles(page: Page, ...files: TestFile[] | string[]) {
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Open files' }).first().click()
   await (await chooser).setFiles(files as TestFile[] | string[])
