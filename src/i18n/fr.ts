@@ -178,7 +178,7 @@ export const fr: Messages = {
   insideItself: 'Un dossier ne peut pas se trouver à l’intérieur de lui-même.',
   originalStays: (reason) => `Copié, mais l’original est toujours là. ${reason}`,
   hiddenFilesStay:
-    'Ce dossier contient des fichiers que le navigateur cache à ce site, tels que les fichiers .dll, .ini ou .lnk. Les autres ont été déplacés, tandis que ceux-là sont restés à leur emplacement d’origine.',
+    'Ce dossier contient des fichiers que le navigateur cache à ce site, tels que les fichiers .lnk, .url, desktop.ini ou Thumbs.db. Les autres ont été déplacés, tandis que ceux-là sont restés à leur emplacement d’origine.',
   nameTaken: 'Ce nom est déjà utilisé ici.',
   nameMissing: 'Entrez un nom.',
   nameCharacters: 'Un nom ne peut pas contenir < > : " / \\ | ? *',

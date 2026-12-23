@@ -71,7 +71,7 @@ The site also works offline after the first visit, and is available in English, 
 - Browsers don't let a site change the Downloads folder itself. Subfolders and most other folders are fine.
 - Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there.
 - Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin.
-- The browser hides some files from sites, such as `.dll`, `.ini` and `.lnk`. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
+- The browser hides some files from sites: shortcuts (`.lnk` and `.url`), `desktop.ini`, `Thumbs.db` and symbolic links. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
 - PDFs with a password can't be edited or combined. Editing a PDF with a digital signature makes that signature invalid.
 - Combined PDFs and pages saved as a new PDF lose their bookmarks, and forms may no longer be fillable.
 - Text added to a PDF can only use Western European characters.

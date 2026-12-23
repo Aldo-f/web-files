@@ -181,7 +181,7 @@ export const nl: Messages = {
   insideItself: 'Een map kan niet in zichzelf staan.',
   originalStays: (reason) => `Gekopieerd, maar het origineel staat er nog. ${reason}`,
   hiddenFilesStay:
-    'Deze map bevat bestanden die de browser voor deze site verbergt, zoals .dll, .ini of .lnk. De rest is verplaatst, maar die bestanden zijn blijven staan.',
+    'Deze map bevat bestanden die de browser voor deze site verbergt, zoals .lnk, .url, desktop.ini of Thumbs.db. De rest is verplaatst, maar die bestanden zijn blijven staan.',
   nameTaken: 'Deze naam bestaat hier al.',
   nameMissing: 'Vul een naam in.',
   nameCharacters: 'Deze tekens mogen niet in een naam: < > : " / \\ | ? *',

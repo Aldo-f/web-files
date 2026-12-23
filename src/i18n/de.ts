@@ -178,7 +178,7 @@ export const de: Messages = {
   insideItself: 'Ein Ordner kann nicht in sich selbst enthalten sein.',
   originalStays: (reason) => `Kopiert, aber das Original ist noch da. ${reason}`,
   hiddenFilesStay:
-    'Dieser Ordner enthält Dateien, die der Browser vor dieser Website verbirgt, wie beispielsweise .dll-, .ini- oder .lnk-Dateien. Der Rest wurde verschoben, diese Dateien sind jedoch an ihrem ursprünglichen Speicherort geblieben.',
+    'Dieser Ordner enthält Dateien, die der Browser vor dieser Website verbirgt, wie beispielsweise .lnk- und .url-Dateien, desktop.ini oder Thumbs.db. Der Rest wurde verschoben, diese Dateien sind jedoch an ihrem ursprünglichen Speicherort geblieben.',
   nameTaken: 'Dieser Name wird hier bereits verwendet.',
   nameMissing: 'Geben Sie einen Namen ein.',
   nameCharacters: 'Ein Name darf diese Zeichen nicht enthalten: < > : " / \\ | ? *',

@@ -176,7 +176,7 @@ export const en = {
   insideItself: 'A folder can’t go inside itself.',
   originalStays: (reason: string) => `Copied, but the original is still there. ${reason}`,
   hiddenFilesStay:
-    'This folder contains files that the browser hides from this site, such as .dll, .ini or .lnk. The rest was moved, and those stayed where they were.',
+    'This folder contains files that the browser hides from this site, such as .lnk, .url, desktop.ini or Thumbs.db. The rest was moved, and those stayed where they were.',
   nameTaken: 'This name is already used here.',
   nameMissing: 'Enter a name.',
   nameCharacters: 'A name can’t contain < > : " / \\ | ? *',
