@@ -955,7 +955,7 @@ async function createZip(items: Entry[]) {
   const level = container.value
   await runJob(t.value.creatingZip, () => t.value.created(name), async ({ signal, onProgress }) => {
     onProgress?.({ name, files: 0 })
-    const zip = zipFile(name, items)
+    const zip = zipFile(name, items, { onProgress })
     const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
@@ -1138,10 +1138,10 @@ async function saveZip() {
   const outdated = [{ name, reason: t.value.zipOutdated }]
 
   const done = isUpload ? null : () => t.value.saved(name)
-  await runJob(t.value.savingZip, done, async ({ signal }) => {
+  await runJob(t.value.savingZip, done, async ({ signal, onProgress }) => {
     // The save dialog shows the name, so it has to be known before that.
     if (isUpload && !zip.isZip) name = parent.nameSet(await parent.names()).claim(name)
-    const zipped = await zip.toFile(name)
+    const zipped = await zip.toFile(name, onProgress)
     let contents: File | null = null
     try {
       if (!current.value?.onDisk) contents = await zipped.read(signal)
@@ -1220,10 +1220,10 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
   const onSkip = sending === 'rest' ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
   let isSent = false
 
-  const send = async ({ signal }: JobOptions) => {
+  const send = async ({ signal, onProgress }: JobOptions) => {
     const [name, contents] = only
       ? [only.name, await readable(only, only.name, signal)]
-      : [zipName, await zipFile(zipName, items, undefined, onSkip).read(signal)]
+      : [zipName, await zipFile(zipName, items, { onSkip, onProgress }).read(signal)]
     const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
     const included = (await filesIn(items)).filter((found) => !isSkipped(found))
     if (skipped.length && !included.length) return skipped

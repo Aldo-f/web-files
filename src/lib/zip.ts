@@ -2,6 +2,8 @@ import {
   BlobReader,
   BlobWriter,
   configure,
+  Uint8ArrayReader,
+  Uint8ArrayWriter,
   ERR_INVALID_PASSWORD,
   ZipReader,
   ZipWriter,
@@ -20,6 +22,7 @@ import {
   type FileEntry,
 } from './folders'
 import { safeName } from './names'
+import type { Progress } from './operations'
 import { passwordForms } from './passwords'
 
 // The browser already decompresses off the main thread, and the content security
@@ -62,6 +65,52 @@ function pauses(): () => Promise<void> {
   }
 }
 
+/** Tells the progress and lets the page show it, but not for every file, because that takes long too. */
+function reports(onProgress?: (progress: Progress) => void) {
+  let last = -Infinity
+  return async (progress: Progress) => {
+    if (performance.now() - last < BUSY_LIMIT) return
+    onProgress?.(progress)
+    await new Promise((resolve) => setTimeout(resolve))
+    last = performance.now()
+  }
+}
+
+const MAX_PRELOAD = 64 * 1024 * 1024
+
+/** Reads a zip. Each small read of a file takes a while, so with many files it helps to read all at once. */
+class ZipSource extends BlobReader {
+  private bytes: Uint8Array | null = null
+
+  constructor(private readonly file: File) {
+    super(file)
+  }
+
+  async preload() {
+    if (this.file.size <= MAX_PRELOAD) this.bytes ??= new Uint8Array(await this.file.arrayBuffer())
+  }
+
+  release() {
+    this.bytes = null
+  }
+
+  override async readUint8Array(offset: number, length: number): Promise<Uint8Array> {
+    return this.bytes?.slice(offset, offset + length) ?? super.readUint8Array(offset, length)
+  }
+
+  override createReadable(options: { offset?: number; size?: number } = {}): ReadableStream<Uint8Array> {
+    const { offset = 0, size = this.size - offset } = options
+    const part = this.bytes?.slice(offset, offset + size)
+    if (!part) return super.createReadable(options)
+    return new ReadableStream({
+      start(controller) {
+        if (part.length) controller.enqueue(part)
+        controller.close()
+      },
+    })
+  }
+}
+
 /** An opened archive. Its contents can be edited; `toFile` describes the resulting zip. */
 export class ZipArchive {
   /** Reactive, so warnings appear once the contents can be read. */
@@ -76,6 +125,7 @@ export class ZipArchive {
     readonly root: MemoryFolder,
     /** False for other kinds of archives, which can only be saved as a new zip. */
     readonly isZip: boolean,
+    private readonly source?: ZipSource,
   ) {}
 
   /** For the contents of an archive that is not a zip. */
@@ -93,9 +143,10 @@ export class ZipArchive {
 
   /** `name` can differ from the name of the file, for example after renaming it. */
   static async open(file: File, name = file.name): Promise<ZipArchive> {
-    const archive = new ZipArchive(new MemoryFolder(name), true)
+    const source = new ZipSource(file)
+    const archive = new ZipArchive(new MemoryFolder(name), true, source)
     // `zipPath` makes every path safe, so one odd name doesn't have to block the whole zip.
-    const reader = new ZipReader(new BlobReader(file), { filenameValidation: 'tolerant' })
+    const reader = new ZipReader(source, { filenameValidation: 'tolerant' })
     for (const entry of await reader.getEntries()) {
       const path = zipPath(entry.filename)
       if (entry.directory) archive.folders.set(archive.root.descend(path), entry)
@@ -161,9 +212,10 @@ export class ZipArchive {
    * The zip with all edits. A zip that had a password keeps it. What was not edited is copied as it
    * is, with its date, permissions and comment, so a damaged file doesn't get in the way either.
    */
-  async toFile(name = this.name): Promise<FileEntry> {
-    const { files, folders, comment } = this
-    return zipFile(name, await this.root.list(), this.encryption.value, undefined, { files, folders, comment })
+  async toFile(name = this.name, onProgress?: (progress: Progress) => void): Promise<FileEntry> {
+    const { files, folders, comment, source } = this
+    const originals = { files, folders, comment, source }
+    return zipFile(name, await this.root.list(), { encryption: this.encryption.value, originals, onProgress })
   }
 
   /** An empty file has nothing that shows a wrong password. */
@@ -204,20 +256,29 @@ interface Originals {
   files: WeakMap<FileEntry['read'], ZipFileEntry>
   folders: WeakMap<object, ZipFolderEntry>
   comment: Uint8Array
+  source?: ZipSource
+}
+
+interface ZipOptions {
+  encryption?: Encryption
+  /** Called for each file that can't be read, which is then left out. Without it, the zip fails. */
+  onSkip?: (error: SourceError) => void
+  onProgress?: (progress: Progress) => void
+  originals?: Originals
 }
 
 /** Describes a zip of these entries. It is built when it is read or written. */
-export function zipFile(
-  name: string,
-  entries: Entry[],
-  encryption?: Encryption,
-  /** Called for each file that can't be read, which is then left out. Without it, the zip fails. */
-  onSkip?: (error: SourceError) => void,
-  originals?: Originals,
-): FileEntry {
+export function zipFile(name: string, entries: Entry[], options: ZipOptions = {}): FileEntry {
+  const { encryption, originals } = options
   const build = async (target: ByteSink | BlobWriter, signal?: AbortSignal) => {
     const writer = new ZipWriter(target, { ...encryption, preventClose: true, signal })
-    await addAll({ writer, encryption, signal, onSkip, originals }, entries, '')
+    try {
+      // When this fails, reading a file fails too, and that says which one.
+      await originals?.source?.preload().catch(() => {})
+      await addAll({ ...options, writer, signal, done: 0, tell: reports(options.onProgress) }, entries, '')
+    } finally {
+      originals?.source?.release()
+    }
     return writer.close(originals?.comment)
   }
   return {
@@ -236,12 +297,12 @@ export function zipFile(
   }
 }
 
-interface Build {
+interface Build extends ZipOptions {
   writer: ZipWriter<unknown>
-  encryption?: Encryption
   signal?: AbortSignal
-  onSkip?: (error: SourceError) => void
-  originals?: Originals
+  /** The number of files that are finished. */
+  done: number
+  tell(progress: Progress): Promise<void>
 }
 
 async function addAll(build: Build, entries: Entry[], path: string) {
@@ -254,6 +315,7 @@ async function addAll(build: Build, entries: Entry[], path: string) {
       await writer.add(`${path}${entry.name}/`, undefined, { directory: true, ...(original && { entry: original }) })
       await addAll(build, await folder.list(), `${path}${entry.name}/`)
     } else {
+      await build.tell({ name: path + entry.name, files: build.done++ })
       const original = originals?.files.get(entry.read)
       if (original && (await copyOriginal(build, original, path + entry.name))) continue
       const file = await readable(entry, path + entry.name, signal).catch((error: unknown) => {
@@ -264,6 +326,9 @@ async function addAll(build: Build, entries: Entry[], path: string) {
     }
   }
 }
+
+/** Bytes. The browser can put a Blob on disk, but making one takes longer. */
+const SMALL = 1024 * 1024
 
 /**
  * Copies a file from the zip without unpacking it. Returns false when it has to be packed again,
@@ -278,15 +343,19 @@ async function copyOriginal(
   if (entry.encrypted && !isProtectedAlike) return false
   // A file without a password gets the one of the zip. That needs no unpacking either.
   const passThrough = encryption && !entry.encrypted ? 'compressed' : true
-  let data: Blob
+  const isSmall = entry.compressedSize <= SMALL
+  let data: Uint8ArrayReader | BlobReader
   try {
-    data = await entry.getData(new BlobWriter(), { passThrough, signal })
+    const options = { passThrough, signal } as const
+    data = isSmall
+      ? new Uint8ArrayReader(await entry.getData(new Uint8ArrayWriter(), options))
+      : new BlobReader(await entry.getData(new BlobWriter(), options))
   } catch {
     signal?.throwIfAborted()
     return false
   }
   try {
-    await writer.add(path, new BlobReader(data), { entry, passThrough })
+    await writer.add(path, data, { entry, passThrough })
   } catch (error) {
     signal?.throwIfAborted()
     throw new SourceError(path, error)
