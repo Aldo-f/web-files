@@ -99,7 +99,7 @@ Let Edge save downloads in a folder that sites may open, then add that folder in
 
 ## Development
 
-Needs Node.js 22.18 or newer.
+Needs Node.js 22 from 22.22.2, 24 from 24.15, or 26 and newer.
 
 ```sh
 npm install
