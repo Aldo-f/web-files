@@ -15,7 +15,7 @@ import type { UnpackResult } from '../sevenZip.worker'
 import { forgetFolder, loadFolders, saveFolder } from '../storage'
 import { ZipArchive } from '../zip'
 
-const fakes = vi.hoisted(() => ({ html: '', unpacked: null as unknown }))
+const fakes = vi.hoisted(() => ({ html: '', unpacked: null as unknown, terminated: 0 }))
 
 vi.mock('mammoth', () => ({ default: { convertToHtml: async () => ({ value: fakes.html }) } }))
 vi.mock('dompurify', async (original) => {
@@ -26,9 +26,11 @@ vi.mock('../sevenZip.worker?worker&inline', () => ({
   default: class {
     onmessage?: (event: { data: unknown }) => void
     postMessage() {
-      queueMicrotask(() => this.onmessage?.({ data: fakes.unpacked }))
+      if (fakes.unpacked) queueMicrotask(() => this.onmessage?.({ data: fakes.unpacked }))
     }
-    terminate() {}
+    terminate() {
+      fakes.terminated++
+    }
   },
 }))
 
@@ -81,6 +83,17 @@ describe('archives read by 7-Zip', () => {
     const error = await openArchive(archive, 'a.7z').catch((reason: unknown) => reason)
     expect(error).toBeInstanceOf(ArchiveError)
     expect(error).toMatchObject({ problem: status })
+  })
+
+  it('stop unpacking when that is cancelled', async () => {
+    // Never answers.
+    fakes.unpacked = null
+    const before = fakes.terminated
+    const controller = new AbortController()
+    const opening = openArchive(archive, 'a.7z', { password: 'pass', signal: controller.signal })
+    setTimeout(() => controller.abort(), 10)
+    await expect(opening).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fakes.terminated).toBe(before + 1)
   })
 
   it('are refused above the size limit, without reading them', async () => {
