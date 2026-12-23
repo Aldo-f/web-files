@@ -140,3 +140,19 @@ test('saves changed pages when the PDF is replaced', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('button', { name: 'doc.pdf Not downloaded' })).toBeVisible()
 })
+
+test('saves a filled in form when the PDF is replaced', async ({ page }, info) => {
+  const path = info.outputPath('form.pdf')
+  const pdf = await PDFDocument.create()
+  pdf.getForm().createTextField('name').addToPage(pdf.addPage([200, 300]), { x: 20, y: 200, width: 100, height: 20 })
+  await writeFile(path, await pdf.save())
+  await openOriginal(page, path)
+  await page.getByRole('textbox', { name: 'name' }).fill('Jan')
+
+  await page.getByRole('checkbox', { name: 'Select form.pdf' }).check()
+  await page.getByRole('button', { name: 'Download', exact: true }).first().click()
+  await expect(page.getByText('Saved form.pdf.')).toBeVisible()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'form.pdf Not downloaded' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'name' })).toHaveValue('Jan')
+})
