@@ -49,7 +49,7 @@ test('asks before it combines a damaged PDF', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Combined.pdf', exact: true })).toHaveCount(0)
   await combine()
   await page.getByRole('button', { name: 'Continue anyway' }).click()
-  await expect(page.getByRole('button', { name: 'Combined.pdf', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Combined.pdf Not downloaded', exact: true })).toBeVisible()
 })
 
 test('says which attached files come along when combining', async ({ page }) => {
@@ -108,7 +108,7 @@ test('puts a photo in a PDF without its details, and with the same pixels', asyn
   await page.getByRole('checkbox', { name: 'photo.jpg' }).check()
   await page.getByRole('button', { name: 'Create PDF' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Create PDF' }).click()
-  await page.getByRole('button', { name: 'photo.pdf', exact: true }).click()
+  await page.getByRole('button', { name: 'photo.pdf Not downloaded', exact: true }).click()
   const saved = Buffer.from(await downloadOpened(page)).toString('latin1')
   expect(saved).not.toContain('GPS')
   expect(saved).not.toContain('VIDEO')
