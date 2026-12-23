@@ -73,7 +73,8 @@ export function detailsOf(lib: Library, doc: PDFDocument): PdfDetails {
   const isIn = (name: string) =>
     xml.some((text) => {
       const [, contents] = text.split(new RegExp(`</?${name}\\b[^>]*>`))
-      return !!contents?.replace(/<[^>]*>/g, '').trim()
+      // Text that is not inside a tag.
+      return !!contents && /(?:^|>)\s*[^<\s]/.test(contents)
     })
   const has: Record<DetailKind, boolean> = {
     author: info.has('Author') || isIn('dc:creator'),

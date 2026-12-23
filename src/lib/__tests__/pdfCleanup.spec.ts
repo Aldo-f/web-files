@@ -248,6 +248,14 @@ describe('a new PDF', () => {
     expect((await checkPdf(await saveAs(doc))).details).toEqual({ kinds: [], attachments: 0 })
   })
 
+  it('does not call an empty description an author', async () => {
+    const doc = await makePages(1)
+    doc.context.trailerInfo.Info = undefined
+    const xml = '<dc:creator>\n<rdf:Seq><rdf:li></rdf:li></rdf:Seq></dc:creator><dc:title>REPORT</dc:title>'
+    doc.catalog.set(PDFName.of('Metadata'), doc.context.register(doc.context.flateStream(xml)))
+    expect((await checkPdf(await saveAs(doc))).details.kinds).toEqual(['title', 'program'])
+  })
+
   it('never has contents that were replaced', async () => {
     const doc = await makePages(1)
     doc.context.register(doc.context.flateStream('REPLACED'))
