@@ -210,9 +210,9 @@ async function drop(event: DragEvent) {
   dropping.value = null
   if (dropState() !== 'ready') return
   try {
-    const dropped = await droppedEntries(event.dataTransfer!)
-    if (here.value) await files.addEntries(dropped)
-    else await files.openUploads(dropped)
+    const { entries, failures } = await droppedEntries(event.dataTransfer!)
+    if (here.value) await files.addEntries(entries, failures)
+    else await files.openUploads(entries, failures)
   } catch (error) {
     notice.value = { kind: 'problem', text: explainError(error) }
   }

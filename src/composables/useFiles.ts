@@ -582,8 +582,16 @@ async function removeLocation(location: Location) {
 }
 
 /** Opens picked or dropped items as working copies. A single item opens right away. */
-async function openUploads(items: Entry[]) {
-  if (!items.length || !(await mayLeaveFor([]))) return
+/** `unreadable` is what could not be read at all. */
+async function openUploads(items: Entry[], unreadable: Failure[] = []) {
+  if (items.length && !(await mayLeaveFor([]))) return
+  if (items.length) await putInUploads(items)
+  if (!unreadable.length) return
+  const earlier = notice.value?.kind === 'problem' ? `${notice.value.text} ` : ''
+  problem(earlier + t.value.someFailed, unreadable)
+}
+
+async function putInUploads(items: Entry[]) {
   let location = locations.value.find((item) => item.id === UPLOADS)
   if (!location) {
     const folder = new MemoryFolder(() => t.value.openedFiles)
@@ -712,13 +720,14 @@ async function createFolder() {
   })
 }
 
-async function addEntries(added: Entry[]) {
+/** `unreadable` is what could not be read at all, and is told together with the result. */
+async function addEntries(added: Entry[], unreadable: Failure[] = []) {
   const folder = here.value
-  if (!folder || !added.length || !(await canChange(folder))) return
+  if (!folder || !(added.length || unreadable.length) || !(await canChange(folder))) return
   const level = container.value
-  await runJob(t.value.addingFiles, withNewNames(t.value.added(count(added))), (options) => {
-    markChanged(level)
-    return copyEntries(added, folder, options)
+  await runJob(t.value.addingFiles, withNewNames(t.value.added(count(added))), async (options) => {
+    if (added.length) markChanged(level)
+    return [...unreadable, ...(await copyEntries(added, folder, options))]
   })
 }
 
