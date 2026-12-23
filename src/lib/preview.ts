@@ -47,6 +47,26 @@ export function previewType(name: string): { kind: PreviewKind; mime: string } |
   return null
 }
 
+export const SVG_LIMIT = 5 * 1024 * 1024
+
+/** Types a browser can show as a page that runs scripts. */
+const PAGE_TYPE = /[/+](html|xml|xsl)\b/i
+
+export const canRunScripts = (mime: string) => PAGE_TYPE.test(mime)
+
+const dataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+
+/** A `blob:` address belongs to this site and a `data:` address doesn't, so scripts never get the first. */
+export async function previewUrl(file: File): Promise<string> {
+  return canRunScripts(file.type) ? dataUrl(file) : URL.createObjectURL(file)
+}
+
 export interface TextContent {
   text: string
   /** Why the text can be viewed but not edited, or null when it can be edited. */
