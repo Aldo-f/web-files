@@ -1,6 +1,10 @@
-import type { PDFContext, PDFDocument, PDFFont, PDFObject, PDFPage, PDFRef } from 'pdf-lib'
+import type {
+  PDFContext, PDFDocument, PDFFont, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
+} from 'pdf-lib'
 import { imageTurn, isPng } from './imageHead'
 import { extensionOf } from './names'
+import { removeFields, removeStructure, type Removed } from './pdfCleanup'
+import { moveLabels, removePlaces } from './pdfPlaces'
 
 export type PdfProblem = 'password' | 'damaged' | 'characters' | 'image'
 
@@ -66,11 +70,63 @@ export const fitsInPdf = (name: string) => isPdf(name) || PICTURES.has(extension
 
 /** Loaded only when needed, because it is large. */
 const loadLibrary = () => import('pdf-lib')
-type Library = Awaited<ReturnType<typeof loadLibrary>>
+export type Library = Awaited<ReturnType<typeof loadLibrary>>
 
 const toFile = async (doc: PDFDocument, name: string) => {
   const bytes = (await doc.save({ updateFieldAppearances: false })) as Uint8Array<ArrayBuffer>
   return new File([bytes], name, { type: PDF_TYPE })
+}
+
+/** Copies what is written inside this object. What it refers to stays shared. */
+function copyDirect(lib: Library, object: PDFObject): PDFObject {
+  if (object instanceof lib.PDFArray) {
+    const copy = object.clone()
+    for (const [index, value] of copy.asArray().entries()) copy.set(index, copyDirect(lib, value))
+    return copy
+  }
+  if (!(object instanceof lib.PDFDict)) return object
+  const isGroup = object instanceof lib.PDFPageTree
+  const copy = isGroup ? lib.PDFPageTree.fromMapWithContext(object.asMap(), object.context) : object.clone()
+  for (const [key, value] of copy.entries()) copy.set(key, copyDirect(lib, value))
+  return copy
+}
+
+/** A copy of a page in this group. Text added to one of them can't end up on the other. */
+function copyPage(lib: Library, page: PDFPageLeaf, group: PDFRef) {
+  const copy = copyDirect(lib, page) as PDFPageLeaf
+  // Read from the original, because the copy may be in another group.
+  keepInherited(lib, copy)
+  for (const key of [lib.PDFName.Contents, lib.PDFName.Annots]) {
+    const list = copy.lookup(key)
+    if (list instanceof lib.PDFArray) copy.set(key, copyDirect(lib, list))
+  }
+  copy.setParent(group)
+  return copy
+}
+
+/** A file can list the same page, or group of pages, more than once. Gives each its own copy. */
+function separatePages(lib: Library, { context, catalog }: PDFDocument) {
+  const seen = new Set<PDFRef>()
+  const visit = (group: PDFPageTree, groupRef: PDFRef, path: PDFRef[]) => {
+    const kids = group.Kids()
+    for (const [index, listed] of kids.asArray().entries()) {
+      const node = context.lookup(listed)
+      const isGroup = node instanceof lib.PDFPageTree
+      if (!(listed instanceof lib.PDFRef) || !(isGroup || node instanceof lib.PDFPageLeaf)) continue
+      if (path.includes(listed)) throw new PdfError('damaged')
+      let own = { node, ref: listed }
+      if (seen.has(listed)) {
+        const copy = isGroup ? (copyDirect(lib, node) as PDFPageTree) : copyPage(lib, node, groupRef)
+        own = { node: copy, ref: context.register(copy) }
+        copy.set(lib.PDFName.Parent, groupRef)
+        kids.set(index, own.ref)
+      }
+      seen.add(listed)
+      if (own.node instanceof lib.PDFPageTree) visit(own.node, own.ref, [...path, listed])
+    }
+  }
+  const root = catalog.get(lib.PDFName.of('Pages')) as PDFRef
+  visit(catalog.Pages(), root, [root])
 }
 
 async function openPdf(lib: Library, file: Blob): Promise<PDFDocument> {
@@ -79,6 +135,8 @@ async function openPdf(lib: Library, file: Blob): Promise<PDFDocument> {
   let doc: PDFDocument
   try {
     doc = await lib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+    // Before the first `getPages`, because the library remembers that list.
+    if (!doc.isEncrypted) separatePages(lib, doc)
     if (!doc.isEncrypted && !doc.getPages().length) throw new PdfError('damaged')
   } catch {
     throw new PdfError('damaged')
@@ -203,7 +261,7 @@ function dropUnused(lib: Library, context: PDFContext) {
 }
 
 /** Pages can inherit their size and fonts from a group, which they lose when they move. */
-function keepInherited(lib: Library, { node }: PDFPage) {
+function keepInherited(lib: Library, node: PDFPageLeaf) {
   for (const entry of lib.PDFPageLeaf.InheritableEntries) {
     const key = lib.PDFName.of(entry)
     const value = node.getInheritableAttribute(key)
@@ -211,12 +269,35 @@ function keepInherited(lib: Library, { node }: PDFPage) {
   }
 }
 
-/** Deletes the page itself and its notes and links, so nothing can lead to its contents. */
-function erasePage(lib: Library, { doc, node, ref }: PDFPage) {
-  for (const note of node.Annots()?.asArray() ?? []) {
-    if (note instanceof lib.PDFRef) doc.context.delete(note)
+const notesOf = ({ node }: PDFPage) => node.Annots()?.asArray() ?? []
+
+/** Deletes the pages, and everything in the file that belongs to them, so nothing can lead to their contents. */
+function erasePages(lib: Library, doc: PDFDocument, all: PDFPage[], kept: Set<number>) {
+  const pages = all.filter((_, index) => !kept.has(index))
+  const staying = all.filter((_, index) => kept.has(index))
+  const stayingNotes = new Set(staying.flatMap(notesOf))
+  const removed: Removed = {
+    pages: new Set(pages.map(({ ref }) => ref)),
+    positions: new Set([...all.keys()].filter((index) => !kept.has(index))),
+    notes: new Set(pages.flatMap(notesOf).filter((note) => !stayingNotes.has(note))),
   }
-  doc.context.delete(ref)
+  removePlaces(lib, doc, removed, staying)
+  removeFields(lib, doc, removed, stayingNotes)
+  removeStructure(lib, doc, removed)
+  for (const object of [...removed.notes, ...removed.pages]) {
+    if (object instanceof lib.PDFRef) doc.context.delete(object)
+  }
+  for (const page of staying) claimNotes(lib, page)
+  dropUnused(lib, doc.context)
+}
+
+/** Notes that were on several pages can name a page that is gone. */
+function claimNotes(lib: Library, page: PDFPage) {
+  const key = lib.PDFName.of('P')
+  for (const note of notesOf(page)) {
+    const dict = page.doc.context.lookup(note)
+    if (dict instanceof lib.PDFDict && dict.has(key)) dict.set(key, page.ref)
+  }
 }
 
 function arrangePages(lib: Library, doc: PDFDocument, choices: PageChoice[]) {
@@ -224,14 +305,21 @@ function arrangePages(lib: Library, doc: PDFDocument, choices: PageChoice[]) {
   const isSameOrder =
     choices.length === pages.length && choices.every(({ index }, position) => index === position)
   if (isSameOrder) return
-  for (const page of pages) keepInherited(lib, page)
+  for (const page of pages) keepInherited(lib, page.node)
   for (let index = pages.length - 1; index >= 0; index--) doc.removePage(index)
   for (const { index } of choices) doc.addPage(pages[index]!)
 
+  moveLabels(lib, doc, choices.map(({ index }) => index))
   const kept = new Set(choices.map(({ index }) => index))
-  const removed = pages.filter((_, index) => !kept.has(index))
-  for (const page of removed) erasePage(lib, page)
-  if (removed.length) dropUnused(lib, doc.context)
+  if (kept.size < pages.length) erasePages(lib, doc, pages, kept)
+}
+
+function countPages(lib: Library, doc: PDFDocument) {
+  let count = 0
+  doc.catalog.Pages().traverse((node) => {
+    if (node instanceof lib.PDFPageLeaf) count++
+  })
+  return count
 }
 
 /** A whole number of quarter turns, from 0 to 3. */
@@ -326,6 +414,8 @@ async function changedDocument(lib: Library, file: Blob, choices: PageChoice[], 
     page.setRotation(lib.degrees(quarterTurns(page.getRotation().angle / 90 + turn) * 90))
   }
   arrangePages(lib, doc, choices)
+  // A last check, so a problem in the file can't cost pages without a message.
+  if (countPages(lib, doc) !== choices.length) throw new PdfError('damaged')
   return doc
 }
 
