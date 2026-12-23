@@ -32,6 +32,9 @@ vi.mock('../sevenZip.worker?worker&inline', () => ({
   },
 }))
 
+const { DOMParser, XMLSerializer, Element } = new JSDOM('').window
+Object.assign(globalThis, { DOMParser, XMLSerializer, Element })
+
 async function makeZip(files: Record<string, string>, options = {}): Promise<File> {
   const writer = new ZipWriter(new BlobWriter(), options)
   for (const [name, content] of Object.entries(files)) await writer.add(name, new TextReader(content))
