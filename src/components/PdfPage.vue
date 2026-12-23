@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { t } from '@/i18n'
 import type { Stamp } from '@/lib/pdf'
 import type { PdfPages } from '@/lib/pdfPages'
 import PdfStampLayer from './PdfStampLayer.vue'
@@ -10,6 +11,7 @@ const props = defineProps<{ pages: PdfPages; index: number; turn: number; width:
 const box = useTemplateRef('box')
 const canvas = useTemplateRef('canvas')
 const size = ref({ width: 210, height: 297 })
+const incomplete = ref(false)
 let visible = false
 let drawing: Promise<void> = Promise.resolve()
 let request = 0
@@ -25,10 +27,13 @@ function draw() {
       const next = await pages.size(index, turn)
       if (current !== request) return
       size.value = next
-      await pages.draw(index, turn, canvas.value!, width)
+      const isComplete = await pages.draw(index, turn, canvas.value!, width)
+      if (current === request) incomplete.value = !isComplete
     } catch (error) {
-      // The page stays empty, but can still be moved or deleted.
-      if (current === request) console.error(error)
+      if (current !== request) return
+      // The page can still be moved or deleted.
+      incomplete.value = true
+      console.error(error)
     }
   })
 }
@@ -57,6 +62,7 @@ onBeforeUnmount(() => {
     <slot :size="size">
       <PdfStampLayer v-for="stamp in stamps" :key="stamp.id" :stamp="stamp" :turn="turn" :size="size" />
     </slot>
+    <span v-if="incomplete" class="incomplete">{{ t.pageIncomplete }}</span>
   </div>
 </template>
 
@@ -74,5 +80,15 @@ canvas {
   display: block;
   width: 100%;
   height: 100%;
+}
+.incomplete {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.25rem;
+  background: #fff;
+  color: #000;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
 }
 </style>
