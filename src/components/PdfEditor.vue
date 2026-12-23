@@ -171,7 +171,8 @@ async function save() {
   try {
     emit('save', await changePages(props.file, props.file.name, choices.value, stamps.value))
   } catch (error) {
-    problem.value = () => explainError(error)
+    const isGone = error instanceof DOMException && ['NotReadableError', 'NotFoundError'].includes(error.name)
+    problem.value = () => (isGone ? t.value.pdfSourceGone : explainError(error))
   } finally {
     building.value = false
   }
