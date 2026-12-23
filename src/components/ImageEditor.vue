@@ -3,6 +3,7 @@ import { Crop, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
 import { onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
+import { showName } from '@/lib/showName'
 
 /** Formats the browser can write. Animated and vector images would lose what makes them special. */
 const EDITABLE = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -175,8 +176,8 @@ onBeforeUnmount(() => observer.disconnect())
 <template>
   <div class="editor">
     <div ref="stage" class="stage">
-      <img v-show="!edited" ref="image" :src="url" :alt="name" @load="measure" @error="emit('failed')" />
-      <canvas v-show="edited" ref="canvas" role="img" :aria-label="name"></canvas>
+      <img v-show="!edited" ref="image" :src="url" :alt="showName(name)" @load="measure" @error="emit('failed')" />
+      <canvas v-show="edited" ref="canvas" role="img" :aria-label="showName(name)"></canvas>
       <div v-if="tool === 'crop'" class="crop" @pointerdown.prevent="drag">
         <div
           :style="{
