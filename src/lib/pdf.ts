@@ -3,6 +3,7 @@ import type {
 } from 'pdf-lib'
 import { imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
+import { drawAnswers } from './pdfAnswers'
 import { reachable, removeFields, removeStructure, type Removed } from './pdfCleanup'
 import { addLayers } from './pdfLayers'
 import { linkDirectly, moveLabels, removePlaces } from './pdfPlaces'
@@ -272,8 +273,11 @@ export async function combine(
     onProgress?.({ name: source.name, files })
     try {
       const file = await source.read(signal)
-      if (isPdf(source.name)) pdfs.push(appendPages(lib, target, await openComplete(lib, file, source.name, options)))
-      else await appendImage(lib, target, file)
+      if (isPdf(source.name)) {
+        const doc = await openComplete(lib, file, source.name, options)
+        await drawAnswers(lib, doc)
+        pdfs.push(appendPages(lib, target, doc))
+      } else await appendImage(lib, target, file)
     } catch (error) {
       throw error instanceof PdfError ? new PdfError(error.problem, source.name) : error
     }
