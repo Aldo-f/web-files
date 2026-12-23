@@ -63,10 +63,12 @@ for (const width of WIDTHS) {
     await pane.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('new')
     const save = pane.getByRole('button', { name: 'Save', exact: true })
     const close = pane.getByRole('button', { name: 'Close file' })
-    const before = [await save.boundingBox(), await close.boundingBox()]
+    // Only up and down, because Save also moves to the side when "Not saved yet" goes away.
+    const heights = async () => [(await save.boundingBox())!.y, (await close.boundingBox())!.y]
+    const before = await heights()
     await save.click()
     await expect(page.getByText('Saved notes.txt.')).toBeVisible()
-    expect([await save.boundingBox(), await close.boundingBox()]).toEqual(before)
+    expect(await heights()).toEqual(before)
     expect(await coveredIn(pane)).toEqual([])
     await failTenFiles(page)
     expect(await coveredIn(pane)).toEqual([])
