@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
+import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { describe, expect, it, vi } from 'vitest'
 import { pickLanguage } from '@/i18n'
 import { checksum, parseChecksums } from '../checksum'
 import { fileEntry, MemoryFolder, NameTakenError, type Entry, type FileEntry, type Folder } from '../folders'
 import { formatSize, nameProblem, NameSet, safeName, splitName } from '../names'
+import { passwordForms } from '../passwords'
 import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
 import { trimSheet } from '../sheetCells'
@@ -268,6 +269,13 @@ describe('errors', () => {
   })
 })
 
+/** empty.txt and a.txt ("secret text"), stored with the older encryption and the password "pass". */
+const EMPTY_AND_FILLED =
+  'UEsDBBQAAQAAAAAAIVoAAAAADAAAAAAAAAAJAAAAZW1wdHkudHh0PnmR7hpaGfQ8jECkUEsDBBQAAQAAAAAAIVrsGi' +
+  'EiFwAAAAsAAAAFAAAAYS50eHQ+eZHuGloZ9DyMQIY/Mm4vBxrKPgVi/FBLAQIUABQAAQAAAAAAIVoAAAAADAAAAAAA' +
+  'AAAJAAAAAAAAAAAAAAAAAAAAAABlbXB0eS50eHRQSwECFAAUAAEAAAAAACFa7BohIhcAAAALAAAABQAAAAAAAAAAAA' +
+  'AAAAAzAAAAYS50eHRQSwUGAAAAAAIAAgBqAAAAbQAAAAAA'
+
 describe('zips', () => {
   it('keeps both files when a zip has the same name twice', async () => {
     const file = await makeZip({ 'aa.txt': 'first', 'bb.txt': 'second' })
@@ -365,17 +373,158 @@ describe('zips', () => {
     const file = await makeZip({ 'a.txt': 'secret' }, { password: 'pass', zipCrypto })
     const zip = await ZipArchive.open(file)
     expect(zip.locked).toBe(true)
-    expect(await zip.unlock('wrong')).toBe(false)
+    // The older encryption can also answer `unsure`.
+    expect(await zip.unlock('wrong')).not.toBe('open')
     expect(zip.locked).toBe(true)
-    expect(await zip.unlock('pass')).toBe(true)
+    expect(await zip.unlock('pass')).toBe('open')
     expect(await contents(zip.root, 'a.txt')).toBe('secret')
 
     const result = await (await zip.toFile()).read()
     const [entry] = await new ZipReader(new BlobReader(result)).getEntries()
     expect(entry).toMatchObject({ encrypted: true, zipCrypto })
     const saved = await ZipArchive.open(result)
-    expect(await saved.unlock('pass')).toBe(true)
+    expect(await saved.unlock('pass')).toBe('open')
     expect(await contents(saved.root, 'a.txt')).toBe('secret')
+  })
+
+  it.each([
+    { kinds: [true, false], saved: false },
+    { kinds: [false, true], saved: false },
+    { kinds: [true, true], saved: true },
+  ])('never makes the encryption weaker (zipCrypto: $kinds)', async ({ kinds, saved }) => {
+    const writer = new ZipWriter(new BlobWriter(), { password: 'pass' })
+    for (const [index, zipCrypto] of kinds.entries()) {
+      await writer.add(`${index}.txt`, new TextReader('x'.repeat(1 + index)), { zipCrypto })
+    }
+    const zip = await ZipArchive.open(new File([await writer.close()], 'mixed.zip'))
+    expect(await zip.unlock('pass')).toBe('open')
+    await zip.root.put('1.txt', text('1.txt', 'edited'))
+
+    const result = await (await zip.toFile()).read()
+    const entries = await new ZipReader(new BlobReader(result)).getEntries()
+    expect(entries.map(({ encrypted, zipCrypto }) => ({ encrypted, zipCrypto }))).toEqual([
+      { encrypted: true, zipCrypto: saved },
+      { encrypted: true, zipCrypto: saved },
+    ])
+  })
+
+  /** A wrong password that the quick check of the older encryption accepts, as 1 in 256 does. */
+  async function passwordPastQuickCheck(file: File): Promise<string> {
+    const [entry] = await new ZipReader(new BlobReader(file)).getEntries()
+    if (!entry || entry.directory) throw new Error('No file')
+    for (let number = 0; ; number++) {
+      const password = `w${number}`
+      const options = { password, checkPasswordOnly: true }
+      if (await entry.getData(new BlobWriter(), options).then(() => true, () => false)) return password
+    }
+  }
+
+  it.each(['secret', 'long text '.repeat(1000)])('refuses a wrong password past the quick check', async (content) => {
+    const file = await makeZip({ 'a.txt': content }, { password: 'pass', zipCrypto: true })
+    const zip = await ZipArchive.open(file)
+    expect(await zip.unlock(await passwordPastQuickCheck(file))).toBe('unsure')
+    expect(zip.locked).toBe(true)
+    expect(await zip.unlock('pass')).toBe('open')
+  })
+
+  it('does not check a password with an empty file', async () => {
+    // Like `zip -P` makes it. zip.js compresses an empty file, and then it does show a wrong password.
+    const bytes = Buffer.from(EMPTY_AND_FILLED, 'base64')
+    const zip = await ZipArchive.open(new File([bytes], 'a.zip'))
+    for (let number = 0; number < 2000; number++) {
+      expect(await zip.unlock(`w${number}`), `w${number}`).not.toBe('open')
+    }
+    expect(await zip.unlock('pass')).toBe('open')
+  }, 30_000)
+
+  it.each([true, false])('opens a zip with only empty files (zipCrypto: %s)', async (zipCrypto) => {
+    const zip = await ZipArchive.open(await makeZip({ 'empty.txt': '' }, { password: 'pass', zipCrypto }))
+    expect(zip.locked).toBe(true)
+    expect(await zip.unlock('pass')).toBe('open')
+    expect(await contents(zip.root, 'empty.txt')).toBe('')
+  })
+
+  it('checks an AES password without reading the whole file', async () => {
+    const file = await makeZip({ 'a.txt': 'x'.repeat(2_000_000) }, { password: 'pass', level: 0 })
+    const bytes = Buffer.from(await file.arrayBuffer())
+    // Reading this far would fail.
+    bytes[1_900_000]! ^= 1
+    const zip = await ZipArchive.open(new File([bytes], 'a.zip'))
+    expect(await zip.unlock('wrong')).toBe('wrong')
+    expect(await zip.unlock('pass')).toBe('open')
+    await expect(contents(zip.root, 'a.txt')).rejects.toThrow()
+  })
+
+  it('shows how far it is, and can stop checking a password', async () => {
+    const options = { password: 'pass', zipCrypto: true, level: 0 }
+    const zip = await ZipArchive.open(await makeZip({ 'a.txt': 'x'.repeat(2_000_000) }, options))
+    const controller = new AbortController()
+    const parts: number[] = []
+    const onProgress = (part: number) => {
+      parts.push(part)
+      if (part > 0) controller.abort()
+    }
+    await expect(zip.unlock('pass', { signal: controller.signal, onProgress })).rejects.toThrow(DOMException)
+    expect(zip.locked).toBe(true)
+    expect(parts.at(-1)).toBeGreaterThan(0)
+    expect(parts.at(-1)).toBeLessThan(1)
+    expect(await zip.unlock('pass')).toBe('open')
+  })
+
+  it('lets the page respond while it checks a password', async () => {
+    const options = { password: 'pass', zipCrypto: true, level: 0 }
+    const zip = await ZipArchive.open(await makeZip({ 'a.txt': 'x'.repeat(1_000_000) }, options))
+    // Every part seems to take a second, as on a slow computer.
+    let now = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 1000))
+    let responses = 0
+    const timer = setInterval(() => responses++, 1)
+    expect(await zip.unlock('pass')).toBe('open')
+    clearInterval(timer)
+    clock.mockRestore()
+    expect(responses).toBeGreaterThan(1)
+  })
+
+  // The same password, as different programs store it.
+  const ACCENTS = 'geheim\u00e9\u00a2'
+  it.each([
+    { form: 'UTF-8', bytes: [0xc3, 0xa9, 0xc2, 0xa2], zipCrypto: false },
+    { form: 'UTF-8', bytes: [0xc3, 0xa9, 0xc2, 0xa2], zipCrypto: true },
+    { form: 'code page 1252', bytes: [0xe9, 0xa2], zipCrypto: false },
+    { form: 'code page 1252', bytes: [0xe9, 0xa2], zipCrypto: true },
+    { form: 'code page 850', bytes: [0x82, 0xbd], zipCrypto: false },
+    { form: 'code page 850', bytes: [0x82, 0xbd], zipCrypto: true },
+    { form: 'code page 437', bytes: [0x82, 0x9b], zipCrypto: false },
+    { form: 'code page 437', bytes: [0x82, 0x9b], zipCrypto: true },
+  ])('opens a password in $form, and keeps that form (zipCrypto: $zipCrypto)', async ({ bytes, zipCrypto }) => {
+    const rawPassword = new Uint8Array([...Buffer.from('geheim'), ...bytes])
+    const file = await makeZip({ 'a.txt': 'secret text' }, { rawPassword, zipCrypto })
+    const zip = await ZipArchive.open(file)
+    expect(await zip.unlock(ACCENTS)).toBe('open')
+    expect(await contents(zip.root, 'a.txt')).toBe('secret text')
+
+    const result = await (await zip.toFile()).read()
+    const [entry] = await new ZipReader(new BlobReader(result), { rawPassword }).getEntries()
+    if (!entry || entry.directory) throw new Error('No file')
+    expect(entry).toMatchObject({ encrypted: true, zipCrypto })
+    expect(await entry.getData(new TextWriter())).toBe('secret text')
+  })
+
+  it('tries a password without special letters once', () => {
+    expect(passwordForms('Pass word 1!')).toHaveLength(1)
+    // Not in any of the code pages.
+    expect(passwordForms('\u5bc6\u7801')).toHaveLength(1)
+  })
+
+  it('does not blame the password when the zip can not be read', async () => {
+    const file = await makeZip({ 'a.txt': 'secret' }, { password: 'pass', zipCrypto: true })
+    const zip = await ZipArchive.open(file)
+    vi.spyOn(Blob.prototype, 'arrayBuffer').mockRejectedValue(new DOMException('gone', 'NotReadableError'))
+    vi.spyOn(Blob.prototype, 'stream').mockImplementation(() => {
+      throw new DOMException('gone', 'NotReadableError')
+    })
+    await expect(zip.unlock('pass')).rejects.toThrow(DOMException)
+    vi.restoreAllMocks()
   })
 })
 
