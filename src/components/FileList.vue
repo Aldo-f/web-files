@@ -20,7 +20,7 @@ const COLUMNS = [
 ] as const
 
 const props = defineProps<{ search: string; grid: boolean }>()
-const { entries, selected, selection, opened, loading, here, path, archive, open, goUp, rename, remove } =
+const { entries, editedHere, selected, selection, opened, loading, here, path, archive, open, goUp, rename, remove } =
   useFiles()
 
 // Newest first, because checking recent downloads is the main job.
@@ -208,6 +208,7 @@ watch(here, () => {
             <!-- A changed file gets a new thumbnail. -->
             <FileThumbnail :key="entry.kind === 'file' ? `${entry.modified}${entry.size}` : ''" :entry="entry" />
             <span class="label">{{ entry.name }}</span>
+            <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
           </button>
           <input
@@ -265,6 +266,7 @@ watch(here, () => {
               <button type="button" data-entry @click="clicked($event, entry)">
                 <EntryIcon :entry="entry" />
                 <span class="label">{{ entry.name }}</span>
+                <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
               </button>
               <RiskIcon v-if="risks.get(entry.name)" :risk="risks.get(entry.name)!" />
             </div>
@@ -383,6 +385,15 @@ td.name .label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.edited {
+  align-self: center;
+  flex: none;
+  padding: 0 0.375rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
 }
 
 .modified {
