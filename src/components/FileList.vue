@@ -67,6 +67,11 @@ function selectAll(select: boolean) {
   selected.value = new Set(select ? matches.value.map((entry) => entry.name) : [])
 }
 
+/** The list can move or change after one click, so the second of a double-click may hit another item. */
+function clicked(event: MouseEvent, entry: Entry) {
+  if (event.detail < 2) open(entry)
+}
+
 const details = (entry: Entry) => {
   if (entry.kind === 'directory') return t.value.folder
   if (entry.size !== null) return formatSize(entry.size)
@@ -199,7 +204,7 @@ watch(here, () => {
           data-row
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
         >
-          <button type="button" data-entry :title="entry.name" @click="open(entry)">
+          <button type="button" data-entry :title="entry.name" @click="clicked($event, entry)">
             <!-- A changed file gets a new thumbnail. -->
             <FileThumbnail :key="entry.kind === 'file' ? `${entry.modified}${entry.size}` : ''" :entry="entry" />
             <span class="label">{{ entry.name }}</span>
@@ -257,7 +262,7 @@ watch(here, () => {
           </td>
           <td class="name">
             <div>
-              <button type="button" data-entry @click="open(entry)">
+              <button type="button" data-entry @click="clicked($event, entry)">
                 <EntryIcon :entry="entry" />
                 <span class="label">{{ entry.name }}</span>
               </button>
