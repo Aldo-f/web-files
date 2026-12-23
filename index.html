@@ -10,7 +10,15 @@
     <title>Web Files</title>
   </head>
   <body>
-    <div id="app"></div>
+    <!-- Stays when the site can't start: without JavaScript, or in an old browser. See README.md. -->
+    <div id="app">
+      <main class="cannot-start">
+        <p lang="en">Web Files needs JavaScript and a recent version of Edge, Chrome, Firefox or Safari.</p>
+        <p lang="nl">Web Files heeft JavaScript nodig en een recente versie van Edge, Chrome, Firefox of Safari.</p>
+        <p lang="fr">Web Files nécessite JavaScript et une version récente d’Edge, de Chrome, de Firefox ou de Safari.</p>
+        <p lang="de">Web Files benötigt JavaScript und eine aktuelle Version von Edge, Chrome, Firefox oder Safari.</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

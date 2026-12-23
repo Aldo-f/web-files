@@ -123,3 +123,14 @@ test('shows an animated PNG without tools to change it', async ({ page }) => {
   await expect(page.getByText('This image is animated.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Rotate right' })).toHaveCount(0)
 })
+
+test('puts focus back on Save when saving fails', async ({ page }) => {
+  await openFiles(page, testFile('photo.png', await makePhoto(page, 60, 40)))
+  await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 60)
+  await page.getByRole('button', { name: 'Rotate right' }).click()
+  await page.evaluate(() => (HTMLCanvasElement.prototype.toBlob = (done) => setTimeout(done, 100, null)))
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  await save.press('Enter')
+  await expect(page.getByRole('alert').filter({ hasText: 'can’t be changed' })).toBeVisible()
+  await expect(save).toBeFocused()
+})
