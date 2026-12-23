@@ -111,6 +111,12 @@ npm run build      # check types and build the site into dist/
 
 Every push to `main` is tested and published to GitHub Pages. The contents of `dist/` also work on any other static web host. The build adds a content security policy that blocks the page from sending requests.
 
+### Give the site its own address
+
+Put the site on its own domain or subdomain, such as `files.example.com`, and not in a folder next to other sites. A browser shares its storage between everything on one address. Every other page there could read which folders people added, and use the access they gave.
+
+Two copies of this site in different folders of one address also share the list of added folders. Each keeps its own files for working offline.
+
 ## License
 
 [MIT](LICENSE)
