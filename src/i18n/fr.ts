@@ -42,7 +42,7 @@ export const fr: Messages = {
   extractAll: 'Tout extraire',
   saveZip: 'Enregistrer le ZIP',
   saveAndDownloadZip: 'Enregistrer et télécharger le ZIP',
-  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications.',
+  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications. Laissez les originaux à leur place tant que cet onglet est ouvert.',
   onDiskHelp: (trash) =>
     `Ce sont les vrais fichiers de ce PC. Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
   selectedCount: (count) => `Sélection : ${count}`,
@@ -162,6 +162,8 @@ export const fr: Messages = {
   copying: 'Copie',
   copied: (what, folder) => `Copié vers « ${folder} » : ${what}.`,
   gotName: (name) => `Le nouveau nom est « ${name} ».`,
+  namesChanged: (count, name) =>
+    count === 1 ? `1 nom a été modifié : « ${name} ».` : `${count} noms ont été modifiés, par exemple « ${name} ».`,
   extracting: 'Extraction',
   extracted: (folder) => `Extrait vers « ${folder} ».`,
   extractedFolder: 'Extrait',
@@ -171,6 +173,9 @@ export const fr: Messages = {
   losesDot: (name) =>
     `Le navigateur enregistre ce fichier sous le nom « ${name} ». Remettez le point, ou téléchargez-le dans un fichier ZIP.`,
   downloading: (what) => `Téléchargement : ${what}.`,
+  downloadOthers: 'Télécharger les autres',
+  downloadedRest: 'Les autres sont prêts, sans ces fichiers.',
+  unreadableFile: 'Un fichier ne peut pas être lu, rien n’a donc été créé.',
   downloadName: 'Fichiers',
   readyToSave: (name) => `${name} est prêt`,
   chooseWhere: 'Choisir où enregistrer',
