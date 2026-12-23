@@ -119,6 +119,15 @@ export const en = {
   renameTitle: (name: string) => `Rename ${name}`,
   newName: 'New name',
   deleteTitle: (what: string) => `Delete ${what}?`,
+  incompleteFiles: (count: number) =>
+    count === 1
+      ? '1 file here is incomplete, because writing it was interrupted:'
+      : `${count} files here are incomplete, because writing them was interrupted:`,
+  removeIncomplete: 'Remove incomplete files',
+  removeIncompleteTitle: 'Remove incomplete files?',
+  removeIncompleteBody: (folder: string) =>
+    `These files are empty. The full version may still be in its old place or in “${folder}”. You can’t undo this.`,
+  incompleteRemoved: 'The incomplete files are removed.',
   emptyTrash: 'This permanently deletes all files that you deleted earlier from this folder. You can’t undo it.',
   deleteFromDisk: 'This permanently deletes the selection from this PC. You can\u2019t undo it.',
 

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type Folder } from '../folders'
 import { copyEntries, deleteEntries, explainError, moveEntries, renameEntry, StoppedError } from '../operations'
+import { findLeftovers, removeLeftovers } from '../leftovers'
 import { DiskTrash, TRASH } from '../trash'
 import { FakeDisk } from './fakeDisk'
 import { fakeLocks } from './fakeLocks'
@@ -731,5 +732,62 @@ describe('incomplete copies', () => {
     expect(disk.contents()).toEqual({ ...PHOTOS, 'Note (2).txt': 'only copy' })
     expect(failures).toMatchObject([{ name: 'Note (2).txt' }])
     expect(failures[0]!.reason).toContain('“note.txt”')
+  })
+})
+
+describe('files that were never written completely', () => {
+  const findAll = async () => findLeftovers(folder, await folder.list())
+
+  beforeEach(() => {
+    vi.stubGlobal('navigator', { locks: fakeLocks() })
+    disk.write('big.bin', '')
+    disk.write('big.bin.crswap', 'half')
+  })
+  afterEach(() => void vi.unstubAllGlobals())
+
+  it('are only empty files with their own temporary file', async () => {
+    disk.write('meant to be empty.txt', '')
+    disk.write('full.txt', 'full')
+    disk.write('full.txt.crswap', 'half')
+    disk.write('lonely.txt.crswap', 'half')
+    expect((await findAll()).map(({ name }) => name)).toEqual(['big.bin'])
+  })
+
+  it('are removed with that file, and nothing else', async () => {
+    disk.write('other.txt', '')
+    expect(await removeLeftovers(folder, await findAll())).toEqual([])
+    expect(disk.contents()).toEqual({ 'other.txt': '' })
+  })
+
+  it.each([
+    ['is complete by then', () => disk.write('big.bin', 'complete')],
+    ['is being written again', () => disk.write('big.bin.crswap', 'half and more')],
+    ['lost its temporary file', () => void disk.root.removeEntry('big.bin.crswap')],
+  ])('stay when the file %s', async (_, change) => {
+    const found = await findAll()
+    change()
+    const before = disk.contents()
+    expect(await removeLeftovers(folder, found)).toMatchObject([{ name: 'big.bin' }])
+    expect(disk.contents()).toEqual(before)
+  })
+
+  it('are not those that a tab is still writing, also after Stop', async () => {
+    const found = await findAll()
+    disk.write('from/big.bin', 'big')
+    disk.stall('big.bin')
+    const from = await folder.openFolder('from')
+    const other = await folder.openFolder('to')
+    const stop = new AbortController()
+    const copying = copyEntries(await from.list(), other, { signal: stop.signal }).catch(() => {})
+    await vi.waitFor(async () => expect(await findAll()).toEqual([]))
+    expect(await removeLeftovers(folder, found)).toMatchObject([{ name: 'big.bin' }])
+    stop.abort()
+    await copying
+    expect(disk.contents()).toMatchObject({ 'big.bin': '', 'big.bin.crswap': 'half' })
+  })
+
+  it('are found again when the write has ended', async () => {
+    await (await folder.openFolder('to')).createFile('big.bin', text('big.bin', 'big'))
+    expect(await findAll()).toHaveLength(1)
   })
 })

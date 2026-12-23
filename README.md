@@ -77,6 +77,7 @@ The site also works offline after the first visit, and is available in English, 
 - Combined PDFs and pages saved as a new PDF lose their bookmarks, and forms may no longer be fillable.
 - Text added to a PDF can only use Western European characters.
 - Page thumbnails of a PDF can miss some fonts or images. The saved PDF still has them.
+- When a USB stick is pulled out during a copy, empty files can stay behind. The app names them when you open that folder again, and offers to remove them.
 - Copying never replaces a file. A duplicate gets a number, like `photo (2).jpg`.
 
 ### Full access to downloads on a managed PC
