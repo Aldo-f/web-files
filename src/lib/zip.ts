@@ -8,17 +8,37 @@ import {
   type FileEntry as ZipFileEntry,
 } from '@zip.js/zip.js'
 import { shallowRef } from 'vue'
-import { MemoryFolder, type ByteSink, type Entry, type FileEntry } from './folders'
+import {
+  AccessLostError,
+  MemoryFolder,
+  readProblem,
+  SourceError,
+  sourceProblem,
+  type ByteSink,
+  type Entry,
+  type FileEntry,
+} from './folders'
 import { safeName } from './names'
+import { passwordForms } from './passwords'
 
 // The browser already decompresses off the main thread, and the content security
 // policy of this app blocks workers.
 configure({ useWebWorkers: false, useCompressionStream: true })
 
 interface Encryption {
-  password: string
-  /** The older zip encryption. Kept when the original used it, so the same programs open it. */
+  /** The form of the password that the original used, so the same programs open the saved zip. */
+  rawPassword: Uint8Array
+  /** The older zip encryption. Kept when every file used it, so the same programs open it. */
   zipCrypto: boolean
+}
+
+/** `unsure`: the password seemed right, but the contents can't be read with it. */
+export type UnlockResult = 'open' | 'wrong' | 'unsure'
+
+export interface UnlockOptions {
+  signal?: AbortSignal
+  /** Gets a number from 0 to 1. */
+  onProgress?(part: number): void
 }
 
 /** Archive paths are untrusted: drop anything that could climb out of the folder. */
@@ -27,6 +47,18 @@ export function zipPath(filename: string): string[] {
     .split(/[/\\]/)
     .filter((part) => part && part !== '.' && part !== '..')
     .map(safeName)
+}
+
+const BUSY_LIMIT = 50
+
+/** Waits a moment when the page has been busy, because the older encryption is undone in this thread. */
+function pauses(): () => Promise<void> {
+  let last = performance.now()
+  return async () => {
+    if (performance.now() - last < BUSY_LIMIT) return
+    await new Promise((resolve) => setTimeout(resolve))
+    last = performance.now()
+  }
 }
 
 /** An opened archive. Its contents can be edited; `toFile` describes the resulting zip. */
@@ -71,19 +103,47 @@ export class ZipArchive {
     return this.encrypted.length > 0 && !this.encryption.value
   }
 
-  /** Returns false when the password is wrong. */
-  async unlock(password: string): Promise<boolean> {
-    const smallest = this.encrypted.reduce((a, b) => (a.compressedSize <= b.compressedSize ? a : b))
-    try {
-      // Reading a whole entry also verifies its checksum. The quick password check
-      // of the older zip encryption accepts 1 in 256 wrong passwords.
-      await smallest.getData(new BlobWriter(), { password, checkSignature: true })
-    } catch (error) {
-      if (error instanceof Error && error.message === ERR_INVALID_PASSWORD) return false
-      throw error
+  async unlock(password: string, options: UnlockOptions = {}): Promise<UnlockResult> {
+    const results: UnlockResult[] = []
+    for (const rawPassword of passwordForms(password)) {
+      const result = await this.check(rawPassword, options)
+      if (result === 'open') {
+        this.encryption.value = { rawPassword, zipCrypto: this.encrypted.every((entry) => entry.zipCrypto) }
+        return 'open'
+      }
+      results.push(result)
     }
-    this.encryption.value = { password, zipCrypto: smallest.zipCrypto }
-    return true
+    return results.includes('unsure') ? 'unsure' : 'wrong'
+  }
+
+  private async check(
+    rawPassword: Uint8Array,
+    { signal, onProgress }: UnlockOptions,
+  ): Promise<UnlockResult> {
+    const checked = this.encrypted.find((entry) => !entry.zipCrypto) ?? this.smallestToCheck()
+    const letPageRespond = pauses()
+    try {
+      await checked.getData(new WritableStream(), {
+        rawPassword,
+        checkSignature: true,
+        // The quick check of AES accepts 1 in 65,536 wrong passwords, and that of the older zip
+        // encryption 1 in 256. So for the older one, the checksum of the whole file is needed too.
+        checkPasswordOnly: !checked.zipCrypto,
+        signal,
+        onprogress: async (done, total) => {
+          onProgress?.(done / total)
+          await letPageRespond()
+        },
+      })
+      signal?.throwIfAborted()
+    } catch (error) {
+      signal?.throwIfAborted()
+      if (error instanceof Error && error.message === ERR_INVALID_PASSWORD) return 'wrong'
+      // A DOMException comes from the browser, for example when the zip itself can't be read.
+      if (!checked.zipCrypto || error instanceof DOMException) throw error
+      return 'unsure'
+    }
+    return 'open'
   }
 
   /** Takes over the password of an earlier version of this zip, after saving it. */
@@ -96,10 +156,17 @@ export class ZipArchive {
     return zipFile(name, await this.root.list(), this.encryption.value)
   }
 
+  /** An empty file has nothing that shows a wrong password. */
+  private smallestToCheck(): ZipFileEntry {
+    const filled = this.encrypted.filter((entry) => entry.uncompressedSize > 0)
+    const candidates = filled.length ? filled : this.encrypted
+    return candidates.reduce((a, b) => (a.compressedSize <= b.compressedSize ? a : b))
+  }
+
   private add(path: string[], entry: ZipFileEntry) {
     const name = path[path.length - 1]!
     const options = (signal?: AbortSignal) => ({
-      password: this.encryption.value?.password,
+      rawPassword: this.encryption.value?.rawPassword,
       checkSignature: true,
       signal,
     })
@@ -121,10 +188,16 @@ export class ZipArchive {
 }
 
 /** Describes a zip of these entries. It is built when it is read or written. */
-export function zipFile(name: string, entries: Entry[], encryption?: Encryption): FileEntry {
+export function zipFile(
+  name: string,
+  entries: Entry[],
+  encryption?: Encryption,
+  /** Called for each file that can't be read, which is then left out. Without it, the zip fails. */
+  onSkip?: (error: SourceError) => void,
+): FileEntry {
   const build = async (target: ByteSink | BlobWriter, signal?: AbortSignal) => {
     const writer = new ZipWriter(target, { ...encryption, preventClose: true, signal })
-    await addAll(writer, entries, '', signal)
+    await addAll(writer, entries, '', signal, onSkip)
     return writer.close()
   }
   return {
@@ -148,17 +221,42 @@ async function addAll(
   entries: Entry[],
   path: string,
   signal?: AbortSignal,
+  onSkip?: (error: SourceError) => void,
 ) {
   for (const entry of entries) {
     signal?.throwIfAborted()
     if (entry.kind === 'directory') {
       await writer.add(`${path}${entry.name}/`, undefined, { directory: true })
-      await addAll(writer, await (await entry.open()).list(), `${path}${entry.name}/`, signal)
+      await addAll(writer, await (await entry.open()).list(), `${path}${entry.name}/`, signal, onSkip)
     } else {
-      const file = await entry.read(signal)
-      await writer.add(path + entry.name, new BlobReader(file), {
-        lastModDate: new Date(file.lastModified),
+      const file = await readable(entry, path + entry.name, signal).catch((error: unknown) => {
+        if (!onSkip || !(error instanceof SourceError)) throw error
+        onSkip(error)
       })
+      if (file) await addFile(writer, file, path + entry.name, signal)
     }
+  }
+}
+
+/** The file, after a check that its contents can be read. */
+export async function readable(entry: FileEntry, path = entry.name, signal?: AbortSignal): Promise<File> {
+  try {
+    const file = await entry.read(signal)
+    const problem = await readProblem(file)
+    if (problem) throw problem
+    return file
+  } catch (error) {
+    signal?.throwIfAborted()
+    throw error instanceof AccessLostError ? error : new SourceError(path, error)
+  }
+}
+
+async function addFile(writer: ZipWriter<unknown>, file: File, path: string, signal?: AbortSignal) {
+  try {
+    await writer.add(path, new BlobReader(file), { lastModDate: new Date(file.lastModified) })
+  } catch (error) {
+    signal?.throwIfAborted()
+    const problem = await sourceProblem(file, error)
+    throw problem ? new SourceError(path, problem) : error
   }
 }
