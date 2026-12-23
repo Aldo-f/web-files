@@ -217,6 +217,7 @@ export const fr: Messages = {
   restoring: 'Restauration',
   restored: (what) => `Restauré : ${what}.`,
   movedToTrash: (what, folder) => `Déplacé vers « ${folder} » : ${what}.`,
+  restInTrash: (folder) => `Ce qui a été supprimé se trouve dans « ${folder} ».`,
   deleteForGood: 'Supprimer définitivement',
   inTrash: 'Il s’agit de fichiers supprimés. Si vous les supprimez ici, c’est définitif.',
 

@@ -48,7 +48,22 @@ export interface Notice {
   kind: 'done' | 'problem'
   text: string
   failures?: Failure[]
-  action?: { label: string; run(): void }
+  action?: Action
+  otherAction?: Action
+}
+
+interface Action {
+  label: string
+  run(): void
+}
+
+/** What a message offers after a job. All are asked afterwards, when the result is known. */
+interface Offer {
+  undo?(): Action | undefined
+  /** For what failed. */
+  failed?(failures: Failure[]): Action | undefined
+  /** Added to the text when not everything is done. */
+  note?(): string | undefined
 }
 
 const UPLOADS = 'uploads'
@@ -450,13 +465,13 @@ async function runJob(
   /** A function when the name is only known afterwards. */
   done: string | ((placed: Placed[]) => string),
   action: (options: JobOptions) => Promise<Failure[]>,
-  /** Buttons to offer in the message afterwards. */
-  offer: { done?: Notice['action']; failed?(failures: Failure[]): Notice['action'] } = {},
+  offer: Offer = {},
 ) {
   if (job.value) return
   const controller = new AbortController()
   const cancel = () => controller.abort()
   const placed: Placed[] = []
+  const withNote = (text: string) => [text, offer.note?.()].filter(Boolean).join(' ')
   job.value = { label, progress: { name: '', files: 0 }, cancel }
   notice.value = null
   try {
@@ -466,10 +481,13 @@ async function runJob(
       onDone: (item) => placed.push(item),
     })
     if (failures.length) {
-      notice.value = { kind: 'problem', text: t.value.someFailed, failures, action: offer.failed?.(failures) }
-    } else notice.value = { kind: 'done', text: typeof done === 'string' ? done : done(placed), action: offer.done }
+      const text = withNote(t.value.someFailed)
+      const [action, otherAction] = [offer.failed?.(failures), offer.undo?.()]
+      notice.value = { kind: 'problem', text, failures, action, otherAction }
+    } else notice.value = { kind: 'done', text: typeof done === 'string' ? done : done(placed), action: offer.undo?.() }
   } catch (error) {
-    problem(controller.signal.aborted ? t.value.stopped : explainError(error), leftBehind(error))
+    const text = withNote(controller.signal.aborted ? t.value.stopped : explainError(error))
+    notice.value = { kind: 'problem', text, failures: leftBehind(error), otherAction: offer.undo?.() }
   } finally {
     job.value = null
     const result = notice.value
@@ -626,7 +644,8 @@ async function remove(
       return trash.take(items, folder, options)
     },
     {
-      done: { label: t.value.undo, run: undo },
+      undo: () => (trash.canRestore ? { label: t.value.undo, run: undo } : undefined),
+      note: () => (onDisk && trash.canRestore ? t.value.restInTrash(TRASH) : undefined),
       failed: onDisk ? offerRest : undefined,
     },
   )
