@@ -298,6 +298,66 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test('finds a name with accents from a Mac, in the list and below it', async ({ page }) => {
+  const separate = 'résumé.txt'.normalize('NFD')
+  const composed = 'résumé.txt'.normalize('NFC')
+  const inner = await makeZip({ [separate]: 'a', [composed.toUpperCase()]: 'b', 'other.txt': 'c' })
+  await openFiles(page, testFile('box.zip', inner), testFile(separate, 'd'), testFile('other.txt', 'e'))
+  const field = page.getByRole('searchbox')
+  const rows = page.locator('[data-row]')
+  await expect(rows).toHaveCount(3)
+  for (const typed of ['résumé'.normalize('NFC'), 'résumé'.normalize('NFD'), 'RÉSUMÉ', 'resume']) {
+    await field.fill(typed)
+    await expect(rows).toHaveCount(1)
+  }
+  await page.getByRole('checkbox', { name: 'Also in subfolders and zips' }).check()
+  await expect(page.getByText('3 results')).toBeVisible()
+})
+
+test('says that the browser leaves out the dot of a name', async ({ page }) => {
+  await openFiles(page, testFile('.env', 'a'), testFile('b.txt', 'b'))
+  await page.getByRole('checkbox', { name: 'Select .env' }).check()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  expect((await download).suggestedFilename()).toBe('env')
+  await expect(page.getByText('The browser saves this as “env”.')).toBeVisible()
+  const zip = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download as zip' }).click()
+  expect((await zip).suggestedFilename()).toBe('env.zip')
+})
+
+test('keeps the open file when renaming', async ({ page }) => {
+  await openFiles(page, testFile('notes.txt', 'text'))
+  await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('typed')
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toHaveValue('typed')
+
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.getByRole('textbox', { name: 'New name' }).fill('renamed.txt')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(page.getByRole('textbox', { name: 'Contents of renamed.txt' })).toHaveValue('text')
+})
+
+test('keeps the results of a search right after a rename and a new file', async ({ page }) => {
+  await openFiles(page, testFile('plain.txt', 'a'), testFile('other.txt', 'b'))
+  await page.getByRole('searchbox').fill('plain')
+  await page.getByRole('checkbox', { name: 'Also in subfolders and zips' }).check()
+  const results = page.getByRole('region', { name: 'Search results' })
+  await results.getByRole('button', { name: 'plain.txt' }).click()
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.getByRole('textbox', { name: 'New name' }).fill('renamed.txt')
+  await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click()
+  await expect(results.getByText('0 results')).toBeVisible()
+  await expect(results.getByRole('button')).toHaveCount(0)
+
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Add files' }).click()
+  await (await chooser).setFiles(testFile('plain new.txt', 'c'))
+  await expect(results.getByRole('button', { name: 'plain new.txt' })).toBeVisible()
+})
+
 test('opens no other page in a full screen window', async ({ page }) => {
   const link = page.getByRole('link', { name: 'Source code on GitHub' })
   await expect(link).toHaveAttribute('target', '_blank')

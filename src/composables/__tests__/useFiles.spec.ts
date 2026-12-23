@@ -619,6 +619,91 @@ describe('a file whose original is gone', () => {
   })
 })
 
+describe('renaming an open file', () => {
+  async function openEdited() {
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+  }
+
+  it('changes nothing after cancelling', async () => {
+    await openEdited()
+    const before = files.opened.value
+    const renaming = files.rename(entry('a.txt'))
+    expect((await answer(null)).question.title).toBe('Rename a.txt')
+    await renaming
+    expect(files.opened.value).toBe(before)
+    expect(files.editorChanged.value).toBe(true)
+  })
+
+  it('asks about unsaved text after the name, and keeps it when that is cancelled', async () => {
+    await openEdited()
+    const before = files.opened.value
+    const renaming = files.rename(entry('a.txt'))
+    await answer('c.txt')
+    expect((await answer(null)).question.title).toBe('Discard changes to a.txt?')
+    await renaming
+    expect(files.opened.value).toBe(before)
+    expect(files.editorChanged.value).toBe(true)
+    expect(names()).toEqual(['a.txt', 'b.txt'])
+  })
+
+  it('keeps the file open under its new name', async () => {
+    await openEdited()
+    const renaming = files.rename(entry('a.txt'))
+    await answer('c.txt')
+    await answer()
+    await renaming
+    expect(files.opened.value?.name).toBe('c.txt')
+    expect(await (await files.opened.value!.read()).text()).toBe('a')
+  })
+
+  it('shows the file again when renaming fails', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    await files.open(entry('a.txt'))
+    const before = files.opened.value
+    disk.fail('write', 'c.txt', 'QuotaExceededError')
+    const renaming = files.rename(entry('a.txt'))
+    await answer('c.txt')
+    await renaming
+    expect(files.opened.value?.name).toBe('a.txt')
+    expect(files.opened.value).not.toBe(before)
+  })
+
+  it('leaves another open file and its unsaved text alone', async () => {
+    await openEdited()
+    const before = files.opened.value
+    const renaming = files.rename(entry('b.txt'))
+    await answer('c.txt')
+    await renaming
+    expect(names()).toEqual(['a.txt', 'c.txt'])
+    expect(files.opened.value).toBe(before)
+    expect(files.editorChanged.value).toBe(true)
+  })
+})
+
+describe('opening a search result', () => {
+  it('says when it is gone, and leaves everything as it was', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('sub/b.txt', 'b')
+    await openDisk()
+    const [level] = files.path.value
+    const sub = entry('sub')
+    if (sub.kind !== 'directory') throw new Error('Not a folder')
+    const levels = [level!, { folder: await sub.open() }]
+    await files.open(entry('a.txt'))
+    await files.openResult({ entry: text('gone.txt', ''), levels })
+    expect(files.notice.value?.text).toBe('It no longer exists. Refresh the list.')
+    expect(files.opened.value?.name).toBe('a.txt')
+    expect(files.path.value).toHaveLength(1)
+
+    await files.openResult({ entry: text('b.txt', 'b'), levels })
+    expect(files.opened.value?.name).toBe('b.txt')
+    expect(files.path.value).toHaveLength(2)
+  })
+})
+
 describe('a USB stick that is pulled out', () => {
   /** What is on the stick after it was pulled out while the app wrote this file. */
   async function interruptUndo() {
@@ -1239,6 +1324,32 @@ describe('saving with the dialog of the browser', () => {
   })
 })
 
+describe('downloading a name that starts with a dot', () => {
+  it('says which name it gets, and offers a zip', async () => {
+    await files.openUploads([text('.env', 'secret'), text('b.txt', 'b')])
+    await files.downloadItems([entry('.env')])
+    expect(files.notice.value?.text).toContain('“env”')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(downloads.map(({ name }) => name)).toEqual(['.env', 'env.zip']))
+    const [zipped] = await new ZipReader(new BlobReader(downloads[1]!)).getEntries()
+    expect(zipped!.filename).toBe('.env')
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+
+    await files.downloadItems([entry('b.txt')])
+    expect(files.notice.value).toEqual({ kind: 'done', text: 'Downloading b.txt.' })
+  })
+
+  it('still asks whether an edited file arrived', async () => {
+    await files.openUploads([text('.env', 'old')])
+    await files.open(entry('.env'))
+    await files.saveFile(new File(['new'], '.env'))
+    await files.downloadItems([entry('.env')])
+    expect(files.notice.value?.text).toContain('“env”')
+    expect(files.downloadsToCheck.value).toEqual(['env'])
+    expect(files.unsaved.value).toBe(true)
+  })
+})
+
 describe('replacing an original', () => {
   /** Like a file on this PC: it can't be read after another file took its place. */
   function original(file: File) {
@@ -1400,5 +1511,24 @@ describe('showing what is not downloaded', () => {
     await saveIn('a.txt')
     expect(files.editedHere.value.size).toBe(0)
     expect(files.editedIn(files.current.value)).toEqual([])
+  })
+})
+
+describe('the selection after copying', () => {
+  it('is cleared, so it can’t be changed later by mistake', async () => {
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+    const target = await files.here.value!.createFolder('Work')
+    files.selected.value = new Set(['a.txt'])
+    await files.transfer('copy', [entry('a.txt')], target, files.container.value!)
+    expect(files.selection.value).toEqual([])
+  })
+
+  it('stays when something was not copied', async () => {
+    await files.openUploads([text('a.txt', 'a')])
+    const target = await files.here.value!.createFolder('Work')
+    target.put = () => Promise.reject(new Error('full'))
+    files.selected.value = new Set(['a.txt'])
+    await files.transfer('copy', [entry('a.txt')], target, files.container.value!)
+    expect(files.selection.value).toHaveLength(1)
   })
 })
