@@ -31,7 +31,7 @@ export const en = {
   checkDownloadsHelp:
     'Pick your Downloads folder to look through a copy of it. Deleting or editing here doesn’t change the real folder. The browser calls this “upload”, but your files stay on this PC.',
   addFolderHelp:
-    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser usually remembers the folder, and doesn’t allow this for Downloads itself.',
+    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser usually remembers the folder. It doesn’t let you add the Downloads folder itself. Use “Check Downloads” for that.',
   addFolderUnsupported:
     'This browser can’t work directly in a folder. Use Edge or Chrome on a computer for that.',
 
@@ -48,6 +48,9 @@ export const en = {
   onDiskHelp: (trash: string) =>
     `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
+  selectionHelp: 'Tick files to copy, move, rename or delete them.',
+  selectionActions: 'Actions for the selection',
+  more: 'More',
   extract: 'Extract',
   download: 'Download',
   downloadAsZip: 'Download as zip',
@@ -95,7 +98,7 @@ export const en = {
   previewFailed: 'The browser can’t show this file. It may be damaged or in another format.',
   viewOnly: {
     large: 'This file is large, so only the first 512 KB is shown.',
-    encoding: 'This file isn’t saved as UTF-8, so it can only be viewed.',
+    encoding: 'This text file is saved in an older format (not UTF-8), so you can view it but not edit it.',
   },
 
   // Choosing a destination
@@ -170,6 +173,16 @@ export const en = {
   extractedFolder: 'Extracted',
   savingZip: 'Saving zip',
   saved: (name: string) => `Saved ${name}.`,
+  samePassword: (archive: string) => `The zip has the same password as ${archive}.`,
+  noPassword: 'The zip has no password.',
+  explorerCantOpen: 'Windows File Explorer can’t open it. Use 7-Zip or this app.',
+  keepPasswordTitle: (archive: string) => `Keep the password of ${archive}?`,
+  zipShowsNames: 'A zip can’t hide the names of its files.',
+  withPassword:
+    'With the password, Windows File Explorer can’t open the zip and shows an error. 7-Zip and this app can.',
+  withoutPassword: 'Without the password, anyone who has the zip can open the files.',
+  keepPassword: 'Keep password',
+  saveWithoutPassword: 'Save without password',
   preparingDownload: 'Preparing download',
   losesDot: (name: string) =>
     `The browser saves this as “${name}”. Put the dot back, or download it as a zip.`,
@@ -359,6 +372,7 @@ export const en = {
   backToPreview: 'Back to preview',
   fillForm: 'Fill in form',
   viewerHelp: 'Text and drawings you add below are only saved with the download button inside the viewer.',
+  noViewerHelp: 'This browser can’t show PDFs itself, so the pages below are pictures. Links don’t work and text can’t be selected.',
   formScripts: 'Calculations and checks in this form don’t run here.',
   formXfa: 'This is an older kind of Adobe form (XFA), which can’t be filled in here.',
   formField: 'Field',
@@ -400,16 +414,19 @@ export const en = {
   pdfProblems: {
     password: 'This PDF is protected with a password, so it can’t be changed here.',
     damaged: 'This PDF may be damaged.',
+    browser: 'This PDF can’t be opened in this browser. Updating the browser may help.',
     unreadable: 'This PDF has a part that can’t be read here. Nothing was changed, because text could disappear.',
     characters: 'The text has characters that can’t be put in a PDF here.',
     image: 'This image can’t be put in a PDF. It may be damaged or in another format.',
   },
 
   // Checksum
-  checksum: 'Checksum',
-  calculate: (algorithm: string) => `Calculate ${algorithm}`,
+  checksum: 'Check that a download is intact',
+  checksumHelp:
+    'Some websites show a long code (checksum) next to a download. Paste it here. If it matches, the file is complete and unchanged.',
+  calculate: (algorithm: string) => `Show the code of this file (${algorithm})`,
   calculating: 'Calculating…',
-  expectedChecksum: 'Compare with the checksum from the website',
+  expectedChecksum: 'Code from the website',
   checksumMatches: 'They match. The download is intact.',
   checksumDiffers: 'They don’t match. The file is damaged or not the one you expected.',
   checksumSeveral: 'This list has several checksums. Paste only the one for this file.',
