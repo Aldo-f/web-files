@@ -53,6 +53,18 @@ export class SourceError extends Error {
   }
 }
 
+/** The browser didn't say if a file was moved, so it can be in either place. */
+export class UnclearMoveError extends Error {
+  constructor(override readonly cause: unknown) {
+    super('Unclear')
+  }
+}
+
+/** Not in the standard yet, and browsers can refuse it. */
+interface MovableHandle extends FileSystemFileHandle {
+  move?(folder: FileSystemDirectoryHandle, name: string): Promise<void>
+}
+
 /** The browser never lets a site make something with this name. */
 export class RefusedNameError extends Error {}
 
@@ -147,6 +159,8 @@ const RETRIES = [50, 150, 300]
 const STOP_LIMIT = 400
 const ABORT_LIMIT = 200
 const ACCESS_CHECK = 2000
+/** Moving takes no time on one disk, but the browser can wait for a check of the file. */
+const MOVE_LIMIT = 5000
 
 const pause = (time: number) => new Promise<void>((done) => setTimeout(done, time))
 
@@ -159,10 +173,13 @@ async function answered<T>(
   root: FileSystemDirectoryHandle,
   mode: 'read' | 'readwrite',
   signal?: AbortSignal,
+  limit?: number,
 ): Promise<T> {
   let stop = () => {}
+  let ending: ReturnType<typeof setTimeout> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   const givenUp = new Promise<never>((_, reject) => {
+    if (limit) ending = setTimeout(() => reject(new DOMException('No answer', 'TimeoutError')), limit)
     stop = () => void pause(STOP_LIMIT).then(() => reject(signal!.reason))
     if (signal?.aborted) stop()
     else signal?.addEventListener('abort', stop)
@@ -175,6 +192,7 @@ async function answered<T>(
     return await Promise.race([step, givenUp])
   } finally {
     clearInterval(timer)
+    clearTimeout(ending)
     signal?.removeEventListener('abort', stop)
   }
 }
@@ -295,6 +313,30 @@ export class DiskFolder implements Folder {
     }
   }
 
+  /**
+   * Moves a file without copying it, so it keeps its date and needs no space. Returns false when
+   * the browser can't do that. Then nothing has changed.
+   */
+  async moveFile(name: string, target: DiskFolder, newName: string, signal?: AbortSignal): Promise<boolean> {
+    // Not the handle of an entry, because that one would follow the file.
+    const handle: MovableHandle = await this.handle.getFileHandle(name)
+    if (!handle.move) return false
+    let isStarted = false
+    const move = async () => {
+      isStarted = true
+      return handle.move!(target.handle, newName).then(
+        () => true,
+        () => false,
+      )
+    }
+    try {
+      // The browser would replace a file with this name without an error, so this checks it first.
+      return await target.claim(newName, move, signal, MOVE_LIMIT)
+    } catch (error) {
+      throw isStarted ? new UnclearMoveError(error) : error
+    }
+  }
+
   async put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
     const handle = await named(this.handle.getFileHandle(name)).catch((error: unknown) => {
       if (isError(error, 'NotFoundError')) return null
@@ -348,14 +390,14 @@ export class DiskFolder implements Folder {
    * Makes an empty item when the name is free. Other tabs wait for that, but not for the
    * contents, because by then the name is taken.
    */
-  private claim<T>(name: string, make: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  private claim<T>(name: string, make: () => Promise<T>, signal?: AbortSignal, limit?: number): Promise<T> {
     const checkAndMake = async () => {
       await this.checkFree(name)
       return make().catch((error: unknown) => {
         throw isError(error, 'SecurityError') ? new RefusedNameError(name) : error
       })
     }
-    const take = () => answered(named(checkAndMake()), this.root, 'readwrite', signal)
+    const take = () => answered(named(checkAndMake()), this.root, 'readwrite', signal, limit)
     return withLock('new name', take, signal)
   }
 
