@@ -22,11 +22,13 @@ export const nl: Messages = {
   closeEverything: 'Alles sluiten',
   language: 'Taal',
   sourceCode: 'Broncode op GitHub',
+  copyAddress: 'Adres kopiëren',
+  addressCopied: 'Gekopieerd',
 
   // Welcome
   welcomeTitle: 'Open een bestand, een zip of een map',
   openFilesHelp:
-    'Bekijk of bewerk kopieën van bestanden en zips. De originelen veranderen nooit, ook niet als je hier iets verwijdert. Download het resultaat om je wijzigingen te bewaren. Je kunt bestanden ook hierheen slepen.',
+    'Bekijk of bewerk kopieën van bestanden en zips. De originelen veranderen niet, ook niet als je hier iets verwijdert, tenzij je er bij het opslaan zelf een vervangt. Download het resultaat om je wijzigingen te bewaren. Je kunt bestanden ook hierheen slepen.',
   checkDownloadsHelp:
     'Kies je map Downloads om een kopie ervan te bekijken. Als je hier iets verwijdert of bewerkt, verandert de echte map niet. De browser noemt dit ‘uploaden’, maar je bestanden blijven op deze pc.',
   addFolderHelp:
@@ -43,7 +45,7 @@ export const nl: Messages = {
   saveZip: 'Zip opslaan',
   saveAndDownloadZip: 'Zip opslaan en downloaden',
   workingCopyHelp:
-    'Dit is een werkkopie. De originelen veranderen niet. Download bestanden om je wijzigingen te bewaren.',
+    'Dit is een werkkopie. De originelen veranderen niet, tenzij je er bij het opslaan zelf een vervangt. Download bestanden om je wijzigingen te bewaren.',
   onDiskHelp: (trash) =>
     `Dit zijn de echte bestanden op deze pc. Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
   selectedCount: (count) => `${count} geselecteerd`,
@@ -111,7 +113,7 @@ export const nl: Messages = {
   // Questions
   cancel: 'Annuleren',
   discardTitle: (names) => `Wijzigingen in ${names} weggooien?`,
-  discardText: 'De tekst die je hebt gewijzigd, is niet opgeslagen.',
+  discardText: 'Je wijzigingen in dit bestand zijn niet opgeslagen.',
   discardZip: 'Je wijzigingen zijn nog niet opgeslagen in de zip.',
   discard: 'Wijzigingen weggooien',
   keepEditing: 'Verder bewerken',
@@ -145,6 +147,7 @@ export const nl: Messages = {
   moved: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
   copying: 'Kopiëren',
   copied: (what, folder) => `Gekopieerd naar ‘${folder}’: ${what}.`,
+  gotName: (name) => `De nieuwe naam is ‘${name}’.`,
   extracting: 'Uitpakken',
   extracted: (folder) => `Uitgepakt in ‘${folder}’.`,
   extractedFolder: 'Uitgepakt',
@@ -184,9 +187,14 @@ export const nl: Messages = {
   emptyPick: 'Die map is leeg.',
   noFolderPick: 'Deze browser kan hier geen hele map openen, alleen losse bestanden.',
   insideItself: 'Een map kan niet in zichzelf staan.',
+  unfinishedStays: 'Een onvolledige kopie kon niet worden verwijderd. Verwijder die zelf.',
+  renamedHalfway: (name) => `Dit is ‘${name}’. Het heeft deze naam omdat het hernoemen halverwege is gestopt.`,
+  originalInPlace: 'Het blijft staan waar het staat.',
   originalStays: (reason) => `Gekopieerd, maar het origineel staat er nog. ${reason}`,
   hiddenFilesStay:
-    'Deze map bevat bestanden die de browser voor deze site verbergt, zoals .dll, .ini of .lnk. De rest is verplaatst, maar die bestanden zijn blijven staan.',
+    'Deze map bevat bestanden of koppelingen die de browser voor deze site verbergt, zoals .dll-, .ini- of .lnk-bestanden, of symbolische koppelingen. De rest is verplaatst, maar die zijn blijven staan. Verplaats of verwijder ze in je bestandsbeheer.',
+  hiddenFilesLeft:
+    'Deze map bevat bestanden of koppelingen die de browser voor deze site verbergt, zoals symbolische koppelingen, en kan hier dus niet worden verwijderd. De andere bestanden erin zijn verwijderd. Verwijder de rest in je bestandsbeheer.',
   nameTaken: 'Deze naam bestaat hier al.',
   nameMissing: 'Vul een naam in.',
   nameCharacters: 'Deze tekens mogen niet in een naam: < > : " / \\ | ? *',
@@ -198,11 +206,22 @@ export const nl: Messages = {
     notAllowed: 'De browser heeft hier geen toestemming voor. Open de map opnieuw en geef toegang.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
     notReadable: 'Het kan niet worden gelezen. Misschien is het gewijzigd of gebruikt een ander programma het.',
+    refusedName: (name: string) => `De browser laat sites geen ‘${name}’ maken. Doe dit in je bestandsbeheer.`,
+    changed: 'Een ander programma heeft het ondertussen gewijzigd.',
     inUse: 'Een ander programma gebruikt het. Sluit dat programma en probeer het opnieuw.',
     noSpace: 'Er is niet genoeg vrije ruimte.',
     badName: 'De browser staat deze bestandsnaam of dit bestandstype niet toe.',
     unsafe: 'De browser heeft dit bestand geblokkeerd omdat het onveilig kan zijn.',
   },
+
+  // Changed by another program
+  changedTitle: (name) => `${name} is gewijzigd op de schijf`,
+  changedBody: 'Een ander programma of tabblad heeft dit bestand opgeslagen nadat je het opende. Als je het overschrijft, gaat die versie verloren.',
+  overwrite: 'Overschrijven',
+  saveAsCopy: 'Opslaan als kopie',
+  fileOutdated: 'Een ander programma heeft dit bestand gewijzigd. Je ziet nog de oude inhoud.',
+  zipOutdated:
+    'Een ander programma heeft deze zip gewijzigd nadat je die opende, dus er is niets opgeslagen. Bestanden die je niet hebt bewerkt, kunnen niet meer worden gelezen. Download de bewerkte bestanden één voor één om je wijzigingen te behouden.',
 
   // Suspicious files
   risks: {
@@ -228,6 +247,7 @@ export const nl: Messages = {
   restoring: 'Terugzetten',
   restored: (what) => `Teruggezet: ${what}.`,
   movedToTrash: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
+  restInTrash: (folder) => `Wat is verwijderd, staat in ‘${folder}’.`,
   deleteForGood: 'Definitief verwijderen',
   inTrash: 'Dit zijn verwijderde bestanden. Als je ze hier verwijdert, is dat definitief.',
 
@@ -254,10 +274,16 @@ export const nl: Messages = {
   searchResults: 'Zoekresultaten',
 
   // Office files
-  officeNote: 'Eenvoudige weergave: de opmaak kan afwijken van het echte bestand.',
+  officeNote: 'Eenvoudige weergave: de opmaak kan afwijken van het echte bestand, en sommige getallen staan er zonder hun notatie.',
+  documentNote: 'Eenvoudige weergave: de opmaak kan afwijken, en kopteksten, voetteksten en opmerkingen zijn weggelaten.',
+  documentIncomplete:
+    'Sommige onderdelen, zoals formules of grafieken, kunnen hier niet worden getoond. Open het bestand in Word om alles te zien.',
+  formula: '[formule]',
   officeLarge: 'Dit bestand is te groot om hier te tonen.',
   sheetCut: 'Alleen de eerste 500 rijen en 50 kolommen worden getoond.',
   emptySheet: 'Dit werkblad is leeg.',
+  hiddenSheet: (name: string) => `${name} (verborgen)`,
+  chartSheet: 'Dit werkblad is een grafiek. Die kan hier niet worden getoond.',
   sheets: 'Werkbladen',
 
   // Editing text
@@ -337,10 +363,11 @@ export const nl: Messages = {
 
   // Checksum
   checksum: 'Controlesom',
-  calculate: 'SHA-256 berekenen',
+  calculate: (algorithm: string) => `${algorithm} berekenen`,
   calculating: 'Berekenen…',
   expectedChecksum: 'Vergelijken met de controlesom van de website',
   checksumMatches: 'Ze komen overeen. De download is in orde.',
   checksumDiffers: 'Ze komen niet overeen. Het bestand is beschadigd of niet het verwachte bestand.',
-  checksumUnknown: 'Dit is geen volledige controlesom van het type MD5, SHA-1, SHA-256 of SHA-512.',
+  checksumSeveral: 'Deze lijst heeft meerdere controlesommen. Plak alleen die van dit bestand.',
+  checksumUnknown: 'Dit is geen volledige controlesom van het type MD5, SHA-1, SHA-256, SHA-384 of SHA-512.',
 }

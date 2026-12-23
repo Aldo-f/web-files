@@ -107,7 +107,7 @@ const dropState = (): DropState => {
 }
 
 // As a popover it also shows above an open dialog.
-watch(dropMessage, (element) => element?.showPopover(), { flush: 'post' })
+watch(dropMessage, (element) => element?.showPopover?.(), { flush: 'post' })
 
 const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files')
 
@@ -330,6 +330,9 @@ onBeforeUnmount(() => {
             </li>
           </ul>
         </div>
+        <button v-if="notice.otherAction" type="button" class="button" @click="notice.otherAction.run">
+          {{ notice.otherAction.label }}
+        </button>
         <button v-if="notice.action" type="button" class="button" @click="notice.action.run">
           {{ notice.action.label }}
         </button>

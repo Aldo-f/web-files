@@ -70,3 +70,38 @@ test('undoes typing before and after Replace all', async ({ page }) => {
   }
   await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled()
 })
+
+const selected = (area: Locator) =>
+  area.evaluate((element) => [(element as HTMLTextAreaElement).selectionStart, (element as HTMLTextAreaElement).selectionEnd])
+
+test('goes to the next match with Enter, without changing the text', async ({ page }) => {
+  const text = `cat one\n${'line\n'.repeat(200)}cat two\ncat three\ndog\n`
+  const area = await openText(page, text)
+  await page.getByRole('button', { name: 'Find and replace' }).click()
+  await page.getByLabel('Find', { exact: true }).fill('cat')
+  const second = text.indexOf('cat two')
+  const third = text.indexOf('cat three')
+  for (const start of [0, second, third, 0, second]) {
+    await page.keyboard.press('Enter')
+    expect(await selected(area)).toEqual([start, start + 3])
+    await expect(area).toBeFocused()
+  }
+  expect(await area.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+  await expect(area).toHaveValue(text)
+})
+
+for (const [action, act] of [
+  ['an arrow key', (area: Locator) => area.press('ArrowRight')],
+  ['a click', (area: Locator) => area.click({ position: { x: 300, y: 30 } })],
+  ['typing', (area: Locator) => area.press('x')],
+] as const) {
+  test(`types a line break with Enter after ${action}`, async ({ page }) => {
+    const area = await openText(page, 'cat\ncat')
+    await page.getByRole('button', { name: 'Find and replace' }).click()
+    await page.getByLabel('Find', { exact: true }).fill('cat')
+    await page.keyboard.press('Enter')
+    await act(area)
+    await page.keyboard.press('Enter')
+    expect((await area.inputValue()).split('\n')).toHaveLength(3)
+  })
+}
