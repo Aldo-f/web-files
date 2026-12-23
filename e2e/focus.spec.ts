@@ -276,6 +276,40 @@ for (const view of ['List', 'Thumbnails']) {
   })
 }
 
+test('F6 goes from the opened file to its row, and stays a key of the browser elsewhere', async ({ page }) => {
+  /** Whether the app keeps the key from the browser. */
+  const pressF6 = async (options: { shiftKey?: boolean } = {}) =>
+    page.evaluate((init) => {
+      const event = new KeyboardEvent('keydown', { key: 'F6', bubbles: true, cancelable: true, ...init })
+      return !document.activeElement!.dispatchEvent(event)
+    }, options)
+  await openFiles(page, ...files('a.txt', 'b.txt', 'c.txt'))
+  await row(page, 'b.txt').press('Enter')
+  const editor = page.getByRole('textbox', { name: 'Contents of b.txt' })
+  await expect(editor).toBeVisible()
+  await row(page, 'a.txt').focus()
+  expect(await pressF6()).toBe(false)
+  await expect(row(page, 'a.txt')).toBeFocused()
+
+  await editor.fill('new')
+  expect(await pressF6({ shiftKey: true })).toBe(false)
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('F6')
+  await expect(row(page, 'b.txt')).toBeFocused()
+  await expect(editor).toHaveValue('new')
+
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await editor.focus()
+  expect(await pressF6()).toBe(false)
+  await expect(editor).toBeFocused()
+
+  await page.setViewportSize({ width: 1366, height: 700 })
+  await page.getByRole('searchbox').fill('a.txt')
+  await editor.focus()
+  expect(await pressF6()).toBe(false)
+  await expect(editor).toBeFocused()
+})
+
 test('Space ticks the focused file and does not open it', async ({ page }) => {
   await openList(page, 'a.txt', 'b.txt')
   await press(page, 'ArrowDown', 'Space')
