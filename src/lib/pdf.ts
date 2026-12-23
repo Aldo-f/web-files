@@ -6,7 +6,7 @@ import { extensionOf } from './names'
 import { removeFields, removeStructure, type Removed } from './pdfCleanup'
 import { moveLabels, removePlaces } from './pdfPlaces'
 
-export type PdfProblem = 'password' | 'damaged' | 'characters' | 'image'
+export type PdfProblem = 'password' | 'damaged' | 'unreadable' | 'characters' | 'image'
 
 export class PdfError extends Error {
   constructor(
@@ -151,6 +151,19 @@ function statedPageCount(lib: Library, doc: PDFDocument) {
   return count instanceof lib.PDFNumber ? count.asNumber() : 0
 }
 
+/**
+ * The library keeps an object that it can't read as it was. That is only safe when nothing in the
+ * file moves or disappears, because the numbers of other objects in it are not followed.
+ */
+function assertReadable(lib: Library, objects: Iterable<PDFObject | undefined>) {
+  for (const object of objects) {
+    if (!(object instanceof lib.PDFInvalidObject)) continue
+    const bytes = new Uint8Array(object.sizeInBytes())
+    object.copyBytesInto(bytes, 0)
+    if (/\d\s+\d+\s+R\b/.test(new TextDecoder('latin1').decode(bytes))) throw new PdfError('unreadable')
+  }
+}
+
 /** Fails when the file can't be edited. Tells how many pages can be saved, and whether it has a digital signature. */
 export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: number }> {
   const lib = await loadLibrary()
@@ -175,6 +188,7 @@ function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
     const node = target.context.lookup(copy) as PDFPage['node']
     target.addPage(lib.PDFPage.of(node, copy, target))
   }
+  assertReadable(lib, target.context.enumerateIndirectObjects().map(([, object]) => object))
 }
 
 async function appendImage(lib: Library, target: PDFDocument, file: Blob) {
@@ -257,6 +271,7 @@ function dropUnused(lib: Library, context: PDFContext) {
     else if (object instanceof lib.PDFArray) waiting.push(...object.asArray())
     else if (object instanceof lib.PDFStream) waiting.push(object.dict)
   }
+  assertReadable(lib, [...used].map((ref) => context.lookup(ref)))
   for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref)
 }
 

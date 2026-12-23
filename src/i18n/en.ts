@@ -383,6 +383,7 @@ export const en = {
   pdfProblems: {
     password: 'This PDF is protected with a password, so it can’t be changed here.',
     damaged: 'This PDF may be damaged.',
+    unreadable: 'This PDF has a part that can’t be read here. Nothing was changed, because text could disappear.',
     characters: 'The text has characters that can’t be put in a PDF here.',
     image: 'This image can’t be put in a PDF. It may be damaged or in another format.',
   },

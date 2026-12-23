@@ -83,6 +83,37 @@ async function repeatingPdf(): Promise<File> {
 const linksOf = (doc: PDFDocument, index: number) =>
   doc.getPage(index).node.Annots()!.asArray().map((note) => doc.context.lookup(note, PDFDict))
 
+/** The second page has a font whose name has a space, which the library can't read. */
+async function pdfWithUnreadableFont(): Promise<File> {
+  const doc = await load(await makePdf(3))
+  const file = doc.context.register(doc.context.flateStream('FONTFILE'))
+  const descriptor = doc.context.register(doc.context.obj({ Type: 'FontDescriptor', FontFile2: file }))
+  const font = doc.context.register(
+    doc.context.obj({ Type: 'Font', Subtype: 'TrueType', BaseFont: 'Arial_Unicode', FontDescriptor: descriptor }),
+  )
+  doc.getPage(1).node.setFontDictionary(PDFName.of('Odd'), font)
+  const text = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1')
+  return asFile(Buffer.from(text.replace('/Arial_Unicode', '/Arial,U code'), 'latin1'), 'space.pdf')
+}
+
+describe('a part that can not be read', () => {
+  const unreadable = { problem: 'unreadable' }
+
+  it('stops when the page that uses it would lose text', async () => {
+    const file = await pdfWithUnreadableFont()
+    await expect(changePages(file, 'a.pdf', keep(1, 2))).rejects.toMatchObject(unreadable)
+    await expect(extractPages(file, 'a.pdf', keep(1))).rejects.toMatchObject(unreadable)
+    await expect(combine([source(file)], 'a.pdf')).rejects.toMatchObject({ ...unreadable, file: 'space.pdf' })
+  })
+
+  it('does not matter for other pages, or when everything stays', async () => {
+    const file = await pdfWithUnreadableFont()
+    expect(await widths(await changePages(file, 'a.pdf', keep(0, 2)))).toEqual([101, 103])
+    const turned = await changePages(file, 'a.pdf', [{ index: 0, turn: 1 }, ...keep(1, 2)])
+    expect(await drawings(turned)).toContain('FONTFILE')
+  })
+})
+
 describe('combining', () => {
   it('keeps the order of the files', async () => {
     const files = [await makePdf(2, 'b.pdf', 301), await makePdf(1, 'a.pdf', 101)]
