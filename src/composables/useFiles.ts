@@ -353,6 +353,10 @@ async function readArchive(entry: FileEntry, isWanted: () => boolean): Promise<Z
   }
 }
 
+/** What is in the original archive, but can't be shown here. */
+const missingFrom = (zip: ZipArchive): Failure[] =>
+  zip.links ? [{ name: zip.name, reason: t.value.linksLeftOut(zip.links) }] : []
+
 async function openZip(entry: FileEntry) {
   if (!(await unlocked(archive.value))) return
   const levels = path.value
@@ -362,7 +366,11 @@ async function openZip(entry: FileEntry) {
   loading.value = true
   const zip = await readArchive(entry, isStillWanted)
   loading.value = false
-  if (zip && isStillWanted() && (await mayCloseEditor()) && isStillWanted()) await show([...levels, { folder: zip.root, archive: zip }])
+  if (zip && isStillWanted() && (await mayCloseEditor()) && isStillWanted()) {
+    await show([...levels, { folder: zip.root, archive: zip }])
+    const missing = missingFrom(zip)
+    if (missing.length) problem(t.value.archiveIncomplete, missing)
+  }
 }
 
 /** Goes to where a search result is, and opens it. */
@@ -734,10 +742,11 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   const zip = entry ? await readArchive(entry, () => path.value === levels) : archive.value
   if (!zip || !(await unlocked(zip)) || !(await acceptsRisks(await zip.root.list())) || !(await canChange(target))) return
   const folderName = zip.baseName || t.value.extractedFolder
-  await runJob(t.value.extracting, t.value.extracted(folderName), (options) => {
+  await runJob(t.value.extracting, t.value.extracted(folderName), async (options) => {
     markChanged(level)
     const folder: Entry = { kind: 'directory', name: folderName, open: async () => zip.root }
-    return track(target, level, 'edited', () => copyEntries([folder], target, options))
+    const failures = await track(target, level, 'edited', () => copyEntries([folder], target, options))
+    return [...missingFrom(zip), ...failures]
   })
 }
 

@@ -176,6 +176,9 @@ export const de: Messages = {
   cantSave: (name, reason) => `${name} kann nicht gespeichert werden. ${reason}`,
   allowOpen: (name) => `Lassen Sie den Zugriff zu, um „${name}“ zu öffnen.`,
   allowChanges: (name) => `Lassen Sie dazu Änderungen an „${name}“ zu.`,
+  archiveIncomplete: 'Einige Elemente in diesem Archiv können nicht angezeigt werden.',
+  linksLeftOut: (count) =>
+    count === 1 ? '1 Link auf eine andere Datei wurde ausgelassen.' : `${count} Links auf andere Dateien wurden ausgelassen.`,
   zipDamaged: 'Das Archiv ist möglicherweise beschädigt.',
   emptyPick: 'Dieser Ordner ist leer.',
   noFolderPick: 'Dieser Browser kann hier keinen ganzen Ordner öffnen, sondern nur einzelne Dateien.',

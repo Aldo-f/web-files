@@ -176,6 +176,9 @@ export const fr: Messages = {
   cantSave: (name, reason) => `Impossible d’enregistrer ${name}. ${reason}`,
   allowOpen: (name) => `Autorisez l’accès pour ouvrir « ${name} ».`,
   allowChanges: (name) => `Pour ce faire, autorisez les modifications dans « ${name} ».`,
+  archiveIncomplete: 'Certains éléments de cette archive ne peuvent pas être affichés.',
+  linksLeftOut: (count) =>
+    count === 1 ? '1 lien vers un autre fichier a été omis.' : `${count} liens vers d’autres fichiers ont été omis.`,
   zipDamaged: 'L’archive est peut-être endommagée.',
   emptyPick: 'Ce dossier est vide.',
   noFolderPick: 'Ce navigateur ne peut pas ouvrir un dossier entier ici, mais uniquement des fichiers individuels.',

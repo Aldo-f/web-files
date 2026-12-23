@@ -94,7 +94,7 @@ describe('archives read by 7-Zip', () => {
 
   it('get safe names', async () => {
     const file = new File(['x'], 'con.txt')
-    answer({ status: 'done', files: [{ path: ['a:b', 'con.txt'], file }], folders: [['nul']] })
+    answer({ status: 'done', links: 0, files: [{ path: ['a:b', 'con.txt'], file }], folders: [['nul']] })
     const { root } = await openArchive(archive, 'a.7z')
     expect((await root.names()).sort()).toEqual(['_nul', 'a_b'])
     expect(await root.descend(['a_b']).names()).toEqual(['_con.txt'])
@@ -121,7 +121,7 @@ describe('archives read by 7-Zip', () => {
   it('are refused above the size limit, without reading them', async () => {
     const large = new File(['x'], 'a.7z')
     Object.defineProperty(large, 'size', { value: 500 * 1024 * 1024 + 1 })
-    answer({ status: 'done', files: [], folders: [] })
+    answer({ status: 'done', links: 0, files: [], folders: [] })
     await expect(openArchive(large, 'a.7z')).rejects.toMatchObject({ problem: 'large' })
   })
 })

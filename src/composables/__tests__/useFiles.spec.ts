@@ -21,6 +21,7 @@ interface FakeArchive {
   password: string
   hidesNames?: boolean
   files: Record<string, string>
+  links?: number
 }
 
 const unpacked = vi.hoisted(() => ({ archive: null as unknown, ready: Promise.resolve() }))
@@ -30,14 +31,14 @@ vi.mock('@/lib/sevenZip.worker?worker&inline', () => ({
   default: class {
     onmessage?: (event: { data: unknown }) => void
     postMessage(request: { password: string }) {
-      const { password, hidesNames, files } = unpacked.archive as FakeArchive
+      const { password, hidesNames, files, links = 0 } = unpacked.archive as FakeArchive
       const contents = Object.entries(files).map(([name, content]) => ({
         path: [name],
         file: new File([content], name),
       }))
       const data =
         request.password === password
-          ? { status: 'done', files: contents, folders: [] }
+          ? { status: 'done', files: contents, folders: [], links }
           : { status: 'password', hidesNames }
       unpacked.ready.then(() => this.onmessage?.({ data }))
     }
@@ -1080,5 +1081,26 @@ describe('known bugs', () => {
     await files.extract(await makeZip('a.zip', { 'new.txt': 'new' }), level!.folder, level!)
     expect(disk.contents()).toHaveProperty('a (2)/new.txt')
     expect(files.notice.value?.text).toContain('a (2)')
+  })
+})
+
+describe('an archive that can only be shown in part', () => {
+  it('says so when it is opened and when it is extracted', async () => {
+    unpacked.archive = { password: '', files: { 'a.txt': 'a' }, links: 2 }
+    await files.openUploads([text('box.tar', 'tar'), text('b.txt', 'b')])
+    const failures = [{ name: 'box.tar', reason: '2 links to other files are left out.' }]
+
+    const [level] = files.path.value
+    await files.extract(entry('box.tar') as FileEntry, level!.folder, level!)
+    expect(files.notice.value).toMatchObject({ kind: 'problem', text: 'Some items could not be finished.', failures })
+    expect(files.entries.value.map(({ name }) => name)).toContain('box')
+
+    await files.open(entry('box.tar'))
+    expect(files.entries.value.map(({ name }) => name)).toEqual(['a.txt'])
+    expect(files.notice.value).toEqual({
+      kind: 'problem',
+      text: 'Some items in this archive can’t be shown.',
+      failures,
+    })
   })
 })

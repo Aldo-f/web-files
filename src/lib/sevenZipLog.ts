@@ -24,3 +24,26 @@ export function itemErrors(log: string): ItemError[] | null {
   const isAboutItems = !/^(?:Open Errors: |Can't open as archive: |Open ERROR: )/m.test(log)
   return isAboutItems && Number(total) === errors.length ? errors : null
 }
+
+export interface ListedItem {
+  path: string
+  size: number
+  isSymbolicLink: boolean
+  /** The other file of which this is a hard link or a copy without contents of its own. */
+  sameAs: string
+}
+
+/** Reads the items in a listing made with `-slt`. */
+export function listedItems(log: string): ListedItem[] {
+  const details = log.split('\n----------\n')[1] ?? ''
+  return details.split(/\n\n(?=Path = |Size = )/).map((block) => {
+    const value = (key: string) => new RegExp(`^${key} = (.*)$`, 'm').exec(block)?.[1] ?? ''
+    return {
+      path: value('Path'),
+      size: Number(value('Size')),
+      // A .7z only shows it in the attributes.
+      isSymbolicLink: !!value('Symbolic Link') || /^(?:Attributes|Mode) = (?:.* )?l[-\w]{9}$/m.test(block),
+      sameAs: value('Hard Link') || value('Copy Link'),
+    }
+  })
+}

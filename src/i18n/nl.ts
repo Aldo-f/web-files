@@ -179,6 +179,9 @@ export const nl: Messages = {
   cantSave: (name, reason) => `${name} kan niet worden opgeslagen. ${reason}`,
   allowOpen: (name) => `Geef toegang om ‘${name}’ te openen.`,
   allowChanges: (name) => `Sta hiervoor wijzigingen in ‘${name}’ toe.`,
+  archiveIncomplete: 'Niet alles in dit archief kan worden getoond.',
+  linksLeftOut: (count) =>
+    count === 1 ? '1 koppeling naar een ander bestand is weggelaten.' : `${count} koppelingen naar andere bestanden zijn weggelaten.`,
   zipDamaged: 'Misschien is het archief beschadigd.',
   emptyPick: 'Die map is leeg.',
   noFolderPick: 'Deze browser kan hier geen hele map openen, alleen losse bestanden.',
