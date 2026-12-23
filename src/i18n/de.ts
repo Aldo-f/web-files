@@ -275,6 +275,7 @@ export const de: Messages = {
   officeLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
   sheetCut: 'Es werden nur die ersten 500 Zeilen und 50 Spalten angezeigt.',
   emptySheet: 'Dieses Blatt ist leer.',
+  chartSheet: 'Dieses Blatt ist ein Diagramm, das hier nicht angezeigt werden kann.',
   sheets: 'Blätter',
 
   // Editing text

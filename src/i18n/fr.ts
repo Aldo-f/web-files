@@ -275,6 +275,7 @@ export const fr: Messages = {
   officeLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
   sheetCut: 'Seules les 500 premières lignes et les 50 premières colonnes sont affichées.',
   emptySheet: 'Cette feuille est vide.',
+  chartSheet: 'Cette feuille est un graphique, qui ne peut pas être affiché ici.',
   sheets: 'Feuilles',
 
   // Editing text

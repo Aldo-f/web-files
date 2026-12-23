@@ -277,6 +277,7 @@ export const nl: Messages = {
   officeLarge: 'Dit bestand is te groot om hier te tonen.',
   sheetCut: 'Alleen de eerste 500 rijen en 50 kolommen worden getoond.',
   emptySheet: 'Dit werkblad is leeg.',
+  chartSheet: 'Dit werkblad is een grafiek. Die kan hier niet worden getoond.',
   sheets: 'Werkbladen',
 
   // Editing text

@@ -36,7 +36,7 @@ const sheet = computed(() => props.sheets?.[index.value])
         </tr>
       </tbody>
     </table>
-    <p v-else-if="sheet" class="empty">{{ t.emptySheet }}</p>
+    <p v-else-if="sheet" class="empty">{{ sheet.isChart ? t.chartSheet : t.emptySheet }}</p>
     <!-- eslint-disable-next-line vue/no-v-html -->
     <div v-else class="document" v-html="word?.html"></div>
   </div>
