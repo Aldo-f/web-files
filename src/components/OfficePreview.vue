@@ -115,6 +115,11 @@ const sheet = computed(() => props.sheets?.[index.value])
   list-style: revert;
 }
 
+/* The numbers are in the text, because they don't always count 1, 2, 3. */
+.document :deep(ol) {
+  list-style: none;
+}
+
 .document :deep(table) {
   border-collapse: collapse;
 }
