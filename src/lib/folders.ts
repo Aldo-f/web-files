@@ -25,6 +25,16 @@ export type Entry = FileEntry | FolderEntry
 /** Something already has the name of a new file or folder. */
 export class NameTakenError extends Error {}
 
+/** Writing a new file stopped halfway, and the empty or partial file could not be removed. */
+export class UnfinishedFileError extends Error {
+  constructor(
+    readonly file: string,
+    override readonly cause: unknown,
+  ) {
+    super(file)
+  }
+}
+
 export interface Folder {
   readonly name: string
   list(): Promise<Entry[]>
@@ -62,6 +72,27 @@ export function fileEntry(file: File, name = file.name): FileEntry {
 }
 
 const isError = (error: unknown, name: string) => error instanceof DOMException && error.name === name
+
+/** Pauses in milliseconds. After Stop, the browser can hold on to a file a little longer. */
+const RETRIES = [50, 150, 500]
+
+/**
+ * Removes something the app just made, and returns if that worked. A folder that got contents
+ * from another program stays, because that isn't ours to remove.
+ */
+export async function removeMade(folder: Folder, name: string): Promise<boolean> {
+  for (const pause of [...RETRIES, null]) {
+    try {
+      await folder.removeSingle(name)
+      return true
+    } catch (error) {
+      if (isError(error, 'NotFoundError') || isError(error, 'InvalidModificationError')) return true
+      if (pause === null || !isError(error, 'NoModificationAllowedError')) return false
+      await new Promise((done) => setTimeout(done, pause))
+    }
+  }
+  return false
+}
 
 async function write(handle: FileSystemFileHandle, entry: FileEntry, signal?: AbortSignal) {
   // The browser writes to a temporary file and swaps it in on close,
@@ -127,8 +158,7 @@ export class DiskFolder implements Folder {
     try {
       await write(handle, entry, signal)
     } catch (error) {
-      await this.removeSingle(name).catch(() => {})
-      throw error
+      throw (await removeMade(this, name)) ? error : new UnfinishedFileError(name, error)
     }
   }
 
