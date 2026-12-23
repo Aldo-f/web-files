@@ -165,6 +165,27 @@ describe('zips', () => {
     expect(await contents(saved.root, 'a.txt')).toBe('secret')
   })
 
+  it.each([
+    { kinds: [true, false], saved: false },
+    { kinds: [false, true], saved: false },
+    { kinds: [true, true], saved: true },
+  ])('never makes the encryption weaker (zipCrypto: $kinds)', async ({ kinds, saved }) => {
+    const writer = new ZipWriter(new BlobWriter(), { password: 'pass' })
+    for (const [index, zipCrypto] of kinds.entries()) {
+      await writer.add(`${index}.txt`, new TextReader('x'.repeat(1 + index)), { zipCrypto })
+    }
+    const zip = await ZipArchive.open(new File([await writer.close()], 'mixed.zip'))
+    expect(await zip.unlock('pass')).toBe('open')
+    await zip.root.put('1.txt', text('1.txt', 'edited'))
+
+    const result = await (await zip.toFile()).read()
+    const entries = await new ZipReader(new BlobReader(result)).getEntries()
+    expect(entries.map(({ encrypted, zipCrypto }) => ({ encrypted, zipCrypto }))).toEqual([
+      { encrypted: true, zipCrypto: saved },
+      { encrypted: true, zipCrypto: saved },
+    ])
+  })
+
   /** A wrong password that the quick check of the older encryption accepts, as 1 in 256 does. */
   async function passwordPastQuickCheck(file: File): Promise<string> {
     const [entry] = await new ZipReader(new BlobReader(file)).getEntries()
