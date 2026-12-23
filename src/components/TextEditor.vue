@@ -18,6 +18,8 @@ const finding = ref(false)
 const find = ref('')
 const replacement = ref('')
 const matchCase = ref(false)
+/** Going from match to match, so Enter in the text goes on instead of typing over the match. */
+let isStepping = false
 
 const matches = computed(() => {
   if (!find.value) return []
@@ -32,6 +34,7 @@ const isSelected = ({ start, end }: { start: number; end: number }) =>
 
 async function toggleFind() {
   finding.value = !finding.value
+  isStepping = false
   await nextTick()
   if (finding.value) findField.value?.focus()
   else area.value?.focus()
@@ -50,7 +53,9 @@ function select({ start, end }: { start: number; end: number }) {
 function findNext() {
   const from = area.value?.selectionEnd ?? 0
   const next = matches.value.find(({ start }) => start >= from) ?? matches.value[0]
-  if (next) select(next)
+  if (!next) return
+  select(next)
+  isStepping = true
 }
 
 /** Types the text like a person would. */
@@ -71,6 +76,7 @@ function apply(change: TextChange | null) {
 function onInput(event: Event) {
   // While a character is being composed, the text is not final yet.
   if ((event as InputEvent).isComposing || !area.value) return
+  isStepping = false
   history.typed(area.value.value, area.value.selectionEnd)
   emit('change')
 }
@@ -83,7 +89,18 @@ function redo() {
   if (!props.saving) apply(history.redo())
 }
 
+function stepWithEnter(event: KeyboardEvent) {
+  if (!isStepping || event.key === 'Shift') return
+  if (event.key !== 'Enter') {
+    isStepping = false
+    return
+  }
+  event.preventDefault()
+  findNext()
+}
+
 function onKeydown(event: KeyboardEvent) {
+  stepWithEnter(event)
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return
   const key = event.key.toLowerCase()
   if (key !== 'z' && key !== 'y') return
@@ -169,6 +186,7 @@ function save() {
       @input="onInput"
       @beforeinput="onBeforeInput"
       @keydown="onKeydown"
+      @pointerdown="isStepping = false"
     ></textarea>
 
     <footer>
