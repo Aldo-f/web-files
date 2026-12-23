@@ -219,6 +219,15 @@ export class DiskFolder implements Folder {
     return new DiskFolder(handle, this.root)
   }
 
+  /**
+   * Null when there is no folder with this name. Reading the list fails when this folder itself is
+   * gone, such as on a USB stick that was pulled out.
+   */
+  async findFolder(name: string): Promise<DiskFolder | null> {
+    if (!(await this.names()).includes(name)) return null
+    return new DiskFolder(await this.handle.getDirectoryHandle(name), this.root)
+  }
+
   async createFile(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
     const make = () => this.handle.getFileHandle(name, { create: true })
     const handle = await this.claim(name, make, signal)

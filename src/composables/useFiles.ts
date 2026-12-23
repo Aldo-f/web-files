@@ -50,6 +50,15 @@ export interface Notice {
   failures?: Failure[]
   action?: Action
   otherAction?: Action
+  undoes?: Undoes
+}
+
+/** The deletion that Undo in a message brings back. */
+interface Undoes {
+  /** The zip or location where it was. Without it, there is nothing to put the items back in. */
+  place: ZipArchive | Location | null
+  /** Edits that were not downloaded yet. */
+  edited: string[]
 }
 
 interface Action {
@@ -64,6 +73,7 @@ interface Offer {
   failed?(failures: Failure[]): Action | undefined
   /** Added to the text when not everything is done. */
   note?(): string | undefined
+  undoes?: Undoes
 }
 
 const UPLOADS = 'uploads'
@@ -211,6 +221,11 @@ async function mayCloseEditor(): Promise<boolean> {
 }
 
 /** Asks before leaving a zip whose edits would be lost. `levels` is the new path. */
+/** Takes away a message with Undo for something that is closed. */
+function forgetUndo(place: ZipArchive | Location) {
+  if (notice.value?.undoes?.place === place) notice.value = null
+}
+
 async function mayLeaveFor(levels: Level[]): Promise<boolean> {
   if (!(await mayCloseEditor())) return false
   const left = path.value
@@ -227,6 +242,7 @@ async function mayLeaveFor(levels: Level[]): Promise<boolean> {
   })
   if (answer === null) return false
   changedZips.value = without(changedZips.value, ...left)
+  left.forEach(forgetUndo)
   return true
 }
 
@@ -398,7 +414,9 @@ async function addDiskFolder(): Promise<Location | null> {
 async function removeLocation(location: Location) {
   const isCurrent = current.value === location
   if (isCurrent && !(await mayLeaveFor([]))) return
-  const lost = [...undownloaded.value].filter((key) => key.startsWith(`${location.id}/`))
+  const { undoes } = notice.value ?? {}
+  const deleted = undoes?.place === location ? undoes.edited : []
+  const lost = [...undownloaded.value].filter((key) => key.startsWith(`${location.id}/`)).concat(deleted)
   if (lost.length) {
     const answer = await ask({
       title: t.value.closeTitle(location.name),
@@ -410,6 +428,7 @@ async function removeLocation(location: Location) {
     undownloaded.value = without(undownloaded.value, ...lost)
   }
   locations.value = locations.value.filter((item) => item !== location)
+  forgetUndo(location)
   if (location.onDisk) await forgetFolder(location.id).catch(() => {})
   if (isCurrent) {
     current.value = null
@@ -484,12 +503,16 @@ async function runJob(
       const text = withNote(t.value.someFailed)
       const [action, otherAction] = [offer.failed?.(failures), offer.undo?.()]
       notice.value = { kind: 'problem', text, failures, action, otherAction }
-    } else notice.value = { kind: 'done', text: typeof done === 'string' ? done : done(placed), action: offer.undo?.() }
+    } else {
+      const text = typeof done === 'string' ? done : done(placed)
+      notice.value = { kind: 'done', text, action: offer.undo?.() }
+    }
   } catch (error) {
     const text = withNote(controller.signal.aborted ? t.value.stopped : explainError(error))
     notice.value = { kind: 'problem', text, failures: leftBehind(error), otherAction: offer.undo?.() }
   } finally {
     job.value = null
+    if (offer.undo?.()) notice.value = { ...notice.value!, undoes: offer.undoes }
     const result = notice.value
     await refresh()
     // Without access the list fails too, but what happened to the job matters more.
@@ -632,6 +655,7 @@ async function remove(
   const trash = onDisk ? new DiskTrash(folder.root) : new MemoryTrash()
   // An Undo that fails, such as on a full disk, can be tried again for the rest.
   const offerUndo: Offer = {
+    undoes: { place: level?.archive ?? current.value, edited },
     undo: () => (trash.canRestore ? { label: t.value.undo, run: undo } : undefined),
     note: () => (onDisk && trash.canRestore ? t.value.restInTrash(TRASH) : undefined),
   }
