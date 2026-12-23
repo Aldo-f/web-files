@@ -119,7 +119,7 @@ export const en = {
   renameTitle: (name: string) => `Rename ${name}`,
   newName: 'New name',
   deleteTitle: (what: string) => `Delete ${what}?`,
-  deleteFromDisk: 'This permanently deletes the selection from this PC. You can\u2019t undo it.',
+  deleteFromDisk: 'This permanently deletes the selection from this PC. In folders, this includes files that the browser hides from this site. You can’t undo it.',
 
   // Jobs
   items: (count: number) => `${count} items`,
@@ -185,7 +185,7 @@ export const en = {
   nameTooLong: 'This name is too long.',
   errors: {
     unknown: 'Something went wrong.',
-    notAllowed: 'The browser has no permission for this. Reconnect the folder and allow access.',
+    notAllowed: 'The browser has no permission for this. Click the added folder in the list again and allow access.',
     notFound: 'It no longer exists. Refresh the list.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
     inUse: 'Another program is using it. Close that program and try again.',

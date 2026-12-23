@@ -121,7 +121,7 @@ export const de: Messages = {
   renameTitle: (name) => `${name} umbenennen`,
   newName: 'Neuer Name',
   deleteTitle: (what) => `${what} löschen?`,
-  deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft von diesem PC gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden.',
+  deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft von diesem PC gelöscht. In Ordnern gilt das auch für Dateien, die der Browser vor dieser Website verbirgt. Dieser Vorgang kann nicht rückgängig gemacht werden.',
 
   // Jobs
   items: (count) => `${count} Elemente`,
@@ -187,7 +187,7 @@ export const de: Messages = {
   nameTooLong: 'Dieser Name ist zu lang.',
   errors: {
     unknown: 'Es ist ein Fehler aufgetreten.',
-    notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Verbinden Sie den Ordner erneut und erlauben Sie den Zugriff.',
+    notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Klicken Sie in der Liste erneut auf den hinzugefügten Ordner und erlauben Sie den Zugriff.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',
     inUse: 'Ein anderes Programm verwendet die Datei gerade. Schließen Sie dieses Programm und versuchen Sie es erneut.',

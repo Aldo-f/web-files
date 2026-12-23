@@ -124,7 +124,7 @@ export const nl: Messages = {
   renameTitle: (name) => `Naam van ${name} wijzigen`,
   newName: 'Nieuwe naam',
   deleteTitle: (what) => `${what} verwijderen?`,
-  deleteFromDisk: 'De selectie wordt definitief van deze pc verwijderd. Je kunt dit niet ongedaan maken.',
+  deleteFromDisk: 'De selectie wordt definitief van deze pc verwijderd. In mappen geldt dat ook voor bestanden die de browser voor deze site verbergt. Je kunt dit niet ongedaan maken.',
 
   // Jobs
   items: (count) => `${count} items`,
@@ -190,7 +190,7 @@ export const nl: Messages = {
   nameTooLong: 'Deze naam is te lang.',
   errors: {
     unknown: 'Er ging iets mis.',
-    notAllowed: 'De browser heeft hier geen toestemming voor. Open de map opnieuw en geef toegang.',
+    notAllowed: 'De browser heeft hier geen toestemming voor. Klik opnieuw op de toegevoegde map in de lijst en geef toegang.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
     notReadable: 'Het kan niet worden gelezen. Misschien is het gewijzigd of gebruikt een ander programma het.',
     inUse: 'Een ander programma gebruikt het. Sluit dat programma en probeer het opnieuw.',
