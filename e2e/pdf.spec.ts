@@ -91,6 +91,99 @@ test('edits a PDF with a wrong list of positions', async ({ page }) => {
   await expect(page.locator('canvas')).toHaveCount(3)
 })
 
+test('selects all pages or a range', async ({ page }) => {
+  await openFiles(page, testFile('long.pdf', await (await makePdf(12)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  const pageButton = (number: number) => page.getByRole('button', { name: `Page ${number}`, exact: true })
+  const isSelected = async (...numbers: number[]) => {
+    const pressed = await page.locator('.pages button').evaluateAll((buttons) =>
+      buttons.flatMap((button, index) => (button.getAttribute('aria-pressed') === 'true' ? [index + 1] : [])),
+    )
+    expect(pressed).toEqual(numbers)
+  }
+  await pageButton(2).click()
+  await pageButton(6).click({ modifiers: ['Shift'] })
+  await isSelected(2, 3, 4, 5, 6)
+  await expect(page.locator('[aria-live=polite]', { hasText: '5 pages selected' })).toBeVisible()
+  // A shorter range replaces the first one, and other pages stay selected.
+  await pageButton(4).click({ modifiers: ['Shift'] })
+  await isSelected(2, 3, 4)
+  await pageButton(8).click()
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Shift+ArrowRight')
+  await isSelected(2, 3, 4, 8, 9, 10)
+  await page.keyboard.press('Shift+ArrowLeft')
+  await isSelected(2, 3, 4, 8, 9)
+  await expect(pageButton(9)).toBeFocused()
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowDown')
+  await isSelected(2, 3, 4, 8, 9, 10, 11, 12)
+
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+  await isSelected()
+  await pageButton(3).focus()
+  await page.keyboard.press('Control+a')
+  await expect(page.getByText('12 pages selected')).toBeVisible()
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+
+  await page.getByRole('button', { name: 'Select all' }).click()
+  await page.getByRole('button', { name: 'Rotate right' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.toast')).toBeVisible()
+  const saved = await PDFDocument.load(await downloadOpened(page))
+  expect(saved.getPages().map((item) => item.getRotation().angle)).toEqual(Array(12).fill(90))
+})
+
+test('suggests a short name for many separate pages', async ({ page }) => {
+  await openFiles(page, testFile('long.pdf', await (await makePdf(60)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  await page.getByRole('button', { name: 'Save pages as a new PDF' }).click()
+  const suggest = async (range: string) => {
+    await page.getByRole('textbox', { name: 'Pages, such as' }).fill(range)
+    await page.locator('.extract').getByRole('button', { name: 'Save' }).click()
+    return page.getByRole('dialog').getByRole('textbox')
+  }
+  await expect(await suggest('1-3, 5')).toHaveValue('long - pages 1-3, 5.pdf')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  const odd = Array.from({ length: 30 }, (_, index) => index * 2 + 1).join(', ')
+  await expect(await suggest(odd)).toHaveValue('long - 30 pages.pdf')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('.toast')).toHaveText('Created long - 30 pages.pdf.')
+})
+
+test('only draws the pages that are in view', async ({ page }) => {
+  await openFiles(page, testFile('long.pdf', await (await makePdf(80)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  const pages = page.locator('.pages')
+  /** The pages of which the text is drawn. */
+  const drawn = () =>
+    page.locator('.pages canvas').evaluateAll((canvases) =>
+      (canvases as HTMLCanvasElement[]).flatMap((canvas, index) => {
+        if (!canvas.width) return []
+        const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+        return data.some((value, place) => place % 4 === 3 && value > 0 && data[place - 1]! < 100) ? [index + 1] : []
+      }),
+    )
+  await expect.poll(drawn).toContain(1)
+  await pages.evaluate((list) => (list.scrollTop = list.scrollHeight))
+  await expect.poll(drawn).toContain(80)
+  await expect.poll(drawn).toContain(78)
+  expect(await drawn()).not.toContain(40)
+
+  // Pages out of view are drawn in their new position later.
+  await page.getByRole('button', { name: 'Select all' }).click()
+  await page.getByRole('button', { name: 'Rotate right' }).click()
+  const textAtTopLeft = (number: number) =>
+    page.getByRole('img', { name: `Page ${number}`, exact: true }).evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width / 2, canvas.height / 2)
+      return data.some((value, place) => place % 4 === 3 && value > 0 && data[place - 1]! < 100)
+    })
+  await expect.poll(() => textAtTopLeft(80)).toBe(true)
+  await pages.evaluate((list) => (list.scrollTop = 0))
+  await expect.poll(() => textAtTopLeft(1)).toBe(true)
+})
+
 test('puts a photo in a PDF without its details, and with the same pixels', async ({ page }) => {
   const picture = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(64, 32)
@@ -106,6 +199,8 @@ test('puts a photo in a PDF without its details, and with the same pixels', asyn
   ])
   await openFiles(page, testFile('photo.jpg', photo))
   await page.getByRole('checkbox', { name: 'photo.jpg' }).check()
+  // Next to the opened photo there is no room for every action.
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.getByRole('button', { name: 'Create PDF' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Create PDF' }).click()
   await page.getByRole('button', { name: 'photo.pdf Not downloaded', exact: true }).click()
@@ -138,4 +233,15 @@ test('keeps a page that is listed twice when the other one is deleted', async ({
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved terms.pdf.')).toBeVisible()
   expect((await PDFDocument.load(await downloadOpened(page))).getPageCount()).toBe(3)
+})
+
+test('keeps focus when all pages are selected', async ({ page }) => {
+  await openFiles(page, testFile('pages.pdf', await (await makePdf(3)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
+  const all = page.getByRole('button', { name: 'Select all' })
+  const clear = page.getByRole('button', { name: 'Clear selection' })
+  await all.press('Enter')
+  await expect(clear).toBeFocused()
+  await clear.press('Enter')
+  await expect(all).toBeFocused()
 })
