@@ -17,11 +17,13 @@ export const de: Messages = {
     'Ihre Dateien werden niemals an einen Server gesendet. Der Browser bezeichnet das Öffnen möglicherweise als „Hochladen“, doch die Dateien bleiben auf diesem PC.',
   language: 'Sprache',
   sourceCode: 'Quellcode auf GitHub',
+  copyAddress: 'Adresse kopieren',
+  addressCopied: 'Kopiert',
 
   // Welcome
   welcomeTitle: 'Öffnen Sie eine Datei, eine ZIP-Datei oder einen Ordner',
   openFilesHelp:
-    'Sie können Kopien von Dateien und ZIP-Dateien anzeigen oder bearbeiten. Die Originale bleiben dabei unverändert, auch wenn Sie hier etwas löschen. Laden Sie das Ergebnis herunter, um Ihre Änderungen zu behalten. Sie können Dateien auch hier ablegen.',
+    'Sie können Kopien von Dateien und ZIP-Dateien anzeigen oder bearbeiten. Die Originale bleiben dabei unverändert, auch wenn Sie hier etwas löschen, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie das Ergebnis herunter, um Ihre Änderungen zu behalten. Sie können Dateien auch hier ablegen.',
   checkDownloadsHelp:
     'Wählen Sie Ihren Ordner „Downloads“ aus, um eine Kopie davon anzusehen. Das Löschen oder Bearbeiten hier hat keine Auswirkungen auf den eigentlichen Ordner. Der Browser bezeichnet dies als „Hochladen“, aber Ihre Dateien bleiben auf diesem PC.',
   addFolderHelp:
@@ -37,7 +39,7 @@ export const de: Messages = {
   extractAll: 'Alles entpacken',
   saveZip: 'ZIP-Datei speichern',
   saveAndDownloadZip: 'ZIP-Datei speichern und herunterladen',
-  workingCopyHelp: 'Dies ist eine Arbeitskopie. Die Originale bleiben unverändert. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten.',
+  workingCopyHelp: 'Dies ist eine Arbeitskopie. Die Originale bleiben unverändert, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten.',
   onDiskHelp: (trash) =>
     `Das sind die echten Dateien auf diesem PC. Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
   selectedCount: (count) => `${count} ausgewählt`,
@@ -103,7 +105,7 @@ export const de: Messages = {
   // Questions
   cancel: 'Abbrechen',
   discardTitle: (names) => `Änderungen an ${names} verwerfen?`,
-  discardText: 'Der von Ihnen geänderte Text wurde nicht gespeichert.',
+  discardText: 'Ihre Änderungen an dieser Datei wurden nicht gespeichert.',
   discardZip: 'Ihre Änderungen wurden noch nicht in der ZIP-Datei gespeichert.',
   discard: 'Änderungen verwerfen',
   keepEditing: 'Weiter bearbeiten',
@@ -137,12 +139,15 @@ export const de: Messages = {
   moved: (what, folder) => `Nach „${folder}“ verschoben: ${what}.`,
   copying: 'Wird kopiert',
   copied: (what, folder) => `Nach „${folder}“ kopiert: ${what}.`,
+  gotName: (name) => `Der neue Name ist „${name}“.`,
   extracting: 'Wird entpackt',
   extracted: (folder) => `Nach „${folder}“ entpackt.`,
   extractedFolder: 'Entpackt',
   savingZip: 'ZIP-Datei wird gespeichert',
   saved: (name) => `Gespeichert: ${name}.`,
   preparingDownload: 'Download wird vorbereitet',
+  losesDot: (name) =>
+    `Der Browser speichert dies als „${name}“. Setzen Sie den Punkt wieder davor, oder laden Sie es als ZIP-Datei herunter.`,
   downloading: (what) => `Download: ${what}.`,
   downloadName: 'Dateien',
   readyToSave: (name) => `${name} ist bereit`,
@@ -169,12 +174,21 @@ export const de: Messages = {
   allowOpen: (name) => `Lassen Sie den Zugriff zu, um „${name}“ zu öffnen.`,
   allowChanges: (name) => `Lassen Sie dazu Änderungen an „${name}“ zu.`,
   zipDamaged: 'Das Archiv ist möglicherweise beschädigt.',
+  zipSourceGone:
+    'Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Deshalb kann diese ZIP-Datei nicht erstellt werden. Die Dateien, die Sie darin bearbeitet haben, können Sie noch herunterladen.',
+  pdfSourceGone:
+    'Speichern nicht möglich. Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Öffnen Sie die PDF erneut und wiederholen Sie Ihre Änderungen.',
   emptyPick: 'Dieser Ordner ist leer.',
   noFolderPick: 'Dieser Browser kann hier keinen ganzen Ordner öffnen, sondern nur einzelne Dateien.',
   insideItself: 'Ein Ordner kann nicht in sich selbst enthalten sein.',
+  unfinishedStays: 'Eine unvollständige Kopie konnte nicht gelöscht werden. Löschen Sie sie selbst.',
+  renamedHalfway: (name) => `Das ist „${name}“. Es hat diesen Namen, weil das Umbenennen auf halbem Weg gestoppt wurde.`,
+  originalInPlace: 'Sie bleibt an ihrem Ort.',
   originalStays: (reason) => `Kopiert, aber das Original ist noch da. ${reason}`,
   hiddenFilesStay:
-    'Dieser Ordner enthält Dateien, die der Browser vor dieser Website verbirgt, wie beispielsweise .dll-, .ini- oder .lnk-Dateien. Der Rest wurde verschoben, diese Dateien sind jedoch an ihrem ursprünglichen Speicherort geblieben.',
+    'Dieser Ordner enthält Dateien oder Verknüpfungen, die der Browser vor dieser Website verbirgt, wie beispielsweise .dll-, .ini- oder .lnk-Dateien oder symbolische Links. Der Rest wurde verschoben, diese sind jedoch an ihrem ursprünglichen Speicherort geblieben. Verschieben oder löschen Sie sie in Ihrem Dateimanager.',
+  hiddenFilesLeft:
+    'Dieser Ordner enthält Dateien oder Verknüpfungen, die der Browser vor dieser Website verbirgt, wie beispielsweise symbolische Links, und kann hier deshalb nicht gelöscht werden. Die anderen Dateien darin sind gelöscht. Löschen Sie den Rest in Ihrem Dateimanager.',
   nameTaken: 'Dieser Name wird hier bereits verwendet.',
   nameMissing: 'Geben Sie einen Namen ein.',
   nameCharacters: 'Ein Name darf diese Zeichen nicht enthalten: < > : " / \\ | ? *',
@@ -186,11 +200,22 @@ export const de: Messages = {
     notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Verbinden Sie den Ordner erneut und erlauben Sie den Zugriff.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',
+    refusedName: (name: string) => `Der Browser erlaubt Websites nicht, „${name}“ zu erstellen. Machen Sie das in Ihrem Dateimanager.`,
+    changed: 'Ein anderes Programm hat die Datei inzwischen geändert.',
     inUse: 'Ein anderes Programm verwendet die Datei gerade. Schließen Sie dieses Programm und versuchen Sie es erneut.',
     noSpace: 'Es ist nicht genügend Speicherplatz vorhanden.',
     badName: 'Der Browser lässt diesen Dateinamen oder Dateityp nicht zu.',
     unsafe: 'Der Browser hat diese Datei als unsicher blockiert.',
   },
+
+  // Changed by another program
+  changedTitle: (name) => `${name} wurde auf dem Datenträger geändert`,
+  changedBody: 'Ein anderes Programm oder ein anderer Tab hat diese Datei nach dem Öffnen gespeichert. Wenn Sie sie überschreiben, geht diese Version verloren.',
+  overwrite: 'Überschreiben',
+  saveAsCopy: 'Als Kopie speichern',
+  fileOutdated: 'Ein anderes Programm hat diese Datei geändert. Sie sehen noch den alten Inhalt.',
+  zipOutdated:
+    'Ein anderes Programm hat dieses Zip nach dem Öffnen geändert, daher wurde nichts gespeichert. Dateien, die Sie nicht bearbeitet haben, können nicht mehr gelesen werden. Laden Sie die bearbeiteten Dateien einzeln herunter, um Ihre Änderungen zu behalten.',
 
   // Suspicious files
   risks: {
@@ -216,6 +241,7 @@ export const de: Messages = {
   restoring: 'Wird wiederhergestellt',
   restored: (what) => `Wiederhergestellt: ${what}.`,
   movedToTrash: (what, folder) => `Nach „${folder}“ verschoben: ${what}.`,
+  restInTrash: (folder) => `Was gelöscht wurde, liegt in „${folder}“.`,
   deleteForGood: 'Endgültig löschen',
   inTrash: 'Dies sind gelöschte Dateien. Wenn Sie sie hier löschen, ist dies endgültig.',
 
