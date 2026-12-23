@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronRight, Folder as FolderIcon, FolderPlus } from '@lucide/vue'
-import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { t } from '@/i18n'
 import { DiskFolder, type Folder, type FolderEntry } from '@/lib/folders'
@@ -77,6 +77,12 @@ function backToStart() {
   problem.value = null
 }
 
+const folderList = useTemplateRef('folderList')
+const confirmButton = useTemplateRef('confirmButton')
+
+// The folder that was chosen is gone from the list, so go on with the first one in it.
+watch(path, () => (folderList.value?.querySelector('button') ?? confirmButton.value)?.focus(), { flush: 'post' })
+
 onMounted(() => dialog.value?.showModal())
 </script>
 
@@ -88,12 +94,15 @@ onMounted(() => dialog.value?.showModal())
       <button type="button" @click="backToStart">{{ t.folders }}</button>
       <template v-for="(folder, index) in path" :key="index">
         <ChevronRight aria-hidden="true" />
-        <button type="button" @click="show(path.slice(0, index + 1))">{{ folder.name }}</button>
+        <button type="button" :aria-current="index === path.length - 1 || undefined" @click="show(path.slice(0, index + 1))">
+          {{ folder.name }}
+        </button>
       </template>
     </nav>
+    <p class="visually-hidden" role="status">{{ target?.name }}</p>
 
     <!-- The list changes after one click, so the second of a double-click would hit another folder. -->
-    <ul class="folders">
+    <ul ref="folderList" class="folders">
       <template v-if="start">
         <li v-for="folder in folders" :key="folder.name">
           <button type="button" @click="$event.detail < 2 && enter(folder)">
@@ -119,6 +128,7 @@ onMounted(() => dialog.value?.showModal())
       </button>
       <button type="button" class="button" @click="dialog?.close()">{{ t.cancel }}</button>
       <button
+        ref="confirmButton"
         type="button"
         class="button primary"
         :disabled="!target"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
-import { t } from '@/i18n'
+import { locale, t } from '@/i18n'
 import { splitName } from '@/lib/names'
 
 const { question } = useDialogs()
@@ -10,10 +10,24 @@ const field = useTemplateRef('field')
 const value = ref('')
 const problem = ref<string | null>(null)
 const checking = ref(false)
+/** Only after a moment, because most checks are done right away. */
+const showsChecking = ref(false)
+const checkedPart = ref<number | null>(null)
+const SHOW_CHECKING_AFTER = 500
+let check = new AbortController()
+
+const isPassword = computed(() => question.value?.input?.type === 'password')
+/**
+ * Browsers offer to save what is typed in a password field as the login of this site. The next
+ * person on a shared PC could read it. So use a normal field that shows dots, when that works.
+ */
+const canMask = CSS.supports('-webkit-text-security', 'disc')
 
 watch(question, async (asked) => {
+  check.abort()
   problem.value = null
   checking.value = false
+  showsChecking.value = false
   if (!asked) {
     dialog.value?.close()
     return
@@ -29,9 +43,21 @@ async function submit() {
   const asked = question.value
   if (!asked || checking.value) return
   checking.value = true
-  problem.value = (await asked.input?.check?.(value.value)) ?? null
-  checking.value = false
+  checkedPart.value = null
+  check = new AbortController()
+  const { signal } = check
+  const timer = setTimeout(() => {
+    showsChecking.value = !signal.aborted
+  }, SHOW_CHECKING_AFTER)
+  const onProgress = (part: number) => {
+    if (!signal.aborted) checkedPart.value = part
+  }
+  const found = (await asked.input?.check?.(value.value, { signal, onProgress })) ?? null
+  clearTimeout(timer)
   if (question.value !== asked) return
+  checking.value = false
+  showsChecking.value = false
+  problem.value = found
   if (problem.value) field.value?.focus()
   else asked.answer(value.value)
 }
@@ -56,19 +82,38 @@ async function submit() {
           ref="field"
           v-model="value"
           class="field"
-          :type="question.input.type ?? 'text'"
+          :class="{ masked: isPassword }"
+          :type="isPassword && !canMask ? 'password' : 'text'"
           autocomplete="off"
+          autocapitalize="none"
+          autocorrect="off"
           autofocus
           spellcheck="false"
           :aria-invalid="!!problem"
           aria-describedby="question-problem"
           @input="problem = null"
         />
-        <p id="question-problem" class="problem" role="alert">{{ problem }}</p>
+        <p class="checking" role="status">
+          <template v-if="showsChecking">
+            {{ question.input.checking }}
+            <span v-if="checkedPart !== null" aria-hidden="true">
+              {{ checkedPart.toLocaleString(locale, { style: 'percent' }) }}
+            </span>
+          </template>
+        </p>
+        <p v-show="!showsChecking" id="question-problem" class="problem" role="alert">{{ problem }}</p>
       </div>
       <div class="dialog-actions">
         <button type="button" class="button" @click="question.answer(null)">
           {{ question.cancel ?? t.cancel }}
+        </button>
+        <button
+          v-if="question.alternative"
+          type="button"
+          class="button"
+          @click="question.answer(question.alternative.value)"
+        >
+          {{ question.alternative.label }}
         </button>
         <button class="button" :class="question.danger ? 'danger' : 'primary'" :disabled="checking">
           {{ question.confirm }}
@@ -97,6 +142,10 @@ async function submit() {
   color: var(--muted);
 }
 
+.masked {
+  -webkit-text-security: disc;
+}
+
 .input {
   margin-top: 1rem;
 }
@@ -104,6 +153,12 @@ async function submit() {
 label {
   display: block;
   margin-bottom: 0.25rem;
+}
+
+.checking:not(:empty) {
+  min-height: 1.45em;
+  margin-top: 0.25rem;
+  color: var(--muted);
 }
 
 .problem {
