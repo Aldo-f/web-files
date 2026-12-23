@@ -330,7 +330,7 @@ onBeforeUnmount(() => {
                 <button v-if="selection.length === 1" type="button" class="button" title="F2" @click="files.rename(selection[0]!)">
                   <Pencil aria-hidden="true" />{{ t.rename }}
                 </button>
-                <button type="button" class="button" title="Delete" @click="files.remove(selection)">
+                <button type="button" class="button" :title="t.deleteKey" @click="files.remove(selection)">
                   <Trash2 aria-hidden="true" />{{ inTrash ? t.deleteForGood : t.delete }}
                 </button>
                 <button type="button" class="icon-button" :title="t.clearSelection" :aria-label="t.clearSelection" @click="selected = new Set()">

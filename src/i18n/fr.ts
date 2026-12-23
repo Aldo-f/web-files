@@ -53,12 +53,13 @@ export const fr: Messages = {
   extractTo: 'Extraire vers',
   rename: 'Renommer',
   delete: 'Supprimer',
+  deleteKey: 'Suppr',
   clearSelection: 'Effacer la sélection',
   search: 'Rechercher dans ce dossier',
   addFiles: 'Ajouter des fichiers',
   newFolder: 'Nouveau dossier',
   stop: 'Arrêter',
-  dismiss: 'Ignorer',
+  dismiss: 'Fermer',
   filesDone: (count) => `Terminés : ${count}`,
   dropToAdd: (folder) => `Déposez pour ajouter à ${folder}`,
   dropToOpen: 'Déposez pour ouvrir',
@@ -69,6 +70,7 @@ export const fr: Messages = {
   name: 'Nom',
   changed: 'Modifié',
   size: 'Taille',
+  sizeUnits: ['o', 'Ko', 'Mo', 'Go', 'To'],
   folder: 'Dossier',
   file: 'Fichier',
   selectAll: 'Tout sélectionner',
@@ -90,7 +92,7 @@ export const fr: Messages = {
   cantShow: (reason) => `Impossible d’afficher ce fichier. ${reason}`,
   previewFailed: 'Le navigateur ne peut pas afficher ce fichier. Il est peut-être endommagé ou dans un autre format.',
   viewOnly: {
-    large: 'Ce fichier est volumineux, seuls les 512 premiers KB sont affichés.',
+    large: 'Ce fichier est volumineux, seuls les 512 premiers Ko sont affichés.',
     encoding: 'Ce fichier n’est pas enregistré au format UTF-8, il ne peut donc être que consulté.',
   },
 
@@ -280,7 +282,7 @@ export const fr: Messages = {
   sortBy: 'Trier par',
   searchBelow: 'Également dans les sous-dossiers et les fichiers ZIP',
   searching: 'Recherche en cours…',
-  resultCount: (count) => (count === 1 ? '1 résultat' : `${count} résultats`),
+  resultCount: (count) => (count < 2 ? `${count} résultat` : `${count} résultats`),
   tooManyResults: (count) => `Affichage des ${count} premiers résultats. Saisissez davantage de caractères pour affiner votre recherche.`,
   searchSkipped: (count) =>
     count === 1
@@ -310,7 +312,7 @@ export const fr: Messages = {
   replace: 'Remplacer',
   replaceAll: 'Remplacer tout',
   matchCase: 'Respecter la casse',
-  matchCount: (count) => (count === 1 ? '1 résultat' : `${count} résultats`),
+  matchCount: (count) => (count < 2 ? `${count} résultat` : `${count} résultats`),
 
   // Editing images
   rotateLeft: 'Pivoter vers la gauche',
@@ -341,8 +343,8 @@ export const fr: Messages = {
   page: (number) => `Page ${number}`,
   pagesHelp: 'Sélectionnez des pages pour les modifier. Faites-les glisser pour changer l’ordre.',
   pagesSelected: (count) => (count === 1 ? '1 page sélectionnée' : `${count} pages sélectionnées`),
-  moveEarlier: 'Avancer',
-  moveLater: 'Reculer',
+  moveEarlier: 'Déplacer vers le début',
+  moveLater: 'Déplacer vers la fin',
   deletePages: 'Supprimer les pages',
   extractPages: 'Enregistrer les pages dans un nouveau PDF',
   extractRange: 'Pages, par exemple 1-3, 5',
