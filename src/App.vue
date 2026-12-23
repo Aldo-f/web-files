@@ -12,16 +12,19 @@ import FilePicker from '@/components/FilePicker.vue'
 import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
+import { useDialogs } from '@/composables/useDialogs'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { t } from '@/i18n'
 import { isArchive } from '@/lib/archives'
 import { droppedEntries } from '@/lib/drop'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
+import { coverWhileAway } from '@/lib/away'
 import { explainError } from '@/lib/operations'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
+const { ask } = useDialogs()
 const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved, inTrash, archiveRisks, downloadsToCheck } = files
 
 const search = ref('')
@@ -140,9 +143,32 @@ function comeBack() {
   if (current.value?.onDisk && !archive.value && !job.value) files.refresh()
 }
 
+let isClosing = false
+
+const hasWork = () => unsaved.value || !!job.value
+
 function warnBeforeClosing(event: BeforeUnloadEvent) {
-  if (unsaved.value || job.value) event.preventDefault()
+  if (hasWork() && !isClosing) event.preventDefault()
 }
+
+async function askToContinue() {
+  // Cancel and Escape continue, so nothing is lost by accident.
+  const answer = await ask({
+    title: t.value.continueTitle,
+    body: t.value.continueBody,
+    confirm: t.value.closeEverything,
+    cancel: t.value.continue,
+    danger: true,
+  })
+  return answer === null
+}
+
+function closeEverything() {
+  isClosing = true
+  location.reload()
+}
+
+onBeforeUnmount(coverWhileAway(hasWork, askToContinue, closeEverything))
 
 onMounted(() => {
   files.restoreLocations()
