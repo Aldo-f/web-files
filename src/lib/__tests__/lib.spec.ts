@@ -7,6 +7,7 @@ import { fileEntry, MemoryFolder, type Entry, type FileEntry, type Folder } from
 import { formatSize, nameProblem, NameSet, safeName } from '../names'
 import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
+import { trimSheet } from '../sheetCells'
 import { previewType, readText } from '../preview'
 import { readHead } from '../head'
 import { contentRisk, findRisks, nameRisk, riskOf } from '../risk'
@@ -328,6 +329,8 @@ describe('Excel sizes', () => {
     sheetIsTooLarge('<c '.repeat(40_000))
     sheetIsTooLarge(`<c ${'a="'.repeat(40_000)}`)
     sheetIsTooLarge(`<c${' r '.repeat(40_000)}>`)
+    trimSheet('<row r="501"><c>'.repeat(40_000))
+    trimSheet(`<c r="A501">${'<v '.repeat(40_000)}</c>`)
     expect(performance.now() - start).toBeLessThan(1000)
   })
 })
