@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
 import { t } from '@/i18n'
 import { splitName } from '@/lib/names'
@@ -10,6 +10,13 @@ const field = useTemplateRef('field')
 const value = ref('')
 const problem = ref<string | null>(null)
 const checking = ref(false)
+
+const isPassword = computed(() => question.value?.input?.type === 'password')
+/**
+ * Browsers offer to save what is typed in a password field as the login of this site. The next
+ * person on a shared PC could read it. So use a normal field that shows dots, when that works.
+ */
+const canMask = CSS.supports('-webkit-text-security', 'disc')
 
 watch(question, async (asked) => {
   problem.value = null
@@ -56,8 +63,11 @@ async function submit() {
           ref="field"
           v-model="value"
           class="field"
-          :type="question.input.type ?? 'text'"
+          :class="{ masked: isPassword }"
+          :type="isPassword && !canMask ? 'password' : 'text'"
           autocomplete="off"
+          autocapitalize="none"
+          autocorrect="off"
           autofocus
           spellcheck="false"
           :aria-invalid="!!problem"
@@ -103,6 +113,10 @@ async function submit() {
 .body {
   margin-top: 0.5rem;
   color: var(--muted);
+}
+
+.masked {
+  -webkit-text-security: disc;
 }
 
 .input {
