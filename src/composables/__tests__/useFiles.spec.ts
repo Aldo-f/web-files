@@ -158,6 +158,47 @@ describe('saving', () => {
   })
 })
 
+describe('unlocking', () => {
+  it('asks for a password when the field is empty', async () => {
+    await files.openUploads([await makeZip('a.zip', { 'a.txt': 'a' }, { password: 'pass' })])
+    const opening = files.open(entry('a.txt'))
+    expect((await answer('')).problem).toBe('Enter a password.')
+    await answer(null)
+    await opening
+    expect(files.opened.value).toBeNull()
+  })
+
+  it('explains that accents can fail', async () => {
+    const contents = { 'a.txt': 'secret text' }
+    await files.openUploads([await makeZip('a.zip', contents, { password: 'pass', zipCrypto: true })])
+    const opening = files.open(entry('a.txt'))
+    expect((await answer('wrong')).problem).toMatch(/^This password is wrong.*\.$/)
+    expect((await answer('wrong')).problem).not.toContain('accents')
+    expect((await answer('pass\u00e9')).problem).toMatch(
+      /^This password is wrong.*\. Passwords with accents can fail when the zip was made by an older program\.$/,
+    )
+    await answer('pass')
+    await opening
+    expect(files.opened.value?.name).toBe('a.txt')
+  })
+
+  it('always blames the password when it is wrong', async () => {
+    const contents = { 'a.txt': 'secret' }
+    await files.openUploads([await makeZip('a.zip', contents, { password: 'pass', zipCrypto: true })])
+    const opening = files.open(entry('a.txt'))
+    const { check } = (await vi.waitFor(() => dialogs.question.value!.input))!
+    // Until one gets past the quick check, as 1 in 256 does.
+    let problem: string | null = ''
+    for (let number = 0; !problem?.includes('damaged'); number++) {
+      problem = await check!(`w${number}`)
+      expect(problem).toMatch(/^This password is wrong/)
+    }
+    await answer('pass')
+    await opening
+    expect(files.opened.value?.name).toBe('a.txt')
+  })
+})
+
 describe('saving a file that another program changed', () => {
   const save = (content: string) => files.saveFile(new File([content], 'a.txt'))
   const change = (content: string, month = 5) => disk.write('a.txt', content, Date.UTC(2026, month, 1))
