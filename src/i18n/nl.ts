@@ -172,6 +172,10 @@ export const nl: Messages = {
   allowOpen: (name) => `Geef toegang om ‘${name}’ te openen.`,
   allowChanges: (name) => `Sta hiervoor wijzigingen in ‘${name}’ toe.`,
   zipDamaged: 'Misschien is het archief beschadigd.',
+  zipSourceGone:
+    'Het origineel op deze pc is misschien gewijzigd, vervangen of verwijderd nadat je het opende, dus deze zip kan niet worden gemaakt. De bestanden die je erin hebt bewerkt, kun je nog wel downloaden.',
+  pdfSourceGone:
+    'Dit kan niet worden opgeslagen. Het origineel op deze pc is misschien gewijzigd, vervangen of verwijderd nadat je het opende. Open de pdf opnieuw en doe je wijzigingen nog eens.',
   emptyPick: 'Die map is leeg.',
   noFolderPick: 'Deze browser kan hier geen hele map openen, alleen losse bestanden.',
   insideItself: 'Een map kan niet in zichzelf staan.',
