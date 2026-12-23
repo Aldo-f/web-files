@@ -182,6 +182,22 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test('finds a name with accents from a Mac, in the list and below it', async ({ page }) => {
+  const separate = 'résumé.txt'.normalize('NFD')
+  const composed = 'résumé.txt'.normalize('NFC')
+  const inner = await makeZip({ [separate]: 'a', [composed.toUpperCase()]: 'b', 'other.txt': 'c' })
+  await openFiles(page, testFile('box.zip', inner), testFile(separate, 'd'), testFile('other.txt', 'e'))
+  const field = page.getByRole('searchbox')
+  const rows = page.locator('[data-row]')
+  await expect(rows).toHaveCount(3)
+  for (const typed of ['résumé'.normalize('NFC'), 'résumé'.normalize('NFD'), 'RÉSUMÉ', 'resume']) {
+    await field.fill(typed)
+    await expect(rows).toHaveCount(1)
+  }
+  await page.getByRole('checkbox', { name: 'Also in subfolders and zips' }).check()
+  await expect(page.getByText('3 results')).toBeVisible()
+})
+
 test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
