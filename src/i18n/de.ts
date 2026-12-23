@@ -339,6 +339,7 @@ export const de: Messages = {
   creatingPdf: 'PDF wird erstellt',
   combineHelp: 'Die Dateien werden in dieser Reihenfolge aneinandergefügt. Die Originale bleiben erhalten.',
   combineLoss: 'Lesezeichen sind nicht enthalten, und Formulare lassen sich möglicherweise nicht mehr ausfüllen.',
+  combineLossSeveral: 'Lesezeichen und die Struktur für Screenreader sind nicht enthalten, und Formulare lassen sich möglicherweise nicht mehr ausfüllen.',
   moveUp: (name) => `${name} nach oben verschieben`,
   moveDown: (name) => `${name} nach unten verschieben`,
   combinedName: 'Zusammengeführt',
