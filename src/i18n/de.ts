@@ -187,6 +187,9 @@ export const de: Messages = {
 
   // Problems
   someFailed: 'Einige Elemente konnten nicht fertiggestellt werden.',
+  opening: (name) => `${name} wird geöffnet`,
+  reading: (name) => `${name} wird gelesen`,
+  readingStopped: 'Abgebrochen. Es hat sich nichts geändert.',
   stopped: 'Abgebrochen. Bereits abgeschlossene Elemente bleiben unverändert.',
   cantOpen: (name, reason) => `„${name}“ kann nicht geöffnet werden. ${reason}`,
   cantAddFolder: (reason) => `Dieser Ordner kann nicht hinzugefügt werden. ${reason}`,

@@ -25,12 +25,15 @@ interface FakeArchive {
   failed?: { path: string; problem: string }[]
 }
 
-const unpacked = vi.hoisted(() => ({ archive: null as unknown, ready: Promise.resolve() }))
+const unpacked = vi.hoisted(() => ({ archive: null as unknown, ready: Promise.resolve(), started: 0, ended: 0 }))
 
 /** Answers like 7-Zip, for the archive in `unpacked`. */
 vi.mock('@/lib/sevenZip.worker?worker&inline', () => ({
   default: class {
     onmessage?: (event: { data: unknown }) => void
+    constructor() {
+      unpacked.started++
+    }
     postMessage(request: { password: string }) {
       const { password, hidesNames, files, links = 0, failed = [] } = unpacked.archive as FakeArchive
       const contents = Object.entries(files).map(([name, content]) => ({
@@ -43,7 +46,9 @@ vi.mock('@/lib/sevenZip.worker?worker&inline', () => ({
           : { status: 'password', hidesNames }
       unpacked.ready.then(() => this.onmessage?.({ data }))
     }
-    terminate() {}
+    terminate() {
+      unpacked.ended++
+    }
   },
 }))
 
@@ -237,15 +242,94 @@ describe('unlocking', () => {
       expect(dialogs.question.value).toBeNull()
     })
 
-    it.each(['open', 'extract'])('asks nothing after you left the folder (%s)', async (action) => {
-      const [level] = files.path.value
-      const archive = entry('box.7z') as FileEntry
-      const reading = action === 'open' ? files.open(archive) : files.extract(archive, level!.folder, level!)
+    it('asks nothing after you left the folder', async () => {
+      const reading = files.open(entry('box.7z'))
       await openDisk()
       finishReading()
       await reading
       expect(dialogs.question.value).toBeNull()
       expect(files.current.value?.onDisk).toBe(true)
+      expect(files.loading.value).toBe(false)
+    })
+
+    it('still extracts after you left the folder, because you asked for it', async () => {
+      const [level] = files.path.value
+      const extracting = files.extract(entry('box.7z') as FileEntry, level!.folder, level!)
+      await openDisk()
+      finishReading()
+      await answer('pass')
+      await extracting
+      expect(await level!.folder.names()).toContain('box')
+    })
+
+    it('shows that it is being read, and can stop', async () => {
+      files.selected.value = new Set(['mid.zip'])
+      const { started, ended } = unpacked
+      const opening = files.open(entry('box.7z'))
+      expect(files.job.value).toBeNull()
+      await vi.waitFor(() => expect(files.job.value?.label).toBe('Opening box.7z'))
+      expect(unpacked).toMatchObject({ started: started + 1, ended })
+      files.job.value!.cancel()
+      await opening
+      expect(unpacked.ended).toBe(ended + 1)
+      expect(files.job.value).toBeNull()
+      expect(files.loading.value).toBe(false)
+      expect(files.notice.value?.text).toBe('Stopped. Nothing has changed.')
+      expect(names()).toEqual(['box.7z', 'mid.zip'])
+      expect(files.selection.value.map(({ name }) => name)).toEqual(['mid.zip'])
+    })
+
+    it('writes nothing when extracting is stopped while reading', async () => {
+      const [level] = files.path.value
+      const extracting = files.extract(entry('box.7z') as FileEntry, level!.folder, level!)
+      await vi.waitFor(() => expect(files.job.value?.label).toBe('Reading box.7z'))
+      files.job.value!.cancel()
+      await extracting
+      expect(files.job.value).toBeNull()
+      expect(names()).toEqual(['box.7z', 'mid.zip'])
+    })
+
+    it('is read only once when you click again', async () => {
+      const { started } = unpacked
+      const clicks = [1, 2, 3].map(() => files.open(entry('box.7z')))
+      await vi.waitFor(() => expect(unpacked.started).toBe(started + 1))
+      finishReading()
+      await answer('pass')
+      await Promise.all(clicks)
+      expect(names()).toEqual(['a.txt'])
+      // Once to read it, and once with the password.
+      expect(unpacked.started).toBe(started + 2)
+    })
+
+    it.each([
+      ['archive', 'real.zip'],
+      ['file', 'note.txt'],
+    ])('is no longer read when you open another %s', async (_, other) => {
+      await files.addEntries([await makeZip('real.zip', { 'b.txt': 'b' }), text('note.txt', 'note')])
+      const { started, ended } = unpacked
+      const opening = files.open(entry('box.7z'))
+      await vi.waitFor(() => expect(unpacked.started).toBe(started + 1))
+      await files.open(entry(other))
+      await opening
+      expect(unpacked.ended).toBe(ended + 1)
+      expect(files.loading.value).toBe(false)
+      expect(files.path.value.at(-1)!.folder.name).toBe(other === 'real.zip' ? 'real.zip' : 'Opened files')
+      expect(files.opened.value?.name).toBe(other === 'real.zip' ? undefined : 'note.txt')
+      expect(files.notice.value?.kind).not.toBe('problem')
+    })
+
+    it('does not keep another archive from being extracted', async () => {
+      unpacked.archive = { password: '', files: { 'a.txt': 'a' } }
+      await files.addEntries([await makeZip('real.zip', { 'b.txt': 'b' })])
+      const [level] = files.path.value
+      const extract = (name: string) => files.extract(entry(name) as FileEntry, level!.folder, level!)
+      const first = extract('box.7z')
+      const second = extract('real.zip')
+      await second
+      expect(names()).toContain('real')
+      finishReading()
+      await first
+      expect(names()).toContain('box')
     })
   })
 

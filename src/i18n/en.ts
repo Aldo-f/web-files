@@ -185,6 +185,9 @@ export const en = {
 
   // Problems
   someFailed: 'Some items could not be finished.',
+  opening: (name: string) => `Opening ${name}`,
+  reading: (name: string) => `Reading ${name}`,
+  readingStopped: 'Stopped. Nothing has changed.',
   stopped: 'Stopped. Items that were already finished stay as they are.',
   cantOpen: (name: string, reason: string) => `Can’t open “${name}”. ${reason}`,
   cantAddFolder: (reason: string) => `Can’t add this folder. ${reason}`,
