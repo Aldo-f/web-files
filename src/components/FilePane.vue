@@ -4,6 +4,7 @@ import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef, useTemplateRef,
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
+import { fitsInMemory, holdFile } from '@/lib/hold'
 import { formatSize } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet } from '@/lib/office'
 import { explainError } from '@/lib/operations'
@@ -27,7 +28,7 @@ type Preview =
   | { kind: 'document'; html: string }
   | { kind: 'sheet'; sheets: Sheet[] }
 
-const { opened, here, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems } = useFiles()
+const { opened, here, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
@@ -62,6 +63,7 @@ function obstacle(entry: FileEntry): (() => string) | null {
 async function read(entry: FileEntry): Promise<Preview> {
   const { kind, mime } = previewType(entry.name)!
   const file = await entry.read()
+  showsContents(entry, file)
   if (kind === 'text') {
     const content = await readText(file)
     if (await isBlocked(here.value)) content.viewOnly ??= 'blocked'
@@ -69,7 +71,10 @@ async function read(entry: FileEntry): Promise<Preview> {
   }
   if (kind === 'document') return { kind, html: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
-  const typed = new File([file], entry.name, { type: mime })
+  // Changed pages are saved from this file, also when its original was changed or replaced meanwhile.
+  const canChange = entry.version || !location.value?.onDisk
+  const isHeld = kind === 'pdf' && canChange && fitsInMemory(file.size)
+  const typed = new File([isHeld ? await holdFile(file) : file], entry.name, { type: mime })
   const url = await previewUrl(typed)
   return kind === 'pdf' ? { kind, url, file: typed } : { kind, mime, url }
 }
@@ -168,6 +173,8 @@ function failed() {
       <RiskIcon :risk="risk" aria-hidden="true" />
       <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}</span>
     </p>
+
+    <p v-if="openedIsOutdated" class="risk" role="status">{{ t.fileOutdated }}</p>
 
     <p v-if="message" class="message" role="status">{{ message() }}</p>
     <template v-else-if="preview">
