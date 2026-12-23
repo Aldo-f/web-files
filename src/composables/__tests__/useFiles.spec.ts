@@ -46,10 +46,11 @@ const names = () => files.entries.value.map(({ name }) => name).sort()
 
 /** Waits for the next question and answers it. Null cancels. */
 async function answer(value: string | null = '') {
+  // Reading an archive first can take longer than the usual second on a busy PC.
   const question = await vi.waitFor(() => {
     if (!dialogs.question.value) throw new Error('No question')
     return dialogs.question.value
-  })
+  }, 4000)
   const problem = value === null ? null : await question.input?.check?.(value)
   if (!problem) question.answer(value)
   return { question, problem }
@@ -109,6 +110,17 @@ describe('leaving out suspicious files', () => {
     expect((await answer()).question.alternative?.label).toBe('Copy everything')
     await copying
     expect(disk.contents()).toEqual({ 'sub/b.txt': 'b' })
+  })
+
+  it('also says which names changed', async () => {
+    await files.openUploads([await makeZip('risk.zip', { README: '1', readme: '2', 'run.exe': 'x' })])
+    const target = (await files.addDiskFolder())!.folder
+    const extracting = files.extract(null, target, files.path.value[0]!)
+    await answer()
+    await extracting
+    expect(files.notice.value?.text).toBe(
+      'Extracted to “risk”. 1 name was changed: “risk/readme (2)”. Left out 1 suspicious file.',
+    )
   })
 
   it('still offers a zip for a name that loses its dot', async () => {
@@ -944,6 +956,26 @@ describe('moving, renaming and extracting', () => {
     await files.extract(await makeZip('a.zip', { 'new.txt': 'new' }), level(), files.path.value[0]!)
     expect(disk.contents()).toHaveProperty('a (2)/new.txt')
     expect(files.notice.value?.text).toBe('Extracted to “a (2)”.')
+  })
+
+  it('says which names changed inside a folder', async () => {
+    await openDisk()
+    const top = files.path.value[0]!
+    await files.extract(await makeZip('a.zip', { README: '1', readme: '2' }), top.folder, top)
+    expect(disk.contents()).toEqual({ 'a/README': '1', 'a/readme (2)': '2' })
+    expect(files.notice.value?.text).toBe('Extracted to “a”. 1 name was changed: “a/readme (2)”.')
+    const zip = await makeZip('b.zip', { 'x/README': '1', 'x/readme': '2', 'x/ReadMe': '3' })
+    await files.extract(zip, top.folder, top)
+    expect(files.notice.value?.text).toBe('Extracted to “b”. 2 names were changed, such as “b/x/readme (2)”.')
+  })
+
+  it('allows names that only differ in case inside a zip', async () => {
+    await files.openUploads([await makeZip('a.zip', { README: '1', 'other.txt': '2' })])
+    const renaming = files.rename(entry('other.txt'))
+    expect((await answer('README')).problem).not.toBeNull()
+    await answer('readme')
+    await renaming
+    expect((await files.here.value!.names()).sort()).toEqual(['README', 'readme'])
   })
 
   it('names the new name of one item that is added, copied, moved or put back', async () => {
