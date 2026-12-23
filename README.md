@@ -40,6 +40,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Combine** PDFs, JPGs and PNGs into one PDF, in the order you choose. You can also turn a single image into a PDF.
 - **Edit pages:** rotate, delete and reorder pages.
 - **Save pages as a new PDF**, such as `1-3, 5`.
+- **Fill in forms** and save them. Calculations and checks in the form don't run.
 - **Add text or a drawn signature** to a page. The signature is a drawing, not a certified digital signature.
 
 ### Check downloads
@@ -92,6 +93,7 @@ On a Mac, Cmd works in place of Ctrl.
 - Browsers don't let a site make a `.git` folder. A project folder that has one can't be moved, renamed or put in `Web Files - Deleted`, and a copy of it misses that part.
 - PDFs with a password can't be edited or combined. Editing a PDF with a digital signature makes that signature invalid.
 - Combined PDFs and pages saved as a new PDF lose their bookmarks, and forms may no longer be fillable.
+- Text and drawings that you add in the PDF viewer of the browser are only saved with the download button inside that viewer. Older Adobe forms (XFA) can't be filled in here.
 - Text added to a PDF can only use Western European characters.
 - Page thumbnails of a PDF can miss some fonts or images. The saved PDF still has them.
 - When a USB stick is pulled out during a copy, empty files can stay behind. The app names them when you open that folder again, and offers to remove them.
