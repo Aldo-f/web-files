@@ -28,7 +28,7 @@ export const de: Messages = {
   checkDownloadsHelp:
     'Wählen Sie Ihren Ordner „Downloads“ aus, um eine Kopie davon anzusehen. Das Löschen oder Bearbeiten hier hat keine Auswirkungen auf den eigentlichen Ordner. Der Browser bezeichnet dies als „Hochladen“, aber Ihre Dateien bleiben auf diesem PC.',
   addFolderHelp:
-    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner, lässt dies für den Ordner „Downloads“ selbst aber nicht zu.',
+    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens, lässt dies für den Ordner „Downloads“ selbst aber nicht zu.',
   addFolderUnsupported:
     'Dieser Browser kann nicht direkt in einem Ordner arbeiten. Verwenden Sie dafür Edge oder Chrome auf einem Computer.',
 
