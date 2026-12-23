@@ -116,6 +116,7 @@ export const fr: Messages = {
   checkingPassword: 'Vérification du mot de passe…',
   wrongPassword: 'Ce mot de passe est incorrect.',
   wrongPasswordOrDamaged: 'Ce mot de passe est incorrect, ou l’archive est endommagée.',
+  accentsCanFail: 'Les mots de passe avec des accents peuvent échouer si le ZIP a été créé par un ancien programme.',
   closeTitle: (name) => `Fermer ${name} ?`,
   closeBody: 'Cet emplacement contient des modifications que vous n’avez pas téléchargées. Elles seront perdues.',
   closeWhenDownloaded: (names) =>

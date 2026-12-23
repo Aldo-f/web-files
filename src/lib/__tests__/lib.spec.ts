@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
+import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { describe, expect, it, vi } from 'vitest'
 import { pickLanguage } from '@/i18n'
 import { checksum, parseChecksums } from '../checksum'
 import { fileEntry, MemoryFolder, type Entry, type FileEntry, type Folder } from '../folders'
 import { formatSize, nameProblem, NameSet, safeName, splitName } from '../names'
+import { passwordForms } from '../passwords'
 import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
 import { trimSheet } from '../sheetCells'
@@ -262,6 +263,37 @@ describe('zips', () => {
     clearInterval(timer)
     clock.mockRestore()
     expect(responses).toBeGreaterThan(1)
+  })
+
+  // The same password, as different programs store it.
+  const ACCENTS = 'geheim\u00e9\u00a2'
+  it.each([
+    { form: 'UTF-8', bytes: [0xc3, 0xa9, 0xc2, 0xa2], zipCrypto: false },
+    { form: 'UTF-8', bytes: [0xc3, 0xa9, 0xc2, 0xa2], zipCrypto: true },
+    { form: 'code page 1252', bytes: [0xe9, 0xa2], zipCrypto: false },
+    { form: 'code page 1252', bytes: [0xe9, 0xa2], zipCrypto: true },
+    { form: 'code page 850', bytes: [0x82, 0xbd], zipCrypto: false },
+    { form: 'code page 850', bytes: [0x82, 0xbd], zipCrypto: true },
+    { form: 'code page 437', bytes: [0x82, 0x9b], zipCrypto: false },
+    { form: 'code page 437', bytes: [0x82, 0x9b], zipCrypto: true },
+  ])('opens a password in $form, and keeps that form (zipCrypto: $zipCrypto)', async ({ bytes, zipCrypto }) => {
+    const rawPassword = new Uint8Array([...Buffer.from('geheim'), ...bytes])
+    const file = await makeZip({ 'a.txt': 'secret text' }, { rawPassword, zipCrypto })
+    const zip = await ZipArchive.open(file)
+    expect(await zip.unlock(ACCENTS)).toBe('open')
+    expect(await contents(zip.root, 'a.txt')).toBe('secret text')
+
+    const result = await (await zip.toFile()).read()
+    const [entry] = await new ZipReader(new BlobReader(result), { rawPassword }).getEntries()
+    if (!entry || entry.directory) throw new Error('No file')
+    expect(entry).toMatchObject({ encrypted: true, zipCrypto })
+    expect(await entry.getData(new TextWriter())).toBe('secret text')
+  })
+
+  it('tries a password without special letters once', () => {
+    expect(passwordForms('Pass word 1!')).toHaveLength(1)
+    // Not in any of the code pages.
+    expect(passwordForms('\u5bc6\u7801')).toHaveLength(1)
   })
 
   it('does not blame the password when the zip can not be read', async () => {

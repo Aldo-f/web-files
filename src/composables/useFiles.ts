@@ -29,6 +29,7 @@ import {
   type Placed,
   type Progress,
 } from '@/lib/operations'
+import { passwordForms } from '@/lib/passwords'
 import { combine, PdfError, type MissingPages } from '@/lib/pdf'
 import { findRisks, type Finding } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
@@ -469,7 +470,8 @@ const unlocked = async (zip: ZipArchive | null) =>
   askPassword(zip.name, async (password, options) => {
     const result = await zip.unlock(password, options)
     if (result === 'open') return null
-    return result === 'wrong' ? t.value.wrongPassword : t.value.wrongPasswordOrDamaged
+    const problem = result === 'wrong' ? t.value.wrongPassword : t.value.wrongPasswordOrDamaged
+    return passwordForms(password).length > 1 ? `${problem} ${t.value.accentsCanFail}` : problem
   })
 
 // --- Locations -----------------------------------------------------------
