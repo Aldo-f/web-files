@@ -50,6 +50,9 @@ export const de: Messages = {
   onDiskHelp: (trash) =>
     `Das sind die echten Dateien auf diesem PC. Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
   selectedCount: (count) => `${count} ausgewählt`,
+  selectionHelp: 'Haken Sie Dateien an, um sie zu kopieren, zu verschieben, umzubenennen oder zu löschen.',
+  selectionActions: 'Aktionen für die Auswahl',
+  more: 'Mehr',
   extract: 'Entpacken',
   download: 'Herunterladen',
   downloadAsZip: 'Als ZIP-Datei herunterladen',
