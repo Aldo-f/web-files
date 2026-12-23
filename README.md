@@ -49,6 +49,18 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 The site also works offline after the first visit, and is available in English, Dutch, French and German. The texts are in `src/i18n`.
 
+## Browsers
+
+| | Edge and Chrome | Firefox | Safari |
+|---|---|---|---|
+| The site | 111 | 115 | 16.4 |
+| Edit pages, and add text or a signature to a PDF | 147 | 144 | 26.2 |
+| Add folder | yes, on Android from 132 | no | no |
+| Save an edited WebP image | yes | yes | no |
+| Check Downloads on a phone or tablet | 132 | 142 | 18.4 |
+
+A number is the lowest version that has what the site uses, from MDN's browser data. Not every version was tried.
+
 ## Keyboard shortcuts
 
 | Keys | Action |
