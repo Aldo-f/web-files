@@ -16,11 +16,11 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 - **Open files:** view or edit copies of files and zips, then download the result. The originals don't change, unless you choose to replace one when you save.
 - **Check Downloads:** look through your Downloads folder as a working copy. Editing or deleting here doesn't change the originals.
-- **Add folder:** work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on the PC itself. The browser remembers added folders.
+- **Add folder:** work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on the PC itself. The browser usually remembers added folders, but it can ask for access again on a later visit.
 - **Drop files and folders** on the page to open them, or to add them to the folder you're in.
 - **Search** in the current folder, or also in its subfolders and zips.
 - **Thumbnails:** switch between a list and a grid with small previews of your images.
-- **Undo delete:** deleted files can be put back.
+- **Undo delete:** the Undo button puts deleted files back. It shows for about 12 seconds, or until the next message. After that, files from an added folder are still in `Web Files - Deleted`, but files from a working copy or a zip can't be put back.
 
 ### Zips and other archives
 
@@ -33,7 +33,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Preview** images, video, audio, PDF and text.
 - **Word and Excel:** a simple, view-only preview of `.docx` and `.xlsx` files.
 - **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
-- **Images:** rotate, crop and resize JPG, PNG and WebP.
+- **Images:** rotate, crop and resize JPG, PNG and WebP. Saving makes a new picture: the date taken, the location and other photo details are removed, an animated image keeps only one frame, and JPG and WebP lose a little quality.
 
 ### Edit PDFs
 
@@ -83,9 +83,9 @@ On a Mac, Cmd works in place of Ctrl.
 
 - **Add folder** needs Edge or Chrome, and an `https` address or `localhost`.
 - Browsers don't let a site change the Downloads folder itself. Subfolders and most other folders are fine.
-- Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there. When you select everything and delete it, that folder stays.
-- Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin.
-- The browser hides some files from sites, such as `.dll`, `.ini` and `.lnk`, and symbolic links. It also hides files and folders with a name that starts or ends with a space, starts with `~`, or has an invisible character. Those are joined emoji (such as a family), the half-space of Persian, soft hyphens, marks for the writing direction and control characters. All of these are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
+- Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there. When you select everything and delete it, that folder stays. Each file is copied first, so deleting or putting back large files takes time and free space.
+- Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin. In folders it also deletes the files that the browser hides from sites.
+- The browser hides some files from sites: shortcuts (`.lnk` and `.url`), `desktop.ini`, `Thumbs.db` and symbolic links. It also hides files and folders with a name that starts or ends with a space, starts with `~`, or has an invisible character. Those are joined emoji (such as a family), the half-space of Persian, soft hyphens, marks for the writing direction and control characters. All of these are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message. Only deleting permanently removes them too, but not a folder with symbolic links.
 - Browsers don't let a site make a `.git` folder. A project folder that has one can't be moved, renamed or put in `Web Files - Deleted`, and a copy of it misses that part.
 - PDFs with a password can't be edited or combined. Editing a PDF with a digital signature makes that signature invalid.
 - Combined PDFs and pages saved as a new PDF lose their bookmarks, and forms may no longer be fillable.
@@ -99,6 +99,30 @@ On a Mac, Cmd works in place of Ctrl.
 ### Full access to downloads on a managed PC
 
 Let Edge save downloads in a folder that sites may open, then add that folder in Web Files. Use the [DownloadDirectory](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/downloaddirectory) policy, for example with `C:\KioskDownloads`.
+
+### Browser policies and shared PCs
+
+**On a shared PC, use a private window, or let the browser clear site data when it closes.** Otherwise the next person sees the names of the added folders and the chosen language. The browser asks again before it opens a folder, unless someone chose "Allow on every visit".
+
+| Policy or mode | What it does to Web Files |
+|---|---|
+| `DefaultCookiesSetting` = 4 | **Best for a shared PC.** Everything works. Added folders and the language are forgotten when the browser closes |
+| `ClearBrowsingDataOnExit` (Edge), or `ClearBrowsingDataOnExitList` with `cookies_and_other_site_data` (Chrome) | The same. The one for Edge clears all browsing data, unless `SaveCookiesOnExit` makes an exception |
+| Private window, guest, or `ForceEphemeralProfiles` | Everything works, and nothing is remembered |
+| `FileSystemReadAskForUrls` and `FileSystemWriteAskForUrls` with the address of this site, and the two `Default…GuardSetting` policies below = 2 | **Best to allow folders for this site only.** The folder opens, and the browser asks before a change |
+| `DefaultFileSystemReadGuardSetting` = 2, or this site in `FileSystemReadBlockedForUrls` | "Add folder" doesn't work. "Open files" and "Check Downloads" do |
+| `DefaultFileSystemWriteGuardSetting` = 2, or this site in `FileSystemWriteBlockedForUrls` | Files in added folders can only be viewed and copied |
+| `DownloadRestrictions` = 3 | Edited copies can't be saved from a working copy |
+| `DownloadRestrictions` = 2 | Can block ordinary files too. In the test it blocked a `.txt` file while the check service of the browser could not be reached |
+| `AllowFileSelectionDialogs` off | Files and folders can't be chosen. The browser shows a message |
+| `AlwaysOpenPdfExternally` on | No preview of PDFs. "Edit pages" works |
+| `DefaultJavaScriptJitSetting` = 2 | No `.7z`, `.rar` and other archives besides zip, and no checksums |
+| `DefaultCookiesSetting` = 2 | Works, but not without a connection |
+| `URLBlocklist` = `*`, with this site in `URLAllowlist` | Works |
+
+Web Files respects these choices on purpose and doesn't work around them.
+
+Tested in December 2026 in Chromium 159 on Linux with the real policies, not in Edge or on Windows. The names were compared with [Microsoft's list for Edge](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies) on 23 December 2026. For Chrome, see [Google's list](https://chromeenterprise.google/policies/).
 
 ## Development
 
@@ -124,3 +148,5 @@ Two copies of this site in different folders of one address also share the list 
 [MIT](LICENSE)
 
 Support for `.7z`, `.rar` and the other archives besides zip comes from [7z-wasm](https://www.npmjs.com/package/7z-wasm), a build of 7-Zip with its own license: GNU LGPL with the unRAR restriction. That code may not be used to develop a RAR (WinRAR) compatible archiver.
+
+The build makes `licenses.txt` with the notices of all software in the site, and the site links to it. Keep that file when you host a copy of `dist/`. Texts that no package has are in `licenses/`.
