@@ -189,6 +189,8 @@ export const nl: Messages = {
   emptyPick: 'Die map is leeg.',
   noFolderPick: 'Deze browser kan hier geen hele map openen, alleen losse bestanden.',
   insideItself: 'Een map kan niet in zichzelf staan.',
+  movedHalfway: (folder) =>
+    `Het verplaatsen is halverwege gestopt. Sommige bestanden staan al in ‘${folder}’ en konden niet worden teruggezet. De rest staat nog op de oude plek.`,
   unfinishedStays: 'Een onvolledige kopie kon niet worden verwijderd. Verwijder die zelf.',
   renamedHalfway: (name) => `Dit is ‘${name}’. Het heeft deze naam omdat het hernoemen halverwege is gestopt.`,
   originalInPlace: 'Het blijft staan waar het staat.',
@@ -206,6 +208,7 @@ export const nl: Messages = {
   errors: {
     unknown: 'Er ging iets mis.',
     notAllowed: 'De browser heeft hier geen toestemming voor. Open de map opnieuw en geef toegang.',
+    noAnswer: 'De browser gaf geen antwoord. Probeer het opnieuw.',
     notInTrash: 'Het staat niet meer bij de verwijderde bestanden en kan dus niet worden teruggezet.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
     notReadable: 'Het kan niet worden gelezen. Misschien is het gewijzigd of gebruikt een ander programma het.',

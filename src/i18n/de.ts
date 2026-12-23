@@ -186,6 +186,8 @@ export const de: Messages = {
   emptyPick: 'Dieser Ordner ist leer.',
   noFolderPick: 'Dieser Browser kann hier keinen ganzen Ordner öffnen, sondern nur einzelne Dateien.',
   insideItself: 'Ein Ordner kann nicht in sich selbst enthalten sein.',
+  movedHalfway: (folder) =>
+    `Das Verschieben wurde auf halbem Weg gestoppt. Einige Dateien sind bereits in „${folder}“ und konnten nicht zurückverschoben werden. Der Rest ist noch am alten Ort.`,
   unfinishedStays: 'Eine unvollständige Kopie konnte nicht gelöscht werden. Löschen Sie sie selbst.',
   renamedHalfway: (name) => `Das ist „${name}“. Es hat diesen Namen, weil das Umbenennen auf halbem Weg gestoppt wurde.`,
   originalInPlace: 'Sie bleibt an ihrem Ort.',
@@ -203,6 +205,7 @@ export const de: Messages = {
   errors: {
     unknown: 'Es ist ein Fehler aufgetreten.',
     notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Verbinden Sie den Ordner erneut und erlauben Sie den Zugriff.',
+    noAnswer: 'Der Browser hat nicht geantwortet. Versuchen Sie es erneut.',
     notInTrash: 'Das Element ist nicht mehr bei den gelöschten Dateien und kann daher nicht wiederhergestellt werden.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',

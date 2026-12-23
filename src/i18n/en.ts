@@ -184,6 +184,8 @@ export const en = {
   emptyPick: 'That folder is empty.',
   noFolderPick: 'This browser can’t open a whole folder here, only separate files.',
   insideItself: 'A folder can’t go inside itself.',
+  movedHalfway: (folder: string) =>
+    `Moving stopped halfway. Some files are already in “${folder}” and could not be moved back. The rest is still in the old place.`,
   unfinishedStays: 'An incomplete copy could not be removed. Delete it yourself.',
   renamedHalfway: (name: string) => `This is “${name}”. It has this name because renaming stopped halfway.`,
   originalInPlace: 'It stays where it is.',
@@ -201,6 +203,7 @@ export const en = {
   errors: {
     unknown: 'Something went wrong.',
     notAllowed: 'The browser has no permission for this. Reconnect the folder and allow access.',
+    noAnswer: 'The browser didn’t answer. Try again.',
     notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
