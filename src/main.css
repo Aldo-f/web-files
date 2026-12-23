@@ -32,6 +32,15 @@
   box-sizing: border-box;
 }
 
+/* Someone else can be the next to see this page. See lib/away.ts. */
+.away #app {
+  visibility: hidden;
+}
+
+.away.asking [aria-labelledby='question-title'] {
+  visibility: visible;
+}
+
 body,
 h1,
 h2,

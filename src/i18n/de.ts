@@ -14,7 +14,12 @@ export const de: Messages = {
   checkDownloads: 'Downloads ansehen',
   addFolder: 'Ordner hinzufügen',
   privacy:
-    'Ihre Dateien werden niemals an einen Server gesendet. Der Browser bezeichnet das Öffnen möglicherweise als „Hochladen“, doch die Dateien bleiben auf diesem PC.',
+    'Ihre Dateien werden niemals an einen Server gesendet. Der Browser bezeichnet das Öffnen möglicherweise als „Hochladen“, doch die Dateien bleiben auf diesem PC. Schließen Sie auf einem gemeinsam genutzten PC diesen Tab, wenn Sie fertig sind.',
+  continueTitle: 'Mit den geöffneten Dateien weitermachen?',
+  continueBody:
+    'Sie waren eine Weile weg, und es gibt Änderungen, die nicht heruntergeladen sind. Wenn Sie alles schließen, gehen sie verloren.',
+  continue: 'Weitermachen',
+  closeEverything: 'Alles schließen',
   language: 'Sprache',
   sourceCode: 'Quellcode auf GitHub',
   copyAddress: 'Adresse kopieren',
