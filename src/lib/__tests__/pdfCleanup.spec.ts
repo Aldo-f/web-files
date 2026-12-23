@@ -290,6 +290,64 @@ describe('layers', () => {
   })
 })
 
+describe('links by name', () => {
+  type Names = 'tree' | 'list'
+
+  /** The first page has links to the second and third page, by name in two ways and by number. */
+  async function makeLinks(names: Names) {
+    const doc = await makePages(3)
+    const { context, catalog } = doc
+    const [, second, third] = doc.getPages().map(({ ref }) => ref)
+    const places = { one: [second!, 'Fit'], two: { D: [third!, 'Fit'] } }
+    if (names === 'list') catalog.set(PDFName.of('Dests'), context.obj(places))
+    else {
+      const leaf = context.register(
+        context.obj({ Limits: [PDFString.of('one'), PDFString.of('two')], Names: [PDFString.of('one'), places.one, PDFString.of('two'), places.two] } as never),
+      )
+      catalog.set(PDFName.of('Names'), context.obj({ Dests: { Kids: [leaf] } }))
+    }
+    const name = (value: string) => (names === 'list' ? PDFName.of(value) : PDFHexString.of(Buffer.from(value).toString('hex')))
+    const link = (entries: object) =>
+      context.register(context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9], ...entries } as never))
+    const { node } = doc.getPage(0)
+    node.addAnnot(link({ Dest: name('one') }))
+    node.addAnnot(link({ A: { S: 'GoTo', D: name('two') } }))
+    node.addAnnot(link({ Dest: [1, 'Fit'] }))
+    node.addAnnot(link({ A: { S: 'URI', URI: PDFString.of('https://example.com') } }))
+    return saveAs(doc)
+  }
+
+  /** The page that each link of a page leads to, according to the other library. */
+  async function targets(file: File, page: number) {
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const task = getDocument({ data: await file.arrayBuffer(), verbosity: 0 })
+    const doc = await task.promise
+    const links = await (await doc.getPage(page + 1)).getAnnotations()
+    const found = await Promise.all(
+      links.map(async ({ dest, url }) => {
+        if (url) return url as string
+        const place = typeof dest === 'string' ? await doc.getDestination(dest) : dest
+        return place ? doc.getPageIndex(place[0]) : null
+      }),
+    )
+    await task.destroy()
+    return found
+  }
+
+  const source = (file: File) => ({ name: file.name, read: async () => file })
+  const site = 'https://example.com/'
+
+  it.each<Names>(['tree', 'list'])('from a %s lead to the page in their own part after combining', async (names) => {
+    const result = await combine([await makeLinks(names), await makeLinks(names)].map(source), 'all.pdf')
+    expect(await targets(result, 0)).toEqual([1, 2, 1, site])
+    expect(await targets(result, 3)).toEqual([4, 5, 4, site])
+  })
+
+  it.each<Names>(['tree', 'list'])('from a %s stay or go with their page in extracted pages', async (names) => {
+    expect(await targets(await extractPages(await makeLinks(names), 'a.pdf', keep(0, 2)), 0)).toEqual([1, site])
+  })
+})
+
 describe('bookmarks and names of deleted pages', () => {
   interface Bookmark {
     title: string

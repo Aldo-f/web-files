@@ -5,7 +5,7 @@ import { imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
 import { reachable, removeFields, removeStructure, type Removed } from './pdfCleanup'
 import { addLayers } from './pdfLayers'
-import { moveLabels, removePlaces } from './pdfPlaces'
+import { linkDirectly, moveLabels, removePlaces } from './pdfPlaces'
 import { keepOnlyPages } from './pdfPrivate'
 
 export type PdfProblem = 'password' | 'damaged' | 'unreadable' | 'characters' | 'image'
@@ -184,6 +184,7 @@ export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: nu
  * keeps links between the pages working.
  */
 function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
+  linkDirectly(lib, source)
   const copier = lib.PDFObjectCopier.for(source.context, target.context)
   for (const { ref } of source.getPages()) {
     const copy = copier.copy(ref)
