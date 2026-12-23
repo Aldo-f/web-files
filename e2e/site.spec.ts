@@ -1,20 +1,21 @@
-import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { readFile, writeFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import SevenZip from '7z-wasm'
 import { PDFDocument } from 'pdf-lib'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, openFiles, test, testFile } from './fixtures'
 
-async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
-  const writer = new ZipWriter(new BlobWriter())
+async function makeZip(files: Record<string, string>, options = {}): Promise<Uint8Array<ArrayBuffer>> {
+  const writer = new ZipWriter(new BlobWriter(), options)
   for (const [name, content] of Object.entries(files)) await writer.add(name, new TextReader(content))
   return new Uint8Array(await (await writer.close()).arrayBuffer())
 }
 
 const paragraph = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`
 
-const makeDocument = (body: string) =>
+const makeDocument = (body: string, parts: Record<string, string> = {}) =>
   makeZip({
     '[Content_Types].xml':
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -27,6 +28,7 @@ const makeDocument = (body: string) =>
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
       'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">' +
       `<w:body>${body}</w:body></w:document>`,
+    ...parts,
   })
 
 async function make7z(name: string, content: string): Promise<Uint8Array> {
@@ -38,6 +40,19 @@ async function make7z(name: string, content: string): Promise<Uint8Array> {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./')
+})
+
+test('finds the file in a pasted list of checksums', async ({ page }) => {
+  const line = (name: string) => `${createHash('sha256').update(name).digest('hex')}  ${name}\n`
+  await openFiles(page, testFile('two.txt', 'two.txt'))
+  await page.getByText('Checksum', { exact: true }).click()
+  const field = page.getByRole('textbox', { name: 'Compare with the checksum' })
+  await field.fill(line('one.txt') + line('two.txt'))
+  await expect(page.getByText('They match.')).toBeVisible()
+
+  await field.fill(line('one.txt') + line('three.txt'))
+  await expect(page.getByText('This list has several checksums.')).toBeVisible()
+  await expect(page.getByText('damaged')).toBeHidden()
 })
 
 test('edits a text file and downloads the result', async ({ page }) => {
@@ -67,6 +82,83 @@ test('edits a file in a zip and keeps the others', async ({ page }) => {
     if (!entry.directory) found[entry.filename] = await entry.getData(new TextWriter())
   }
   expect(found).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
+})
+
+/** A wrong password that the quick check of the older encryption accepts, as 1 in 256 does. */
+async function passwordPastQuickCheck(zip: Uint8Array<ArrayBuffer>): Promise<string> {
+  const [entry] = await new ZipReader(new BlobReader(new Blob([zip]))).getEntries()
+  if (!entry || entry.directory) throw new Error('No file')
+  for (let number = 0; ; number++) {
+    const password = `w${number}`
+    const options = { password, checkPasswordOnly: true }
+    if (await entry.getData(new BlobWriter(), options).then(() => true, () => false)) return password
+  }
+}
+
+test('asks again after a wrong password for an older zip', async ({ page }) => {
+  const zip = await makeZip({ 'a.txt': 'secret '.repeat(100) }, { password: 'pass', zipCrypto: true })
+  await openFiles(page, testFile('old.zip', zip))
+  await page.getByRole('button', { name: 'a.txt', exact: true }).click()
+  const password = page.getByRole('textbox', { name: 'Password' })
+  await password.fill(await passwordPastQuickCheck(zip))
+  await password.press('Enter')
+  await expect(page.getByText('This password is wrong, or the archive is damaged.')).toBeVisible()
+  await password.fill('pass')
+  await password.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveValue(/^secret/)
+})
+
+test('shows that it checks the password of a large older zip, and can stop', async ({ page }, testInfo) => {
+  // Stops halfway while it checks the password, so a fast computer isn't done before the message.
+  await page.addInitScript(() => {
+    const { stream, arrayBuffer } = Blob.prototype
+    let total = 0
+    const read = async (size: number) => {
+      if (!document.querySelector('dialog[open]')) return
+      total += size
+      if (total > 3_000_000) await new Promise(() => {})
+    }
+    // zip.js uses one or the other, depending on the browser.
+    Blob.prototype.arrayBuffer = async function () {
+      await read(this.size)
+      return arrayBuffer.call(this)
+    }
+    Blob.prototype.stream = function () {
+      const slow = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+        async transform(whole, controller) {
+          // Firefox gives contents in memory as one part.
+          for (let start = 0; start < whole.length; start += 65_536) {
+            const part = whole.slice(start, start + 65_536)
+            await read(part.length)
+            controller.enqueue(part)
+          }
+        },
+      })
+      return stream.call(this).pipeThrough(slow)
+    }
+  })
+  await page.reload()
+  const content = 'x'.repeat(6 * 1024 * 1024)
+  const zip = await makeZip({ 'a.txt': content }, { password: 'pass', zipCrypto: true, level: 0 })
+  // Firefox reads a file on disk in parts, but one from memory all at once.
+  const path = testInfo.outputPath('old.zip')
+  await writeFile(path, zip)
+  await openFiles(page, path)
+  const file = page.getByRole('button', { name: 'a.txt', exact: true })
+  const dialog = page.getByRole('dialog')
+  await file.click()
+  await dialog.getByRole('button', { name: 'Unlock' }).click()
+  await expect(dialog.getByText('Enter a password.')).toBeVisible()
+
+  await dialog.getByRole('textbox').fill('pass')
+  await dialog.getByRole('button', { name: 'Unlock' }).click()
+  await expect(dialog.getByRole('status')).toHaveText(/^Checking the password… \d+%$/)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+
+  await file.click()
+  await expect(dialog.getByRole('status')).toBeEmpty()
+  await expect(dialog.getByRole('button', { name: 'Unlock' })).toBeEnabled()
 })
 
 test('warns before closing a tab with a new zip, but not after only viewing', async ({ page }) => {
@@ -182,6 +274,88 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test('finds a name with accents from a Mac, in the list and below it', async ({ page }) => {
+  const separate = 'résumé.txt'.normalize('NFD')
+  const composed = 'résumé.txt'.normalize('NFC')
+  const inner = await makeZip({ [separate]: 'a', [composed.toUpperCase()]: 'b', 'other.txt': 'c' })
+  await openFiles(page, testFile('box.zip', inner), testFile(separate, 'd'), testFile('other.txt', 'e'))
+  const field = page.getByRole('searchbox')
+  const rows = page.locator('[data-row]')
+  await expect(rows).toHaveCount(3)
+  for (const typed of ['résumé'.normalize('NFC'), 'résumé'.normalize('NFD'), 'RÉSUMÉ', 'resume']) {
+    await field.fill(typed)
+    await expect(rows).toHaveCount(1)
+  }
+  await page.getByRole('checkbox', { name: 'Also in subfolders and zips' }).check()
+  await expect(page.getByText('3 results')).toBeVisible()
+})
+
+test('says that the browser leaves out the dot of a name', async ({ page }) => {
+  await openFiles(page, testFile('.env', 'a'), testFile('b.txt', 'b'))
+  await page.getByRole('checkbox', { name: 'Select .env' }).check()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  expect((await download).suggestedFilename()).toBe('env')
+  await expect(page.getByText('The browser saves this as “env”.')).toBeVisible()
+  const zip = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download as zip' }).click()
+  expect((await zip).suggestedFilename()).toBe('env.zip')
+})
+
+test('keeps the open file when renaming', async ({ page }) => {
+  await openFiles(page, testFile('notes.txt', 'text'))
+  await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('typed')
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toHaveValue('typed')
+
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.getByRole('textbox', { name: 'New name' }).fill('renamed.txt')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(page.getByRole('textbox', { name: 'Contents of renamed.txt' })).toHaveValue('text')
+})
+
+test('keeps the results of a search right after a rename and a new file', async ({ page }) => {
+  await openFiles(page, testFile('plain.txt', 'a'), testFile('other.txt', 'b'))
+  await page.getByRole('searchbox').fill('plain')
+  await page.getByRole('checkbox', { name: 'Also in subfolders and zips' }).check()
+  const results = page.getByRole('region', { name: 'Search results' })
+  await results.getByRole('button', { name: 'plain.txt' }).click()
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.getByRole('textbox', { name: 'New name' }).fill('renamed.txt')
+  await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click()
+  await expect(results.getByText('0 results')).toBeVisible()
+  await expect(results.getByRole('button')).toHaveCount(0)
+
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Add files' }).click()
+  await (await chooser).setFiles(testFile('plain new.txt', 'c'))
+  await expect(results.getByRole('button', { name: 'plain new.txt' })).toBeVisible()
+})
+
+test('opens no other page in a full screen window', async ({ page }) => {
+  const link = page.getByRole('link', { name: 'Source code on GitHub' })
+  await expect(link).toHaveAttribute('target', '_blank')
+
+  // A kiosk window reports this display mode.
+  await page.addInitScript(() => {
+    const { matchMedia } = window
+    window.matchMedia = (query) =>
+      query.includes('fullscreen') ? Object.assign(new EventTarget(), { matches: true }) as MediaQueryList : matchMedia(query)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (text: string) => void (document.title = text) },
+    })
+  })
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+  await expect(page.locator('a[href]')).toHaveCount(0)
+  await expect(page.getByText('https://github.com/KobeBrandt/web-files')).toBeVisible()
+  await page.getByRole('button', { name: 'Copy address' }).click()
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
+  await expect(page).toHaveTitle('https://github.com/KobeBrandt/web-files')
+})
+
 test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
@@ -191,6 +365,7 @@ test('opens a .7z', async ({ page }) => {
 test('shows a Word document', async ({ page }) => {
   await openFiles(page, testFile('letter.docx', await makeDocument(paragraph('Dear reader'))))
   await expect(page.getByText('Dear reader')).toBeVisible()
+  await expect(page.getByText('headers, footers and comments are left out')).toBeVisible()
 })
 
 test('shows the checkboxes of a Word document', async ({ page }) => {
@@ -201,6 +376,26 @@ test('shows the checkboxes of a Word document', async ({ page }) => {
   await openFiles(page, testFile('form.docx', await makeDocument(body)))
   await expect(page.locator('.document p')).toHaveText(['☒', 'YESITEM', '☐', 'NOITEM'])
   await expect(page.locator('.document input')).toHaveCount(0)
+})
+
+test('shows the list numbers of a Word document', async ({ page }) => {
+  const item = (level: number, text: string) =>
+    `<w:p><w:pPr><w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`
+  const level = (index: number, text: string) =>
+    `<w:lvl w:ilvl="${index}"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="${text}"/></w:lvl>`
+  const body = item(0, 'Work') + paragraph('between') + item(0, 'Payment') + item(1, 'Due date')
+  const file = await makeDocument(body, {
+    'word/_rels/document.xml.rels':
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>',
+    'word/numbering.xml':
+      '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      `<w:abstractNum w:abstractNumId="0">${level(0, 'Article %1.')}${level(1, '%1.%2')}</w:abstractNum>` +
+      '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>',
+  })
+  await openFiles(page, testFile('contract.docx', file))
+  await expect(page.locator('.document')).toHaveText('Article 1. WorkbetweenArticle 2. Payment2.1 Due date')
+  await expect(page.locator('.document ol').first()).toHaveCSS('list-style-type', 'none')
 })
 
 test('shows the pages of a PDF', async ({ page }) => {
@@ -283,3 +478,63 @@ for (const colorScheme of ['light', 'dark'] as const) {
     })
   })
 }
+
+/** Waits between the clicks until the page has changed, which is when the second one went wrong. */
+async function doubleClick(page: Page, target: Locator, changed: Locator) {
+  const { x, y, width, height } = (await target.boundingBox())!
+  await page.mouse.move(x + Math.min(width / 2, 60), y + height / 2)
+  await page.mouse.down({ clickCount: 1 })
+  await page.mouse.up({ clickCount: 1 })
+  await expect(changed).toBeVisible()
+  await page.mouse.down({ clickCount: 2 })
+  await page.mouse.up({ clickCount: 2 })
+}
+
+for (const [width, height] of [[1366, 768], [1280, 720]] as const) {
+  for (const language of ['en', 'nl', 'fr', 'de']) {
+    test(`double-click opens the right file at ${width} px in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.evaluate((choice) => localStorage.setItem('web-files-language', choice), language)
+      await page.reload()
+      const names = Array.from({ length: 8 }, (_, index) => `file${index}.txt`)
+      await page.locator('input[type=file]:not([webkitdirectory])').first().setInputFiles(names.map((name) => testFile(name, name)))
+      const title = page.locator('#pane-title')
+      await doubleClick(page, page.getByRole('button', { name: 'file5.txt', exact: true }), title)
+      await expect(title).toContainText('file5.txt')
+      // Two clicks at different places are not a double-click.
+      await page.getByRole('button', { name: 'file2.txt', exact: true }).click()
+      await expect(title).toContainText('file2.txt')
+    })
+  }
+}
+
+const NESTED = { 'Folder/Sub/deep.txt': 'deep', 'other.txt': 'other' }
+
+for (const view of ['List', 'Thumbnails']) {
+  test(`double-click opens one folder in ${view}`, async ({ page }) => {
+    await openFiles(page, testFile('box.zip', await makeZip(NESTED)), testFile('a.txt', 'a'))
+    await page.getByRole('button', { name: view, exact: true }).click()
+    const items = page.locator('[data-entry]')
+    const current = page.locator('main nav [aria-current=page]')
+    await doubleClick(page, items.filter({ hasText: 'box.zip' }), items.filter({ hasText: 'Folder' }).first())
+    await expect(current).toHaveText('box.zip')
+    await doubleClick(page, items.filter({ hasText: 'Folder' }).first(), items.filter({ hasText: 'Sub' }))
+    await expect(current).toHaveText('Folder')
+    await items.filter({ hasText: 'Sub' }).press('Enter')
+    await expect(current).toHaveText('Sub')
+  })
+}
+
+test('double-click opens one folder as the destination', async ({ page }) => {
+  await openFiles(page, testFile('box.zip', await makeZip(NESTED)))
+  await page.getByRole('checkbox', { name: 'Select other.txt' }).check()
+  await page.getByRole('button', { name: 'Copy to' }).click()
+  const dialog = page.getByRole('dialog')
+  const folder = (name: string) => dialog.locator('ul').getByRole('button', { name, exact: true })
+  await doubleClick(page, folder('box.zip'), folder('Folder'))
+  await expect(dialog.locator('nav button')).toHaveText(['Folders', 'box.zip'])
+  await doubleClick(page, folder('Folder'), folder('Sub'))
+  await expect(dialog.locator('nav button')).toHaveText(['Folders', 'box.zip', 'Folder'])
+  await folder('Sub').press('Enter')
+  await expect(dialog.locator('nav button')).toHaveText(['Folders', 'box.zip', 'Folder', 'Sub'])
+})
