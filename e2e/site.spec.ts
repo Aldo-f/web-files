@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import SevenZip from '7z-wasm'
@@ -66,6 +66,30 @@ test('edits a text file and downloads the result', async ({ page }) => {
   const download = page.waitForEvent('download')
   await page.locator('section').getByRole('button', { name: 'Download', exact: true }).click()
   expect(await readFile(await (await download).path(), 'utf8')).toBe('new text')
+})
+
+test('names an original that was deleted or changed, and downloads the others', async ({ page, browserName }, info) => {
+  await mkdir(info.outputDir, { recursive: true })
+  const paths = ['a.txt', 'b.txt', 'c.txt'].map((name) => info.outputPath(name))
+  for (const path of paths) await writeFile(path, 'original')
+  await openFiles(page, ...paths)
+  await expect(page.getByRole('button', { name: 'b.txt', exact: true })).toBeVisible()
+  await rm(paths[1]!)
+  await writeFile(paths[2]!, 'changed by another program')
+
+  await page.getByRole('checkbox', { name: 'Select all' }).check()
+  await page.getByRole('button', { name: 'Download as zip' }).click()
+  await expect(page.getByText(/b\.txt.*(no longer exists|can’t be read)/)).toBeVisible()
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download the others' }).click()
+  const bytes = await readFile(await (await download).path())
+  const zipped = await new ZipReader(new BlobReader(new Blob([bytes]))).getEntries()
+  // Firefox doesn't notice that a file changed.
+  const seesChange = browserName === 'chromium'
+  expect(zipped.map(({ filename }) => filename)).toEqual(seesChange ? ['a.txt'] : ['a.txt', 'c.txt'])
+  await expect(page.getByRole('listitem').filter({ hasText: /^c\.txt.*can’t be read/ })).toHaveCount(seesChange ? 1 : 0)
+  await expect(page.getByText('doesn’t allow this file name')).toHaveCount(0)
 })
 
 test('edits a file in a zip and keeps the others', async ({ page }) => {
@@ -351,9 +375,11 @@ test('opens no other page in a full screen window', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
   await expect(page.locator('a[href]')).toHaveCount(0)
   await expect(page.getByText('https://github.com/KobeBrandt/web-files')).toBeVisible()
-  await page.getByRole('button', { name: 'Copy address' }).click()
-  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
+  await page.getByRole('button', { name: 'Copy address Source code on GitHub' }).click()
+  await expect(page.getByRole('button', { name: 'Copied Source code on GitHub' })).toBeVisible()
   await expect(page).toHaveTitle('https://github.com/KobeBrandt/web-files')
+  await page.getByRole('button', { name: 'Copy address Licenses' }).click()
+  await expect(page).toHaveTitle(new URL('licenses.txt', page.url()).href)
 })
 
 test('opens a .7z', async ({ page }) => {
