@@ -138,7 +138,7 @@ export const fr: Messages = {
     `Ces fichiers sont vides. La version complète se trouve peut-être encore à son ancien emplacement ou dans « ${folder} ». Vous ne pourrez pas revenir en arrière.`,
   incompleteRemoved: 'Les fichiers incomplets ont été supprimés.',
   emptyTrash: 'Cette opération supprime définitivement tous les fichiers que vous avez déjà supprimés de ce dossier. Vous ne pourrez pas revenir en arrière.',
-  deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Vous ne pourrez pas revenir en arrière.',
+  deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Dans les dossiers, cela comprend les fichiers que le navigateur cache à ce site. Vous ne pourrez pas revenir en arrière.',
 
   // Jobs
   items: (count) => `${count} éléments`,
@@ -212,7 +212,7 @@ export const fr: Messages = {
   nameTooLong: 'Ce nom est trop long.',
   errors: {
     unknown: 'Une erreur s’est produite.',
-    notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Reconnectez le dossier et autorisez l’accès.',
+    notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Cliquez à nouveau sur le dossier ajouté dans la liste et autorisez l’accès.',
     notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',

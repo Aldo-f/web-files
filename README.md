@@ -16,11 +16,11 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 - **Open files:** view or edit copies of files and zips, then download the result. The originals don't change, unless you choose to replace one when you save.
 - **Check Downloads:** look through your Downloads folder as a working copy. Editing or deleting here doesn't change the originals.
-- **Add folder:** work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on the PC itself. The browser remembers added folders.
+- **Add folder:** work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on the PC itself. The browser usually remembers added folders, but it can ask for access again on a later visit.
 - **Drop files and folders** on the page to open them, or to add them to the folder you're in.
 - **Search** in the current folder, or also in its subfolders and zips.
 - **Thumbnails:** switch between a list and a grid with small previews of your images.
-- **Undo delete:** deleted files can be put back.
+- **Undo delete:** the Undo button puts deleted files back. It shows for about 12 seconds, or until the next message. After that, files from an added folder are still in `Web Files - Deleted`, but files from a working copy or a zip can't be put back.
 
 ### Zips and other archives
 
@@ -33,7 +33,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Preview** images, video, audio, PDF and text.
 - **Word and Excel:** a simple, view-only preview of `.docx` and `.xlsx` files.
 - **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
-- **Images:** rotate, crop and resize JPG, PNG and WebP.
+- **Images:** rotate, crop and resize JPG, PNG and WebP. Saving makes a new picture: the date taken, the location and other photo details are removed, an animated image keeps only one frame, and JPG and WebP lose a little quality.
 
 ### Edit PDFs
 
@@ -83,9 +83,9 @@ On a Mac, Cmd works in place of Ctrl.
 
 - **Add folder** needs Edge or Chrome, and an `https` address or `localhost`.
 - Browsers don't let a site change the Downloads folder itself. Subfolders and most other folders are fine.
-- Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there. When you select everything and delete it, that folder stays.
-- Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin.
-- The browser hides some files from sites: shortcuts (`.lnk` and `.url`), `desktop.ini`, `Thumbs.db` and symbolic links. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
+- Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there. When you select everything and delete it, that folder stays. Each file is copied first, so deleting or putting back large files takes time and free space.
+- Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin. In folders it also deletes the files that the browser hides from sites.
+- The browser hides some files from sites: shortcuts (`.lnk` and `.url`), `desktop.ini`, `Thumbs.db` and symbolic links. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message. Only deleting permanently removes them too, but not a folder with symbolic links.
 - Browsers don't let a site make a `.git` folder. A project folder that has one can't be moved, renamed or put in `Web Files - Deleted`, and a copy of it misses that part.
 - PDFs with a password can't be edited or combined. Editing a PDF with a digital signature makes that signature invalid.
 - Combined PDFs and pages saved as a new PDF lose their bookmarks, and forms may no longer be fillable.
