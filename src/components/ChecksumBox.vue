@@ -80,15 +80,20 @@ onBeforeUnmount(() => controller.abort())
   <details>
     <summary>{{ t.checksum }}</summary>
     <div class="content">
-      <p v-if="result" class="result">
-        {{ algorithm }}
-        <code>{{ result }}</code>
-      </p>
-      <div v-else-if="busy" class="progress">
-        <span>{{ t.calculating }} {{ percentage }}</span>
-        <button type="button" class="button" @click="stop">{{ t.stop }}</button>
+      <!-- One button that stays, because a button that disappears takes keyboard focus with it. -->
+      <div class="progress">
+        <span v-if="busy" aria-hidden="true">{{ t.calculating }} {{ percentage }}</span>
+        <button type="button" class="button" @click="busy ? stop() : calculate(needed)">
+          {{ busy ? t.stop : t.calculate(needed) }}
+        </button>
       </div>
-      <button v-else type="button" class="button" @click="calculate(needed)">{{ t.calculate(needed) }}</button>
+      <div aria-live="polite">
+        <span v-if="busy" class="visually-hidden">{{ t.calculating }}</span>
+        <p v-if="result" class="result">
+          {{ algorithm }}
+          <code>{{ result }}</code>
+        </p>
+      </div>
       <label>
         {{ t.expectedChecksum }}
         <!-- An input would remove the line breaks of a list. -->

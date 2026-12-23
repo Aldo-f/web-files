@@ -2,6 +2,7 @@
 import { Save, Search } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
+import { giveFocus } from '@/lib/focus'
 import type { TextContent } from '@/lib/preview'
 import { TextHistory, type TextChange } from '@/lib/textHistory'
 
@@ -10,6 +11,7 @@ const emit = defineEmits<{ change: []; save: [file: File] }>()
 
 const area = useTemplateRef('area')
 const findField = useTemplateRef('findField')
+const findButton = useTemplateRef('findButton')
 // Text areas use \n for every line, and positions have to match that.
 const text = ref(props.content.text.replace(/\r\n?/g, '\n'))
 const history = new TextHistory(text.value)
@@ -143,7 +145,10 @@ function replaceAll() {
 }
 
 function save() {
-  if (props.changed && !props.saving) emit('save', props.content.encode(text.value, props.name))
+  if (!props.changed || props.saving) return
+  emit('save', props.content.encode(text.value, props.name))
+  // Save can't have focus while it is disabled.
+  giveFocus(() => findButton.value)
 }
 </script>
 
@@ -196,7 +201,7 @@ function save() {
     ></textarea>
 
     <footer>
-      <button type="button" class="button" :aria-pressed="finding" @click="toggleFind">
+      <button ref="findButton" type="button" class="button" :aria-pressed="finding" @click="toggleFind">
         <Search aria-hidden="true" />{{ t.findAndReplace }}
       </button>
       <template v-if="!content.viewOnly">
