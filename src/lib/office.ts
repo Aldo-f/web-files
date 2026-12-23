@@ -1,7 +1,8 @@
 import { t } from '@/i18n'
 import { fileEntry, type FileEntry, type Folder, type MemoryFolder } from './folders'
+import { builtInFormat, formatNumber } from './numberFormats'
 import { cellTags, parsePlace, trimSheet } from './sheetCells'
-import { addListNumbers, attribute, find } from './wordNumbers'
+import { addListNumbers, attribute, child, find } from './wordNumbers'
 import { showAllText } from './wordParts'
 import { ZipArchive, zipFile } from './zip'
 
@@ -12,6 +13,7 @@ export interface Sheet {
   cut: boolean
   /** A chart on a sheet of its own, which has no cells. */
   isChart: boolean
+  isHidden: boolean
 }
 
 export const OFFICE_LIMIT = 30 * 1024 * 1024
@@ -187,6 +189,7 @@ interface SheetInfo {
   path: string
   cut: boolean
   isChart: boolean
+  isHidden: boolean
 }
 
 /** The sheets in the order of the file. */
@@ -196,12 +199,18 @@ async function listSheets(root: MemoryFolder): Promise<SheetInfo[]> {
   return (workbook ? find(workbook.xml, 'sheet') : []).map((sheet) => {
     const id = Array.from(sheet.attributes).find(({ localName, prefix }) => prefix && localName === 'id')?.value
     const link = links.find((found) => found.id === id)
-    return { name: sheet.getAttribute('name') ?? '', path: link?.path ?? '', cut: false, isChart: link?.kind === 'chartsheet' }
+    return {
+      name: sheet.getAttribute('name') ?? '',
+      path: link?.path ?? '',
+      cut: false,
+      isChart: link?.kind === 'chartsheet',
+      isHidden: /hidden$/i.test(sheet.getAttribute('state') ?? ''),
+    }
   })
 }
 
 /** Leaves out what is not shown, so the Excel library only makes room for the rest. */
-async function prepareSheets(file: File): Promise<{ prepared: File; sheets: SheetInfo[] }> {
+async function prepareSheets(file: File): Promise<{ root: MemoryFolder; prepared: File; sheets: SheetInfo[] }> {
   const root = await openPackage(file)
   const sheets = await listSheets(root)
   const others = (await root.descend(['xl', 'worksheets']).names()).map((name) => `xl/worksheets/${name}`)
@@ -217,15 +226,60 @@ async function prepareSheets(file: File): Promise<{ prepared: File; sheets: Shee
     isChanged = true
     await replaceFile(found.folder, found.file.name, xml)
   }
-  return { prepared: isChanged ? await zipFile(file.name, await root.list()).read() : file, sheets }
+  const prepared = isChanged ? await zipFile(file.name, await root.list()).read() : file
+  return { root, prepared, sheets }
+}
+
+/** The number format of each cell style. */
+async function readFormats(root: MemoryFolder): Promise<(string | undefined)[]> {
+  const links = await linksOf(root, (await pathOfMain(root)) ?? 'xl/workbook.xml')
+  const styles = await Part.read(root, links.find(({ kind }) => kind === 'styles')?.path ?? '')
+  if (!styles) return []
+  const custom = new Map(
+    Array.from(child(styles.xml.documentElement, 'numFmts')?.children ?? [], (format) => [
+      Number(format.getAttribute('numFmtId')),
+      format.getAttribute('formatCode') ?? '',
+    ]),
+  )
+  return Array.from(child(styles.xml.documentElement, 'cellXfs')?.children ?? [], (style) => {
+    const id = Number(style.getAttribute('numFmtId'))
+    return custom.get(id) ?? builtInFormat(id)
+  })
+}
+
+/** Adds what the Excel library leaves out: error codes, and numbers in the format of their cell. */
+async function showFormats(root: MemoryFolder, path: string, rows: string[][], formats: (string | undefined)[], locale: string) {
+  const sheet = await Part.read(root, path)
+  let [row, column] = [0, 0]
+  for (const element of sheet ? find(sheet.xml, 'sheetData').flatMap((data) => [...find(data, 'row')]) : []) {
+    row = parsePlace(element.getAttribute('r') ?? '')?.row ?? row + 1
+    column = 0
+    for (const cell of find(element, 'c')) {
+      const place = parsePlace(cell.getAttribute('r') ?? '')
+      column = place?.column ?? column + 1
+      const value = child(cell, 'v')?.textContent?.trim()
+      const type = cell.getAttribute('t') ?? 'n'
+      const format = formats[Number(cell.getAttribute('s') ?? 0)]
+      let text: string | null | undefined
+      if (value && type === 'e') text = value
+      if (value && type === 'n' && format) text = formatNumber(Number(value), format, locale)
+      if (!text) continue
+      while (rows.length < (place?.row ?? row)) rows.push([])
+      const shown = rows[(place?.row ?? row) - 1]!
+      while (shown.length < column) shown.push('')
+      shown[column - 1] = text
+    }
+  }
+  const width = Math.max(0, ...rows.map((shown) => shown.length))
+  for (const shown of rows) while (shown.length < width) shown.push('')
 }
 
 /** Reads the values of an Excel file. Formulas show their last result. */
 export async function readSheets(file: File, locale: string): Promise<Sheet[]> {
-  const { prepared, sheets } = await prepareSheets(file)
+  const { root, prepared, sheets } = await prepareSheets(file)
   // The library fails on a file where no sheet has cells.
   if (sheets.length && sheets.every(({ isChart }) => isChart)) {
-    return sheets.map(({ name }) => ({ name, rows: [], cut: false, isChart: true }))
+    return sheets.map(({ name, isHidden }) => ({ name, rows: [], cut: false, isChart: true, isHidden }))
   }
   const { default: readExcelFile } = await import('read-excel-file/universal-single-thread')
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' })
@@ -233,14 +287,24 @@ export async function readSheets(file: File, locale: string): Promise<Sheet[]> {
   const show = (value: unknown) => {
     if (value === null || value === undefined) return ''
     if (value instanceof Date) return (value.getTime() % 86_400_000 ? moment : day).format(value)
+    // Otherwise a very small number looks like 0.
+    if (typeof value === 'number' && value && Math.abs(value) < 1e-9) {
+      return value.toLocaleString(locale, { notation: 'scientific', maximumFractionDigits: 10 })
+    }
     if (typeof value === 'number') return value.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 10 })
     return String(value)
   }
-  return (await readExcelFile(prepared)).map(({ sheet, data }, index) => ({
+  const shown = (await readExcelFile(prepared)).map(({ sheet, data }, index) => ({
     name: sheet,
     // The library gives no data for a sheet without cells.
     rows: (data ?? []).map((row) => row.map(show)),
     cut: sheets[index]?.cut ?? false,
     isChart: sheets[index]?.isChart ?? false,
+    isHidden: sheets[index]?.isHidden ?? false,
   }))
+  const formats = await readFormats(root)
+  for (const [index, { rows }] of shown.entries()) {
+    await showFormats(root, sheets[index]?.path ?? '', rows, formats, locale)
+  }
+  return shown
 }

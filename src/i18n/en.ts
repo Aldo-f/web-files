@@ -264,7 +264,7 @@ export const en = {
   searchResults: 'Search results',
 
   // Office files
-  officeNote: 'Simple view: the layout can differ from the real file.',
+  officeNote: 'Simple view: the layout can differ from the real file, and some numbers are shown without their format.',
   documentNote: 'Simple view: the layout can differ, and headers, footers and comments are left out.',
   documentIncomplete:
     'Some parts, such as formulas or charts, can’t be shown here. Open the file in Word to see everything.',
@@ -272,6 +272,7 @@ export const en = {
   officeLarge: 'This file is too large to show here.',
   sheetCut: 'Only the first 500 rows and 50 columns are shown.',
   emptySheet: 'This sheet is empty.',
+  hiddenSheet: (name: string) => `${name} (hidden)`,
   chartSheet: 'This sheet is a chart, which can’t be shown here.',
   sheets: 'Sheets',
 

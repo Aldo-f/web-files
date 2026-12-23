@@ -266,7 +266,7 @@ export const fr: Messages = {
   searchResults: 'Résultats de la recherche',
 
   // Office files
-  officeNote: 'Affichage simplifié : la mise en page peut différer de celle du fichier réel.',
+  officeNote: 'Affichage simplifié : la mise en page peut différer de celle du fichier réel, et certains nombres sont affichés sans leur format.',
   documentNote:
     'Affichage simplifié : la mise en page peut différer, et les en-têtes, pieds de page et commentaires sont omis.',
   documentIncomplete:
@@ -275,6 +275,7 @@ export const fr: Messages = {
   officeLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
   sheetCut: 'Seules les 500 premières lignes et les 50 premières colonnes sont affichées.',
   emptySheet: 'Cette feuille est vide.',
+  hiddenSheet: (name: string) => `${name} (masquée)`,
   chartSheet: 'Cette feuille est un graphique, qui ne peut pas être affiché ici.',
   sheets: 'Feuilles',
 

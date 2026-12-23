@@ -266,7 +266,7 @@ export const de: Messages = {
   searchResults: 'Suchergebnisse',
 
   // Office files
-  officeNote: 'Einfache Ansicht: Das Layout kann von der tatsächlichen Datei abweichen.',
+  officeNote: 'Einfache Ansicht: Das Layout kann von der tatsächlichen Datei abweichen, und einige Zahlen werden ohne ihr Format angezeigt.',
   documentNote:
     'Einfache Ansicht: Das Layout kann abweichen, und Kopfzeilen, Fußzeilen und Kommentare fehlen.',
   documentIncomplete:
@@ -275,6 +275,7 @@ export const de: Messages = {
   officeLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
   sheetCut: 'Es werden nur die ersten 500 Zeilen und 50 Spalten angezeigt.',
   emptySheet: 'Dieses Blatt ist leer.',
+  hiddenSheet: (name: string) => `${name} (ausgeblendet)`,
   chartSheet: 'Dieses Blatt ist ein Diagramm, das hier nicht angezeigt werden kann.',
   sheets: 'Blätter',
 
