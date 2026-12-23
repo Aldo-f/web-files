@@ -298,7 +298,7 @@ defineExpose({ focusRow, focusEntry })
           v-for="entry in visible"
           :key="entry.name"
           data-row
-          :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
+          :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name }"
         >
           <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" @click="clicked($event, entry)">
             <!-- A changed file gets a new thumbnail. -->
@@ -350,7 +350,7 @@ defineExpose({ focusRow, focusEntry })
           data-row
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
         >
-          <td class="check">
+          <td class="check" :class="{ 'marked row': opened?.name === entry.name }">
             <input
               type="checkbox"
               tabindex="-1"
