@@ -177,7 +177,10 @@ describe('service worker', () => {
     const stored = (name: string) => (versions[name] ? new Response(versions[name]) : undefined)
     const caches = {
       keys: async () => [...names],
-      open: async (name: string) => ({ match: async () => stored(name) }),
+      open: async (name: string) => ({
+        match: async () => stored(name),
+        keys: async () => (versions[name] ? ['./'] : []),
+      }),
       delete: async (name: string) => names.splice(names.indexOf(name), 1),
       match: async () => undefined,
     }
@@ -211,8 +214,10 @@ describe('service worker', () => {
     expect(await request(worker, 'no-cors')).toBe('network')
   })
 
-  it('keeps this version, the previous one and storage of others', async () => {
-    const versions = { 'web-files-1': '', 'web-files-2': '', other: '', 'web-files-new': '' }
+  it('keeps this version, the previous one with files and storage of others', async () => {
+    const versions = {
+      'web-files-1': 'page', 'web-files-2': 'page', other: '', 'web-files-failed': '', 'web-files-new': 'page',
+    }
     const { handlers, names } = start(versions, async () => new Response())
     let done: Promise<unknown> | undefined
     handlers.activate!({ waitUntil: (work: Promise<unknown>) => (done = work) })
