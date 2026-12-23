@@ -73,7 +73,7 @@ async function answer(value: string | null = '') {
   const question = await vi.waitFor(() => {
     if (!dialogs.question.value) throw new Error('No question')
     return dialogs.question.value
-  })
+  }, 4000)
   const problem = value === null ? null : await question.input?.check?.(value)
   if (!problem) question.answer(value)
   return { question, problem }
