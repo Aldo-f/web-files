@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Crop, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
-import { onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
 
 /** Formats the browser can write. Animated and vector images would lose what makes them special. */
@@ -156,7 +156,26 @@ function startOver() {
   emit('change', false)
 }
 
+/** A crop frame or size that is on screen, but isn't applied yet. */
+const isPending = computed(() => {
+  if (!tool.value) return false
+  const { width, height } = naturalSize()
+  const wanted = tool.value === 'crop' ? area : size
+  return wanted.width !== width || wanted.height !== height
+})
+const isPossible = computed(() => tool.value !== 'resize' || (Number(size.width) >= 1 && Number(size.height) >= 1))
+
 async function makeFile(): Promise<File | null> {
+  // What is on screen has to be what is saved.
+  if (isPending.value) {
+    if (tool.value === 'crop') applyCrop()
+    else applySize()
+    // It stays open when it can't be applied.
+    if (tool.value) {
+      problem.value = true
+      return null
+    }
+  }
   const blob = await new Promise<Blob | null>((resolve) => canvas.value!.toBlob(resolve, props.mime, QUALITY))
   // The browser falls back to PNG for formats it can't write.
   if (blob?.type === props.mime) return new File([blob], props.name, { type: props.mime })
@@ -222,7 +241,7 @@ onBeforeUnmount(() => observer.disconnect())
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!edited" @click="startOver">
           <Undo2 aria-hidden="true" />
         </button>
-        <button type="button" class="button primary" :disabled="!changed || saving" @click="emit('save')">
+        <button type="button" class="button primary" :disabled="!(changed || isPending) || !isPossible || saving" @click="emit('save')">
           <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
         </button>
       </footer>
