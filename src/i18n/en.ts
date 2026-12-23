@@ -39,7 +39,7 @@ export const en = {
   extractAll: 'Extract all',
   saveZip: 'Save zip',
   saveAndDownloadZip: 'Save and download zip',
-  workingCopyHelp: 'This is a working copy. The originals don’t change, unless you choose to replace one when you save. Download files to keep your edits.',
+  workingCopyHelp: 'This is a working copy. The originals don’t change, unless you choose to replace one when you save. Download files to keep your edits. Leave the originals in place while this tab is open.',
   onDiskHelp: (trash: string) =>
     `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
@@ -156,6 +156,8 @@ export const en = {
   copying: 'Copying',
   copied: (what: string, folder: string) => `Copied ${what} to “${folder}”.`,
   gotName: (name: string) => `The new name is “${name}”.`,
+  namesChanged: (count: number, name: string) =>
+    count === 1 ? `1 name was changed: “${name}”.` : `${count} names were changed, such as “${name}”.`,
   extracting: 'Extracting',
   extracted: (folder: string) => `Extracted to “${folder}”.`,
   extractedFolder: 'Extracted',
@@ -165,6 +167,9 @@ export const en = {
   losesDot: (name: string) =>
     `The browser saves this as “${name}”. Put the dot back, or download it as a zip.`,
   downloading: (what: string) => `Downloading ${what}.`,
+  downloadOthers: 'Download the others',
+  downloadedRest: 'The others are ready, without these files.',
+  unreadableFile: 'A file can’t be read, so nothing was made.',
   downloadName: 'Files',
   readyToSave: (name: string) => `${name} is ready`,
   chooseWhere: 'Choose where to save',
