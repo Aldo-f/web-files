@@ -1,4 +1,5 @@
 import { type Page } from '@playwright/test'
+import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js'
 import { PDFDocument } from 'pdf-lib'
 import { expect, openFiles, test, testFile } from './fixtures'
 
@@ -55,6 +56,10 @@ test('keeps focus on a file that is renamed', async ({ page }) => {
   await page.getByRole('region', { name: /^z\.txt/ }).getByRole('button', { name: 'Rename' }).press('Enter')
   await page.getByRole('textbox', { name: 'New name' }).fill('y.txt')
   await press(page, 'Enter')
+  // The file is still open, so the focus stays with it.
+  const file = page.getByRole('region', { name: /^y\.txt/ })
+  await expect(file.locator(':focus')).toHaveCount(1)
+  await file.getByRole('button', { name: 'Close file' }).press('Enter')
   await expect(row(page, 'y.txt')).toBeFocused()
 })
 
@@ -93,8 +98,7 @@ test('keeps focus after moving, copying, extracting and clearing the selection',
   }
   await send('Copy to', 'Copy here')
   await expect(page.getByText('Copied b.txt to “Folder”.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Copy to' })).toBeFocused()
-  await page.getByRole('button', { name: 'Clear selection' }).press('Enter')
+  await expect(row(page, 'b.txt')).toBeFocused()
 
   await page.getByRole('checkbox', { name: 'Select b.txt' }).press('Space')
   await page.getByRole('button', { name: 'Create zip' }).press('Enter')
@@ -202,4 +206,51 @@ test('keeps focus on the checksum button, and announces the result', async ({ pa
   await button.press('Enter')
   await expect(page.locator('[aria-live=polite]').filter({ hasText: '982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1' })).toBeVisible()
   await expect(button).toBeFocused()
+})
+
+test('goes back to the folder or zip you came from', async ({ page }) => {
+  const zip = async (name: string) => {
+    const writer = new ZipWriter(new BlobWriter())
+    await writer.add('inside/deep.txt', new TextReader('text'))
+    return testFile(name, new Uint8Array(await (await writer.close()).arrayBuffer()))
+  }
+  await openFiles(page, ...files('a.txt', 'z.txt'), await zip('box.zip'))
+  const createFolder = async (name: string) => {
+    await page.getByRole('button', { name: 'New folder' }).press('Enter')
+    await page.getByRole('textbox', { name: 'Name' }).fill(name)
+    await press(page, 'Enter')
+    await expect(page.getByText(`Created ${name}.`)).toBeVisible()
+  }
+  await createFolder('First')
+  await createFolder('New')
+
+  await row(page, 'New').press('Enter')
+  await expect(page.getByText('This folder is empty.')).toBeVisible()
+  await press(page, 'Backspace')
+  await expect(row(page, 'New')).toBeFocused()
+
+  await row(page, 'box.zip').press('Enter')
+  await row(page, 'inside').press('Enter')
+  await expect(row(page, 'deep.txt')).toBeFocused()
+  await press(page, 'Backspace')
+  await expect(row(page, 'inside')).toBeFocused()
+  await row(page, 'inside').press('Enter')
+  await expect(row(page, 'deep.txt')).toBeFocused()
+  await page.getByRole('navigation', { name: 'Path' }).getByRole('button', { name: 'Opened files' }).press('Enter')
+  await expect(row(page, 'box.zip')).toBeFocused()
+})
+
+test('finds the zip you came from in a long list', async ({ page }) => {
+  const writer = new ZipWriter(new BlobWriter())
+  await writer.add('deep.txt', new TextReader('text'))
+  const zip = new Uint8Array(await (await writer.close()).arrayBuffer())
+  const names = Array.from({ length: 320 }, (_, index) => `${index + 100}.txt`)
+  await openFiles(page, ...files(...names), testFile('zz.zip', zip))
+  await page.getByRole('button', { name: 'Name', exact: true }).press('Enter')
+  await page.getByRole('button', { name: /^Show more/ }).press('Enter')
+  await row(page, 'zz.zip').press('Enter')
+  await expect(row(page, 'deep.txt')).toBeFocused()
+  await press(page, 'Backspace')
+  await expect(row(page, 'zz.zip')).toBeFocused()
+  await expect(row(page, 'zz.zip')).toBeInViewport()
 })
