@@ -160,7 +160,7 @@ function failed() {
         <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}</span>
       </p>
 
-    <p v-if="openedIsOutdated" class="risk" role="status">{{ t.fileOutdated }}</p>
+      <p v-if="openedIsOutdated" class="risk" role="status">{{ t.fileOutdated }}</p>
 
       <p v-if="message" class="message" role="status">{{ message() }}</p>
       <template v-else-if="preview">
