@@ -12,6 +12,10 @@ async function openDisk(page: Page) {
   await page.goto('./')
 }
 
+/** For a test about copying, which is what other browsers do. */
+const turnOffMove = (page: Page) =>
+  page.evaluate(() => void Reflect.deleteProperty(FileSystemFileHandle.prototype, 'move'))
+
 async function writeFiles(page: Page, files: Record<string, string>) {
   await page.evaluate(async (contents) => {
     for (const [path, content] of Object.entries(contents)) {
@@ -77,6 +81,7 @@ test('writes a new zip to a folder on disk', async ({ page }) => {
 
 test('Stop during a rename leaves the folder as it was', async ({ page }) => {
   await openDisk(page)
+  await turnOffMove(page)
   await writeFiles(page, { 'Photos/1.txt': 'one', 'Photos/2.txt': 'two' })
   await page.evaluate(() => {
     const original = FileSystemFileHandle.prototype.createWritable
@@ -101,6 +106,7 @@ test('Stop during a rename leaves the folder as it was', async ({ page }) => {
 
 test('a file that another program saves during a move stays, with its new contents', async ({ page }) => {
   await openDisk(page)
+  await turnOffMove(page)
   await writeFiles(page, { 'doc.txt': 'x'.repeat(5_000_000), 'sub/other.txt': 'other' })
   await page.evaluate(() => {
     const original = FileSystemFileHandle.prototype.createWritable
@@ -284,4 +290,38 @@ test('offers to remove an incomplete file, but not while another tab writes it',
   await expect(remove).toHaveCount(0)
   await expect(other.getByRole('button', { name: 'empty.txt', exact: true })).toBeVisible()
   expect(await readFolder(other, 'sub')).toEqual([''])
+})
+
+test('renaming, deleting and undo keep the date of a file', async ({ page }) => {
+  await openDisk(page)
+  await writeFiles(page, { 'a.txt': 'a', 'Photos/1.txt': 'one' })
+  const dates = (folder: string, file: string) =>
+    page.evaluate(
+      async (names) => {
+        const root = await navigator.storage.getDirectory()
+        const photos = await root.getDirectoryHandle(names[0]!)
+        const handles = [await root.getFileHandle(names[1]!), await photos.getFileHandle('1.txt')]
+        return Promise.all(handles.map(async (handle) => (await handle.getFile()).lastModified))
+      },
+      [folder, file],
+    )
+  const before = await dates('Photos', 'a.txt')
+  await page.waitForTimeout(1100)
+
+  await page.getByRole('button', { name: 'Add folder' }).first().click()
+  for (const [name, newName] of [['a.txt', 'b.txt'], ['Photos', 'photos']] as const) {
+    await page.getByRole('checkbox', { name: `Select ${name}` }).check()
+    await page.getByRole('button', { name: 'Rename' }).first().click()
+    await page.getByRole('textbox', { name: 'New name' }).fill(newName)
+    await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click()
+    await expect(page.getByRole('button', { name: newName, exact: true })).toBeVisible()
+  }
+  expect(await dates('photos', 'b.txt')).toEqual(before)
+
+  await page.getByRole('checkbox', { name: 'Select all' }).check()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('Restored 2 items.')).toBeVisible()
+  expect(await dates('photos', 'b.txt')).toEqual(before)
+  expect(await readFolder(page, 'photos')).toEqual(['one'])
 })

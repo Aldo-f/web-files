@@ -11,12 +11,13 @@ import {
   RefusedNameError,
   removeMade,
   SourceError,
+  UnclearMoveError,
   UnfinishedFileError,
   type Entry,
   type FileEntry,
   type Folder,
 } from './folders'
-import { exactRules, isGitName, NameSet, shortName } from './names'
+import { exactRules, extensionOf, isGitName, NameSet, shortName } from './names'
 import { isMissingPart } from './parts'
 import { PdfError } from './pdf'
 
@@ -71,7 +72,9 @@ export function leftBehind(error: unknown): Failure[] | undefined {
 }
 
 export function explainError(error: unknown): string {
-  if (error instanceof UnfinishedFileError || error instanceof StoppedError) return explainError(error.cause)
+  if (error instanceof UnfinishedFileError || error instanceof StoppedError || error instanceof UnclearMoveError) {
+    return explainError(error.cause)
+  }
   if (error instanceof AccessLostError) return t.value.errors.notAllowed
   if (error instanceof SourceError) return t.value.unreadableFile
   if (error instanceof LargeFileError) return `${explainError(error.cause)} ${t.value.errors.largeFile}`
@@ -96,6 +99,8 @@ export function explainError(error: unknown): string {
       return t.value.errors.noSpace
     case 'InvalidStateError':
       return t.value.errors.disk
+    case 'TimeoutError':
+      return t.value.errors.noAnswer
     case 'AbortError':
       return t.value.errors.unsafe
     default:
@@ -103,6 +108,12 @@ export function explainError(error: unknown): string {
       console.error(error)
       return t.value.errors.unknown
   }
+}
+
+/** For a changed PDF, which is made from its original file. */
+export function explainSaveError(error: unknown): string {
+  const isGone = error instanceof DOMException && ['NotReadableError', 'NotFoundError'].includes(error.name)
+  return isGone ? t.value.pdfSourceGone : explainError(error)
 }
 
 /**
@@ -138,18 +149,33 @@ interface Copied {
   /** The version that was copied, for a file on disk. */
   original?: { file: FileEntry; version: string }
   folder?: { source: Folder; children: Copied[] }
+  /** The original itself is here now, so there is nothing to remove. */
+  isMoved?: boolean
 }
 
 const isAccessLost = (error: unknown) =>
   error instanceof AccessLostError ||
-  (error instanceof UnfinishedFileError && error.cause instanceof AccessLostError)
+  ((error instanceof UnfinishedFileError || error instanceof UnclearMoveError) &&
+    error.cause instanceof AccessLostError)
 
 /** Something the job made in the target. */
 interface Made {
   folder: Folder
   name: string
   path: string
+  /** For a file that was moved here. It is the only one, so it must never be removed. */
+  movedFrom?: Place
 }
+
+interface Place {
+  folder: DiskFolder
+  name: string
+}
+
+/** Kinds that the browser first checks for viruses, and sometimes never answers for. */
+const slowToMove = new Set(
+  'exe com scr pif cpl msi msix msixbundle appx appinstaller jar bat cmd ps1 psm1 vbs vbe js jse wsf wsh hta sct reg msc url scf sh bash command run'.split(' '),
+)
 
 /** "partly" means that the copy is complete, but not every original could be removed. */
 type Outcome = 'done' | 'partly' | 'failed'
@@ -165,6 +191,8 @@ class Job {
   private item = ''
   private hasHiddenFiles = false
   private removed = 0
+  /** The old place of a file that may have been moved. */
+  private unclear?: Place
 
   constructor(private readonly options: JobOptions) {}
 
@@ -180,9 +208,11 @@ class Job {
 
   /**
    * Copies one item. After Stop it leaves no part of the copy behind. When some files fail the
-   * rest stays, unless `whole` is set.
+   * rest stays. With `from`, the folder of the entry, all of it or nothing arrives, and files on disk
+   * can be moved instead of copied.
    */
-  async copy(entry: Entry, target: Folder, name: string, taken?: NameSet, whole = false): Promise<Copied | null> {
+  async copy(entry: Entry, target: Folder, name: string, taken?: NameSet, from?: Folder): Promise<Copied | null> {
+    const whole = !!from
     this.made = []
     this.unfinished = []
     this.newNames = []
@@ -190,7 +220,7 @@ class Job {
     this.item = entry.name
     const failuresBefore = this.failures.length
     try {
-      const copied = await this.copyParts(entry, target, name, taken)
+      const copied = await this.copyParts(entry, target, name, taken, '', from)
       if (copied && whole) await this.checkOriginals(copied)
       const isWhole = copied && this.failures.length === failuresBefore
       if (isWhole || !whole) for (const path of this.newNames) this.options.onNewName?.(path)
@@ -225,7 +255,9 @@ class Job {
   private async discard() {
     const top = this.made[0]
     const left = await removeAll(this.made)
-    if (top && left.length) this.report(top.path, t.value.unfinishedStays)
+    if (!top || !left.length) return
+    const isMoved = left.some(({ movedFrom }) => movedFrom)
+    this.report(top.path, isMoved ? t.value.movedHalfway(top.folder.name) : t.value.unfinishedStays)
   }
 
   /** Uses exactly this name when there is no `taken`. */
@@ -235,9 +267,10 @@ class Job {
     name: string,
     taken?: NameSet,
     parentPath = '',
+    from?: Folder,
   ): Promise<Copied | null> {
     let path = parentPath + name
-    const place = async (make: (name: string) => Promise<unknown>) => {
+    const place = async (make: (name: string) => Promise<unknown>, movedFrom?: () => Place | undefined) => {
       const makeAs = async (free: string) => {
         path = parentPath + free
         const item = { folder: target, name: free, path }
@@ -248,9 +281,10 @@ class Job {
             this.made.push(item)
             this.unfinished.push(item)
           }
+          if (error instanceof UnclearMoveError) this.made.push({ ...item, movedFrom: movedFrom?.() })
           throw error
         }
-        this.made.push(item)
+        this.made.push({ ...item, movedFrom: movedFrom?.() })
       }
       await (taken ? makeNew(name, taken, makeAs, entry.kind === 'directory') : makeAs(name))
       if (path !== parentPath + name) this.newNames.push(path)
@@ -260,8 +294,16 @@ class Job {
     try {
       if (entry.kind === 'file') {
         const version = await entry.version?.()
-        await place((free) => target.createFile(free, entry, this.options.signal))
+        let origin: Place | undefined
+        await place(
+          async (free) => {
+            origin = await this.moveFile(entry.name, from, target, free)
+            if (!origin) await target.createFile(free, entry, this.options.signal)
+          },
+          () => origin ?? this.unclear,
+        )
         this.files++
+        if (origin) return { name: entry.name, path, isMoved: true }
         const original = version === undefined ? undefined : { file: entry, version }
         return { name: entry.name, path, original }
       }
@@ -274,7 +316,7 @@ class Job {
       const names = namesIn(folder, this.isMove ? source : undefined)
       const children: Copied[] = []
       for (const child of entries) {
-        const copied = await this.copyParts(child, folder, child.name, names, `${path}/`)
+        const copied = await this.copyParts(child, folder, child.name, names, `${path}/`, from && source)
         if (copied) children.push(copied)
       }
       return { name: entry.name, path, folder: { source, children } }
@@ -284,6 +326,24 @@ class Job {
       if (isAccessLost(error)) throw error
       this.fail(path, error)
       return null
+    }
+  }
+
+  /** Returns the old place, or undefined when the file has to be copied. */
+  private async moveFile(name: string, from: Folder | undefined, target: Folder, newName: string) {
+    this.unclear = undefined
+    const extension = extensionOf(name)
+    if (!(from instanceof DiskFolder) || !(target instanceof DiskFolder) || slowToMove.has(extension)) return
+    const origin = { folder: from, name }
+    try {
+      if (await from.moveFile(name, target, newName, this.options.signal)) return origin
+    } catch (error) {
+      if (error instanceof UnclearMoveError) {
+        this.unclear = origin
+        // Copying now could mix up with a move that still happens, so that is for the next try.
+        if (!this.options.signal?.aborted) slowToMove.add(extension)
+      }
+      throw error
     }
   }
 
@@ -301,7 +361,7 @@ class Job {
       this.fail(git, new RefusedNameError('.git'))
       return 'failed'
     }
-    const copied = await this.copy(entry, target, name, taken, true)
+    const copied = await this.copy(entry, target, name, taken, source)
     if (!copied) return 'failed'
     // From here on the copy may be the only one, so it always stays.
     this.hasHiddenFiles = false
@@ -313,7 +373,15 @@ class Job {
   }
 
   /** Goes on after a problem, so no other file stays behind in both places. */
-  private async removeOriginals({ name, original, folder }: Copied, parent: Folder, path: string): Promise<boolean> {
+  private async removeOriginals(
+    { name, original, folder, isMoved }: Copied,
+    parent: Folder,
+    path: string,
+  ): Promise<boolean> {
+    if (isMoved) {
+      this.removed++
+      return true
+    }
     let isEmpty = true
     for (const child of folder?.children ?? []) {
       const isRemoved = await this.removeOriginals(child, folder!.source, `${path}/${child.name}`)
@@ -342,11 +410,22 @@ async function findGit(entry: Entry, signal?: AbortSignal): Promise<string | nul
   return path ? `${entry.name}/${path}` : null
 }
 
+/** Returns true when the file is in its old place. */
+async function moveBack({ folder, name }: Made, old: Place): Promise<boolean> {
+  try {
+    if (await old.folder.fileNamed(old.name)) return true
+    return folder instanceof DiskFolder && (await folder.moveFile(name, old.folder, old.name))
+  } catch {
+    return false
+  }
+}
+
 /** Newest first, so a folder is empty when it is its turn. Returns what could not be removed. */
 async function removeAll(made: Made[]): Promise<Made[]> {
   const left: Made[] = []
   for (const item of [...made].reverse()) {
-    if (!(await removeMade(item.folder, item.name))) left.push(item)
+    const isUndone = await (item.movedFrom ? moveBack(item, item.movedFrom) : removeMade(item.folder, item.name))
+    if (!isUndone) left.push(item)
   }
   return left
 }
