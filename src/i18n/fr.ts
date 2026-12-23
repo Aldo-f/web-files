@@ -123,6 +123,16 @@ export const fr: Messages = {
   renameTitle: (name) => `Renommer ${name}`,
   newName: 'Nouveau nom',
   deleteTitle: (what) => `Supprimer ${what} ?`,
+  incompleteFiles: (count) =>
+    count === 1
+      ? '1 fichier est incomplet ici, car son écriture a été interrompue :'
+      : `${count} fichiers sont incomplets ici, car leur écriture a été interrompue :`,
+  removeIncomplete: 'Supprimer les fichiers incomplets',
+  removeIncompleteTitle: 'Supprimer les fichiers incomplets ?',
+  removeIncompleteBody: (folder) =>
+    `Ces fichiers sont vides. La version complète se trouve peut-être encore à son ancien emplacement ou dans « ${folder} ». Vous ne pourrez pas revenir en arrière.`,
+  incompleteRemoved: 'Les fichiers incomplets ont été supprimés.',
+  emptyTrash: 'Cette opération supprime définitivement tous les fichiers que vous avez déjà supprimés de ce dossier. Vous ne pourrez pas revenir en arrière.',
   deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Vous ne pourrez pas revenir en arrière.',
 
   // Jobs
@@ -196,6 +206,7 @@ export const fr: Messages = {
   errors: {
     unknown: 'Une erreur s’est produite.',
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Reconnectez le dossier et autorisez l’accès.',
+    notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
     refusedName: (name: string) => `Le navigateur ne laisse pas les sites créer « ${name} ». Faites-le dans votre gestionnaire de fichiers.`,
@@ -266,10 +277,17 @@ export const fr: Messages = {
   searchResults: 'Résultats de la recherche',
 
   // Office files
-  officeNote: 'Affichage simplifié : la mise en page peut différer de celle du fichier réel.',
+  officeNote: 'Affichage simplifié : la mise en page peut différer de celle du fichier réel, et certains nombres sont affichés sans leur format.',
+  documentNote:
+    'Affichage simplifié : la mise en page peut différer, et les en-têtes, pieds de page et commentaires sont omis.',
+  documentIncomplete:
+    'Certains éléments, comme des formules ou des graphiques, ne peuvent pas être affichés ici. Ouvrez le fichier dans Word pour tout voir.',
+  formula: '[formule]',
   officeLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
   sheetCut: 'Seules les 500 premières lignes et les 50 premières colonnes sont affichées.',
   emptySheet: 'Cette feuille est vide.',
+  hiddenSheet: (name: string) => `${name} (masquée)`,
+  chartSheet: 'Cette feuille est un graphique, qui ne peut pas être affiché ici.',
   sheets: 'Feuilles',
 
   // Editing text
@@ -349,10 +367,11 @@ export const fr: Messages = {
 
   // Checksum
   checksum: 'Somme de contrôle',
-  calculate: 'Calculer le SHA-256',
+  calculate: (algorithm: string) => `Calculer le ${algorithm}`,
   calculating: 'Calcul en cours…',
   expectedChecksum: 'Comparer avec la somme de contrôle du site web',
   checksumMatches: 'Elles correspondent. Le fichier téléchargé est intact.',
   checksumDiffers: 'Elles ne correspondent pas. Le fichier est endommagé ou ce n’est pas celui que vous attendiez.',
-  checksumUnknown: 'Il ne s’agit pas d’une somme de contrôle MD5, SHA-1, SHA-256 ou SHA-512 complète.',
+  checksumSeveral: 'Cette liste contient plusieurs sommes de contrôle. Collez uniquement celle de ce fichier.',
+  checksumUnknown: 'Il ne s’agit pas d’une somme de contrôle MD5, SHA-1, SHA-256, SHA-384 ou SHA-512 complète.',
 }
