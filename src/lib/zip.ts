@@ -11,7 +11,16 @@ import {
   type FileEntry as ZipFileEntry,
 } from '@zip.js/zip.js'
 import { shallowRef } from 'vue'
-import { MemoryFolder, type ByteSink, type Entry, type FileEntry } from './folders'
+import {
+  AccessLostError,
+  MemoryFolder,
+  readProblem,
+  SourceError,
+  sourceProblem,
+  type ByteSink,
+  type Entry,
+  type FileEntry,
+} from './folders'
 import { safeName } from './names'
 import { passwordForms } from './passwords'
 import type { FailedItem } from './sevenZip'
@@ -170,6 +179,11 @@ export class ZipArchive {
     return !!this.encryption.value
   }
 
+  /** Windows File Explorer can't open AES, which a new zip gets unless the older encryption is kept. */
+  get opensInExplorer(): boolean {
+    return !this.encryption.value || this.encryption.value.zipCrypto
+  }
+
   async unlock(password: string, options: UnlockOptions = {}): Promise<UnlockResult> {
     const results: UnlockResult[] = []
     for (const rawPassword of passwordForms(password)) {
@@ -219,7 +233,7 @@ export class ZipArchive {
   }
 
   /** The zip with all edits, and with the password of `source` if that has one. */
-  async toFile(name = this.name, source: ZipArchive = this): Promise<FileEntry> {
+  async toFile(name = this.name, source: ZipArchive | null = this): Promise<FileEntry> {
     return zipFile(name, await this.root.list(), source)
   }
 
@@ -255,11 +269,17 @@ export class ZipArchive {
 }
 
 /** Describes a zip of these entries, with the password of `source` if that has one. It is built when it is read or written. */
-export function zipFile(name: string, entries: Entry[], source?: ZipArchive | null): FileEntry {
+export function zipFile(
+  name: string,
+  entries: Entry[],
+  source?: ZipArchive | null,
+  /** Called for each file that can't be read, which is then left out. Without it, the zip fails. */
+  onSkip?: (error: SourceError) => void,
+): FileEntry {
   const encryption = source?.encryption.value
   const build = async (target: ByteSink | BlobWriter, signal?: AbortSignal) => {
     const writer = new ZipWriter(target, { ...encryption, preventClose: true, signal })
-    await addAll(writer, entries, '', signal)
+    await addAll(writer, entries, '', signal, onSkip)
     return writer.close()
   }
   return {
@@ -283,17 +303,42 @@ async function addAll(
   entries: Entry[],
   path: string,
   signal?: AbortSignal,
+  onSkip?: (error: SourceError) => void,
 ) {
   for (const entry of entries) {
     signal?.throwIfAborted()
     if (entry.kind === 'directory') {
       await writer.add(`${path}${entry.name}/`, undefined, { directory: true })
-      await addAll(writer, await (await entry.open()).list(), `${path}${entry.name}/`, signal)
+      await addAll(writer, await (await entry.open()).list(), `${path}${entry.name}/`, signal, onSkip)
     } else {
-      const file = await entry.read(signal)
-      await writer.add(path + entry.name, new BlobReader(file), {
-        lastModDate: new Date(file.lastModified),
+      const file = await readable(entry, path + entry.name, signal).catch((error: unknown) => {
+        if (!onSkip || !(error instanceof SourceError)) throw error
+        onSkip(error)
       })
+      if (file) await addFile(writer, file, path + entry.name, signal)
     }
+  }
+}
+
+/** The file, after a check that its contents can be read. */
+export async function readable(entry: FileEntry, path = entry.name, signal?: AbortSignal): Promise<File> {
+  try {
+    const file = await entry.read(signal)
+    const problem = await readProblem(file)
+    if (problem) throw problem
+    return file
+  } catch (error) {
+    signal?.throwIfAborted()
+    throw error instanceof AccessLostError ? error : new SourceError(path, error)
+  }
+}
+
+async function addFile(writer: ZipWriter<unknown>, file: File, path: string, signal?: AbortSignal) {
+  try {
+    await writer.add(path, new BlobReader(file), { lastModDate: new Date(file.lastModified) })
+  } catch (error) {
+    signal?.throwIfAborted()
+    const problem = await sourceProblem(file, error)
+    throw problem ? new SourceError(path, problem) : error
   }
 }
