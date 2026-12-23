@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type Folder } from '../folders'
-import { copyEntries, deleteEntries, moveEntries, renameEntry, StoppedError } from '../operations'
+import { copyEntries, deleteEntries, explainError, moveEntries, renameEntry, StoppedError } from '../operations'
 import { DiskTrash, TRASH } from '../trash'
 import { FakeDisk } from './fakeDisk'
 import { fakeLocks } from './fakeLocks'
@@ -313,6 +313,64 @@ describe('files that another program saves during a job', () => {
     const sub = await memory.createFolder('sub')
     expect(await moveEntries([await find(memory, 'doc.txt')], memory, sub)).toEqual([])
     expect(await sub.names()).toEqual(['doc.txt'])
+  })
+})
+
+describe('a write that the browser never answers', () => {
+  const LIMIT = 2000
+  let target: DiskFolder
+
+  beforeEach(async () => {
+    disk.write('from/a.txt', 'a')
+    disk.write('from/b.txt', 'b')
+    target = await folder.openFolder('to')
+    disk.stall('b.txt')
+  })
+
+  const items = async () => (await openFolder(folder, 'from')).list()
+
+  it.each(['copy', 'move'])('can be stopped during a %s', async (action) => {
+    const controller = new AbortController()
+    let stopped = 0
+    const stop = () => {
+      stopped = Date.now()
+      controller.abort()
+    }
+    const source = await openFolder(folder, 'from')
+    const options = {
+      signal: controller.signal,
+      onProgress: ({ name }: { name: string }) => name === 'b.txt' && setTimeout(stop, 100),
+    }
+    const job =
+      action === 'copy'
+        ? copyEntries(await items(), target, options)
+        : moveEntries(await items(), source, target, options)
+    await expect(job).rejects.toThrow(StoppedError)
+    expect(Date.now() - stopped).toBeLessThan(LIMIT)
+    const left = action === 'copy' ? { 'from/a.txt': 'a' } : {}
+    expect(disk.contents()).toEqual({ ...left, 'from/b.txt': 'b', 'to/a.txt': 'a' })
+  })
+
+  it('gives control back in time and names the file, also when that can not be removed', async () => {
+    const controller = new AbortController()
+    disk.fail('remove', 'b.txt', 'NoModificationAllowedError')
+    const job = copyEntries(await items(), target, { signal: controller.signal })
+    await new Promise((done) => setTimeout(done, 100))
+    const stopped = Date.now()
+    controller.abort()
+    await expect(job).rejects.toMatchObject({ failures: [{ name: 'b.txt' }] })
+    expect(Date.now() - stopped).toBeLessThan(LIMIT)
+  })
+
+  it('ends when access is withdrawn, without trying the other files', async () => {
+    disk.write('from/c.txt', 'c')
+    const onProgress = vi.fn()
+    const job = copyEntries(await items(), target, { onProgress })
+    disk.permission = 'prompt'
+    const error = await job.catch((reason: unknown) => reason)
+    expect(error).toBeInstanceOf(StoppedError)
+    expect(explainError(error)).toContain('no permission')
+    expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'c.txt' }))
   })
 })
 

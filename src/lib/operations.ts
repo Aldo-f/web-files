@@ -1,5 +1,6 @@
 import { t } from '@/i18n'
 import {
+  AccessLostError,
   ChangedError,
   NameTakenError,
   removeMade,
@@ -30,9 +31,14 @@ export interface JobOptions {
   onProgress?(progress: Progress): void
 }
 
-/** The user pressed Stop. The failures say what is not as it was before. */
+/**
+ * The user pressed Stop or withdrew access. The failures say what is not as it was before.
+ */
 export class StoppedError extends Error {
-  constructor(readonly failures: Failure[]) {
+  constructor(
+    readonly failures: Failure[],
+    override readonly cause: unknown,
+  ) {
     super('Stopped')
   }
 }
@@ -44,7 +50,8 @@ export function leftBehind(error: unknown): Failure[] | undefined {
 }
 
 export function explainError(error: unknown): string {
-  if (error instanceof UnfinishedFileError) return explainError(error.cause)
+  if (error instanceof UnfinishedFileError || error instanceof StoppedError) return explainError(error.cause)
+  if (error instanceof AccessLostError) return t.value.errors.notAllowed
   if (!(error instanceof Error)) return t.value.errors.unknown
   if (error instanceof NameTakenError) return t.value.nameTaken
   if (error instanceof ChangedError) return t.value.errors.changed
@@ -98,6 +105,10 @@ interface Copied {
   folder?: { source: Folder; children: Copied[] }
 }
 
+const isAccessLost = (error: unknown) =>
+  error instanceof AccessLostError ||
+  (error instanceof UnfinishedFileError && error.cause instanceof AccessLostError)
+
 /** Something the job made in the target. */
 interface Made {
   folder: Folder
@@ -140,9 +151,9 @@ class Job {
       const isWhole = copied && this.failures.length === failuresBefore
       if (isWhole) return copied
     } catch (error) {
-      if (!this.options.signal?.aborted) throw error
+      if (!this.options.signal?.aborted && !isAccessLost(error)) throw error
       await this.discard()
-      throw new StoppedError(this.failures)
+      throw new StoppedError(this.failures, error)
     }
     if (whole) await this.discard()
     else for (const { path } of await removeAll(this.unfinished)) this.report(path, t.value.unfinishedStays)
@@ -219,6 +230,8 @@ class Job {
       return { name: entry.name, path, folder: { source, children } }
     } catch (error) {
       this.options.signal?.throwIfAborted()
+      // All other files would fail too.
+      if (isAccessLost(error)) throw error
       this.fail(path, error)
       return null
     }

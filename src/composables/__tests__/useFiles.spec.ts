@@ -257,6 +257,31 @@ describe('saving a zip that another program changed', () => {
   })
 })
 
+describe('withdrawing access during a copy', () => {
+  it('ends the job, and keeps working copies with their edits', async () => {
+    await files.openUploads([text('note.txt', 'note')])
+    await files.saveFile(new File(['edited'], 'note.txt'))
+    disk.write('big.bin', 'big')
+    disk.write('sub/a.txt', 'a')
+    await openDisk()
+    disk.stall('big.bin')
+    const sub = entry('sub')
+    if (sub.kind !== 'directory') throw new Error('Not a folder')
+    const copying = files.transfer('copy', [entry('big.bin')], await sub.open(), files.path.value[0]!)
+    await vi.waitFor(() => expect(files.job.value).not.toBeNull())
+    disk.permission = 'prompt'
+    await copying
+    expect(files.job.value).toBeNull()
+    expect(files.notice.value).toMatchObject({ kind: 'problem' })
+    expect(files.notice.value?.text).toMatch(/^The browser has no permission/)
+
+    expect(files.unsaved.value).toBe(true)
+    await files.goTo(files.locations.value.find(({ onDisk }) => !onDisk)!)
+    await files.downloadItems([entry('note.txt')])
+    expect(await downloads[0]!.text()).toBe('edited')
+  })
+})
+
 describe('names that appear while a dialog is open', () => {
   /** Another program saves a file just before the question is answered. */
   async function answerAfter(name: string, typed: string) {

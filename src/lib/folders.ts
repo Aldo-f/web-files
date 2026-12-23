@@ -44,6 +44,9 @@ export class ChangedError extends Error {
   }
 }
 
+/** The user withdrew access to a folder while the app was using it. */
+export class AccessLostError extends Error {}
+
 export interface Folder {
   readonly name: string
   list(): Promise<Entry[]>
@@ -87,35 +90,80 @@ export const versionOf = ({ size, lastModified }: Pick<File, 'size' | 'lastModif
   `${size} ${lastModified}`
 
 /** Pauses in milliseconds. After Stop, the browser can hold on to a file a little longer. */
-const RETRIES = [50, 150, 500]
+const RETRIES = [50, 150, 300]
+/** Milliseconds that a step may take to end by itself after Stop. */
+const STOP_LIMIT = 400
+const ABORT_LIMIT = 200
+const ACCESS_CHECK = 2000
+
+const pause = (time: number) => new Promise<void>((done) => setTimeout(done, time))
+
+/**
+ * Waits for a step on disk, but not for ever. The browser never answers a write that was going
+ * on when the user withdrew access, and then Stop would not work either.
+ */
+async function answered<T>(
+  step: Promise<T>,
+  root: FileSystemDirectoryHandle,
+  mode: 'read' | 'readwrite',
+  signal?: AbortSignal,
+): Promise<T> {
+  let stop = () => {}
+  let timer: ReturnType<typeof setInterval> | undefined
+  const givenUp = new Promise<never>((_, reject) => {
+    stop = () => void pause(STOP_LIMIT).then(() => reject(signal!.reason))
+    if (signal?.aborted) stop()
+    else signal?.addEventListener('abort', stop)
+    timer = setInterval(async () => {
+      const access = await root.queryPermission({ mode }).catch(() => null)
+      if (access && access !== 'granted') reject(new AccessLostError())
+    }, ACCESS_CHECK)
+  })
+  try {
+    return await Promise.race([step, givenUp])
+  } finally {
+    clearInterval(timer)
+    signal?.removeEventListener('abort', stop)
+  }
+}
 
 /**
  * Removes something the app just made, and returns if that worked. A folder that got contents
  * from another program stays, because that isn't ours to remove.
  */
 export async function removeMade(folder: Folder, name: string): Promise<boolean> {
-  for (const pause of [...RETRIES, null]) {
+  for (const time of [...RETRIES, null]) {
     try {
       await folder.removeSingle(name)
       return true
     } catch (error) {
       if (isError(error, 'NotFoundError') || isError(error, 'InvalidModificationError')) return true
-      if (pause === null || !isError(error, 'NoModificationAllowedError')) return false
-      await new Promise((done) => setTimeout(done, pause))
+      if (time === null || !isError(error, 'NoModificationAllowedError')) return false
+      await pause(time)
     }
   }
   return false
 }
 
-async function write(handle: FileSystemFileHandle, entry: FileEntry, signal?: AbortSignal) {
+async function write(
+  handle: FileSystemFileHandle,
+  root: FileSystemDirectoryHandle,
+  entry: FileEntry,
+  signal?: AbortSignal,
+) {
+  const wait = <T>(step: Promise<T>) => answered(step, root, 'readwrite', signal)
   // The browser writes to a temporary file and swaps it in on close,
   // so an existing file stays intact when something goes wrong.
-  const writable = await handle.createWritable()
+  const opening = handle.createWritable()
+  const abort = async () => (await opening).abort()
   try {
-    await entry.writeTo(writable, signal)
-    await writable.close()
+    const writable = await wait(opening)
+    await wait(entry.writeTo(writable, signal))
+    signal?.throwIfAborted()
+    await wait(writable.close())
   } catch (error) {
-    await writable.abort().catch(() => {})
+    // This can wait for ever too, for the same write.
+    await Promise.race([abort().catch(() => {}), pause(ABORT_LIMIT)])
     throw error
   }
 }
@@ -169,7 +217,7 @@ export class DiskFolder implements Folder {
     const make = () => this.handle.getFileHandle(name, { create: true })
     const handle = await this.claim(name, make, signal)
     try {
-      await write(handle, entry, signal)
+      await write(handle, this.root, entry, signal)
     } catch (error) {
       throw (await removeMade(this, name)) ? error : new UnfinishedFileError(name, error)
     }
@@ -180,7 +228,7 @@ export class DiskFolder implements Folder {
       if (isError(error, 'NotFoundError')) return null
       throw error
     })
-    if (handle) await write(handle, entry, signal)
+    if (handle) await write(handle, this.root, entry, signal)
     else await this.createFile(name, entry, signal)
   }
 
@@ -215,7 +263,8 @@ export class DiskFolder implements Folder {
       await this.checkFree(name)
       return make()
     }
-    return withLock('new name', checkAndMake, signal)
+    const take = () => answered(checkAndMake(), this.root, 'readwrite', signal)
+    return withLock('new name', take, signal)
   }
 
   /** Asks the disk itself, because each disk has its own rules for which names are equal. */
@@ -252,11 +301,12 @@ export class DiskFolder implements Folder {
         const before = versionOf(contents)
         // Also after an error, because the browser can stop when the file changes.
         const checkUnchanged = async () => {
+          if (signal?.aborted) return
           const after = await version().catch(() => before)
-          if (!signal?.aborted && after !== before) throw new ChangedError()
+          if (after !== before) throw new ChangedError()
         }
         try {
-          await fileEntry(contents).writeTo(target, signal)
+          await answered(fileEntry(contents).writeTo(target, signal), this.root, 'read', signal)
         } catch (error) {
           await checkUnchanged()
           throw error

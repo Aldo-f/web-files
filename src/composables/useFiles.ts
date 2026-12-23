@@ -469,7 +469,10 @@ async function runJob(
     problem(controller.signal.aborted ? t.value.stopped : explainError(error), leftBehind(error))
   } finally {
     job.value = null
+    const result = notice.value
     await refresh()
+    // Without access the list fails too, but what happened to the job matters more.
+    if (result?.kind === 'problem' && notice.value?.kind === 'problem') notice.value = result
   }
 }
 

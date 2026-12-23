@@ -32,6 +32,7 @@ export class FakeDisk {
   answer: PermissionState = 'granted'
   private readonly failures = new Map<string, { error: string; times: number }>()
 
+  private readonly stalled = new Set<string>()
   private readonly events = new Map<string, () => void>()
 
   constructor(private readonly system: 'windows' | 'mac' = 'windows') {}
@@ -62,6 +63,15 @@ export class FakeDisk {
   /** Does something once when a step begins, such as what another program does at that moment. */
   when(step: Step, name: string, action: () => void) {
     this.events.set(`${step} ${this.key(name)}`, action)
+  }
+
+  /** Never answers a write to this file, as when access is withdrawn in the browser. */
+  stall(name: string) {
+    this.stalled.add(this.key(name))
+  }
+
+  async answered(name: string) {
+    if (this.stalled.has(this.key(name))) await new Promise(() => {})
   }
 
   check(step: Step, name: string) {
@@ -149,8 +159,9 @@ class FakeFileHandle extends FakeHandle {
     this.disk.check('create', this.name)
     const parts: Uint8Array<ArrayBuffer>[] = []
     return new WritableStream<Uint8Array<ArrayBuffer>>({
-      write: (part) => {
+      write: async (part) => {
         this.disk.check('write', this.name)
+        await this.disk.answered(this.name)
         parts.push(part.slice())
       },
       close: async () => {
@@ -166,6 +177,7 @@ class FakeFolderHandle extends FakeHandle {
   declare readonly node: FolderNode
 
   async *values() {
+    if (this.disk.permission !== 'granted') throw new DOMException('No access', 'NotAllowedError')
     for (const child of [...this.node.children.values()]) {
       if (!HIDDEN.test(child.name)) yield this.handleOf(child)
     }
