@@ -4,7 +4,7 @@ export const de: Messages = {
   // Locations
   locations: 'Speicherorte',
   onThisPc: 'Auf diesem PC',
-  workingCopy: 'Arbeitskopie',
+  workingCopyState: (count) => (count ? `Arbeitskopie, ${count} nicht heruntergeladen` : 'Arbeitskopie'),
   openedFiles: 'Geöffnete Dateien',
   drive: 'Laufwerk',
   removeFromList: 'Aus der Liste entfernen (die Dateien bleiben erhalten)',
@@ -116,7 +116,9 @@ export const de: Messages = {
   wrongPasswordOrDamaged: 'Dieses Passwort ist falsch oder das Archiv ist beschädigt.',
   accentsCanFail: 'Passwörter mit Umlauten oder Akzenten funktionieren manchmal nicht, wenn die ZIP-Datei mit einem älteren Programm erstellt wurde.',
   closeTitle: (name) => `${name} schließen?`,
-  closeBody: 'Hier gibt es bearbeitete Dateien, die Sie nicht heruntergeladen haben. Diese Änderungen gehen verloren.',
+  closeBody: 'Hier gibt es Änderungen, die Sie nicht heruntergeladen haben. Diese gehen verloren.',
+  closeWhenDownloaded: (names) =>
+    `Schließen Sie nur, wenn ${names.join(', ')} in Ihrem Ordner „Downloads“ ${names.length === 1 ? 'ist' : 'sind'}.`,
   closeConfirm: 'Schließen und Änderungen verwerfen',
   createFolder: 'Ordner erstellen',
   renameTitle: (name) => `${name} umbenennen`,
@@ -146,6 +148,20 @@ export const de: Messages = {
   preparingDownload: 'Download wird vorbereitet',
   downloading: (what) => `Download: ${what}.`,
   downloadName: 'Dateien',
+  readyToSave: (name) => `${name} ist bereit`,
+  chooseWhere: 'Speicherort wählen',
+  onlyInTab: (count) =>
+    `${count === 1 ? '1 bearbeitete Datei ist' : `${count} bearbeitete Dateien sind`} nur in diesem Browser-Tab. Laden Sie ${count === 1 ? 'sie' : 'diese'} herunter, um Ihre Änderungen zu behalten.`,
+  downloadEdited: 'Bearbeitete Dateien herunterladen',
+  notDownloaded: 'Nicht heruntergeladen',
+  notDownloadedHelp: 'Sie haben diese Kopie bearbeitet. Laden Sie sie herunter, um Ihre Änderungen zu behalten.',
+  checkDownload: (names) =>
+    `Der Browser speichert ${names.join(', ')}. ${names.length === 1 ? 'Ist die Datei' : 'Sind die Dateien'} in Ihrem Ordner „Downloads“?`,
+  downloadArrived: (count) => (count === 1 ? 'Ja, sie ist da' : 'Ja, sie sind da'),
+  no: 'Nein',
+  downloadBlocked: 'Downloads sind auf diesem PC vielleicht gesperrt. Fragen Sie den Administrator.',
+  downloadBlockedUseFolder:
+    'Downloads sind auf diesem PC vielleicht gesperrt. Fragen Sie den Administrator, oder speichern Sie in einem Ordner mit „Ordner hinzufügen“.',
 
   // Problems
   someFailed: 'Einige Elemente konnten nicht fertiggestellt werden.',
