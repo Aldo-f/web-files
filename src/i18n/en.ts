@@ -133,6 +133,7 @@ export const en = {
   moved: (what: string, folder: string) => `Moved ${what} to “${folder}”.`,
   copying: 'Copying',
   copied: (what: string, folder: string) => `Copied ${what} to “${folder}”.`,
+  gotName: (name: string) => `The new name is “${name}”.`,
   extracting: 'Extracting',
   extracted: (folder: string) => `Extracted to “${folder}”.`,
   extractedFolder: 'Extracted',
