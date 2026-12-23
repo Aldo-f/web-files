@@ -177,6 +177,22 @@ describe('zips', () => {
     expect(await zip.unlock('pass')).toBe('open')
   })
 
+  it('does not check a password with an empty file', async () => {
+    const contents = { 'empty.txt': '', 'a.txt': 'secret text' }
+    const zip = await ZipArchive.open(await makeZip(contents, { password: 'pass', zipCrypto: true }))
+    for (let number = 0; number < 2000; number++) {
+      expect(await zip.unlock(`w${number}`), `w${number}`).not.toBe('open')
+    }
+    expect(await zip.unlock('pass')).toBe('open')
+  })
+
+  it.each([true, false])('opens a zip with only empty files (zipCrypto: %s)', async (zipCrypto) => {
+    const zip = await ZipArchive.open(await makeZip({ 'empty.txt': '' }, { password: 'pass', zipCrypto }))
+    expect(zip.locked).toBe(true)
+    expect(await zip.unlock('pass')).toBe('open')
+    expect(await contents(zip.root, 'empty.txt')).toBe('')
+  })
+
   it('does not blame the password when the zip can not be read', async () => {
     const file = await makeZip({ 'a.txt': 'secret' }, { password: 'pass', zipCrypto: true })
     const zip = await ZipArchive.open(file)

@@ -75,7 +75,7 @@ export class ZipArchive {
   }
 
   async unlock(password: string): Promise<UnlockResult> {
-    const smallest = this.encrypted.reduce((a, b) => (a.compressedSize <= b.compressedSize ? a : b))
+    const smallest = this.smallestToCheck()
     try {
       // Reading a whole entry also verifies its checksum. The quick password check
       // of the older zip encryption accepts 1 in 256 wrong passwords.
@@ -98,6 +98,13 @@ export class ZipArchive {
   /** The zip with all edits. A zip that had a password keeps it. */
   async toFile(name = this.name): Promise<FileEntry> {
     return zipFile(name, await this.root.list(), this.encryption.value)
+  }
+
+  /** An empty file has nothing that shows a wrong password. */
+  private smallestToCheck(): ZipFileEntry {
+    const filled = this.encrypted.filter((entry) => entry.uncompressedSize > 0)
+    const candidates = filled.length ? filled : this.encrypted
+    return candidates.reduce((a, b) => (a.compressedSize <= b.compressedSize ? a : b))
   }
 
   private add(path: string[], entry: ZipFileEntry) {
