@@ -192,6 +192,10 @@ export const fr: Messages = {
 
   // Problems
   someFailed: 'Certains éléments n’ont pas pu être traités.',
+  notDone: 'Non traité.',
+  partCopied: 'Seule une partie a été copiée.',
+  filesFinished: (count) => `Fichiers terminés avant cela : ${count}.`,
+  itemsFinished: (count) => `Éléments terminés avant cela : ${count}.`,
   stopped: 'Arrêté. Les éléments déjà terminés restent tels quels.',
   cantOpen: (name, reason) => `Impossible d’ouvrir « ${name} ». ${reason}`,
   cantAddFolder: (reason) => `Impossible d’ajouter ce dossier. ${reason}`,
@@ -232,6 +236,7 @@ export const fr: Messages = {
     changed: 'Un autre programme l’a modifié entre-temps.',
     inUse: 'La modification est impossible. Si un autre programme l’utilise, fermez ce programme et réessayez. Sinon, le fichier, le dossier ou le disque est peut-être en lecture seule ou protégé en écriture.',
     noReadAccess: 'Ce dossier ne peut pas être lu. Vous n’y avez peut-être pas accès sur ce PC. Vérifiez-le dans votre gestionnaire de fichiers.',
+    diskGone: (folder) => `« ${folder} » a disparu ou est inaccessible. Vérifiez que le disque est connecté.`,
     noSpace: 'L’espace libre est insuffisant.',
     disk: 'Le disque a signalé une erreur. Réessayez ou utilisez un autre disque.',
     largeFile: 'Ce disque n’accepte peut-être pas les fichiers de plus de 4 Go (FAT32). Utilisez un autre disque ou formatez-le en exFAT. Le formatage efface tout son contenu.',

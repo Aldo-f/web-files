@@ -71,7 +71,7 @@ export class DiskTrash extends Moved implements Trash {
   }
 
   async take(items: Entry[], from: Folder, options: JobOptions) {
-    const folder = await withLock(TRASH, () => this.create(), options.signal)
+    const folder = await withLock(TRASH, () => this.create(), options.signal).catch((error: unknown) => this.explain(error))
     try {
       return await this.moveIn(items, from, folder, options)
     } finally {
@@ -80,12 +80,16 @@ export class DiskTrash extends Moved implements Trash {
   }
 
   async restore(to: Folder, options: JobOptions) {
-    const folder = await this.find()
+    const folder = await this.find().catch((error: unknown) => this.explain(error))
     try {
       return await this.moveBack(folder, to, options)
     } finally {
       await this.tidy()
     }
+  }
+
+  private async explain(error: unknown): Promise<never> {
+    throw (await new DiskFolder(this.root).whyLost()) ?? error
   }
 
   private async create() {
@@ -113,6 +117,7 @@ export class DiskTrash extends Moved implements Trash {
       if (!trash) return
       await trash.removeSingle(this.name).catch(() => {})
       await root.removeSingle(TRASH).catch(() => {})
-    })
+      // The result of the job matters more than an empty folder that stays.
+    }).catch(() => {})
   }
 }

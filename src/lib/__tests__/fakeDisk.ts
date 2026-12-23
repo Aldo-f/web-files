@@ -44,6 +44,8 @@ export class FakeDisk {
   readonly tree = folderNode('disk')
   permission: PermissionState = 'granted'
   answer: PermissionState = 'granted'
+  /** Pulled out, or its folder was removed. */
+  isGone = false
   private readonly failures = new Map<string, { error: string; times: number }>()
 
   private readonly stalled = new Set<string>()
@@ -93,6 +95,7 @@ export class FakeDisk {
     const action = this.events.get(event)
     this.events.delete(event)
     action?.()
+    if (this.isGone) throw missing()
     const failure = this.failures.get(`${step} ${this.key(name)}`)
     if (failure && failure.times-- > 0) throw new DOMException(`${step} failed`, failure.error)
   }
@@ -284,6 +287,7 @@ class FakeFolderHandle extends FakeHandle {
   }
 
   private async get(name: string, options: { create?: boolean } | undefined, make: () => DiskNode) {
+    if (this.disk.isGone) throw missing()
     if (REFUSED.test(name)) throw new TypeError('Name is not allowed')
     const wanted = make()
     let node = this.node.children.get(this.disk.key(name))

@@ -190,6 +190,10 @@ export const en = {
 
   // Problems
   someFailed: 'Some items could not be finished.',
+  notDone: 'Not done.',
+  partCopied: 'Only a part was copied.',
+  filesFinished: (count: number) => `Files finished before that: ${count}.`,
+  itemsFinished: (count: number) => `Items finished before that: ${count}.`,
   stopped: 'Stopped. Items that were already finished stay as they are.',
   cantOpen: (name: string, reason: string) => `Can’t open “${name}”. ${reason}`,
   cantAddFolder: (reason: string) => `Can’t add this folder. ${reason}`,
@@ -230,6 +234,7 @@ export const en = {
     changed: 'Another program changed it in the meantime.',
     inUse: 'It can’t be changed. If another program is using it, close that program and try again. Otherwise the file, folder or disk may be read-only or write-protected.',
     noReadAccess: 'This folder can’t be read. You may not have access to it on this PC. Check that in your file manager.',
+    diskGone: (folder: string) => `“${folder}” is gone or can’t be reached. Check that the disk is connected.`,
     noSpace: 'There is not enough free space.',
     disk: 'The disk gave an error. Try again, or use another disk.',
     largeFile: 'This disk may not accept files over 4 GB (FAT32). Use another disk or format it as exFAT. Formatting erases everything on it.',

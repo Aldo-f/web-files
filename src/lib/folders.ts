@@ -14,12 +14,16 @@ export interface FileEntry {
   writeTo(target: ByteSink, signal?: AbortSignal): Promise<void>
   /** Only for a file on disk: another value when another program changed it. */
   version?(): Promise<string>
+  /** Only for a file on disk: the folder that the user added. */
+  added?: DiskFolder
 }
 
 export interface FolderEntry {
   kind: 'directory'
   name: string
   open(): Promise<Folder>
+  /** Only for a folder on disk: the folder that the user added. */
+  added?: DiskFolder
 }
 
 export type Entry = FileEntry | FolderEntry
@@ -71,6 +75,13 @@ export class RefusedNameError extends Error {}
 
 /** The user withdrew access to a folder while the app was using it. */
 export class AccessLostError extends Error {}
+
+/** A folder can't be reached any more, such as on a USB stick that was pulled out. */
+export class DiskGoneError extends Error {
+  constructor(readonly folder: string) {
+    super(folder)
+  }
+}
 
 export interface Folder {
   readonly name: string
@@ -333,7 +344,33 @@ export class DiskFolder implements Folder {
   }
 
   async createFolder(name: string): Promise<DiskFolder> {
-    return this.claim(name, () => this.openFolder(name))
+    return this.orLost(this.claim(name, () => this.openFolder(name)))
+  }
+
+  /** Why nothing works in this folder any more, or null when it can still be read. */
+  async whyLost(): Promise<AccessLostError | DiskGoneError | null> {
+    for (const handle of new Set([this.root, this.handle])) {
+      try {
+        await handle.values().next()
+      } catch (error) {
+        if (isError(error, 'NotAllowedError')) return new AccessLostError()
+        // This folder is there, but nobody may look in it.
+        if (!isError(error, 'NoModificationAllowedError')) return new DiskGoneError(handle.name)
+      }
+    }
+    return null
+  }
+
+  /** After a problem, gives the reason that goes for the whole folder when there is one. */
+  private async orLost<T>(step: Promise<T>, signal?: AbortSignal): Promise<T> {
+    try {
+      return await step
+    } catch (error) {
+      if (signal?.aborted || error instanceof NameTakenError) throw error
+      const lost = await this.whyLost()
+      if (!lost) throw error
+      throw error instanceof UnfinishedFileError ? new UnfinishedFileError(error.file, lost) : lost
+    }
   }
 
   /** Opens a folder, and makes it when it is missing. */
@@ -352,6 +389,10 @@ export class DiskFolder implements Folder {
   }
 
   async createFile(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
+    await this.orLost(this.writeNew(name, entry, signal), signal)
+  }
+
+  private async writeNew(name: string, entry: FileEntry, signal?: AbortSignal) {
     const make = () => this.handle.getFileHandle(name, { create: true })
     const handle = await this.claim(name, make, signal)
     try {
@@ -362,12 +403,16 @@ export class DiskFolder implements Folder {
   }
 
   async put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
+    await this.orLost(this.replace(name, entry, signal), signal)
+  }
+
+  private async replace(name: string, entry: FileEntry, signal?: AbortSignal) {
     const handle = await named(this.handle.getFileHandle(name)).catch((error: unknown) => {
       if (isError(error, 'NotFoundError')) return null
       throw error
     })
     if (handle) await write(handle, this.root, entry, signal)
-    else await this.createFile(name, entry, signal)
+    else await this.writeNew(name, entry, signal)
   }
 
   /** The path of the first thing called .git in this folder, or null. */
@@ -451,6 +496,7 @@ export class DiskFolder implements Folder {
       kind: 'directory',
       name: handle.name,
       open: async () => new DiskFolder(handle, this.root),
+      added: new DiskFolder(this.root),
     }
   }
 
@@ -481,6 +527,7 @@ export class DiskFolder implements Folder {
         await checkUnchanged()
       },
       version,
+      added: new DiskFolder(this.root),
     }
   }
 }
@@ -538,7 +585,7 @@ export class MemoryFolder implements Folder {
   async put(name: string, entry: FileEntry): Promise<void> {
     if (this.items.get(name) instanceof MemoryFolder) throw new NameTakenError(name)
     // The working copy has its own life, also when the file on disk is changed or gone.
-    this.items.set(name, { ...entry, name, version: undefined })
+    this.items.set(name, { ...entry, name, version: undefined, added: undefined })
     this.claimed = null
   }
 

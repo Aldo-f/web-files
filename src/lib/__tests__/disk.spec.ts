@@ -16,6 +16,12 @@ async function find(folder: Folder, name: string): Promise<Entry> {
   return entry
 }
 
+const failuresOf = async (job: Promise<unknown>) => {
+  const error = await job.catch((reason: unknown) => reason)
+  expect(error).toBeInstanceOf(StoppedError)
+  return (error as StoppedError).failures
+}
+
 async function openFolder(folder: Folder, name: string): Promise<Folder> {
   const entry = await find(folder, name)
   if (entry.kind !== 'directory') throw new Error(`${name} is not a folder`)
@@ -209,7 +215,8 @@ describe('copying and moving on disk', () => {
       expect(explainError(await save.catch((error: unknown) => error))).toBe(full)
     }
     const from = await openFolder(folder, 'from')
-    expect(await copyEntries(await from.list(), folder)).toMatchObject([{ name: 'b.txt', reason: full }])
+    const error = await copyEntries(await from.list(), folder).catch((reason: unknown) => reason)
+    expect(explainError(error)).toBe(full)
     expect(disk.contents()).toEqual({ 'a.txt': 'old', 'from/b.txt': 'b' })
   })
 
@@ -789,14 +796,15 @@ describe('deleted files on disk', () => {
     const trash = new DiskTrash(disk.root)
     await trash.take(await folder.list(), folder, {})
     disk.fail('write', 'a.txt', 'QuotaExceededError')
-    expect(await trash.restore(folder, {})).toHaveLength(1)
+    expect(await failuresOf(trash.restore(folder, {}))).toHaveLength(1)
+    expect(trash.canRestore).toBe(true)
     expect(Object.values(disk.contents())).toEqual(['a'])
   })
 
   it('leave the original alone when there is no room for a copy', async () => {
     disk.write('a.txt', 'a')
     disk.fail('write', 'a.txt', 'QuotaExceededError')
-    expect(await new DiskTrash(disk.root).take(await folder.list(), folder, {})).toHaveLength(1)
+    expect(await failuresOf(new DiskTrash(disk.root).take(await folder.list(), folder, {}))).toHaveLength(1)
     expect(disk.contents()).toEqual({ 'a.txt': 'a' })
   })
 })
@@ -818,15 +826,9 @@ describe('incomplete copies', () => {
     return { signal: controller.signal, onProgress }
   }
 
-  const failuresOf = async (job: Promise<unknown>) => {
-    const error = await job.catch((reason: unknown) => reason)
-    expect(error).toBeInstanceOf(StoppedError)
-    return (error as StoppedError).failures
-  }
-
   it('are gone after a failed move, rename or delete', async () => {
     const target = await folder.createFolder('to')
-    disk.fail('write', '3.jpg', 'QuotaExceededError')
+    disk.fail('write', '3.jpg', 'InvalidStateError')
     const all = { ...PHOTOS, 'to/': '' }
     expect(await moveEntries([await photos()], folder, target)).toHaveLength(1)
     expect(disk.contents()).toEqual(all)
@@ -850,7 +852,7 @@ describe('incomplete copies', () => {
   it('never take files along that were there before, or that another program added', async () => {
     disk.write('to/Photos/1.jpg', 'before')
     const target = await openFolder(folder, 'to')
-    disk.fail('write', '3.jpg', 'QuotaExceededError')
+    disk.fail('write', '3.jpg', 'InvalidStateError')
     const onProgress = ({ name }: { name: string }) => {
       if (name === 'Photos (2)/sub') disk.write('to/Photos (2)/other.txt', 'other')
     }
@@ -872,14 +874,14 @@ describe('incomplete copies', () => {
 
   it('keep the files that worked when a plain copy has a failure', async () => {
     const target = await folder.createFolder('to')
-    disk.fail('write', '2.jpg', 'QuotaExceededError')
+    disk.fail('write', '2.jpg', 'InvalidStateError')
     expect(await copyEntries([await photos()], target)).toMatchObject([{ name: 'Photos/2.jpg' }])
     expect(disk.contents()).toMatchObject({ 'to/Photos/1.jpg': '1', 'to/Photos/sub/3.jpg': '3' })
     expect(disk.contents()).not.toHaveProperty('to/Photos/2.jpg')
   })
 
   it('are removed again when the browser refuses it at first', async () => {
-    disk.fail('write', 'new.txt', 'QuotaExceededError')
+    disk.fail('write', 'new.txt', 'InvalidStateError')
     disk.fail('remove', 'new.txt', 'NoModificationAllowedError', 2)
     expect(await copyEntries([text('new.txt', 'new')], folder)).toHaveLength(1)
     expect(disk.contents()).toEqual(PHOTOS)
@@ -895,9 +897,14 @@ describe('incomplete copies', () => {
     disk.repair()
     disk.fail('write', 'new.txt', 'QuotaExceededError')
     disk.fail('remove', 'new.txt', 'NoModificationAllowedError')
-    const [failure, ...others] = await copyEntries([text('new.txt', 'new')], folder)
+    expect(await failuresOf(copyEntries([text('new.txt', 'new')], folder))).toEqual([
+      { name: 'new.txt', item: 'new.txt', reason: 'Not done. An incomplete copy could not be removed. Delete it yourself.' },
+    ])
+    disk.fail('write', 'b.txt', 'InvalidStateError')
+    disk.fail('remove', 'b.txt', 'NoModificationAllowedError')
+    const [failure, ...others] = await copyEntries([text('b.txt', 'b')], folder)
     expect(others).toEqual([])
-    expect(failure!.reason).toContain('not enough free space')
+    expect(failure!.reason).toContain('disk gave an error')
     expect(failure!.reason).toContain('incomplete copy')
   })
 
@@ -913,6 +920,112 @@ describe('incomplete copies', () => {
     expect(disk.contents()).toEqual({ ...PHOTOS, 'Note (2).txt': 'only copy' })
     expect(failures).toMatchObject([{ name: 'Note (2).txt' }])
     expect(failures[0]!.reason).toContain('“note.txt”')
+  })
+})
+
+describe('a disk that is gone or full', () => {
+  const names = Array.from({ length: 20 }, (_, index) => `${index + 10}.txt`)
+  let usb: FakeDisk
+  let stick: DiskFolder
+
+  beforeEach(() => {
+    usb = new FakeDisk()
+    stick = new DiskFolder(usb.root)
+  })
+
+  const fill = (target: FakeDisk) => names.forEach((name) => target.write(name, name))
+
+  /** Pulls out the stick when this item is next. */
+  const pullAt = (item: string) => ({
+    onProgress: vi.fn(({ name }: { name: string }) => void (name === item && (usb.isGone = true))),
+  })
+
+  async function stopOf(job: Promise<unknown>) {
+    const error = await job.catch((reason: unknown) => reason)
+    expect(error).toBeInstanceOf(StoppedError)
+    const { failures, finished } = error as StoppedError
+    return { reason: explainError(error), finished, failures }
+  }
+
+  const gone = '“disk” is gone or can’t be reached. Check that the disk is connected.'
+  const notDone = (left: string[]) => left.map((name) => ({ name, item: name, reason: 'Not done.' }))
+
+  it('stops a copy at the first file, with one reason and what was finished', async () => {
+    fill(disk)
+    const options = pullAt(names[8]!)
+    const stop = await stopOf(copyEntries(await folder.list(), stick, options))
+    expect(stop).toEqual({ reason: gone, finished: 'Files finished before that: 8.', failures: notDone(names.slice(8)) })
+    expect(options.onProgress).toHaveBeenCalledTimes(9)
+  })
+
+  it('stops a copy or move from it, and lists what was not moved', async () => {
+    fill(usb)
+    const items = await stick.list()
+    const stop = await stopOf(moveEntries(items, stick, folder, pullAt(names[3]!)))
+    expect(stop).toEqual({ reason: gone, finished: 'Files finished before that: 3.', failures: notDone(names.slice(3)) })
+    expect(Object.keys(disk.contents())).toEqual(names.slice(0, 3))
+    expect((await stopOf(copyEntries(items, folder))).failures).toEqual(notDone(names))
+    expect((await stopOf(copyEntries(items, stick))).failures).toEqual(notDone(names))
+  })
+
+  it('says which file is in two places when it goes while the original is removed', async () => {
+    fill(usb)
+    usb.when('remove', names[1]!, () => (usb.isGone = true))
+    const { finished, failures } = await stopOf(moveEntries(await stick.list(), stick, folder))
+    expect(finished).toBe('Files finished before that: 2.')
+    expect(failures).toMatchObject([{ name: names[1], reason: `Copied, but the original is still there. ${gone}` }, ...notDone(names.slice(2))])
+    expect(Object.keys(disk.contents())).toEqual(names.slice(0, 2))
+  })
+
+  it('stops a copy when it is full, and says what is only there in part', async () => {
+    disk.write('Photos/1.jpg', '1')
+    disk.write('Photos/2.jpg', '2')
+    disk.write('Photos/3.jpg', '3')
+    disk.write('z.txt', 'z')
+    usb.fail('write', '2.jpg', 'QuotaExceededError')
+    const stop = await stopOf(copyEntries(await folder.list(), stick))
+    expect(stop).toMatchObject({ reason: 'There is not enough free space.', finished: 'Files finished before that: 1.' })
+    expect(stop.failures).toEqual([{ name: 'Photos', item: 'Photos', reason: 'Only a part was copied.' }, ...notDone(['z.txt'])])
+    expect(usb.contents()).toEqual({ 'Photos/1.jpg': '1' })
+  })
+
+  it('goes on after one file that is too large for it', async () => {
+    usb.fail('write', 'a.iso', 'QuotaExceededError')
+    const items = [{ ...text('a.iso', 'a'), size: 2 ** 32 }, text('b.txt', 'b')]
+    expect(await copyEntries(items, stick)).toMatchObject([{ name: 'a.iso' }])
+    expect(usb.contents()).toEqual({ 'b.txt': 'b' })
+  })
+
+  it('stops deleting for good, and names what is left', async () => {
+    fill(usb)
+    const { reason, finished, failures } = await stopOf(deleteEntries(await stick.list(), stick, pullAt(names[2]!)))
+    expect([reason, finished, failures.length]).toEqual([gone, 'Items finished before that: 2.', 18])
+  })
+
+  it('names the disk when a delete, Undo, zip or new folder fails', async () => {
+    fill(usb)
+    const trash = new DiskTrash(usb.root)
+    const [first, ...rest] = await stick.list()
+    await trash.take([first!], stick, {})
+    const zip = zipFile('a.zip', [text('a.txt', 'a')])
+    usb.isGone = true
+    const jobs = [
+      () => trash.take(rest, stick, {}),
+      () => trash.restore(stick, {}),
+      () => stick.createFile('a.zip', zip),
+      () => stick.put('a.txt', text('a.txt', 'a')),
+      () => stick.createFolder('new'),
+    ]
+    for (const job of jobs) expect(explainError(await job().catch((error: unknown) => error))).toBe(gone)
+    expect(trash.canRestore).toBe(true)
+  })
+
+  it('goes on after a folder that can not be read', async () => {
+    usb.write('private/a.txt', 'a')
+    usb.write('b.txt', 'b')
+    usb.fail('list', 'private', 'NoModificationAllowedError')
+    expect(await moveEntries(await stick.list(), stick, folder)).toMatchObject([{ name: 'private' }])
+    expect(disk.contents()).toEqual({ 'b.txt': 'b' })
   })
 })
 

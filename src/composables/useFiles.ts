@@ -21,10 +21,12 @@ import {
   copyEntries,
   deleteEntries,
   explainError,
+  isDiskFull,
   leftBehind,
   makeNew,
   moveEntries,
   renameEntry,
+  StoppedError,
   type Failure,
   type JobOptions,
   type Placed,
@@ -659,9 +661,13 @@ async function runJob(
       notice.value = { kind: 'done', text, action: offer.undo?.() }
     }
   } catch (error) {
-    const text = withNote(controller.signal.aborted ? t.value.stopped : explainError(error))
-    const action = isMissingPart(error) ? reloadAction() : undefined
-    notice.value = { kind: 'problem', text, failures: leftBehind(error), action, otherAction: offer.undo?.() }
+    const finished = error instanceof StoppedError ? error.finished : ''
+    const reason = [explainError(error), finished].filter(Boolean).join(' ')
+    const text = withNote(controller.signal.aborted ? t.value.stopped : reason)
+    const failures = leftBehind(error)
+    const offered = failures && isDiskFull(error) ? offer.failed?.(failures) : undefined
+    const action = isMissingPart(error) ? reloadAction() : offered
+    notice.value = { kind: 'problem', text, failures, action, otherAction: offer.undo?.() }
   } finally {
     await findUndownloaded()
     job.value = null

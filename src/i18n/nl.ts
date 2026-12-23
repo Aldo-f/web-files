@@ -195,6 +195,10 @@ export const nl: Messages = {
 
   // Problems
   someFailed: 'Niet alles is gelukt.',
+  notDone: 'Niet gedaan.',
+  partCopied: 'Er is maar een deel gekopieerd.',
+  filesFinished: (count) => `Bestanden die daarvoor klaar waren: ${count}.`,
+  itemsFinished: (count) => `Items die daarvoor klaar waren: ${count}.`,
   stopped: 'Gestopt. Wat al klaar was, blijft zo.',
   cantOpen: (name, reason) => `‘${name}’ kan niet worden geopend. ${reason}`,
   cantAddFolder: (reason) => `Deze map kan niet worden toegevoegd. ${reason}`,
@@ -235,6 +239,7 @@ export const nl: Messages = {
     changed: 'Een ander programma heeft het ondertussen gewijzigd.',
     inUse: 'Het kan niet worden gewijzigd. Gebruikt een ander programma het, sluit dat dan en probeer het opnieuw. Anders is het bestand, de map of de schijf misschien alleen-lezen of beveiligd tegen schrijven.',
     noReadAccess: 'Deze map kan niet worden gelezen. Misschien heb je er op deze pc geen toegang toe. Controleer dat in je bestandsbeheer.',
+    diskGone: (folder) => `“${folder}” is weg of niet bereikbaar. Controleer of de schijf is aangesloten.`,
     noSpace: 'Er is niet genoeg vrije ruimte.',
     disk: 'De schijf gaf een fout. Probeer het opnieuw of gebruik een andere schijf.',
     largeFile: 'Deze schijf kan misschien geen bestanden van meer dan 4 GB aan (FAT32). Gebruik een andere schijf of formatteer deze als exFAT. Formatteren wist alles wat erop staat.',

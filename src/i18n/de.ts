@@ -192,6 +192,10 @@ export const de: Messages = {
 
   // Problems
   someFailed: 'Einige Elemente konnten nicht fertiggestellt werden.',
+  notDone: 'Nicht erledigt.',
+  partCopied: 'Nur ein Teil wurde kopiert.',
+  filesFinished: (count) => `Davor abgeschlossene Dateien: ${count}.`,
+  itemsFinished: (count) => `Davor abgeschlossene Elemente: ${count}.`,
   stopped: 'Abgebrochen. Bereits abgeschlossene Elemente bleiben unverändert.',
   cantOpen: (name, reason) => `„${name}“ kann nicht geöffnet werden. ${reason}`,
   cantAddFolder: (reason) => `Dieser Ordner kann nicht hinzugefügt werden. ${reason}`,
@@ -232,6 +236,7 @@ export const de: Messages = {
     changed: 'Ein anderes Programm hat die Datei inzwischen geändert.',
     inUse: 'Das Ändern ist nicht möglich. Wenn ein anderes Programm darauf zugreift, schließen Sie es und versuchen Sie es erneut. Andernfalls ist die Datei, der Ordner oder der Datenträger möglicherweise schreibgeschützt.',
     noReadAccess: 'Dieser Ordner kann nicht gelesen werden. Möglicherweise haben Sie auf diesem PC keinen Zugriff darauf. Prüfen Sie das in Ihrem Dateimanager.',
+    diskGone: (folder) => `„${folder}“ ist nicht mehr vorhanden oder nicht erreichbar. Prüfen Sie, ob der Datenträger angeschlossen ist.`,
     noSpace: 'Es ist nicht genügend Speicherplatz vorhanden.',
     disk: 'Der Datenträger hat einen Fehler gemeldet. Versuchen Sie es erneut oder verwenden Sie einen anderen Datenträger.',
     largeFile: 'Dieser Datenträger akzeptiert möglicherweise keine Dateien über 4 GB (FAT32). Verwenden Sie einen anderen Datenträger oder formatieren Sie ihn als exFAT. Beim Formatieren wird alles darauf gelöscht.',
