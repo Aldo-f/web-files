@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 4199
+const PORT = Number(process.env.E2E_PORT ?? 4199)
 
 /** Runs on the built site, because only that has the workers, security policy and offline copy. */
 export default defineConfig({
