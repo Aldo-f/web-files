@@ -11,7 +11,7 @@ import { addLayers } from './pdfLayers'
 import { linkDirectly, moveLabels, removePlaces } from './pdfPlaces'
 import { keepOnlyPages } from './pdfPrivate'
 
-export type PdfProblem = 'password' | 'damaged' | 'unreadable' | 'characters' | 'image'
+export type PdfProblem = 'password' | 'damaged' | 'browser' | 'unreadable' | 'characters' | 'image'
 
 export class PdfError extends Error {
   constructor(

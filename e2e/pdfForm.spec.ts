@@ -120,6 +120,8 @@ test('asks before it saves a signed form', async ({ page }) => {
 })
 
 test('tells what can not be done with a PDF', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'pdfViewerEnabled', { get: () => true }))
+  await page.reload()
   const help = page.getByText('only saved with the download button inside the viewer')
   await openFiles(page, testFile('plain.pdf', await (await makePdf(1)).save()))
   await expect(help).toBeVisible()
