@@ -1,5 +1,6 @@
 import { t } from '@/i18n'
 import {
+  BadNameError,
   AccessLostError,
   ChangedError,
   DiskFolder,
@@ -7,12 +8,13 @@ import {
   NameTakenError,
   RefusedNameError,
   removeMade,
+  SourceError,
   UnfinishedFileError,
   type Entry,
   type FileEntry,
   type Folder,
 } from './folders'
-import { isGitName, NameSet, sameName } from './names'
+import { exactly, isGitName, NameSet } from './names'
 import { isMissingPart } from './parts'
 import { PdfError } from './pdf'
 
@@ -35,6 +37,8 @@ export interface JobOptions {
   onProgress?(progress: Progress): void
   /** Called for each item with a complete copy, also when its original could not be removed. */
   onDone?(placed: Placed): void
+  /** Called with the path of each item that got another name, because its own was taken. */
+  onNewName?(path: string): void
 }
 
 /** An item in its new place, where it can have another name. */
@@ -60,12 +64,15 @@ export class StoppedError extends Error {
 /** What an error leaves behind, to show below its message. */
 export function leftBehind(error: unknown): Failure[] | undefined {
   if (error instanceof StoppedError && error.failures.length) return error.failures
-  if (error instanceof UnfinishedFileError) return [{ name: error.file, reason: t.value.unfinishedStays }]
+  if (error instanceof SourceError) return [{ name: error.file, reason: explainError(error.cause) }]
+  if (error instanceof UnfinishedFileError) return [...(leftBehind(error.cause) ?? []), { name: error.file, reason: t.value.unfinishedStays }]
 }
 
 export function explainError(error: unknown): string {
   if (error instanceof UnfinishedFileError || error instanceof StoppedError) return explainError(error.cause)
   if (error instanceof AccessLostError) return t.value.errors.notAllowed
+  if (error instanceof SourceError) return t.value.unreadableFile
+  if (error instanceof BadNameError) return t.value.errors.badName
   if (!(error instanceof Error)) return t.value.errors.unknown
   if (isMissingPart(error)) return t.value.errors.missingPart
   if (error instanceof NameTakenError) return t.value.nameTaken
@@ -83,8 +90,6 @@ export function explainError(error: unknown): string {
       return t.value.errors.inUse
     case 'QuotaExceededError':
       return t.value.errors.noSpace
-    case 'TypeError':
-      return t.value.errors.badName
     case 'AbortError':
       return t.value.errors.unsafe
     default:
@@ -99,9 +104,10 @@ export async function makeNew(
   name: string,
   taken: NameSet,
   make: (name: string) => Promise<unknown>,
+  isFolder = false,
 ): Promise<string> {
   for (;;) {
-    const free = taken.claim(name)
+    const free = taken.claim(name, isFolder)
     try {
       await make(free)
       return free
@@ -141,6 +147,8 @@ class Job {
   /** For the item that is being copied, in the order in which it was made. */
   private made: Made[] = []
   private unfinished: Made[] = []
+  private newNames: string[] = []
+  private isMove = false
   private item = ''
   private hasHiddenFiles = false
   private removed = 0
@@ -164,12 +172,15 @@ class Job {
   async copy(entry: Entry, target: Folder, name: string, taken?: NameSet, whole = false): Promise<Copied | null> {
     this.made = []
     this.unfinished = []
+    this.newNames = []
+    this.isMove = whole
     this.item = entry.name
     const failuresBefore = this.failures.length
     try {
       const copied = await this.copyParts(entry, target, name, taken)
       if (copied && whole) await this.checkOriginals(copied)
       const isWhole = copied && this.failures.length === failuresBefore
+      if (isWhole || !whole) for (const path of this.newNames) this.options.onNewName?.(path)
       if (isWhole) {
         if (!whole) this.options.onDone?.({ from: entry.name, to: copied.path, isMoved: false })
         return copied
@@ -228,7 +239,8 @@ class Job {
         }
         this.made.push(item)
       }
-      await (taken ? makeNew(name, taken, makeAs) : makeAs(name))
+      await (taken ? makeNew(name, taken, makeAs, entry.kind === 'directory') : makeAs(name))
+      if (path !== parentPath + name) this.newNames.push(path)
     }
     this.options.signal?.throwIfAborted()
     this.options.onProgress?.({ name: path, files: this.files })
@@ -244,8 +256,7 @@ class Job {
       const entries = await source.list()
       let folder!: Folder
       await place(async (free) => (folder = await target.createFolder(free)))
-      // A zip can hold two names that Windows sees as one.
-      const names = new NameSet()
+      const names = namesIn(folder, this.isMove ? source : undefined)
       const children: Copied[] = []
       for (const child of entries) {
         const copied = await this.copyParts(child, folder, child.name, names, `${path}/`)
@@ -352,6 +363,13 @@ export async function moveEntries(
   return transfer(entries, target, options, source)
 }
 
+/**
+ * A zip can hold two names that Windows sees as one. What moves from disk to disk keeps its name,
+ * unless the disk itself then says that it is taken.
+ */
+const namesIn = (target: Folder, source?: Folder, names?: string[]) =>
+  source instanceof DiskFolder && target instanceof DiskFolder ? new NameSet(names, exactly) : target.nameSet(names)
+
 async function transfer(
   entries: Entry[],
   target: Folder,
@@ -359,7 +377,7 @@ async function transfer(
   source?: Folder,
 ): Promise<Failure[]> {
   const job = new Job(options)
-  const taken = new NameSet(await target.names())
+  const taken = namesIn(target, source, await target.names())
   for (const entry of entries) {
     if (await isInside(entry, target)) {
       job.failures.push({ name: entry.name, reason: t.value.insideItself })
@@ -378,15 +396,18 @@ export async function renameEntry(
   options: JobOptions = {},
 ): Promise<Failure[]> {
   if (entry.name === newName) return []
-  const taken = new NameSet(await folder.names())
-  const isSameFile = sameName(entry.name, newName)
-  if (!isSameFile && taken.has(newName)) {
+  const names = await folder.names()
+  const taken = folder.nameSet(names)
+  const isSame = (name: string, other: string) => folder.nameSet([name]).has(other)
+  const isSameFile = isSame(entry.name, newName)
+  // Linux can have both "a.txt" and "A.txt".
+  if (names.includes(newName) || (!isSameFile && taken.has(newName))) {
     return [{ name: newName, reason: t.value.nameTaken }]
   }
 
   // "a.txt" and "A.txt" are one file on Windows, so go through a temporary name.
   // On macOS that also goes for the two ways to write "é".
-  const steps = isSameFile ? [taken.claim(newName), newName] : [newName]
+  const steps = isSameFile ? [taken.claim(newName, entry.kind === 'directory'), newName] : [newName]
   let current = entry
   for (const [index, name] of steps.entries()) {
     const job = new Job(options)
@@ -398,7 +419,8 @@ export async function renameEntry(
     }
     if (outcome === 'partly' && name !== newName) job.report(name, t.value.renamedHalfway(entry.name))
     if (outcome !== 'done') return job.failures
-    current = (await folder.list()).find((item) => sameName(item.name, name)) ?? current
+    const items = await folder.list()
+    current = items.find((item) => item.name === name) ?? items.find((item) => isSame(name, item.name)) ?? current
   }
   return []
 }
