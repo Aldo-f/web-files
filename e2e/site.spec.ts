@@ -449,6 +449,36 @@ test('opens a .tar.gz and its copies', async ({ page }) => {
   }
 })
 
+test('hides a password without a field that the browser saves', async ({ page }) => {
+  // A browser remembers that a field was once for a password, so look at every field.
+  await page.addInitScript(() => {
+    const types: string[] = []
+    Object.assign(window, { fieldTypes: types })
+    new MutationObserver(() => {
+      for (const { type } of document.querySelectorAll('input')) types.push(type)
+    }).observe(document, { subtree: true, childList: true, attributes: true })
+  })
+  await page.reload()
+  const writer = new ZipWriter(new BlobWriter(), { password: 'Code 1', encryptionStrength: 3 })
+  await writer.add('secret.txt', new TextReader('payslip'))
+  const zip = new Uint8Array(await (await writer.close()).arrayBuffer())
+  await openFiles(page, testFile('locked.zip', zip))
+  await page.getByRole('button', { name: 'secret.txt' }).click()
+  const field = page.getByRole('dialog').getByRole('textbox', { name: 'Password' })
+  await expect(field).toHaveCSS('-webkit-text-security', 'disc')
+  await expect(field).toHaveAttribute('spellcheck', 'false')
+  await field.fill('Code 1')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Contents of secret.txt' })).toHaveValue('payslip')
+  const types = await page.evaluate(() => (window as unknown as { fieldTypes: string[] }).fieldTypes)
+  expect(types).toContain('text')
+  expect(types).not.toContain('password')
+
+  await page.getByRole('button', { name: 'Rename' }).click()
+  const name = page.getByRole('textbox', { name: 'New name' })
+  await expect(name).toHaveCSS('-webkit-text-security', 'none')
+})
+
 test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
