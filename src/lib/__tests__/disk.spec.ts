@@ -1,0 +1,231 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DiskFolder, fileEntry, MemoryFolder, type Entry, type Folder } from '../folders'
+import { copyEntries, deleteEntries, moveEntries, renameEntry } from '../operations'
+import { DiskTrash, TRASH } from '../trash'
+import { FakeDisk } from './fakeDisk'
+
+const text = (name: string, content: string) => fileEntry(new File([content], name))
+
+async function find(folder: Folder, name: string): Promise<Entry> {
+  const entry = (await folder.list()).find((item) => item.name === name)
+  if (!entry) throw new Error(`${name} is missing`)
+  return entry
+}
+
+async function openFolder(folder: Folder, name: string): Promise<Folder> {
+  const entry = await find(folder, name)
+  if (entry.kind !== 'directory') throw new Error(`${name} is not a folder`)
+  return entry.open()
+}
+
+let disk: FakeDisk
+let folder: DiskFolder
+
+beforeEach(() => {
+  disk = new FakeDisk()
+  folder = new DiskFolder(disk.root)
+})
+
+describe.each([
+  ['DiskFolder', () => new DiskFolder(new FakeDisk().root)],
+  ['MemoryFolder', () => new MemoryFolder('memory')],
+])('%s', (_, create) => {
+  it('keeps files and folders, and replaces contents', async () => {
+    const target = create()
+    await target.put('a.txt', text('a.txt', 'old'))
+    await target.put('a.txt', text('a.txt', 'new'))
+    await target.createFolder('sub')
+    expect((await target.names()).sort()).toEqual(['a.txt', 'sub'])
+    const file = await find(target, 'a.txt')
+    expect(file.kind === 'file' && (await (await file.read()).text())).toBe('new')
+  })
+
+  it('only removes a folder with something in it when asked to', async () => {
+    const target = create()
+    await (await target.createFolder('sub')).put('a.txt', text('a.txt', 'a'))
+    await expect(target.removeSingle('sub')).rejects.toThrow()
+    expect(await target.names()).toEqual(['sub'])
+    await target.remove('sub')
+    expect(await target.names()).toEqual([])
+  })
+
+  it('knows what is inside it', async () => {
+    const target = create()
+    const inner = await (await target.createFolder('a')).createFolder('b')
+    expect(await target.contains(inner)).toBe(true)
+    expect(await target.contains(target)).toBe(true)
+    expect(await inner.contains(target)).toBe(false)
+  })
+})
+
+describe('saving on disk', () => {
+  it.each(['create', 'write', 'close'] as const)('keeps the existing file when %s fails', async (step) => {
+    disk.write('a.txt', 'old')
+    disk.fail(step, 'a.txt', 'QuotaExceededError')
+    await expect(folder.put('a.txt', text('a.txt', 'new'))).rejects.toThrow()
+    expect(disk.contents()).toEqual({ 'a.txt': 'old' })
+  })
+
+  it.each(['create', 'write', 'close'] as const)('leaves no new file when %s fails', async (step) => {
+    disk.fail(step, 'a.txt', 'QuotaExceededError')
+    await expect(folder.put('a.txt', text('a.txt', 'new'))).rejects.toThrow()
+    expect(disk.contents()).toEqual({})
+  })
+
+  it('does not keep half a file when reading stops halfway', async () => {
+    disk.write('a.txt', 'old')
+    const broken = {
+      ...text('a.txt', ''),
+      writeTo: async (target: WritableStream<Uint8Array<ArrayBuffer>>) => {
+        const writer = target.getWriter()
+        await writer.write(new TextEncoder().encode('half'))
+        writer.releaseLock()
+        throw new DOMException('gone', 'NotReadableError')
+      },
+    }
+    await expect(folder.put('a.txt', broken)).rejects.toThrow('gone')
+    expect(disk.contents()).toEqual({ 'a.txt': 'old' })
+  })
+
+  it('asks for access only when it has none', async () => {
+    expect(await folder.allowChanges()).toBe(true)
+    disk.permission = 'prompt'
+    disk.answer = 'denied'
+    expect(await folder.allowChanges()).toBe(false)
+    disk.permission = 'prompt'
+    disk.answer = 'granted'
+    expect(await (await folder.createFolder('sub')).allowChanges()).toBe(true)
+  })
+})
+
+describe('copying and moving on disk', () => {
+  it('stops when asked, and keeps what was not moved yet', async () => {
+    disk.write('from/a.txt', 'a')
+    disk.write('from/b.txt', 'b')
+    const from = await openFolder(folder, 'from')
+    const controller = new AbortController()
+    const onProgress = ({ name }: { name: string }) => {
+      if (name === 'b.txt') controller.abort()
+    }
+    const target = await folder.createFolder('to')
+    const job = moveEntries(await from.list(), from, target, { signal: controller.signal, onProgress })
+    await expect(job).rejects.toThrow()
+    expect(disk.contents()).toEqual({ 'to/a.txt': 'a', 'from/b.txt': 'b' })
+  })
+
+  it('starts no new file after Stop', async () => {
+    // A working copy takes a file in one go, so only the check between files can stop this.
+    const target = new MemoryFolder('to')
+    const controller = new AbortController()
+    const items = ['a.txt', 'b.txt', 'c.txt'].map((name) => text(name, name))
+    const onProgress = ({ name }: { name: string }) => {
+      if (name === 'b.txt') controller.abort()
+    }
+    const job = copyEntries(items, target, { signal: controller.signal, onProgress })
+    await expect(job).rejects.toThrow()
+    expect(await target.names()).toEqual(['a.txt', 'b.txt'])
+  })
+
+  it('does nothing when the target is the same folder', async () => {
+    disk.write('sub/a.txt', 'a')
+    const [first, second] = [await openFolder(folder, 'sub'), await openFolder(folder, 'sub')]
+    expect(await moveEntries(await first.list(), first, second)).toEqual([])
+    expect(disk.contents()).toEqual({ 'sub/a.txt': 'a' })
+  })
+
+  it('keeps names in subfolders that only differ in case', async () => {
+    const source = new MemoryFolder('zip')
+    source.add(['sub'], text('README', 'upper'))
+    source.add(['sub'], text('readme', 'lower'))
+    expect(await copyEntries(await source.list(), folder)).toEqual([])
+    expect(disk.contents()).toEqual({ 'sub/README': 'upper', 'sub/readme (2)': 'lower' })
+  })
+
+  it('leaves the original in place when one file in a folder fails', async () => {
+    disk.write('from/a.txt', 'a')
+    disk.write('from/b.txt', 'b')
+    disk.fail('getFile', 'b.txt', 'NotReadableError')
+    const target = await folder.createFolder('to')
+    expect(await moveEntries([await find(folder, 'from')], folder, target)).toHaveLength(1)
+    expect(disk.contents()).toMatchObject({ 'from/a.txt': 'a', 'from/b.txt': 'b' })
+  })
+
+  it('never removes hidden files with their folder', async () => {
+    disk.write('app/readme.txt', 'r')
+    disk.write('app/core.dll', 'd')
+    const target = await folder.createFolder('to')
+    expect(await moveEntries([await find(folder, 'app')], folder, target)).toHaveLength(1)
+    expect(disk.contents()).toEqual({ 'to/app/readme.txt': 'r', 'app/core.dll': 'd' })
+  })
+
+  it('renames when only the case changes', async () => {
+    disk.write('a.txt', 'a')
+    expect(await renameEntry(await find(folder, 'a.txt'), 'A.txt', folder)).toEqual([])
+    expect(disk.contents()).toEqual({ 'A.txt': 'a' })
+  })
+
+  it('reports what could not be deleted and continues', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    disk.fail('remove', 'a.txt', 'NoModificationAllowedError')
+    const failures = await deleteEntries(await folder.list(), folder)
+    expect(failures.map(({ name }) => name)).toEqual(['a.txt'])
+    expect(disk.contents()).toEqual({ 'a.txt': 'a' })
+  })
+})
+
+describe('deleted files on disk', () => {
+  const NOW = new Date(2026, 11, 23, 15, 4, 5)
+
+  beforeEach(() => void vi.useFakeTimers({ now: NOW, toFake: ['Date'] }))
+  afterEach(() => void vi.useRealTimers())
+
+  it('come back, and leave no empty folders behind', async () => {
+    disk.write('a.txt', 'a')
+    const trash = new DiskTrash(disk.root)
+    expect(await trash.take(await folder.list(), folder, {})).toEqual([])
+    expect(disk.contents()).toEqual({ [`${TRASH}/2026-12-23 15.04.05/a.txt`]: 'a' })
+    expect(await trash.restore(folder, {})).toEqual([])
+    expect(disk.contents()).toEqual({ 'a.txt': 'a' })
+  })
+
+  it('stay apart when deleted in the same second', async () => {
+    disk.write('a.txt', 'first')
+    await new DiskTrash(disk.root).take(await folder.list(), folder, {})
+    disk.write('a.txt', 'second')
+    const second = new DiskTrash(disk.root)
+    await second.take([await find(folder, 'a.txt')], folder, {})
+    expect(Object.values(disk.contents())).toEqual(['first', 'second'])
+    await second.restore(folder, {})
+    expect(disk.contents()).toEqual({ [`${TRASH}/2026-12-23 15.04.05/a.txt`]: 'first', 'a.txt': 'second' })
+  })
+
+  it('are kept when they can not be put back', async () => {
+    disk.write('a.txt', 'a')
+    const trash = new DiskTrash(disk.root)
+    await trash.take(await folder.list(), folder, {})
+    disk.fail('write', 'a.txt', 'QuotaExceededError')
+    expect(await trash.restore(folder, {})).toHaveLength(1)
+    expect(Object.values(disk.contents())).toEqual(['a'])
+  })
+
+  it('leave the original alone when there is no room for a copy', async () => {
+    disk.write('a.txt', 'a')
+    disk.fail('write', 'a.txt', 'QuotaExceededError')
+    expect(await new DiskTrash(disk.root).take(await folder.list(), folder, {})).toHaveLength(1)
+    expect(disk.contents()).toEqual({ 'a.txt': 'a' })
+  })
+})
+
+// Remove `.fails` when the issue is solved.
+describe('known bugs', () => {
+  it.fails('#14 a failed move leaves no incomplete copy', async () => {
+    disk.write('from/a.txt', 'a')
+    disk.write('from/b.txt', 'b')
+    disk.fail('getFile', 'b.txt', 'NotReadableError')
+    const target = await folder.createFolder('to')
+    await moveEntries([await find(folder, 'from')], folder, target)
+    expect(disk.contents()).toEqual({ 'from/a.txt': 'a', 'from/b.txt': 'b', 'to/': '' })
+  })
+})
