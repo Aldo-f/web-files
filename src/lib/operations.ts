@@ -14,7 +14,7 @@ import {
   type FileEntry,
   type Folder,
 } from './folders'
-import { exactly, isGitName, NameSet } from './names'
+import { exactRules, isGitName, NameSet } from './names'
 import { PdfError } from './pdf'
 
 export interface Progress {
@@ -36,7 +36,7 @@ export interface JobOptions {
   onProgress?(progress: Progress): void
   /** Called for each item with a complete copy, also when its original could not be removed. */
   onDone?(placed: Placed): void
-  /** Called with the path of each item that got another name, because its own was taken. */
+  /** Called with the path of each item that got another name, because its own was taken or not allowed. */
   onNewName?(path: string): void
 }
 
@@ -366,7 +366,7 @@ export async function moveEntries(
  * unless the disk itself then says that it is taken.
  */
 const namesIn = (target: Folder, source?: Folder, names?: string[]) =>
-  source instanceof DiskFolder && target instanceof DiskFolder ? new NameSet(names, exactly) : target.nameSet(names)
+  source instanceof DiskFolder && target instanceof DiskFolder ? new NameSet(names, exactRules) : target.nameSet(names)
 
 async function transfer(
   entries: Entry[],
