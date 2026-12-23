@@ -106,7 +106,7 @@ export const nl: Messages = {
   // Questions
   cancel: 'Annuleren',
   discardTitle: (names) => `Wijzigingen in ${names} weggooien?`,
-  discardText: 'De tekst die je hebt gewijzigd, is niet opgeslagen.',
+  discardText: 'Je wijzigingen in dit bestand zijn niet opgeslagen.',
   discardZip: 'Je wijzigingen zijn nog niet opgeslagen in de zip.',
   discard: 'Wijzigingen weggooien',
   keepEditing: 'Verder bewerken',

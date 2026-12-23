@@ -101,7 +101,7 @@ export const en = {
   // Questions
   cancel: 'Cancel',
   discardTitle: (names: string) => `Discard changes to ${names}?`,
-  discardText: 'The text you changed has not been saved.',
+  discardText: 'Your changes to this file have not been saved.',
   discardZip: 'Your edits are not saved in the zip yet.',
   discard: 'Discard changes',
   keepEditing: 'Keep editing',

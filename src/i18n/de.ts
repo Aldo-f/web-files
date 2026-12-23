@@ -103,7 +103,7 @@ export const de: Messages = {
   // Questions
   cancel: 'Abbrechen',
   discardTitle: (names) => `Änderungen an ${names} verwerfen?`,
-  discardText: 'Der von Ihnen geänderte Text wurde nicht gespeichert.',
+  discardText: 'Ihre Änderungen an dieser Datei wurden nicht gespeichert.',
   discardZip: 'Ihre Änderungen wurden noch nicht in der ZIP-Datei gespeichert.',
   discard: 'Änderungen verwerfen',
   keepEditing: 'Weiter bearbeiten',

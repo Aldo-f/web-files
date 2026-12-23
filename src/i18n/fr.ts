@@ -103,7 +103,7 @@ export const fr: Messages = {
   // Questions
   cancel: 'Annuler',
   discardTitle: (names) => `Abandonner les modifications de ${names} ?`,
-  discardText: 'Le texte que vous avez modifié n’a pas été enregistré.',
+  discardText: 'Vos modifications de ce fichier n’ont pas été enregistrées.',
   discardZip: 'Vos modifications ne sont pas encore enregistrées dans le fichier ZIP.',
   discard: 'Abandonner les modifications',
   keepEditing: 'Continuer à modifier',
