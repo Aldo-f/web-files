@@ -113,8 +113,11 @@ export const de: Messages = {
   hasPassword: (name) => `${name} hat ein Passwort`,
   password: 'Passwort',
   unlock: 'Entsperren',
+  enterPassword: 'Geben Sie ein Passwort ein.',
+  checkingPassword: 'Das Passwort wird geprüft…',
   wrongPassword: 'Dieses Passwort ist falsch.',
   wrongPasswordOrDamaged: 'Dieses Passwort ist falsch oder das Archiv ist beschädigt.',
+  accentsCanFail: 'Passwörter mit Umlauten oder Akzenten funktionieren manchmal nicht, wenn die ZIP-Datei mit einem älteren Programm erstellt wurde.',
   closeTitle: (name) => `${name} schließen?`,
   closeBody: 'Hier gibt es Änderungen, die Sie nicht heruntergeladen haben. Diese gehen verloren.',
   closeWhenDownloaded: (names) =>
@@ -124,6 +127,16 @@ export const de: Messages = {
   renameTitle: (name) => `${name} umbenennen`,
   newName: 'Neuer Name',
   deleteTitle: (what) => `${what} löschen?`,
+  incompleteFiles: (count) =>
+    count === 1
+      ? '1 Datei ist hier unvollständig, weil das Schreiben unterbrochen wurde:'
+      : `${count} Dateien sind hier unvollständig, weil das Schreiben unterbrochen wurde:`,
+  removeIncomplete: 'Unvollständige Dateien löschen',
+  removeIncompleteTitle: 'Unvollständige Dateien löschen?',
+  removeIncompleteBody: (folder) =>
+    `Diese Dateien sind leer. Die vollständige Version befindet sich vielleicht noch am alten Ort oder in „${folder}“. Dieser Vorgang kann nicht rückgängig gemacht werden.`,
+  incompleteRemoved: 'Die unvollständigen Dateien wurden gelöscht.',
+  emptyTrash: 'Dadurch werden alle Dateien, die Sie zuvor aus diesem Ordner gelöscht haben, dauerhaft gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden.',
   deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft von diesem PC gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden.',
 
   // Jobs
@@ -199,6 +212,7 @@ export const de: Messages = {
   errors: {
     unknown: 'Es ist ein Fehler aufgetreten.',
     notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Verbinden Sie den Ordner erneut und erlauben Sie den Zugriff.',
+    notInTrash: 'Das Element ist nicht mehr bei den gelöschten Dateien und kann daher nicht wiederhergestellt werden.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',
     refusedName: (name: string) => `Der Browser erlaubt Websites nicht, „${name}“ zu erstellen. Machen Sie das in Ihrem Dateimanager.`,
@@ -271,10 +285,17 @@ export const de: Messages = {
   searchResults: 'Suchergebnisse',
 
   // Office files
-  officeNote: 'Einfache Ansicht: Das Layout kann von der tatsächlichen Datei abweichen.',
+  officeNote: 'Einfache Ansicht: Das Layout kann von der tatsächlichen Datei abweichen, und einige Zahlen werden ohne ihr Format angezeigt.',
+  documentNote:
+    'Einfache Ansicht: Das Layout kann abweichen, und Kopfzeilen, Fußzeilen und Kommentare fehlen.',
+  documentIncomplete:
+    'Einige Teile, zum Beispiel Formeln oder Diagramme, können hier nicht angezeigt werden. Öffnen Sie die Datei in Word, um alles zu sehen.',
+  formula: '[Formel]',
   officeLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
   sheetCut: 'Es werden nur die ersten 500 Zeilen und 50 Spalten angezeigt.',
   emptySheet: 'Dieses Blatt ist leer.',
+  hiddenSheet: (name: string) => `${name} (ausgeblendet)`,
+  chartSheet: 'Dieses Blatt ist ein Diagramm, das hier nicht angezeigt werden kann.',
   sheets: 'Blätter',
 
   // Editing text
@@ -354,10 +375,11 @@ export const de: Messages = {
 
   // Checksum
   checksum: 'Prüfsumme',
-  calculate: 'SHA-256 berechnen',
+  calculate: (algorithm: string) => `${algorithm} berechnen`,
   calculating: 'Wird berechnet…',
   expectedChecksum: 'Mit der Prüfsumme auf der Website vergleichen',
   checksumMatches: 'Sie stimmen überein. Der Download ist unversehrt.',
   checksumDiffers: 'Sie stimmen nicht überein. Die Datei ist beschädigt oder nicht die, die Sie erwartet haben.',
-  checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256- oder SHA-512-Prüfsumme.',
+  checksumSeveral: 'Diese Liste enthält mehrere Prüfsummen. Fügen Sie nur die für diese Datei ein.',
+  checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256-, SHA-384- oder SHA-512-Prüfsumme.',
 }

@@ -236,3 +236,40 @@ for (const reason of ['Stop', 'withdrawing access'] as const) {
     await expect(page.getByRole('textbox', { name: 'Contents of note.txt' })).toHaveValue('edited')
   })
 }
+
+test('offers to remove an incomplete file, but not while another tab writes it', async ({ page, context }) => {
+  const other = await context.newPage()
+  await Promise.all([openDisk(page), openDisk(other)])
+  await writeFiles(page, { 'big.bin': 'big', 'sub/empty.txt': '', 'sub/big.bin.crswap': 'half' })
+  await page.evaluate(() => {
+    FileSystemFileHandle.prototype.createWritable = async () =>
+      new WritableStream({ write: () => new Promise(() => {}) }) as FileSystemWritableFileStream
+  })
+  await page.getByRole('button', { name: 'Add folder' }).first().click()
+  await page.getByRole('checkbox', { name: 'Select big.bin' }).check()
+  await page.getByRole('button', { name: 'Copy to' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('list').getByRole('button').first().click()
+  await dialog.getByRole('button', { name: 'sub', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Copy here' }).click()
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
+
+  await other.getByRole('button', { name: 'Add folder' }).first().click()
+  await other.getByRole('button', { name: 'sub', exact: true }).click()
+  await expect(other.getByRole('button', { name: 'big.bin', exact: true })).toBeVisible()
+  const remove = other.getByRole('button', { name: 'Remove incomplete files' })
+  await expect(remove).toHaveCount(0)
+
+  // As when the browser stops halfway. It can take a moment before the other tab is really gone.
+  await page.close()
+  await expect(async () => {
+    await other.getByRole('button', { name: 'Refresh' }).click()
+    await expect(remove).toBeVisible({ timeout: 500 })
+  }).toPass()
+  await remove.click()
+  await other.getByRole('dialog').getByRole('button', { name: 'Remove incomplete files' }).click()
+  await expect(other.getByText('The incomplete files are removed.')).toBeVisible()
+  await expect(remove).toHaveCount(0)
+  await expect(other.getByRole('button', { name: 'empty.txt', exact: true })).toBeVisible()
+  expect(await readFolder(other, 'sub')).toEqual([''])
+})
