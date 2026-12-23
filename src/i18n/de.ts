@@ -170,6 +170,16 @@ export const de: Messages = {
   extractedFolder: 'Entpackt',
   savingZip: 'ZIP-Datei wird gespeichert',
   saved: (name) => `Gespeichert: ${name}.`,
+  samePassword: (archive) => `Die ZIP-Datei hat dasselbe Passwort wie ${archive}.`,
+  noPassword: 'Die ZIP-Datei hat kein Passwort.',
+  explorerCantOpen: 'Der Windows-Explorer kann sie nicht öffnen. Verwenden Sie 7-Zip oder diese App.',
+  keepPasswordTitle: (archive) => `Passwort von ${archive} behalten?`,
+  zipShowsNames: 'Eine ZIP-Datei kann die Namen ihrer Dateien nicht verbergen.',
+  withPassword:
+    'Mit dem Passwort kann der Windows-Explorer die ZIP-Datei nicht öffnen und zeigt einen Fehler an. 7-Zip und diese App können es.',
+  withoutPassword: 'Ohne das Passwort kann jeder, der die ZIP-Datei hat, die Dateien öffnen.',
+  keepPassword: 'Passwort behalten',
+  saveWithoutPassword: 'Ohne Passwort speichern',
   preparingDownload: 'Download wird vorbereitet',
   losesDot: (name) =>
     `Der Browser speichert dies als „${name}“. Setzen Sie den Punkt wieder davor, oder laden Sie es als ZIP-Datei herunter.`,

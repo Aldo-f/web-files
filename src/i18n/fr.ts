@@ -170,6 +170,16 @@ export const fr: Messages = {
   extractedFolder: 'Extrait',
   savingZip: 'Enregistrement du ZIP',
   saved: (name) => `Enregistré : ${name}.`,
+  samePassword: (archive) => `Le ZIP a le même mot de passe que ${archive}.`,
+  noPassword: 'Le ZIP n’a pas de mot de passe.',
+  explorerCantOpen: 'L’Explorateur de fichiers Windows ne peut pas l’ouvrir. Utilisez 7-Zip ou cette application.',
+  keepPasswordTitle: (archive) => `Garder le mot de passe de ${archive} ?`,
+  zipShowsNames: 'Un ZIP ne peut pas masquer les noms de ses fichiers.',
+  withPassword:
+    'Avec le mot de passe, l’Explorateur de fichiers Windows ne peut pas ouvrir le ZIP et affiche une erreur. 7-Zip et cette application le peuvent.',
+  withoutPassword: 'Sans le mot de passe, toute personne qui a le ZIP peut ouvrir les fichiers.',
+  keepPassword: 'Garder le mot de passe',
+  saveWithoutPassword: 'Enregistrer sans mot de passe',
   preparingDownload: 'Préparation du téléchargement',
   losesDot: (name) =>
     `Le navigateur enregistre ce fichier sous le nom « ${name} ». Remettez le point, ou téléchargez-le dans un fichier ZIP.`,

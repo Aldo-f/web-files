@@ -168,6 +168,16 @@ export const en = {
   extractedFolder: 'Extracted',
   savingZip: 'Saving zip',
   saved: (name: string) => `Saved ${name}.`,
+  samePassword: (archive: string) => `The zip has the same password as ${archive}.`,
+  noPassword: 'The zip has no password.',
+  explorerCantOpen: 'Windows File Explorer can’t open it. Use 7-Zip or this app.',
+  keepPasswordTitle: (archive: string) => `Keep the password of ${archive}?`,
+  zipShowsNames: 'A zip can’t hide the names of its files.',
+  withPassword:
+    'With the password, Windows File Explorer can’t open the zip and shows an error. 7-Zip and this app can.',
+  withoutPassword: 'Without the password, anyone who has the zip can open the files.',
+  keepPassword: 'Keep password',
+  saveWithoutPassword: 'Save without password',
   preparingDownload: 'Preparing download',
   losesDot: (name: string) =>
     `The browser saves this as “${name}”. Put the dot back, or download it as a zip.`,

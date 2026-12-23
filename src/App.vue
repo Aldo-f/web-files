@@ -27,7 +27,7 @@ import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
 const { ask } = useDialogs()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, incomplete, downloadsToCheck } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, incomplete, downloadsToCheck, downloadNotes } = files
 
 const search = ref('')
 const below = ref(false)
@@ -410,6 +410,7 @@ onBeforeUnmount(() => {
         <div v-else-if="downloadsToCheck.length" class="toast">
           <div>
             <p>{{ t.checkDownload(downloadsToCheck) }}</p>
+            <p v-for="note in downloadNotes" :key="note">{{ note }}</p>
             <div class="answers">
               <button type="button" class="button primary" @click="files.confirmDownloads">
                 {{ t.downloadArrived(downloadsToCheck.length) }}

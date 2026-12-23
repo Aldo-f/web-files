@@ -173,6 +173,16 @@ export const nl: Messages = {
   extractedFolder: 'Uitgepakt',
   savingZip: 'Zip opslaan',
   saved: (name) => `${name} is opgeslagen.`,
+  samePassword: (archive) => `De zip heeft hetzelfde wachtwoord als ${archive}.`,
+  noPassword: 'De zip heeft geen wachtwoord.',
+  explorerCantOpen: 'Windows Verkenner kan die niet openen. Gebruik 7-Zip of deze app.',
+  keepPasswordTitle: (archive) => `Het wachtwoord van ${archive} behouden?`,
+  zipShowsNames: 'Een zip kan de namen van de bestanden niet verbergen.',
+  withPassword:
+    'Met het wachtwoord kan Windows Verkenner de zip niet openen. Je krijgt dan een foutmelding. 7-Zip en deze app kunnen het wel.',
+  withoutPassword: 'Zonder het wachtwoord kan iedereen die de zip heeft de bestanden openen.',
+  keepPassword: 'Wachtwoord behouden',
+  saveWithoutPassword: 'Opslaan zonder wachtwoord',
   preparingDownload: 'Download voorbereiden',
   losesDot: (name) =>
     `De browser slaat dit op als ‘${name}’. Zet de punt terug, of download het als zip.`,
