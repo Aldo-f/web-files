@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
             <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
             <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
 
-            <ArchiveRisks v-if="archive" :key="archive.name" />
+            <ArchiveRisks v-if="archive" :key="archive.name" @vue:updated="reserveRoom" />
 
             <div v-if="incomplete.length" class="risks incomplete">
               <TriangleAlert aria-hidden="true" />
