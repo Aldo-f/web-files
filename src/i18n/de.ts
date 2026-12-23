@@ -423,5 +423,9 @@ export const de: Messages = {
   checksumMatches: 'Sie stimmen überein. Der Download ist unversehrt.',
   checksumDiffers: 'Sie stimmen nicht überein. Die Datei ist beschädigt oder nicht die, die Sie erwartet haben.',
   checksumSeveral: 'Diese Liste enthält mehrere Prüfsummen. Fügen Sie nur die für diese Datei ein.',
+  checksumNotPossible: (algorithm) =>
+    `Dieser Browser kann ${algorithm} nicht berechnen, weil ein dafür nötiger Teil (WebAssembly) ausgeschaltet ist. SHA-Codes funktionieren.`,
+  checksumTooLarge:
+    'Diese Datei ist zu groß für die Prüfung, weil ein dafür nötiger Teil (WebAssembly) in diesem Browser ausgeschaltet ist. Dateien bis 500 MB funktionieren.',
   checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256-, SHA-384- oder SHA-512-Prüfsumme.',
 }
