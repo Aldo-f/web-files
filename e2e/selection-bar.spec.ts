@@ -175,8 +175,8 @@ test('covers no file, no focus and no message on a phone', async ({ page }) => {
 
   await page.keyboard.press('Delete')
   await expect(page.locator('.toast')).toBeVisible()
-  // The list only holds the rows near the visible ones, and the end of the list is visible here.
-  await checkbox(page, '45.txt').check()
+  // Not by name: the order depends on the millisecond each file was made, so any file can be the deleted one.
+  await page.locator('[data-row]').last().getByRole('checkbox').check()
   const message = (await page.locator('.toast').boundingBox())!
   expect(message.y + message.height).toBeLessThanOrEqual(await top(bar(page)))
   expect(await isCovered(page.getByRole('button', { name: 'Undo' }))).toBe(false)
