@@ -1,26 +1,27 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { t } from '@/i18n'
-import type { Sheet } from '@/lib/office'
+import type { Sheet, WordPreview } from '@/lib/office'
 
-/** `html` is already cleaned by `readDocument`. */
-const props = defineProps<{ html?: string; sheets?: Sheet[] }>()
+/** The html of `word` is already cleaned by `readDocument`. */
+const props = defineProps<{ word?: WordPreview; sheets?: Sheet[] }>()
 const index = ref(0)
 const sheet = computed(() => props.sheets?.[index.value])
 </script>
 
 <template>
-  <p class="note">{{ t.officeNote }}</p>
+  <p class="note">{{ word ? t.documentNote : t.officeNote }}</p>
+  <p v-if="word?.isIncomplete" class="note">{{ t.documentIncomplete }}</p>
   <div v-if="sheets && sheets.length > 1" class="sheets" role="group" :aria-label="t.sheets">
     <button
-      v-for="({ name }, position) in sheets"
+      v-for="({ name, isHidden }, position) in sheets"
       :key="position"
       type="button"
       class="button"
       :aria-pressed="position === index"
       @click="index = position"
     >
-      {{ name }}
+      {{ isHidden ? t.hiddenSheet(name) : name }}
     </button>
   </div>
   <p v-if="sheet?.cut" class="note">{{ t.sheetCut }}</p>
@@ -35,9 +36,9 @@ const sheet = computed(() => props.sheets?.[index.value])
         </tr>
       </tbody>
     </table>
-    <p v-else-if="sheet" class="empty">{{ t.emptySheet }}</p>
+    <p v-else-if="sheet" class="empty">{{ sheet.isChart ? t.chartSheet : t.emptySheet }}</p>
     <!-- eslint-disable-next-line vue/no-v-html -->
-    <div v-else class="document" v-html="html"></div>
+    <div v-else class="document" v-html="word?.html"></div>
   </div>
 </template>
 
@@ -59,8 +60,7 @@ const sheet = computed(() => props.sheets?.[index.value])
 }
 
 .page {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 12rem;
   border-block: 1px solid var(--line);
   background: var(--surface);
   overflow: auto;

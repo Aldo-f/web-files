@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
-import { t } from '@/i18n'
+import { locale, t } from '@/i18n'
 import { splitName } from '@/lib/names'
 
 const { question } = useDialogs()
@@ -10,10 +10,17 @@ const field = useTemplateRef('field')
 const value = ref('')
 const problem = ref<string | null>(null)
 const checking = ref(false)
+/** Only after a moment, because most checks are done right away. */
+const showsChecking = ref(false)
+const checkedPart = ref<number | null>(null)
+const SHOW_CHECKING_AFTER = 500
+let check = new AbortController()
 
 watch(question, async (asked) => {
+  check.abort()
   problem.value = null
   checking.value = false
+  showsChecking.value = false
   if (!asked) {
     dialog.value?.close()
     return
@@ -29,9 +36,21 @@ async function submit() {
   const asked = question.value
   if (!asked || checking.value) return
   checking.value = true
-  problem.value = (await asked.input?.check?.(value.value)) ?? null
-  checking.value = false
+  checkedPart.value = null
+  check = new AbortController()
+  const { signal } = check
+  const timer = setTimeout(() => {
+    showsChecking.value = !signal.aborted
+  }, SHOW_CHECKING_AFTER)
+  const onProgress = (part: number) => {
+    if (!signal.aborted) checkedPart.value = part
+  }
+  const found = (await asked.input?.check?.(value.value, { signal, onProgress })) ?? null
+  clearTimeout(timer)
   if (question.value !== asked) return
+  checking.value = false
+  showsChecking.value = false
+  problem.value = found
   if (problem.value) field.value?.focus()
   else asked.answer(value.value)
 }
@@ -64,7 +83,15 @@ async function submit() {
           aria-describedby="question-problem"
           @input="problem = null"
         />
-        <p id="question-problem" class="problem" role="alert">{{ problem }}</p>
+        <p class="checking" role="status">
+          <template v-if="showsChecking">
+            {{ question.input.checking }}
+            <span v-if="checkedPart !== null" aria-hidden="true">
+              {{ checkedPart.toLocaleString(locale, { style: 'percent' }) }}
+            </span>
+          </template>
+        </p>
+        <p v-show="!showsChecking" id="question-problem" class="problem" role="alert">{{ problem }}</p>
       </div>
       <div class="dialog-actions">
         <button type="button" class="button" @click="question.answer(null)">
@@ -112,6 +139,12 @@ async function submit() {
 label {
   display: block;
   margin-bottom: 0.25rem;
+}
+
+.checking:not(:empty) {
+  min-height: 1.45em;
+  margin-top: 0.25rem;
+  color: var(--muted);
 }
 
 .problem {
