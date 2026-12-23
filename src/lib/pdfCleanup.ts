@@ -4,11 +4,13 @@ import type { Library } from './pdf'
 /** The pages that are deleted, and the notes, links and form fields that were only on those pages. */
 export interface Removed {
   pages: Set<PDFObject>
+  /** Where those pages were in the original file. */
+  positions: Set<number>
   notes: Set<PDFObject>
 }
 
 /** The items of something that can be a single item or a list. */
-function itemsOf(lib: Library, dict: PDFDict, key: string): PDFObject[] {
+export function itemsOf(lib: Library, dict: PDFDict, key: string): PDFObject[] {
   const name = lib.PDFName.of(key)
   const value = dict.lookup(name)
   if (value instanceof lib.PDFArray) return value.asArray()
@@ -16,11 +18,11 @@ function itemsOf(lib: Library, dict: PDFDict, key: string): PDFObject[] {
 }
 
 /** Deletes the object itself too, because lists elsewhere in the file can still point to it. */
-function discard(lib: Library, doc: PDFDocument, object: PDFObject) {
+export function discard(lib: Library, doc: PDFDocument, object: PDFObject) {
   if (object instanceof lib.PDFRef) doc.context.delete(object)
 }
 
-function replaceItems(array: PDFArray, items: PDFObject[]) {
+export function replaceItems(array: PDFArray, items: PDFObject[]) {
   while (array.size()) array.remove(array.size() - 1)
   for (const item of items) array.push(item)
 }
