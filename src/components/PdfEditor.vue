@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowRight, FileOutput, PenLine, RotateCcw, RotateCw, Save, Trash2, Undo2 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { mayBreakSignature } from '@/composables/useSignatureQuestion'
 import { t } from '@/i18n'
+import { giveFocus } from '@/lib/focus'
 import { splitName, withEnding } from '@/lib/names'
-import { explainError } from '@/lib/operations'
+import { explainError, explainSaveError } from '@/lib/operations'
 import {
   changePages, checkPdf, extractPages, formatPages, moveItems, parsePages, quarterTurns,
   PdfError, type PageChoice, type Stamp,
@@ -77,6 +78,13 @@ onBeforeUnmount(() => {
   pdf.value?.close()
 })
 
+const pageList = useTemplateRef('pageList')
+const addButton = useTemplateRef('addButton')
+const saveButton = useTemplateRef('saveButton')
+const selectButton = useTemplateRef('selectButton')
+const clearButton = useTemplateRef('clearButton')
+const focusPage = (position: number) => giveFocus(() => pageList.value?.querySelectorAll('button')[position])
+
 // --- Selecting -----------------------------------------------------------
 
 /** Where a range starts, and what was selected before it. Changes when someone selects a single page. */
@@ -135,10 +143,12 @@ function rotate(direction: 1 | -1) {
 }
 
 function remove() {
+  const first = positions.value[0]!
   choices.value = choices.value.filter((choice) => !isSelected(choice))
   const kept = new Set(choices.value.map(({ index }) => index))
   stamps.value = stamps.value.filter(({ page }) => kept.has(page))
   selectAll(false)
+  focusPage(Math.min(first, choices.value.length - 1))
 }
 
 const moveSelected = (position: number) => (choices.value = moveItems(choices.value, isSelected, position))
@@ -183,6 +193,12 @@ function startOver() {
   stamps.value = []
   selectAll(false)
   problem.value = null
+  focusPage(0)
+}
+
+function stopStamping() {
+  stamping.value = null
+  giveFocus(() => addButton.value)
 }
 
 function toggleExtract() {
@@ -209,7 +225,8 @@ async function save() {
   try {
     emit('save', await changePages(props.file, props.file.name, choices.value, stamps.value))
   } catch (error) {
-    problem.value = () => explainError(error)
+    problem.value = () => explainSaveError(error)
+    giveFocus(() => saveButton.value)
   } finally {
     building.value = false
   }
@@ -228,16 +245,16 @@ async function save() {
       :index="stamping"
       :turn="choices[stampedPosition]!.turn"
       :number="stampedPosition + 1"
-      @done="stamping = null"
+      @done="stopStamping"
     />
 
     <template v-else-if="pdf">
       <div class="selecting">
         <p aria-live="polite">{{ positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
-        <button type="button" class="button" :disabled="positions.length === choices.length" @click="selectAll(true)">{{ t.selectAll }}</button>
-        <button type="button" class="button" :disabled="!positions.length" @click="selectAll(false)">{{ t.clearSelection }}</button>
+        <button ref="selectButton" type="button" class="button" :disabled="positions.length === choices.length" @click="selectAll(true); giveFocus(() => clearButton)">{{ t.selectAll }}</button>
+        <button ref="clearButton" type="button" class="button" :disabled="!positions.length" @click="selectAll(false); giveFocus(() => selectButton)">{{ t.clearSelection }}</button>
       </div>
-      <ol class="pages" :aria-label="t.pages" @keydown="press">
+      <ol ref="pageList" class="pages" :aria-label="t.pages" @keydown="press">
         <li
           v-for="(choice, position) in choices"
           :key="choice.index"
@@ -290,7 +307,7 @@ async function save() {
         <button type="button" class="icon-button" :title="t.deletePages" :aria-label="t.deletePages" :disabled="!positions.length || positions.length === choices.length" @click="remove">
           <Trash2 aria-hidden="true" />
         </button>
-        <button type="button" class="icon-button" :title="t.addToPage" :aria-label="t.addToPage" :disabled="positions.length !== 1" @click="stamping = choices[positions[0]!]!.index">
+        <button ref="addButton" type="button" class="icon-button" :title="t.addToPage" :aria-label="t.addToPage" :disabled="positions.length !== 1" @click="stamping = choices[positions[0]!]!.index">
           <PenLine aria-hidden="true" />
         </button>
         <button type="button" class="icon-button" :title="t.extractPages" :aria-label="t.extractPages" :aria-pressed="range !== null" @click="toggleExtract">
@@ -299,7 +316,7 @@ async function save() {
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!changed" @click="startOver">
           <Undo2 aria-hidden="true" />
         </button>
-        <button type="button" class="button primary" :disabled="!changed || saving || building" @click="save">
+        <button ref="saveButton" type="button" class="button primary" :disabled="!changed || saving || building" @click="save">
           <Save aria-hidden="true" />{{ t.save }}
         </button>
       </footer>
@@ -310,9 +327,8 @@ async function save() {
 <style scoped>
 .editor {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
-  min-height: 0;
 }
 
 .help,
@@ -343,11 +359,10 @@ async function save() {
 
 .pages {
   display: grid;
-  flex: 1;
+  flex: 1 0 12rem;
   grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
   align-content: start;
   gap: 0.5rem;
-  min-height: 8rem;
   padding: 0.25rem 1rem 1rem;
   overflow: auto;
 }
