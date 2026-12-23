@@ -35,7 +35,7 @@ export class DiskTrash implements Trash {
     try {
       return await moveEntries(items, from, folder, options)
     } finally {
-      await this.tidy(folder)
+      await this.tidy()
     }
   }
 
@@ -44,7 +44,7 @@ export class DiskTrash implements Trash {
     try {
       return await moveEntries(await folder.list(), folder, to, options)
     } finally {
-      await this.tidy(folder)
+      await this.tidy()
     }
   }
 
@@ -61,14 +61,17 @@ export class DiskTrash implements Trash {
     return trash.openFolder(this.name)
   }
 
-  /** Removes the folders again when nothing is left in them. */
-  private tidy(folder: DiskFolder) {
+  /**
+   * Removes the folders again when nothing is left in them. Only the disk knows if they are
+   * empty, because the browser hides some files.
+   */
+  private tidy() {
     // Otherwise another tab could just have made its own folder in here.
     return withLock(TRASH, async () => {
       const root = new DiskFolder(this.root)
       const trash = await root.openFolder(TRASH)
-      if (!(await folder.names()).length) await trash.remove(this.name)
-      if (!(await trash.names()).length) await root.remove(TRASH)
+      await trash.removeSingle(this.name).catch(() => {})
+      await root.removeSingle(TRASH).catch(() => {})
     })
   }
 }
