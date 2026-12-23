@@ -69,6 +69,7 @@ export async function unpack(
 
     // Stays empty when there is nothing in the archive.
     FS.mkdir(output)
+    for (const path of sharedNames(items.map(({ path }) => path))) makeFolders(program, output, path)
     // `-snl-` never makes or follows a symbolic link, which can point anywhere.
     // `-aou` numbers files with the same name. Otherwise the last one replaces the others.
     const result = withLimit(program, limit, () => run('x', input, `-o${output}`, '-aou', '-snl-'))
@@ -78,7 +79,7 @@ export async function unpack(
     FS.unlink(input)
 
     const names = list(program, output)
-    if (layer === 0 && names.length === 1 && /\.tar$/i.test(names[0]!)) {
+    if (layer === 0 && names.length === 1 && isTar(program, `${output}/${names[0]}`)) {
       input = `${output}/${names[0]}`
       continue
     }
@@ -144,6 +145,35 @@ function readLinks(items: ListedItem[], files: UnpackedFile[]) {
     known.set(path, file)
   }
   return { linked, missing }
+}
+
+/**
+ * The paths that are both a file and a folder. When the file comes first, 7-Zip can't make the
+ * folder and gives up. When the folder is there already, it numbers the file.
+ */
+function sharedNames(paths: string[]): string[] {
+  const parents = new Set(paths.map((path) => path.slice(0, Math.max(0, path.lastIndexOf('/')))))
+  return paths.filter((path) => parents.has(path) && !path.split('/').includes('..'))
+}
+
+/** Also by its contents, because a copy can be called "a.tar (2)". Very old ones have no mark. */
+function isTar({ FS }: SevenZipModule, path: string): boolean {
+  if (!FS.isFile(FS.lstat(path).mode)) return false
+  if (/\.tar$/i.test(path)) return true
+  const mark = new Uint8Array(5)
+  const file = FS.open(path, 'r')
+  FS.read(file, mark, 0, mark.length, 257)
+  FS.close(file)
+  return new TextDecoder().decode(mark) === 'ustar'
+}
+
+function makeFolders(program: SevenZipModule, root: string, path: string) {
+  let parent = root
+  for (const name of path.split('/').filter(Boolean)) {
+    const isKnown = list(program, parent).includes(name)
+    parent += `/${name}`
+    if (!isKnown) program.FS.mkdir(parent)
+  }
 }
 
 /**
