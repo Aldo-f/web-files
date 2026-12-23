@@ -282,10 +282,17 @@ export const fr: Messages = {
   searchResults: 'Résultats de la recherche',
 
   // Office files
-  officeNote: 'Affichage simplifié : la mise en page peut différer de celle du fichier réel.',
+  officeNote: 'Affichage simplifié : la mise en page peut différer de celle du fichier réel, et certains nombres sont affichés sans leur format.',
+  documentNote:
+    'Affichage simplifié : la mise en page peut différer, et les en-têtes, pieds de page et commentaires sont omis.',
+  documentIncomplete:
+    'Certains éléments, comme des formules ou des graphiques, ne peuvent pas être affichés ici. Ouvrez le fichier dans Word pour tout voir.',
+  formula: '[formule]',
   officeLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
   sheetCut: 'Seules les 500 premières lignes et les 50 premières colonnes sont affichées.',
   emptySheet: 'Cette feuille est vide.',
+  hiddenSheet: (name: string) => `${name} (masquée)`,
+  chartSheet: 'Cette feuille est un graphique, qui ne peut pas être affiché ici.',
   sheets: 'Feuilles',
 
   // Editing text
@@ -365,10 +372,11 @@ export const fr: Messages = {
 
   // Checksum
   checksum: 'Somme de contrôle',
-  calculate: 'Calculer le SHA-256',
+  calculate: (algorithm: string) => `Calculer le ${algorithm}`,
   calculating: 'Calcul en cours…',
   expectedChecksum: 'Comparer avec la somme de contrôle du site web',
   checksumMatches: 'Elles correspondent. Le fichier téléchargé est intact.',
   checksumDiffers: 'Elles ne correspondent pas. Le fichier est endommagé ou ce n’est pas celui que vous attendiez.',
-  checksumUnknown: 'Il ne s’agit pas d’une somme de contrôle MD5, SHA-1, SHA-256 ou SHA-512 complète.',
+  checksumSeveral: 'Cette liste contient plusieurs sommes de contrôle. Collez uniquement celle de ce fichier.',
+  checksumUnknown: 'Il ne s’agit pas d’une somme de contrôle MD5, SHA-1, SHA-256, SHA-384 ou SHA-512 complète.',
 }

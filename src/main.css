@@ -197,3 +197,19 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+
+/* Waits a moment, so it doesn't flash while the site starts. */
+.cannot-start {
+  display: grid;
+  gap: 1rem;
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: 2rem 1rem;
+  animation: cannot-start 1ms 2s backwards;
+}
+
+@keyframes cannot-start {
+  from {
+    visibility: hidden;
+  }
+}

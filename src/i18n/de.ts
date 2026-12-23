@@ -282,10 +282,17 @@ export const de: Messages = {
   searchResults: 'Suchergebnisse',
 
   // Office files
-  officeNote: 'Einfache Ansicht: Das Layout kann von der tatsächlichen Datei abweichen.',
+  officeNote: 'Einfache Ansicht: Das Layout kann von der tatsächlichen Datei abweichen, und einige Zahlen werden ohne ihr Format angezeigt.',
+  documentNote:
+    'Einfache Ansicht: Das Layout kann abweichen, und Kopfzeilen, Fußzeilen und Kommentare fehlen.',
+  documentIncomplete:
+    'Einige Teile, zum Beispiel Formeln oder Diagramme, können hier nicht angezeigt werden. Öffnen Sie die Datei in Word, um alles zu sehen.',
+  formula: '[Formel]',
   officeLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
   sheetCut: 'Es werden nur die ersten 500 Zeilen und 50 Spalten angezeigt.',
   emptySheet: 'Dieses Blatt ist leer.',
+  hiddenSheet: (name: string) => `${name} (ausgeblendet)`,
+  chartSheet: 'Dieses Blatt ist ein Diagramm, das hier nicht angezeigt werden kann.',
   sheets: 'Blätter',
 
   // Editing text
@@ -365,10 +372,11 @@ export const de: Messages = {
 
   // Checksum
   checksum: 'Prüfsumme',
-  calculate: 'SHA-256 berechnen',
+  calculate: (algorithm: string) => `${algorithm} berechnen`,
   calculating: 'Wird berechnet…',
   expectedChecksum: 'Mit der Prüfsumme auf der Website vergleichen',
   checksumMatches: 'Sie stimmen überein. Der Download ist unversehrt.',
   checksumDiffers: 'Sie stimmen nicht überein. Die Datei ist beschädigt oder nicht die, die Sie erwartet haben.',
-  checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256- oder SHA-512-Prüfsumme.',
+  checksumSeveral: 'Diese Liste enthält mehrere Prüfsummen. Fügen Sie nur die für diese Datei ein.',
+  checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256-, SHA-384- oder SHA-512-Prüfsumme.',
 }

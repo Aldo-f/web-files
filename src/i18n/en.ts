@@ -280,10 +280,16 @@ export const en = {
   searchResults: 'Search results',
 
   // Office files
-  officeNote: 'Simple view: the layout can differ from the real file.',
+  officeNote: 'Simple view: the layout can differ from the real file, and some numbers are shown without their format.',
+  documentNote: 'Simple view: the layout can differ, and headers, footers and comments are left out.',
+  documentIncomplete:
+    'Some parts, such as formulas or charts, can’t be shown here. Open the file in Word to see everything.',
+  formula: '[formula]',
   officeLarge: 'This file is too large to show here.',
   sheetCut: 'Only the first 500 rows and 50 columns are shown.',
   emptySheet: 'This sheet is empty.',
+  hiddenSheet: (name: string) => `${name} (hidden)`,
+  chartSheet: 'This sheet is a chart, which can’t be shown here.',
   sheets: 'Sheets',
 
   // Editing text
@@ -363,12 +369,13 @@ export const en = {
 
   // Checksum
   checksum: 'Checksum',
-  calculate: 'Calculate SHA-256',
+  calculate: (algorithm: string) => `Calculate ${algorithm}`,
   calculating: 'Calculating…',
   expectedChecksum: 'Compare with the checksum from the website',
   checksumMatches: 'They match. The download is intact.',
   checksumDiffers: 'They don’t match. The file is damaged or not the one you expected.',
-  checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256 or SHA-512 checksum.',
+  checksumSeveral: 'This list has several checksums. Paste only the one for this file.',
+  checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256, SHA-384 or SHA-512 checksum.',
 }
 
 export type Messages = typeof en
