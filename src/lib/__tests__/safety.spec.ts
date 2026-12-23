@@ -34,6 +34,9 @@ vi.mock('../sevenZip.worker?worker&inline', () => ({
   },
 }))
 
+const { DOMParser, XMLSerializer, Element } = new JSDOM('').window
+Object.assign(globalThis, { DOMParser, XMLSerializer, Element })
+
 async function makeZip(files: Record<string, string>, options = {}): Promise<File> {
   const writer = new ZipWriter(new BlobWriter(), options)
   for (const [name, content] of Object.entries(files)) await writer.add(name, new TextReader(content))
@@ -136,6 +139,34 @@ describe('text', () => {
     const cut = await read(TEXT_LIMIT + 1)
     expect(cut.viewOnly).toBe('large')
     expect(cut.text).toHaveLength(TEXT_LIMIT)
+  })
+
+  const read = (...bytes: number[]) => readText(new File([new Uint8Array(bytes)], 'a.txt'))
+  const wide = (text: string) => [...Buffer.from(text, 'utf16le')]
+  const swapped = (text: string) => [...Buffer.from(text, 'utf16le').swap16()]
+
+  it.each([
+    ['UTF-16LE', wide],
+    ['UTF-16BE', swapped],
+  ])('in %s without a mark is readable, but not editable', async (_, encode) => {
+    for (const text of ['hello\r\nthere\r\n', 'caf\u00e9 \u20ac5 \u2013 one']) {
+      const content = await read(...encode(text))
+      expect(content.text).toBe(text)
+      expect(content.viewOnly).toBe('encoding')
+    }
+  })
+
+  it('with a zero in it is not editable', async () => {
+    expect((await read(0x61, 0, 0x62, 0x63, 0x64, 0x65)).viewOnly).toBe('encoding')
+    expect((await read(0, 0, 0, 0)).viewOnly).toBe('encoding')
+    expect((await read(0xe9, 0, 0x62, 0x63, 0x64, 0x65)).viewOnly).toBe('encoding')
+  })
+
+  it('in UTF-8 stays editable', async () => {
+    const text = 'caf\u00e9 \u20ac5 \u4f60\u597d \ud83d\ude00\r\n'
+    const content = await read(...Buffer.from(text))
+    expect(content.text).toBe(text)
+    expect(content.viewOnly).toBeNull()
   })
 })
 
