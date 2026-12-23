@@ -90,7 +90,7 @@ defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor) })
 </script>
 
 <template>
-  <div ref="layer" class="layer" :style="layerStyle">
+  <div ref="layer" class="layer" translate="no" :style="layerStyle">
     <div
       ref="item"
       class="stamp"

@@ -119,7 +119,7 @@ watch(
         <div v-if="active.kind === 'text'" class="text">
           <label class="words">
             {{ t.text }}
-            <textarea ref="field" class="field" rows="2" :value="active.text" @input="write"></textarea>
+            <textarea ref="field" class="field" rows="2" :value="active.text" spellcheck="false" autocomplete="off" writingsuggestions="false" @input="write"></textarea>
           </label>
           <label>
             {{ t.textSize }}

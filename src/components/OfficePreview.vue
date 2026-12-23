@@ -21,14 +21,14 @@ const sheet = computed(() => props.sheets?.[index.value])
       :aria-pressed="position === index"
       @click="index = position"
     >
-      {{ isHidden ? t.hiddenSheet(name) : name }}
+      <span translate="no">{{ isHidden ? t.hiddenSheet(name) : name }}</span>
     </button>
   </div>
   <p v-if="sheet?.cut" class="note">{{ t.sheetCut }}</p>
 
   <!-- Focusable, so it can be scrolled with the keyboard. -->
   <div class="page" tabindex="0">
-    <table v-if="sheet?.rows.length" class="sheet">
+    <table v-if="sheet?.rows.length" class="sheet" translate="no">
       <tbody>
         <tr v-for="(row, number) in sheet.rows" :key="number">
           <th scope="row">{{ number + 1 }}</th>
@@ -38,7 +38,7 @@ const sheet = computed(() => props.sheets?.[index.value])
     </table>
     <p v-else-if="sheet" class="empty">{{ sheet.isChart ? t.chartSheet : t.emptySheet }}</p>
     <!-- eslint-disable-next-line vue/no-v-html -->
-    <div v-else class="document" v-html="word?.html"></div>
+    <div v-else class="document" translate="no" v-html="word?.html"></div>
   </div>
 </template>
 

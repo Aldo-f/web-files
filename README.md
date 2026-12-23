@@ -6,7 +6,7 @@
 [![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 [![TypeScript 6](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-Check, edit and organize files and zips in the browser, for PCs where the file explorer isn't available. It is a static Vue site: files are handled in the browser and never sent to a server.
+Check, edit and organize files and zips in the browser, for PCs where the file explorer isn't available. It is a static Vue site: files are handled in the browser and never sent to a server. See [what that covers](#what-stays-on-your-pc).
 
 **Use it at https://files.kbrandt.dev/**
 
@@ -100,6 +100,14 @@ On a Mac, Cmd works in place of Ctrl.
 - When a USB stick is pulled out during a copy, empty files can stay behind. The app names them when you open that folder again, and offers to remove them.
 - A working copy still reads the originals. Leave them in place while the tab is open. Files that are deleted or changed in the meantime can no longer be read. Firefox doesn't notice a change, and uses the new contents.
 - Copying never replaces a file. A duplicate gets a number, like `photo (2).jpg`.
+
+### What stays on your PC
+
+The site itself never sends your files, their names or what you type to a server, and its security policy blocks requests to other sites. That promise is about the site, not about the browser around it:
+
+- The translation service of a browser sends the text of a page to its maker, such as Google or Microsoft. File names, documents and messages with a name in them are marked so they are not translated. A browser can still read them, and doesn't have to follow that mark.
+- Spelling checks and writing suggestions are turned off in the fields where you type. A browser extension or the PDF viewer of the browser has its own rules.
+- Extensions that may read every page can also read the files you open here. Use a browser profile without extensions for private files.
 
 ### Full access to downloads on a managed PC
 

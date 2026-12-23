@@ -55,6 +55,7 @@ async function remove(location: Location) {
           <button
             type="button"
             class="icon-button"
+            translate="no"
             :aria-label="t.removeLocation(location.name)"
             :title="location.onDisk ? t.removeFromList : t.closeWorkingCopy"
             @click="remove(location)"

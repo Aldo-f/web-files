@@ -302,16 +302,17 @@ defineExpose({ focusRow, focusEntry })
           data-row
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
         >
-          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="showName(entry.name)" @click="clicked($event, entry)">
+          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" translate="no" :title="showName(entry.name)" @click="clicked($event, entry)">
             <!-- A changed file gets a new thumbnail. -->
             <FileThumbnail :key="entry.kind === 'file' ? `${entry.modified}${entry.size}` : ''" :entry="entry" />
             <span class="label"><FileName :name="entry.name" /></span>
-            <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
+            <span v-if="editedHere.has(entry.name)" class="edited" translate="yes" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
           </button>
           <input
             type="checkbox"
             tabindex="-1"
+            translate="no"
             :aria-label="t.select(entry.name)"
             :checked="selected.has(entry.name)"
             @change="toggle(entry.name)"
@@ -356,6 +357,7 @@ defineExpose({ focusRow, focusEntry })
             <input
               type="checkbox"
               tabindex="-1"
+              translate="no"
               :aria-label="t.select(entry.name)"
               :checked="selected.has(entry.name)"
               @change="toggle(entry.name)"

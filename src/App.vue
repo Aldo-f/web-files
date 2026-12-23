@@ -366,7 +366,7 @@ onBeforeUnmount(() => {
                 </button>
               </template>
               <template v-else>
-                <input v-model="search" class="field" type="search" :placeholder="t.search" :aria-label="t.search" />
+                <input v-model="search" class="field" type="search" spellcheck="false" autocomplete="off" writingsuggestions="false" :placeholder="t.search" :aria-label="t.search" />
                 <FilePicker @pick="(picked) => files.addEntries(picked.map((file) => fileEntry(file)))"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
                 <button type="button" class="button" @click="files.createFolder">
                   <FolderPlus aria-hidden="true" />{{ t.newFolder }}
@@ -416,9 +416,9 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="notice" class="toast" :class="notice.kind">
           <div>
-            <p>{{ notice.text }}</p>
+            <p translate="no">{{ notice.text }}</p>
             <ul v-if="notice.failures">
-              <li v-for="failure in notice.failures" :key="failure.name">
+              <li v-for="failure in notice.failures" :key="failure.name" translate="no">
                 <strong><FileName :name="failure.name" /></strong>: {{ failure.reason }}
               </li>
             </ul>
@@ -435,7 +435,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="downloadsToCheck.length" class="toast">
           <div>
-            <p>{{ t.checkDownload(downloadsToCheck) }}</p>
+            <p translate="no">{{ t.checkDownload(downloadsToCheck) }}</p>
             <div class="answers">
               <button type="button" class="button primary" @click="files.confirmDownloads">
                 {{ t.downloadArrived(downloadsToCheck.length) }}
@@ -450,7 +450,7 @@ onBeforeUnmount(() => {
     <div v-if="dropping" ref="dropMessage" class="drop" popover="manual">
       <template v-if="dropping === 'job'">{{ t.dropDuringJob }}</template>
       <template v-else-if="dropping === 'dialog'">{{ t.dropDuringDialog }}</template>
-      <template v-else>{{ here ? t.dropToAdd(here.name) : t.dropToOpen }}</template>
+      <span v-else translate="no">{{ here ? t.dropToAdd(here.name) : t.dropToOpen }}</span>
     </div>
   </div>
 

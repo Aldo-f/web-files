@@ -67,8 +67,8 @@ async function submit() {
 <template>
   <dialog ref="dialog" aria-labelledby="question-title" @cancel.prevent="question?.answer(null)">
     <form v-if="question" @submit.prevent="submit">
-      <h2 id="question-title">{{ question.title }}</h2>
-      <p v-if="question.body" class="body">{{ question.body }}</p>
+      <h2 id="question-title" translate="no">{{ question.title }}</h2>
+      <p v-if="question.body" class="body" translate="no">{{ question.body }}</p>
       <ul v-if="question.list?.length" class="details">
         <li v-for="item in question.list" :key="item.name">
           <strong><FileName :name="item.name" /></strong>
@@ -90,6 +90,7 @@ async function submit() {
           autocorrect="off"
           autofocus
           spellcheck="false"
+          writingsuggestions="false"
           :aria-invalid="!!problem"
           aria-describedby="question-problem"
           @input="problem = null"

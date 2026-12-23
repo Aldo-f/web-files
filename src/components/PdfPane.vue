@@ -69,7 +69,7 @@ async function show(next: typeof mode.value) {
   />
   <template v-else>
     <p class="help">{{ form?.kind === 'xfa' ? `${t.formXfa} ${t.viewerHelp}` : t.viewerHelp }}</p>
-    <iframe ref="viewer" :src="`${url}#navpanes=0&view=FitH`" :title="showName(file.name)"></iframe>
+    <iframe ref="viewer" translate="no" :src="`${url}#navpanes=0&view=FitH`" :title="showName(file.name)"></iframe>
   </template>
 </template>
 
