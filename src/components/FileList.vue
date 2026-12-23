@@ -7,6 +7,7 @@ import { successor } from '@/lib/focus'
 import type { Entry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
+import { isShortcut } from '@/lib/shortcut'
 import EntryIcon from './EntryIcon.vue'
 import FileThumbnail from './FileThumbnail.vue'
 import RiskIcon from './RiskIcon.vue'
@@ -143,13 +144,38 @@ function selectTo(from: Entry, to: Entry) {
   selected.value = new Set([...range.before, ...names.slice(first, last! + 1)])
 }
 
+/**
+ * The file that was clicked last. Safari on a Mac then gives focus to the list and not to the
+ * button. Null after a click beside the files, so Delete does nothing.
+ */
+let lastClicked: string | null = null
+
+function rememberClick(event: MouseEvent) {
+  const control = (event.target as HTMLElement).closest<HTMLElement>('[data-entry], [data-row] input')
+  lastClicked = (control && visible.value[rowOf(control, nameButtons())]?.name) ?? null
+}
+
 const MOVES = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End'])
 const GRID_MOVES = new Set(['ArrowLeft', 'ArrowRight'])
+
+/** A checkbox already does this itself. */
+const isSpaceOnItem = ({ key, target }: KeyboardEvent) =>
+  key === ' ' && (target === list.value || (target as HTMLElement).matches('[data-entry]'))
+
+/** Firefox presses a button when Space comes up. */
+function keyup(event: KeyboardEvent) {
+  if (isSpaceOnItem(event)) event.preventDefault()
+}
+
+/** What a screen reader says after Space. */
+const tickedCount = ref<number | null>(null)
+watch(here, () => (tickedCount.value = null))
 
 function keydown(event: KeyboardEvent) {
   const { key } = event
   const buttons = nameButtons()
-  const index = rowOf(event.target as HTMLElement, buttons)
+  const isOnList = event.target === list.value
+  const index = isOnList ? visible.value.findIndex(({ name }) => name === lastClicked) : rowOf(event.target as HTMLElement, buttons)
   const focused = visible.value[index]
   // What is focused can be seen, and an old selection may be out of view.
   const targets = focused && !selected.value.has(focused.name) ? [focused] : selection.value
@@ -161,11 +187,14 @@ function keydown(event: KeyboardEvent) {
     if (event.shiftKey) selectTo(focused ?? entry, entry)
     else range = null
     buttons[next]?.focus()
+  } else if (isSpaceOnItem(event) && focused) {
+    toggle(focused.name)
+    tickedCount.value = selection.value.length
   } else if (key === 'Delete' && targets.length) {
     remove(targets, event.shiftKey)
   } else if (key === 'F2' && targets.length === 1) {
     rename(targets[0]!)
-  } else if (key.toLowerCase() === 'a' && (event.ctrlKey || event.metaKey)) {
+  } else if (isShortcut(event, 'a')) {
     selectAll(true)
   } else if (key === 'Escape' && selection.value.length) {
     selectAll(false)
@@ -180,13 +209,13 @@ function keydown(event: KeyboardEvent) {
 // --- Focus after an action -----------------------------------------------
 
 /** The file or folder that had focus last. */
-let place: string | null = null
+const place = ref<string | null>(null)
 let namesBefore: string[] = []
 
 const namesOf = (shown: Entry[]) => shown.map(({ name }) => name)
 watch(visible, (_, before) => (namesBefore = namesOf(before)))
 watch(opened, (file, before) => {
-  if (!file && before) place = before.name
+  if (!file && before) place.value = before.name
 }, { flush: 'sync' })
 /** The folder or zip that was just left to go up. */
 let cameFrom: string | null = null
@@ -195,7 +224,8 @@ watch(path, (levels, before) => {
   // Only on the way up the rest of the path stays the same.
   const isGoingUp = parent >= 0 && before.length > levels.length && before[parent] === levels[parent]
   cameFrom = isGoingUp ? before[parent + 1]!.folder.name : null
-  place = null
+  place.value = null
+  lastClicked = null
 })
 watch([path, loading], async () => {
   if (loading.value || cameFrom === null) return
@@ -204,32 +234,39 @@ watch([path, loading], async () => {
   limit.value = Math.max(limit.value, Math.ceil((index + 1) / PAGE) * PAGE)
   await nextTick()
   if (cameFrom === null) return
-  place = cameFrom
+  place.value = cameFrom
   cameFrom = null
   focusRow()
 }, { flush: 'post' })
 
+/** Only this item can be reached with Tab. The arrow keys go to the others. */
+const tabStop = computed(() => {
+  const names = namesOf(visible.value)
+  return place.value !== null && names.includes(place.value) ? place.value : names[0]
+})
+
 function remember(event: FocusEvent) {
   const focused = visible.value[rowOf(event.target as HTMLElement, nameButtons())]
-  if (focused) place = focused.name
+  if (focused) place.value = focused.name
 }
 
 /** Goes to the item that had focus last, or to what took its place. */
 function focusRow() {
   const names = namesOf(visible.value)
-  const isKnown = place === null || names.includes(place)
-  const name = isKnown ? place : successor(namesBefore, names, place!)
+  const last = place.value
+  const name = last === null || names.includes(last) ? last : successor(namesBefore, names, last)
   const row = nameButtons()[Math.max(0, names.indexOf(name ?? ''))]
   // An empty folder has no items, but the keys for going back should work.
   const target = row ?? list.value
-  target?.focus({ preventScroll: place === null })
+  target?.focus({ preventScroll: last === null })
 }
 
 defineExpose({ focusRow })
 </script>
 
 <template>
-  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @focusin="remember" @keydown="keydown">
+  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @click="rememberClick" @focusin="remember" @keydown="keydown" @keyup="keyup">
+    <p class="visually-hidden" role="status">{{ tickedCount === null ? '' : t.selectedCount(tickedCount) }}</p>
     <template v-if="matches.length && grid">
       <div class="sort">
         <label>
@@ -256,7 +293,7 @@ defineExpose({ focusRow })
           data-row
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
         >
-          <button type="button" data-entry :title="entry.name" @click="clicked($event, entry)">
+          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" @click="clicked($event, entry)">
             <!-- A changed file gets a new thumbnail. -->
             <FileThumbnail :key="entry.kind === 'file' ? `${entry.modified}${entry.size}` : ''" :entry="entry" />
             <span class="label">{{ entry.name }}</span>
@@ -265,6 +302,7 @@ defineExpose({ focusRow })
           </button>
           <input
             type="checkbox"
+            tabindex="-1"
             :aria-label="t.select(entry.name)"
             :checked="selected.has(entry.name)"
             @change="toggle(entry.name)"
@@ -308,6 +346,7 @@ defineExpose({ focusRow })
           <td class="check">
             <input
               type="checkbox"
+              tabindex="-1"
               :aria-label="t.select(entry.name)"
               :checked="selected.has(entry.name)"
               @change="toggle(entry.name)"
@@ -315,7 +354,7 @@ defineExpose({ focusRow })
           </td>
           <td class="name">
             <div>
-              <button type="button" data-entry @click="clicked($event, entry)">
+              <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" @click="clicked($event, entry)">
                 <EntryIcon :entry="entry" />
                 <span class="label">{{ entry.name }}</span>
                 <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
