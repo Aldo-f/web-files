@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { ArchiveError, isArchive, openArchive } from '@/lib/archives'
-import { canChoosePlace, choosePlace, download, type Place, writeTo } from '@/lib/download'
+import { canChoosePlace, choosePlace, download, downloadedName, type Place, writeTo } from '@/lib/download'
 import { asEdited, type Edit, editsOf, filesIn, type FoundFile, isEdited, markNew } from '@/lib/edits'
 import {
   ChangedError,
@@ -30,6 +30,7 @@ import {
   type Placed,
   type Progress,
 } from '@/lib/operations'
+import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
 import { combine, PdfError, type MissingPages } from '@/lib/pdf'
 import { findRisks, type Finding } from '@/lib/risk'
@@ -176,6 +177,13 @@ function problem(text: string, failures?: Failure[]) {
   notice.value = { kind: 'problem', text, failures }
 }
 
+/** Reloading asks first when there is unsaved work. */
+const reloadAction = () => ({ label: t.value.reload, run: () => location.reload() })
+
+function offerReload() {
+  notice.value = { kind: 'problem', text: t.value.errors.missingPart, action: reloadAction() }
+}
+
 const isWorkingCopy = () => !archive.value && !current.value?.onDisk
 
 /** Looks again which changes only exist here. Closing the tab can't wait for this, so it is kept. */
@@ -218,7 +226,15 @@ async function chooseFor(file: File, signal?: AbortSignal, saving?: ZipArchive):
  * Saves the file in the chosen place, or else gives it to the browser as a download. Returns false
  * when that failed, after showing why.
  */
-async function deliver(file: File, place: Exclude<Place, 'cancelled'>, edits: Edit[], what: string, signal?: AbortSignal) {
+async function deliver(
+  file: File,
+  place: Exclude<Place, 'cancelled'>,
+  edits: Edit[],
+  what: string,
+  signal?: AbortSignal,
+  /** Offered when the browser would change the name. */
+  downloadAsZip?: () => void,
+) {
   try {
     if (place && (await writeTo(place, file, signal))) {
       for (const edit of edits) edit.kept = true
@@ -231,8 +247,12 @@ async function deliver(file: File, place: Exclude<Place, 'cancelled'>, edits: Ed
     return false
   }
   download(file)
-  if (edits.length) sent.value = [...sent.value, { name: file.name, edits }]
-  else notice.value = { kind: 'done', text: t.value.downloading(what) }
+  const name = downloadedName(file.name)
+  if (edits.length) sent.value = [...sent.value, { name, edits }]
+  if (name !== file.name && downloadAsZip) {
+    const action = { label: t.value.downloadAsZip, run: downloadAsZip }
+    notice.value = { kind: 'done', text: t.value.losesDot(name), action }
+  } else if (!edits.length) notice.value = { kind: 'done', text: t.value.downloading(what) }
   return true
 }
 
@@ -384,6 +404,10 @@ async function open(entry: Entry) {
 /** Opens an archive, asking for a password when its contents can't be listed without one. */
 async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
   const fail = (error: unknown) => {
+    if (isMissingPart(error)) {
+      offerReload()
+      return null
+    }
     const reason =
       error instanceof ArchiveError
         ? { damaged: t.value.zipDamaged, large: t.value.archiveLarge, password: t.value.wrongPassword }[error.problem]
@@ -438,6 +462,13 @@ async function openZip(entry: FileEntry) {
 
 /** Goes to where a search result is, and opens it. */
 async function openResult({ entry, levels }: SearchResult) {
+  try {
+    // Look before leaving, so nothing closes for a file that is gone.
+    const names = await levels.at(-1)!.folder.names()
+    if (!names.includes(entry.name)) return problem(t.value.errors.notFound)
+  } catch (error) {
+    return problem(explainError(error))
+  }
   if (!(await mayLeaveFor(levels))) return
   await show(levels)
   const found = entries.value.find((item) => item.name === entry.name)
@@ -623,7 +654,8 @@ async function runJob(
     }
   } catch (error) {
     const text = withNote(controller.signal.aborted ? t.value.stopped : explainError(error))
-    notice.value = { kind: 'problem', text, failures: leftBehind(error), otherAction: offer.undo?.() }
+    const action = isMissingPart(error) ? reloadAction() : undefined
+    notice.value = { kind: 'problem', text, failures: leftBehind(error), action, otherAction: offer.undo?.() }
   } finally {
     await findUndownloaded()
     job.value = null
@@ -687,8 +719,7 @@ async function addEntries(added: Entry[]) {
 
 async function rename(entry: Entry) {
   const folder = here.value
-  if (!folder || !(await mayCloseEditor())) return
-  opened.value = null
+  if (!folder) return
   const taken = new NameSet((await folder.names()).filter((name) => name !== entry.name))
   const name = await ask({
     title: t.value.renameTitle(entry.name),
@@ -700,12 +731,22 @@ async function rename(entry: Entry) {
     },
   })
   if (name === null || name === entry.name) return
-  if (!(await unlocked(archive.value)) || !(await canChange(folder))) return
+  const before = opened.value
+  const isOpen = before?.name === entry.name
+  if (isOpen && !(await mayCloseEditor())) return
+  // The text in the editor was given up just now, so show the file again in any case.
+  const reopen = () => {
+    if (!isOpen || here.value !== folder || opened.value !== before) return
+    const found = entries.value.findLast((item) => item.name === name || item.name === entry.name)
+    opened.value = found?.kind === 'file' ? { ...found } : null
+  }
+  if (!(await unlocked(archive.value)) || !(await canChange(folder))) return reopen()
   const level = container.value
   await runJob(t.value.renaming, t.value.renamed(name), (options) => {
     markChanged(level)
     return track(folder, level, 'moved', () => renameEntry(entry, name, folder, options))
   })
+  reopen()
 }
 
 /**
@@ -831,11 +872,13 @@ async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder,
       return track(target, level, mark, () => moveEntries(items, source, target, options))
     })
   } else {
-    await runJob(t.value.copying, withNewName(t.value.copied(count(items), target.name)), (options) => {
+    await runJob(t.value.copying, withNewName(t.value.copied(count(items), target.name)), async (options) => {
       markChanged(level)
       const copy = () => (level.archive ? copyEntries(items, target, options) : copyToKeep(items, target, options))
       // A copy from this PC is like adding a file: the original stays where it was.
-      return source instanceof DiskFolder && !archive.value ? copy() : track(target, level, mark, copy)
+      const failures = await (source instanceof DiskFolder && !archive.value ? copy() : track(target, level, mark, copy))
+      if (!failures.length) selected.value = new Set()
+      return failures
     })
   }
 }
@@ -1154,19 +1197,24 @@ async function downloadEdited() {
   await sendItems(await folder.list(), current.value?.name ?? t.value.downloadName)
 }
 
-/** `isRest`: leaves out the files that can't be read, and says which ones. */
-async function sendItems(items: Entry[], baseName: string, isRest = false) {
-  const only = items.length === 1 ? items[0]! : null
-  const zipName = `${baseName}.zip`
+/**
+ * How to download: a single file as it is and the rest as a zip, always as a zip, or without the
+ * files that can't be read. The last one says which ones.
+ */
+type Sending = 'normal' | 'zip' | 'rest'
+
+async function sendItems(items: Entry[], baseName: string, sending: Sending = 'normal') {
+  const [first] = items
+  const only = items.length === 1 && first?.kind === 'file' && sending !== 'zip' ? first : null
+  const zipName = `${downloadedName(baseName) || t.value.downloadName}.zip`
   const skipped: Failure[] = []
-  const onSkip = isRest ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
+  const onSkip = sending === 'rest' ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
   let isSent = false
 
   const send = async ({ signal }: JobOptions) => {
-    const [name, contents] =
-      only?.kind === 'file'
-        ? [only.name, await readable(only, only.name, signal)]
-        : [zipName, await zipFile(zipName, items, undefined, onSkip).read(signal)]
+    const [name, contents] = only
+      ? [only.name, await readable(only, only.name, signal)]
+      : [zipName, await zipFile(zipName, items, undefined, onSkip).read(signal)]
     const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
     const included = (await filesIn(items)).filter((found) => !isSkipped(found))
     if (skipped.length && !included.length) return skipped
@@ -1174,7 +1222,7 @@ async function sendItems(items: Entry[], baseName: string, isRest = false) {
     const prepared = new File([contents], name, { type: 'application/octet-stream' })
     const { file, place } = await chooseFor(prepared, signal)
     if (place === 'cancelled') return []
-    isSent = await deliver(file, place, edits, count(items), signal)
+    isSent = await deliver(file, place, edits, count(items), signal, () => sendItems(items, baseName, 'zip'))
     return isSent ? skipped : []
   }
   const action = (options: JobOptions) =>
@@ -1182,17 +1230,17 @@ async function sendItems(items: Entry[], baseName: string, isRest = false) {
       if (error instanceof SourceError) return leftBehind(error)!
       throw error
     })
-  const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, true) }
+  const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, 'rest') }
   await runJob(t.value.preparingDownload, null, action, {
     problem: () => (isSent ? t.value.downloadedRest : undefined),
-    failed: () => (only?.kind === 'file' || isRest ? undefined : others),
+    failed: () => (first?.kind === 'file' && items.length === 1 || sending === 'rest' ? undefined : others),
   })
 }
 
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, editedIn, editedHere,
-  refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
+  offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

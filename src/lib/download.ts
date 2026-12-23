@@ -33,6 +33,9 @@ export async function writeTo(place: FileSystemFileHandle, file: File, signal?: 
   return true
 }
 
+/** Browsers leave out the dots at the start of a downloaded name. */
+export const downloadedName = (name: string) => name.replace(/^\.+/, '')
+
 export function download(file: File) {
   // Without its type, the browser never treats the address as a page of this site.
   const content = canRunScripts(file.type) ? file.slice(0, file.size, 'application/octet-stream') : file
