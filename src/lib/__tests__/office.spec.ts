@@ -69,6 +69,17 @@ describe('checkboxes in a Word document', () => {
   })
 })
 
+it('keeps merged cells of a table in a Word document', async () => {
+  const cell = (label: string, more = '') => `<w:tc><w:tcPr>${more}</w:tcPr>${plain(label)}</w:tc>`
+  const row = (...cells: string[]) => `<w:tr>${cells.join('')}</w:tr>`
+  const table =
+    row(cell('wide', '<w:gridSpan w:val="2"/>'), cell('tall', '<w:vMerge w:val="restart"/>')) +
+    row(cell('a'), cell('b'), cell('', '<w:vMerge/>'))
+  const { document } = new JSDOM(await readDocument(await makeDocument(`<w:tbl>${table}</w:tbl>`))).window
+  const cells = Array.from(document.querySelectorAll('td'), ({ textContent, colSpan, rowSpan }) => [textContent, colSpan, rowSpan])
+  expect(cells).toEqual([['wide', 2, 1], ['tall', 1, 2], ['a', 1, 1], ['b', 1, 1]])
+})
+
 interface TestLevel {
   text: string
   format?: string
