@@ -9,6 +9,7 @@ import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
 import FilePane from '@/components/FilePane.vue'
 import FilePicker from '@/components/FilePicker.vue'
+import ListProblem from '@/components/ListProblem.vue'
 import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
@@ -25,7 +26,7 @@ import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, incomplete, unnamed, downloadsToCheck } = files
+const { current, path, here, archive, archiveChanged, selection, selected, listProblem, opened, loading, job, notice, unsaved, inTrash, archiveRisks, incomplete, unnamed, downloadsToCheck } = files
 
 const search = ref('')
 const below = ref(false)
@@ -34,7 +35,12 @@ const refreshes = ref(0)
 
 function refresh() {
   refreshes.value++
-  files.refresh()
+  files.retry()
+}
+
+async function removeLocation() {
+  await files.removeLocation(current.value!)
+  if (isFocusLost()) folder.value?.focus()
 }
 
 /** A screen reader reads them all, and the count says the rest. */
@@ -291,6 +297,7 @@ onBeforeUnmount(() => {
                 <Download aria-hidden="true" />{{ t.downloadEdited }}
               </button>
             </div>
+            <template v-else-if="listProblem" />
             <p v-else-if="!current?.onDisk" class="zip">
               {{ t.workingCopyHelp }}
             </p>
@@ -321,7 +328,7 @@ onBeforeUnmount(() => {
               <p>{{ t.unnamedItems(unnamed) }}</p>
             </div>
 
-            <div class="tools">
+            <div v-if="!listProblem" class="tools">
               <template v-if="selection.length">
                 <span class="count">{{ t.selectedCount(selection.length) }}</span>
                 <button v-if="selectedZip" type="button" class="button" @click="destination = { action: 'extract', zip: selectedZip }">
@@ -373,7 +380,8 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <SearchResults v-if="below && search.trim() && !selection.length" :search="search" :refreshes="refreshes" />
+          <ListProblem v-if="listProblem" @remove="removeLocation" />
+          <SearchResults v-else-if="below && search.trim() && !selection.length" :search="search" :refreshes="refreshes" />
           <FileList v-else ref="list" :search="search" :grid="grid" />
         </template>
 

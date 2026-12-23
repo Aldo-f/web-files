@@ -4,8 +4,10 @@ import { ArchiveError, isArchive, openArchive } from '@/lib/archives'
 import { canChoosePlace, choosePlace, download, downloadedName, type Place, writeTo } from '@/lib/download'
 import { asEdited, type Edit, editsOf, filesIn, type FoundFile, isEdited, markNew } from '@/lib/edits'
 import {
+  AccessLostError,
   ChangedError,
   DiskFolder,
+  DiskGoneError,
   fileEntry,
   SourceError,
   folderFromFiles,
@@ -69,6 +71,16 @@ interface Undoes {
   edits: Edit[]
 }
 
+/** Why the open folder can't be shown. */
+interface ListProblem {
+  kind: 'permission' | 'missing' | 'other'
+  /** The folder that can't be read. */
+  name: string
+  cause: unknown
+  /** True for the added folder itself, and false when only a folder in it can't be read. */
+  isWholeLocation: boolean
+}
+
 interface Action {
   label: string
   run(): void
@@ -94,6 +106,8 @@ const locations = shallowRef<Location[]>([])
 const current = shallowRef<Location | null>(null)
 const path = shallowRef<Level[]>([])
 const entries = shallowRef<Entry[]>([])
+/** Shown in place of the list, which would look as if the files are gone. */
+const listProblem = shallowRef<ListProblem | null>(null)
 const loading = ref(false)
 const selected = ref(new Set<string>())
 const opened = shallowRef<FileEntry | null>(null)
@@ -292,6 +306,8 @@ async function refresh() {
     const list = await folder.list()
     if (request !== listing) return
     entries.value = list
+    listProblem.value = null
+    if (retryNotice && notice.value === retryNotice) notice.value = null
     unnamed.value = folder.unnamed ?? 0
     const names = new Set(list.map((entry) => entry.name))
     selected.value = new Set([...selected.value].filter((name) => names.has(name)))
@@ -299,16 +315,67 @@ async function refresh() {
     if (request === listing) incomplete.value = found
   } catch (error) {
     if (request !== listing) return
+    const found = await explainList(folder, error)
+    if (request !== listing) return
     entries.value = []
-    problem(t.value.cantOpen(folder.name, explainError(error)))
+    incomplete.value = []
+    unnamed.value = 0
+    // The same object for the same problem, so a screen reader doesn't repeat it at each visit.
+    const { kind, name } = listProblem.value ?? {}
+    if (found.kind !== kind || found.name !== name) listProblem.value = found
   } finally {
     if (request === listing) loading.value = false
   }
 }
 
+async function explainList(folder: Folder, error: unknown): Promise<ListProblem> {
+  const onDisk = folder instanceof DiskFolder ? folder : null
+  const whole = (await onDisk?.addedFolder.whyLost()) ?? null
+  const cause = whole ?? (await onDisk?.whyLost()) ?? error
+  const kind = cause instanceof AccessLostError ? 'permission' : cause instanceof DiskGoneError ? 'missing' : 'other'
+  const location = path.value[0]?.folder
+  const isWholeLocation = !!whole || folder === location
+  const name = isWholeLocation ? (current.value?.name ?? folder.name) : folder.name
+  return { kind, name, cause, isWholeLocation }
+}
+
+/** The message of `retry`, which goes away when the folder can be read again. */
+let retryNotice: Notice | null = null
+
+/** For a click on Refresh or Try again, which must always give an answer. */
+async function retry() {
+  await refresh()
+  const found = listProblem.value
+  if (!found) return
+  problem(t.value.cantOpen(found.name, explainError(found.cause)))
+  retryNotice = notice.value
+}
+
+/** The names in a folder, or null after telling why it can't be read. */
+async function namesOf(folder: Folder): Promise<string[] | null> {
+  try {
+    return await folder.names()
+  } catch (error) {
+    const { name, cause } = await explainList(folder, error)
+    if (folder === here.value) await refresh()
+    problem(t.value.cantOpen(name, explainError(cause)))
+    return null
+  }
+}
+
+/** Asks for access again. Must run soon after a click. */
+async function allowAccess() {
+  const folder = path.value[0]?.folder
+  if (!(folder instanceof DiskFolder)) return
+  await folder.handle.requestPermission({ mode: 'read' }).catch(() => {})
+  await refresh()
+  if (listProblem.value?.kind === 'permission') problem(t.value.allowOpen(folder.name))
+}
+
 async function show(levels: Level[]) {
   path.value = levels
   entries.value = []
+  listProblem.value = null
   incomplete.value = []
   unnamed.value = 0
   selected.value = new Set()
@@ -376,12 +443,9 @@ async function goTo(location: Location) {
     const handle = location.folder.handle
     const options = { mode: 'read' } as const
     try {
-      const granted =
-        (await handle.queryPermission(options)) === 'granted' ||
-        (await handle.requestPermission(options)) === 'granted'
-      if (!granted) return problem(t.value.allowOpen(location.name))
-    } catch (error) {
-      return problem(t.value.cantOpen(location.name, explainError(error)))
+      if ((await handle.queryPermission(options)) !== 'granted') await handle.requestPermission(options)
+    } catch {
+      // Opening the list then shows why, with what to do about it.
     }
   }
   current.value = location
@@ -538,21 +602,44 @@ const diskLocation = (id: string, handle: FileSystemDirectoryHandle): Location =
   onDisk: true,
 })
 
-async function addDiskFolder(): Promise<Location | null> {
-  let handle: FileSystemDirectoryHandle
+async function pickDiskFolder(): Promise<FileSystemDirectoryHandle | null> {
   try {
-    handle = await window.showDirectoryPicker!({ id: 'web-files', mode: 'read' })
+    return await window.showDirectoryPicker!({ id: 'web-files', mode: 'read' })
   } catch (error) {
     if (!(error instanceof DOMException && error.name === 'AbortError')) {
       problem(t.value.cantAddFolder(explainError(error)))
     }
     return null
   }
+}
+
+async function findLocation(handle: FileSystemDirectoryHandle): Promise<Location | null> {
   for (const location of locations.value) {
-    if (location.folder instanceof DiskFolder && (await location.folder.handle.isSameEntry(handle))) {
-      return location
-    }
+    if (location.folder instanceof DiskFolder && (await location.folder.handle.isSameEntry(handle))) return location
   }
+  return null
+}
+
+/** Puts another folder in the place of the open one, such as after it was moved or renamed. */
+async function chooseAgain() {
+  const old = current.value
+  const handle = old?.onDisk && (await pickDiskFolder())
+  if (!handle) return
+  const known = await findLocation(handle)
+  if (known) return goTo(known)
+  if (!(await mayLeaveFor([]))) return
+  const location = diskLocation(old.id, handle)
+  locations.value = locations.value.map((item) => (item === old ? location : item))
+  forgetUndo(old)
+  await saveFolder({ id: location.id, handle }).catch(() => {})
+  await goTo(location)
+}
+
+async function addDiskFolder(): Promise<Location | null> {
+  const handle = await pickDiskFolder()
+  if (!handle) return null
+  const known = await findLocation(handle)
+  if (known) return known
   const location = diskLocation(crypto.randomUUID(), handle)
   locations.value = [...locations.value, location]
   await saveFolder({ id: location.id, handle }).catch(() => {})
@@ -672,10 +759,7 @@ async function runJob(
     await findUndownloaded()
     job.value = null
     if (offer.undo?.()) notice.value = { ...notice.value!, undoes: offer.undoes }
-    const result = notice.value
     await refresh()
-    // Without access the list fails too, but what happened to the job matters more.
-    if (result?.kind === 'problem' && notice.value?.kind === 'problem') notice.value = result
   }
 }
 
@@ -704,7 +788,9 @@ const withNewNames = (text: string) => (placed: Placed[], names: string[]) => {
 async function createFolder() {
   const folder = here.value
   if (!folder) return
-  const taken = folder.nameSet(await folder.names())
+  const names = await namesOf(folder)
+  if (!names) return
+  const taken = folder.nameSet(names)
   const name = await ask({
     title: t.value.newFolder,
     confirm: t.value.createFolder,
@@ -735,7 +821,9 @@ async function addEntries(added: Entry[]) {
 async function rename(entry: Entry) {
   const folder = here.value
   if (!folder) return
-  const taken = folder.nameSet((await folder.names()).filter((name) => name !== entry.name))
+  const names = await namesOf(folder)
+  if (!names) return
+  const taken = folder.nameSet(names.filter((name) => name !== entry.name))
   const name = await ask({
     title: t.value.renameTitle(entry.name),
     confirm: t.value.rename,
@@ -812,8 +900,9 @@ async function remove(
     const changed = new Set(failures.flatMap((failure) => (failure.changed ? [failure.item] : [])))
     if (failures.every(({ item }) => changed.has(item))) return
     const removeRest = async () => {
-      const names = new Set(await folder.names())
-      const rest = items.filter(({ name }) => names.has(name) && !changed.has(name))
+      const names = await namesOf(folder)
+      if (!names) return
+      const rest = items.filter(({ name }) => names.includes(name) && !changed.has(name))
       await remove(rest, true, folder, level)
     }
     // For example when there is no room for a copy.
@@ -947,7 +1036,9 @@ const putZip = async (
 async function createZip(items: Entry[]) {
   const folder = here.value
   if (!folder || !items.length || !(await mayCloseEditor()) || !(await unlocked(archive.value))) return
-  const taken = folder.nameSet(await folder.names())
+  const names = await namesOf(folder)
+  if (!names) return
+  const taken = folder.nameSet(names)
   const only = items.length === 1 ? items[0]!.name.replace(/\.\w+$/, '') : folder.name.replace(/\.zip$/i, '')
   const withEnding = (name: string) => (/\.zip$/i.test(name) ? name : `${name}.zip`)
   const answer = await ask({
@@ -955,7 +1046,7 @@ async function createZip(items: Entry[]) {
     confirm: t.value.createZip,
     input: {
       label: t.value.name,
-      value: folder.nameSet(await folder.names()).claim(`${only}.zip`),
+      value: folder.nameSet(names).claim(`${only}.zip`),
       check: (value) =>
         nameProblem(value) ?? taken.problem(withEnding(value)),
     },
@@ -1029,13 +1120,15 @@ async function combinePdfs(items: FileEntry[], name: string) {
 async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>) {
   const folder = here.value
   if (!folder) return
-  const taken = folder.nameSet(await folder.names())
+  const names = await namesOf(folder)
+  if (!names) return
+  const taken = folder.nameSet(names)
   const name = await ask({
     title: t.value.extractPages,
     confirm: t.value.save,
     input: {
       label: t.value.name,
-      value: folder.nameSet(await folder.names()).claim(suggestion),
+      value: folder.nameSet(names).claim(suggestion),
       check: (value) => newPdfProblem(value, taken),
     },
   })
@@ -1265,9 +1358,9 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
 }
 
 export const useFiles = () => ({
-  locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
+  locations, current, path, entries, listProblem, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, unnamed, downloadsToCheck, editedIn, editedHere,
-  offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
+  offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
