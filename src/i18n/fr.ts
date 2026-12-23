@@ -313,7 +313,7 @@ export const fr: Messages = {
   signatureNote: 'Il s’agit d’un dessin, et non d’une signature numérique certifiée.',
   clear: 'Effacer',
   placeSignature: 'Placer sur la page',
-  stampHelp: 'Faites glisser pour déplacer, ou utilisez les touches fléchées. Faites glisser le coin pour redimensionner.',
+  stampHelp: 'Pour déplacer, faites glisser, touchez un endroit vide de la page ou utilisez les touches fléchées. Faites glisser le point pour redimensionner.',
   larger: 'Agrandir',
   smaller: 'Réduire',
   removeStamp: 'Retirer de la page',

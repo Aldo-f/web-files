@@ -311,7 +311,7 @@ export const en = {
   signatureNote: 'This is a drawing, not a certified digital signature.',
   clear: 'Clear',
   placeSignature: 'Place on page',
-  stampHelp: 'Drag to move, or use the arrow keys. Drag the corner to resize.',
+  stampHelp: 'Drag to move, tap an empty spot on the page, or use the arrow keys. Drag the dot to resize.',
   larger: 'Larger',
   smaller: 'Smaller',
   removeStamp: 'Remove from page',
