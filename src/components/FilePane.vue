@@ -27,7 +27,7 @@ type Preview =
   | { kind: 'document'; html: string }
   | { kind: 'sheet'; sheets: Sheet[] }
 
-const { opened, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, isJustSaved, downloadItems } = useFiles()
+const { opened, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, saveOpened, isJustSaved, downloadItems } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
@@ -119,12 +119,14 @@ onBeforeUnmount(() => {
 })
 
 async function save() {
-  if (saving.value || !editor.value) return
+  if (saving.value || !editor.value) return false
   const current = request
   saving.value = true
-  await saveFile(editor.value.makeFile)
+  const isSaved = await saveFile(editor.value.makeFile)
   if (current === request) saving.value = false
+  return isSaved
 }
+saveOpened.value = save
 
 async function togglePages() {
   if (editingPages.value && !(await mayCloseEditor())) return
@@ -149,7 +151,7 @@ function failed() {
       <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" @click="rename(opened)">
         <Pencil aria-hidden="true" />
       </button>
-      <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" :disabled="editorChanged" @click="downloadItems([opened])">
+      <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" @click="downloadItems([opened])">
         <Download aria-hidden="true" />
       </button>
       <button type="button" class="icon-button" :title="t.close" :aria-label="t.closeFile" @click="closeFile">

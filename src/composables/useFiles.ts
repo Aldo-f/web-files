@@ -62,6 +62,8 @@ const job = shallowRef<{ label: string; progress: Progress; cancel(): void } | n
 const notice = shallowRef<Notice | null>(null)
 /** Text typed in the editor that has not been saved yet. */
 const editorChanged = ref(false)
+/** Saves what is open in the editor. The pane sets this, because it knows the editor. */
+const saveOpened = shallowRef<() => Promise<boolean>>(async () => false)
 /** Zips with edits that are not written back yet. */
 const changedZips = shallowRef<ReadonlySet<ZipArchive>>(new Set())
 /** Suspicious files in the opened archive. */
@@ -715,9 +717,22 @@ async function acceptsRisks(items: Entry[]): Promise<boolean> {
   return answer !== null
 }
 
+/** Asks to save the open file, because the result would have its old contents. */
+async function savedFirst(confirm: string): Promise<boolean> {
+  if (!editorChanged.value) return true
+  const answer = await ask({
+    title: t.value.saveFirstTitle(opened.value?.name ?? ''),
+    body: t.value.saveFirstBody,
+    confirm,
+  })
+  return answer !== null && saveOpened.value()
+}
+
 /** Unpacks an archive into a new folder named after it. */
 async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   if (!(await unlocked(archive.value))) return
+  // The open file is in this archive when all of it is extracted.
+  if (!entry && !(await savedFirst(t.value.saveAndExtract))) return
   const zip = entry ? await readArchive(entry) : archive.value
   if (!zip || !(await unlocked(zip)) || !(await acceptsRisks(await zip.root.list())) || !(await canChange(target))) return
   const folderName = zip.baseName || t.value.extractedFolder
@@ -909,6 +924,9 @@ async function saveZip() {
 /** Saves items on this PC, outside the app. Several items become one zip. */
 async function downloadItems(items: Entry[]) {
   if (!items.length || !(await unlocked(archive.value))) return
+  if (isOpenIn(items) && !(await savedFirst(t.value.saveAndDownload))) return
+  // Saving makes a new entry, and the old one may still have the old contents.
+  if (isOpenIn(items)) items = items.map((item) => (item.name === opened.value!.name ? opened.value! : item))
   if (archive.value && !(await acceptsRisks(items))) return
   const zipName = items.length === 1 ? items[0]!.name : here.value?.name.replace(/\.zip$/i, '')
   await sendItems(items, zipName ?? t.value.downloadName)
@@ -916,6 +934,7 @@ async function downloadItems(items: Entry[]) {
 
 /** Downloads every edited file in this working copy, and nothing else. */
 async function downloadEdited() {
+  if (!(await savedFirst(t.value.saveAndDownload))) return
   const found = editedIn(current.value)
   const [only, ...others] = found
   if (only && !others.length) return sendItems([only.file], only.file.name)
@@ -944,5 +963,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, downloadsToCheck, editedIn, editedHere,
   refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, rename, remove, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, rename, remove, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
