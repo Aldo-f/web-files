@@ -75,10 +75,55 @@ onBeforeUnmount(() => {
   pdf.value?.close()
 })
 
+// --- Selecting -----------------------------------------------------------
+
+/** Where a range starts, and what was selected before it. Changes when someone selects a single page. */
+let rangeStart: { index: number; before: ReadonlySet<number> } | null = null
+
 function toggle(index: number) {
   const next = new Set(selected.value)
   if (!next.delete(index)) next.add(index)
   selected.value = next
+  rangeStart = { index, before: next }
+}
+
+function selectAll(select: boolean) {
+  selected.value = new Set(select ? choices.value.map(({ index }) => index) : [])
+  rangeStart = null
+}
+
+/** Selects everything from the last clicked page up to this one. */
+function selectUpTo(position: number, from: number) {
+  const known = choices.value.findIndex(({ index }) => index === rangeStart?.index)
+  if (known < 0) rangeStart = { index: choices.value[from]!.index, before: selected.value }
+  const [first, last] = [known < 0 ? from : known, position].toSorted((a, b) => a - b)
+  const range = choices.value.slice(first, last! + 1).map(({ index }) => index)
+  selected.value = new Set([...rangeStart!.before, ...range])
+}
+
+function click(event: MouseEvent, position: number) {
+  if (event.shiftKey) selectUpTo(position, position)
+  else toggle(choices.value[position]!.index)
+}
+
+function press(event: KeyboardEvent) {
+  if (event.key.toLowerCase() === 'a' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault()
+    selectAll(true)
+    return
+  }
+  const buttons = [...(event.currentTarget as HTMLElement).querySelectorAll('button')]
+  const from = buttons.indexOf(event.target as HTMLButtonElement)
+  if (!event.shiftKey || from < 0) return
+  const top = buttons[0]!.offsetTop
+  const columns = buttons.filter(({ offsetTop }) => offsetTop === top).length
+  const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }
+  const step = steps[event.key]
+  if (!step) return
+  event.preventDefault()
+  const position = Math.min(Math.max(from + step, 0), buttons.length - 1)
+  selectUpTo(position, from)
+  buttons[position]!.focus()
 }
 
 function rotate(direction: 1 | -1) {
@@ -91,7 +136,7 @@ function remove() {
   choices.value = choices.value.filter((choice) => !isSelected(choice))
   const kept = new Set(choices.value.map(({ index }) => index))
   stamps.value = stamps.value.filter(({ page }) => kept.has(page))
-  selected.value = new Set()
+  selectAll(false)
 }
 
 const moveSelected = (position: number) => (choices.value = moveItems(choices.value, isSelected, position))
@@ -134,7 +179,7 @@ function endDrag(moves: boolean) {
 function startOver() {
   choices.value = original()
   stamps.value = []
-  selected.value = new Set()
+  selectAll(false)
   problem.value = null
 }
 
@@ -182,8 +227,12 @@ async function save() {
     />
 
     <template v-else-if="pdf">
-      <p class="help" aria-live="polite">{{ positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
-      <ol class="pages" :aria-label="t.pages">
+      <div class="selecting">
+        <p aria-live="polite">{{ positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
+        <button type="button" class="button" :disabled="positions.length === choices.length" @click="selectAll(true)">{{ t.selectAll }}</button>
+        <button type="button" class="button" :disabled="!positions.length" @click="selectAll(false)">{{ t.clearSelection }}</button>
+      </div>
+      <ol class="pages" :aria-label="t.pages" @keydown="press">
         <li
           v-for="(choice, position) in choices"
           :key="choice.index"
@@ -194,7 +243,7 @@ async function save() {
           @drop.prevent="endDrag(true)"
           @dragend="endDrag(false)"
         >
-          <button type="button" :aria-pressed="isSelected(choice)" :aria-label="t.page(position + 1)" @click="toggle(choice.index)">
+          <button type="button" :aria-pressed="isSelected(choice)" :aria-label="t.page(position + 1)" @click="click($event, position)">
             <span class="thumbnail">
               <PdfPage
                 class="sheet"
@@ -272,6 +321,19 @@ async function save() {
 
 .problem {
   color: var(--danger);
+}
+
+.selecting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem 0.75rem;
+}
+
+.selecting p {
+  flex: 1 1 10rem;
+  color: var(--muted);
 }
 
 .pages {
