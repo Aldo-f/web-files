@@ -32,10 +32,10 @@ const makeDocument = (body: string, parts: Record<string, string> = {}) =>
     ...parts,
   })
 
-async function make7z(name: string, content: string): Promise<Uint8Array> {
+async function make7z(name: string, content: string, ...options: string[]): Promise<Uint8Array> {
   const program = await SevenZip({ print: () => {} })
   program.FS.writeFile(name, content)
-  program.callMain(['a', 'made.7z', name])
+  program.callMain(['a', ...options, 'made.7z', name])
   return program.FS.readFile('made.7z') as Uint8Array
 }
 
@@ -48,8 +48,9 @@ test('finds the file in a pasted list of checksums', async ({ page }) => {
   await openFiles(page, testFile('two.txt', 'two.txt'))
   // The contents move the checksum down when they appear, so a click before that can miss.
   await expect(page.getByRole('textbox', { name: 'Contents of two.txt' })).toHaveValue('two.txt')
-  await page.getByText('Checksum', { exact: true }).click()
-  const field = page.getByRole('textbox', { name: 'Compare with the checksum' })
+  await page.getByText('Check that a download is intact').click()
+  const field = page.getByRole('textbox', { name: 'Code from the website' })
+  await expect(field).toHaveAccessibleDescription(/^Some websites show a long code \(checksum\)/)
   await field.fill(line('one.txt') + line('two.txt'))
   await expect(page.getByText('They match.')).toBeVisible()
 
@@ -236,6 +237,36 @@ test.describe('with a save dialog', () => {
     await expect(page.getByText('Is it in your Downloads folder?')).toBeHidden()
   })
 
+  test('counts the click in the question about the password', async ({ page }) => {
+    await offerDialog(page)
+    await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'old', '-ppass')))
+    await page.getByRole('textbox', { name: 'Password' }).fill('pass')
+    await page.getByRole('textbox', { name: 'Password' }).press('Enter')
+    const saveAsZip = page.getByRole('button', { name: 'Save as zip' })
+    const question = page.getByRole('dialog', { name: 'Keep the password of box.7z?' })
+
+    await saveAsZip.click()
+    await question.getByRole('button', { name: 'Cancel' }).click()
+    await expect(question).toBeHidden()
+    await expect(saveAsZip).toBeEnabled()
+    await expect(page).not.toHaveTitle('clicked')
+
+    await saveAsZip.click()
+    // Longer than a click in the page counts, so only the answer can open the dialog.
+    await page.waitForTimeout(5500)
+    await question.getByRole('button', { name: 'Save without password' }).click()
+    await expect(page.getByText('Saved box.zip. The zip has no password.')).toBeVisible()
+    await expect(page).toHaveTitle('clicked')
+    const bytes = await page.evaluate(async () => {
+      const handle = await (await navigator.storage.getDirectory()).getFileHandle('box.zip')
+      return [...new Uint8Array(await (await handle.getFile()).arrayBuffer())]
+    })
+    const [saved] = await new ZipReader(new BlobReader(new Blob([new Uint8Array(bytes)]))).getEntries()
+    if (!saved || saved.directory) throw new Error('No file')
+    expect(saved.encrypted).toBe(false)
+    expect(await saved.getData(new TextWriter())).toBe('old')
+  })
+
   test('still counts the click after a warning', async ({ page }) => {
     await offerDialog(page)
     await openFiles(page, testFile('box.zip', await makeZip({ 'invoice.pdf.exe': 'x' })))
@@ -316,6 +347,8 @@ test.describe('coming back with the Back button', () => {
     await page.clock.install()
     await page.reload()
     await openFiles(page, testFile('doc.txt', 'private'))
+    // Firefox logs an error when the page reloads while the text editor is still loading.
+    await expect(field(page)).toBeVisible()
   })
   const field = (page: Page) => page.getByRole('textbox', { name: 'Contents of doc.txt' })
 
@@ -483,6 +516,106 @@ test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue('from 7-Zip')
+})
+
+test('explains why a .7z does not open when WebAssembly is turned off', async ({ page }) => {
+  await page.addInitScript('delete window.WebAssembly')
+  await page.goto('./')
+  await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'text')))
+  await expect(page.getByText('This browser can only open zips')).toBeVisible()
+})
+
+for (const method of ['LZMA', 'Deflate64']) {
+  test(`opens a zip compressed with ${method}`, async ({ page }) => {
+    const text = 'packed '.repeat(100)
+    await openFiles(page, testFile('box.zip', await make7z('inside.txt', text, '-tzip', `-mm=${method}`)))
+    await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
+    await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue(text)
+  })
+}
+
+test('shows thumbnails after a zip is unlocked', async ({ page }) => {
+  const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  const writer = new ZipWriter(new BlobWriter(), { password: 'pass' })
+  for (const name of ['one.png', 'two.png']) {
+    await writer.add(name, new BlobReader(new Blob([Buffer.from(picture, 'base64')])))
+  }
+  const zip = new Uint8Array(await (await writer.close()).arrayBuffer())
+  await openFiles(page, testFile('photos.zip', zip))
+  await page.getByRole('button', { name: 'Thumbnails' }).click()
+  const pictures = page.locator('.thumbnail canvas')
+  await expect(pictures).toHaveCount(2)
+  await expect(pictures.first()).toBeHidden()
+
+  await page.getByRole('button', { name: 'one.png' }).click()
+  const password = page.getByRole('textbox', { name: 'Password' })
+  await password.fill('pass')
+  await password.press('Enter')
+  for (const shown of await pictures.all()) await expect(shown).toBeVisible()
+})
+
+test('keeps the password when a folder of a protected zip is downloaded', async ({ page }) => {
+  const contents = { 'a.txt': 'a', 'dir/b.txt': 'b' }
+  await openFiles(page, testFile('prot.zip', await makeZip(contents, { password: 'pass' })))
+  await page.getByRole('checkbox', { name: 'dir' }).check()
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  const password = page.getByRole('textbox', { name: 'Password' })
+  await password.fill('pass')
+  const download = page.waitForEvent('download')
+  await password.press('Enter')
+  const bytes = await readFile(await (await download).path())
+  await expect(page.getByText('The zip has the same password as prot.zip.')).toBeVisible()
+
+  const entries = await new ZipReader(new BlobReader(new Blob([bytes]))).getEntries()
+  const saved = entries.find(({ filename }) => filename === 'dir/b.txt')
+  if (!saved || saved.directory) throw new Error('No file')
+  expect(saved).toMatchObject({ encrypted: true, zipCrypto: false })
+  expect(await saved.getData(new TextWriter(), { password: 'pass' })).toBe('b')
+})
+
+for (const hidesNames of [false, true]) {
+  test(`keeps the password of a .7z saved as zip (hidden names: ${hidesNames})`, async ({ page }) => {
+    const options = ['-ppass', `-mhe=${hidesNames ? 'on' : 'off'}`]
+    await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'old', ...options)))
+    const password = page.getByRole('textbox', { name: 'Password' })
+    await password.fill('wrong')
+    await password.press('Enter')
+    await expect(page.getByText('This password is wrong, or the archive is damaged.')).toBeVisible()
+    await password.fill('pass')
+    await password.press('Enter')
+    await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Contents of inside.txt' }).fill('edited')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save as zip' }).click()
+    const question = page.getByRole('dialog', { name: 'Keep the password of box.7z?' })
+    await expect(question.getByText('A zip can’t hide the names of its files.')).toBeVisible({ visible: hidesNames })
+    await expect(question.getByRole('button', { name: 'Keep password' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    const bytes = await readFile(await (await download).path())
+    await expect(page.getByText('The zip has the same password as box.7z.')).toBeVisible()
+    await page.getByRole('button', { name: 'Yes' }).click()
+    await expect(page.getByText('The zip has the same password as box.7z.')).toBeHidden()
+
+    const [saved] = await new ZipReader(new BlobReader(new Blob([bytes]))).getEntries()
+    if (!saved || saved.directory) throw new Error('No file')
+    expect(saved).toMatchObject({ encrypted: true, zipCrypto: false })
+    expect(await saved.getData(new TextWriter(), { password: 'pass' })).toBe('edited')
+  })
+}
+
+test('does not ask a password for a damaged archive with that word in a name', async ({ page }) => {
+  const unreadable = testFile('passwords.7z', 'x'.repeat(400))
+  const inside = await make7z('wrong password.txt', 'text')
+  // The first byte of the contents.
+  inside[32]! ^= 0xff
+  await openFiles(page, unreadable, testFile('holiday.7z', inside))
+  for (const name of ['passwords.7z', 'holiday.7z']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.getByText(`Can’t open “${name}”. The archive may be damaged.`)).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
 })
 
 test('shows a Word document', async ({ page }) => {

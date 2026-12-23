@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { pickLanguage } from '@/i18n'
 import { checksum, parseChecksums } from '../checksum'
 import { fileEntry, MemoryFolder, NameTakenError, type Entry, type FileEntry, type Folder } from '../folders'
-import { formatSize, nameProblem, NameSet, safeName, splitName } from '../names'
+import { formatSize, nameProblem, NameSet, safeName, splitName, withEnding } from '../names'
 import { passwordForms } from '../passwords'
 import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
@@ -15,6 +15,7 @@ import { contentRisk, findRisks, nameRisk, riskOf } from '../risk'
 import { searchBelow } from '../search'
 import { MemoryTrash } from '../trash'
 import { ZipArchive, zipPath } from '../zip'
+import { OLD_ZIPS, oldZipFile } from './oldZips'
 
 const text = (name: string, content: string) => fileEntry(new File([content], name))
 
@@ -82,6 +83,16 @@ async function shuffleZip(seed: number) {
 }
 
 describe('names', () => {
+  it('stay short enough with an ending and a number', () => {
+    expect(withEnding('scan', ' - pages 1-3, 5.pdf')).toBe('scan - pages 1-3, 5.pdf')
+    for (const name of ['a'.repeat(251), `${'a'.repeat(236)}\u{1f600}\u{1f600}\u{1f600}`, `${'a'.repeat(230)} ${'b'.repeat(20)}`]) {
+      const suggestion = withEnding(name, ' - 1.pdf')
+      expect(suggestion).toMatch(/\S - 1\.pdf$/)
+      expect(suggestion.isWellFormed()).toBe(true)
+      expect(nameProblem(new NameSet([suggestion]).claim(suggestion))).toBeNull()
+    }
+  })
+
   it('numbers duplicates and ignores case', () => {
     const taken = new NameSet(['Photo.JPG', 'photo (2).jpg'])
     expect(taken.claim('photo.jpg')).toBe('photo (3).jpg')
@@ -368,21 +379,10 @@ describe('zips', () => {
     ])
   })
 
-  /** A wrong password that the quick check of the older encryption accepts, as 1 in 256 does. */
-  async function passwordPastQuickCheck(file: File): Promise<string> {
-    const [entry] = await new ZipReader(new BlobReader(file)).getEntries()
-    if (!entry || entry.directory) throw new Error('No file')
-    for (let number = 0; ; number++) {
-      const password = `w${number}`
-      const options = { password, checkPasswordOnly: true }
-      if (await entry.getData(new BlobWriter(), options).then(() => true, () => false)) return password
-    }
-  }
-
-  it.each(['secret', 'long text '.repeat(1000)])('refuses a wrong password past the quick check', async (content) => {
-    const file = await makeZip({ 'a.txt': content }, { password: 'pass', zipCrypto: true })
-    const zip = await ZipArchive.open(file)
-    expect(await zip.unlock(await passwordPastQuickCheck(file))).toBe('unsure')
+  it.each(OLD_ZIPS)('refuses a wrong password past the quick check ($kind)', async (made) => {
+    const zip = await ZipArchive.open(oldZipFile(made))
+    expect(await zip.unlock('w0')).toBe('wrong')
+    expect(await zip.unlock(made.guess)).toBe('unsure')
     expect(zip.locked).toBe(true)
     expect(await zip.unlock('pass')).toBe('open')
   })
@@ -548,6 +548,17 @@ describe('suspicious files', () => {
     ['report.docm', 'macros', 'caution'],
   ])('flags %s', (name, reason, level) => {
     expect(nameRisk(name)).toEqual({ reason, level })
+  })
+
+  it('checks a name with many spaces fast', () => {
+    const name = `a${' '.repeat(60_000)}b.exe`
+    const start = performance.now()
+    expect(nameRisk(name)).toEqual({ reason: 'program', level: 'caution' })
+    expect(performance.now() - start).toBeLessThan(50)
+  })
+
+  it('sees the real extension of a very long name', () => {
+    expect(nameRisk(`a${' '.repeat(300)}.exe`)).toEqual({ reason: 'doubleExtension', level: 'danger' })
   })
 
   it('leaves normal names alone', () => {

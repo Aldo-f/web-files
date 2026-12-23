@@ -83,7 +83,7 @@ export function nameRisk(name: string): Risk | null {
         : null
   if (reason) {
     // Many spaces push the real extension out of sight.
-    const isHidden = HARMLESS_LOOKING.test(base) || /\s{4,}$/.test(base)
+    const isHidden = HARMLESS_LOOKING.test(base) || /\s{4}$/.test(base)
     return isHidden ? { level: 'danger', reason: 'doubleExtension' } : { level: 'caution', reason }
   }
   return MACROS.has(extension) ? { level: 'caution', reason: 'macros' } : null
