@@ -152,6 +152,38 @@ test('suggests a short name for many separate pages', async ({ page }) => {
   await expect(page.locator('.toast')).toHaveText('Created long - 30 pages.pdf.')
 })
 
+test('only draws the pages that are in view', async ({ page }) => {
+  await openFiles(page, testFile('long.pdf', await (await makePdf(80)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  const pages = page.locator('.pages')
+  /** The pages of which the text is drawn. */
+  const drawn = () =>
+    page.locator('.pages canvas').evaluateAll((canvases) =>
+      (canvases as HTMLCanvasElement[]).flatMap((canvas, index) => {
+        if (!canvas.width) return []
+        const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+        return data.some((value, place) => place % 4 === 3 && value > 0 && data[place - 1]! < 100) ? [index + 1] : []
+      }),
+    )
+  await expect.poll(drawn).toContain(1)
+  await pages.evaluate((list) => (list.scrollTop = list.scrollHeight))
+  await expect.poll(drawn).toContain(80)
+  await expect.poll(drawn).toContain(78)
+  expect(await drawn()).not.toContain(40)
+
+  // Pages out of view are drawn in their new position later.
+  await page.getByRole('button', { name: 'Select all' }).click()
+  await page.getByRole('button', { name: 'Rotate right' }).click()
+  const textAtTopLeft = (number: number) =>
+    page.getByRole('img', { name: `Page ${number}`, exact: true }).evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width / 2, canvas.height / 2)
+      return data.some((value, place) => place % 4 === 3 && value > 0 && data[place - 1]! < 100)
+    })
+  await expect.poll(() => textAtTopLeft(80)).toBe(true)
+  await pages.evaluate((list) => (list.scrollTop = 0))
+  await expect.poll(() => textAtTopLeft(1)).toBe(true)
+})
+
 test('puts a photo in a PDF without its details, and with the same pixels', async ({ page }) => {
   const picture = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(64, 32)
