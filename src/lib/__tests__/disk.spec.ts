@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type Folder } from '../folders'
-import { copyEntries, deleteEntries, moveEntries, renameEntry, StoppedError } from '../operations'
+import { copyEntries, deleteEntries, explainError, moveEntries, renameEntry, StoppedError } from '../operations'
 import { DiskTrash, TRASH } from '../trash'
 import { FakeDisk } from './fakeDisk'
 import { fakeLocks } from './fakeLocks'
@@ -172,6 +172,72 @@ describe('copying and moving on disk', () => {
     expect(disk.contents()).toEqual({ 'to/app/readme.txt': 'r', 'app/core.dll': 'd' })
   })
 
+  describe('with a hidden file deeper inside', () => {
+    beforeEach(() => {
+      disk.write('mix/a.txt', 'a')
+      disk.write('mix/deep/s.lnk', 's')
+      disk.write('mix/deep/z.txt', 'z')
+      disk.write('mix/sub/b.txt', 'b')
+      disk.write('mix/y.txt', 'y')
+    })
+
+    it.each([
+      ['move', 'to/mix', async () => moveEntries([await find(folder, 'mix')], folder, await folder.openFolder('to'))],
+      ['rename', 'new', async () => renameEntry(await find(folder, 'mix'), 'new', folder)],
+      ['change of case', 'Mix (2)', async () => renameEntry(await find(folder, 'mix'), 'Mix', folder)],
+    ])('only that file stays after a %s', async (_, target, run) => {
+      const failures = await run()
+      expect(failures[0]).toMatchObject({ name: 'mix' })
+      expect(failures[0]!.reason).toContain('browser hides')
+      expect(failures.slice(1).map(({ name }) => name)).toEqual(target === 'Mix (2)' ? [target] : [])
+      expect(disk.contents()).toEqual({
+        'mix/deep/s.lnk': 's',
+        [`${target}/a.txt`]: 'a',
+        [`${target}/deep/z.txt`]: 'z',
+        [`${target}/sub/b.txt`]: 'b',
+        [`${target}/y.txt`]: 'y',
+      })
+    })
+
+    it('only that file stays after a delete and undo', async () => {
+      const trash = new DiskTrash(disk.root)
+      expect(await trash.take([await find(folder, 'mix')], folder, {})).toHaveLength(1)
+      expect(await trash.restore(folder, {})).toEqual([])
+      expect(disk.contents()).toEqual({
+        'mix/deep/s.lnk': 's',
+        'mix (2)/a.txt': 'a',
+        'mix (2)/deep/z.txt': 'z',
+        'mix (2)/sub/b.txt': 'b',
+        'mix (2)/y.txt': 'y',
+      })
+    })
+  })
+
+  it.each(['works', 'broken'] as const)('say that a link stays behind when it %s', async (link) => {
+    disk.write('links/a.txt', 'a')
+    disk.link('links/s', link)
+    const [moved, ...others] = await renameEntry(await find(folder, 'links'), 'new', folder)
+    expect(others).toEqual([])
+    expect(moved!.reason).toMatch(/symbolic links.*file manager/)
+    expect(disk.contents()).toEqual({ 'links/s': '', 'new/a.txt': 'a' })
+
+    const [deleted] = await deleteEntries([await find(folder, 'links')], folder)
+    expect(deleted!.reason).toMatch(/links.*can’t be removed here.*file manager/)
+    expect(deleted!.reason).not.toContain('was moved')
+    expect(disk.contents()).toEqual({ 'links/s': '', 'new/a.txt': 'a' })
+  })
+
+  it('names every original that can not be removed, and removes the others', async () => {
+    for (const name of ['1', '2', '3']) disk.write(`from/${name}.txt`, name)
+    disk.fail('remove', '2.txt', 'NoModificationAllowedError')
+    const target = await folder.createFolder('to')
+    const failures = await moveEntries([await find(folder, 'from')], folder, target)
+    expect(failures).toMatchObject([{ name: 'from/2.txt', item: 'from' }])
+    expect(failures[0]!.reason).toContain('the original is still there')
+    const moved = { 'to/from/1.txt': '1', 'to/from/2.txt': '2', 'to/from/3.txt': '3' }
+    expect(disk.contents()).toEqual({ 'from/2.txt': '2', ...moved })
+  })
+
   it('renames when only the case changes', async () => {
     disk.write('a.txt', 'a')
     expect(await renameEntry(await find(folder, 'a.txt'), 'A.txt', folder)).toEqual([])
@@ -185,6 +251,36 @@ describe('copying and moving on disk', () => {
     const failures = await deleteEntries(await folder.list(), folder)
     expect(failures.map(({ name }) => name)).toEqual(['a.txt'])
     expect(disk.contents()).toEqual({ 'a.txt': 'a' })
+  })
+})
+
+describe('a project with a .git folder', () => {
+  const PROJECT = { 'code/app/.git/config': 'c', 'code/app/a.txt': 'a', 'code/b.txt': 'b' }
+  const project = () => find(folder, 'code')
+
+  beforeEach(() => {
+    for (const [path, content] of Object.entries(PROJECT)) disk.write(path, content)
+  })
+
+  it.each([
+    ['move', async () => moveEntries([await project()], folder, await folder.openFolder('to'))],
+    ['rename', async () => renameEntry(await project(), 'new', folder)],
+    ['delete', async () => new DiskTrash(disk.root).take([await project()], folder, {})],
+  ])('is left alone by a %s, with the reason', async (_, run) => {
+    const [failure, ...others] = await run()
+    expect(others).toEqual([])
+    expect(failure).toMatchObject({ name: 'code/app/.git', item: 'code' })
+    expect(failure!.reason).toContain('doesn’t let sites create “.git”')
+    const { 'to/': _empty, ...left } = disk.contents()
+    expect(left).toEqual(PROJECT)
+  })
+
+  it('is copied without it, and the message says so', async () => {
+    const target = await folder.openFolder('to')
+    const failures = await copyEntries([await project()], target)
+    expect(failures).toMatchObject([{ name: 'code/app/.git' }])
+    expect(failures[0]!.reason).toContain('doesn’t let sites create “.git”')
+    expect(disk.contents()).toEqual({ ...PROJECT, 'to/code/app/a.txt': 'a', 'to/code/b.txt': 'b' })
   })
 })
 
@@ -316,6 +412,64 @@ describe('files that another program saves during a job', () => {
   })
 })
 
+describe('a write that the browser never answers', () => {
+  const LIMIT = 2000
+  let target: DiskFolder
+
+  beforeEach(async () => {
+    disk.write('from/a.txt', 'a')
+    disk.write('from/b.txt', 'b')
+    target = await folder.openFolder('to')
+    disk.stall('b.txt')
+  })
+
+  const items = async () => (await openFolder(folder, 'from')).list()
+
+  it.each(['copy', 'move'])('can be stopped during a %s', async (action) => {
+    const controller = new AbortController()
+    let stopped = 0
+    const stop = () => {
+      stopped = Date.now()
+      controller.abort()
+    }
+    const source = await openFolder(folder, 'from')
+    const options = {
+      signal: controller.signal,
+      onProgress: ({ name }: { name: string }) => name === 'b.txt' && setTimeout(stop, 100),
+    }
+    const job =
+      action === 'copy'
+        ? copyEntries(await items(), target, options)
+        : moveEntries(await items(), source, target, options)
+    await expect(job).rejects.toThrow(StoppedError)
+    expect(Date.now() - stopped).toBeLessThan(LIMIT)
+    const left = action === 'copy' ? { 'from/a.txt': 'a' } : {}
+    expect(disk.contents()).toEqual({ ...left, 'from/b.txt': 'b', 'to/a.txt': 'a' })
+  })
+
+  it('gives control back in time and names the file, also when that can not be removed', async () => {
+    const controller = new AbortController()
+    disk.fail('remove', 'b.txt', 'NoModificationAllowedError')
+    const job = copyEntries(await items(), target, { signal: controller.signal })
+    await new Promise((done) => setTimeout(done, 100))
+    const stopped = Date.now()
+    controller.abort()
+    await expect(job).rejects.toMatchObject({ failures: [{ name: 'b.txt' }] })
+    expect(Date.now() - stopped).toBeLessThan(LIMIT)
+  })
+
+  it('ends when access is withdrawn, without trying the other files', async () => {
+    disk.write('from/c.txt', 'c')
+    const onProgress = vi.fn()
+    const job = copyEntries(await items(), target, { onProgress })
+    disk.permission = 'prompt'
+    const error = await job.catch((reason: unknown) => reason)
+    expect(error).toBeInstanceOf(StoppedError)
+    expect(explainError(error)).toContain('no permission')
+    expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'c.txt' }))
+  })
+})
+
 describe('names that appear during a job', () => {
   it('make a file and a folder get a number', async () => {
     disk.write('from/a.txt', 'mine')
@@ -415,6 +569,15 @@ describe('deleted files on disk', () => {
     expect(Object.values(disk.contents())).toEqual(['first', 'second'])
     await second.restore(folder, {})
     expect(disk.contents()).toEqual({ [`${TRASH}/2026-12-23 15.04.05/a.txt`]: 'first', 'a.txt': 'second' })
+  })
+
+  it.each(['tool.dll', '2026-12-23 15.04.05/tool.dll'])('leave a hidden file in place: %s', async (path) => {
+    disk.write('a.txt', 'a')
+    const trash = new DiskTrash(disk.root)
+    await trash.take(await folder.list(), folder, {})
+    disk.write(`${TRASH}/${path}`, 'other')
+    expect(await trash.restore(folder, {})).toEqual([])
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', [`${TRASH}/${path}`]: 'other' })
   })
 
   it('are kept when they can not be put back', async () => {

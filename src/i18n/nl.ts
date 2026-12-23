@@ -140,6 +140,7 @@ export const nl: Messages = {
   moved: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
   copying: 'Kopiëren',
   copied: (what, folder) => `Gekopieerd naar ‘${folder}’: ${what}.`,
+  gotName: (name) => `De nieuwe naam is ‘${name}’.`,
   extracting: 'Uitpakken',
   extracted: (folder) => `Uitgepakt in ‘${folder}’.`,
   extractedFolder: 'Uitgepakt',
@@ -184,7 +185,9 @@ export const nl: Messages = {
   originalInPlace: 'Het blijft staan waar het staat.',
   originalStays: (reason) => `Gekopieerd, maar het origineel staat er nog. ${reason}`,
   hiddenFilesStay:
-    'Deze map bevat bestanden die de browser voor deze site verbergt, zoals .dll, .ini of .lnk. De rest is verplaatst, maar die bestanden zijn blijven staan.',
+    'Deze map bevat bestanden of koppelingen die de browser voor deze site verbergt, zoals .dll-, .ini- of .lnk-bestanden, of symbolische koppelingen. De rest is verplaatst, maar die zijn blijven staan. Verplaats of verwijder ze in je bestandsbeheer.',
+  hiddenFilesLeft:
+    'Deze map bevat bestanden of koppelingen die de browser voor deze site verbergt, zoals symbolische koppelingen, en kan hier dus niet worden verwijderd. De andere bestanden erin zijn verwijderd. Verwijder de rest in je bestandsbeheer.',
   nameTaken: 'Deze naam bestaat hier al.',
   nameMissing: 'Vul een naam in.',
   nameCharacters: 'Deze tekens mogen niet in een naam: < > : " / \\ | ? *',
@@ -196,6 +199,7 @@ export const nl: Messages = {
     notAllowed: 'De browser heeft hier geen toestemming voor. Open de map opnieuw en geef toegang.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
     notReadable: 'Het kan niet worden gelezen. Misschien is het gewijzigd of gebruikt een ander programma het.',
+    refusedName: (name: string) => `De browser laat sites geen ‘${name}’ maken. Doe dit in je bestandsbeheer.`,
     changed: 'Een ander programma heeft het ondertussen gewijzigd.',
     inUse: 'Een ander programma gebruikt het. Sluit dat programma en probeer het opnieuw.',
     noSpace: 'Er is niet genoeg vrije ruimte.',
@@ -236,6 +240,7 @@ export const nl: Messages = {
   restoring: 'Terugzetten',
   restored: (what) => `Teruggezet: ${what}.`,
   movedToTrash: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
+  restInTrash: (folder) => `Wat is verwijderd, staat in ‘${folder}’.`,
   deleteForGood: 'Definitief verwijderen',
   inTrash: 'Dit zijn verwijderde bestanden. Als je ze hier verwijdert, is dat definitief.',
 

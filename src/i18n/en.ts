@@ -135,6 +135,7 @@ export const en = {
   moved: (what: string, folder: string) => `Moved ${what} to “${folder}”.`,
   copying: 'Copying',
   copied: (what: string, folder: string) => `Copied ${what} to “${folder}”.`,
+  gotName: (name: string) => `The new name is “${name}”.`,
   extracting: 'Extracting',
   extracted: (folder: string) => `Extracted to “${folder}”.`,
   extractedFolder: 'Extracted',
@@ -179,7 +180,9 @@ export const en = {
   originalInPlace: 'It stays where it is.',
   originalStays: (reason: string) => `Copied, but the original is still there. ${reason}`,
   hiddenFilesStay:
-    'This folder contains files that the browser hides from this site, such as .dll, .ini or .lnk. The rest was moved, and those stayed where they were.',
+    'This folder contains files or links that the browser hides from this site, such as .dll, .ini or .lnk files, or symbolic links. The rest was moved, and those stayed where they were. Move or delete them in your file manager.',
+  hiddenFilesLeft:
+    'This folder contains files or links that the browser hides from this site, such as symbolic links, so it can’t be removed here. Its other files are deleted. Delete the rest in your file manager.',
   nameTaken: 'This name is already used here.',
   nameMissing: 'Enter a name.',
   nameCharacters: 'A name can’t contain < > : " / \\ | ? *',
@@ -191,6 +194,7 @@ export const en = {
     notAllowed: 'The browser has no permission for this. Reconnect the folder and allow access.',
     notFound: 'It no longer exists. Refresh the list.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
+    refusedName: (name: string) => `The browser doesn’t let sites create “${name}”. Do this in your file manager.`,
     changed: 'Another program changed it in the meantime.',
     inUse: 'Another program is using it. Close that program and try again.',
     noSpace: 'There is not enough free space.',
@@ -231,6 +235,7 @@ export const en = {
   restoring: 'Restoring',
   restored: (what: string) => `Restored ${what}.`,
   movedToTrash: (what: string, folder: string) => `Moved ${what} to “${folder}”.`,
+  restInTrash: (folder: string) => `What was deleted is in “${folder}”.`,
   deleteForGood: 'Delete permanently',
   inTrash: 'These are deleted files. Deleting them here is permanent.',
 

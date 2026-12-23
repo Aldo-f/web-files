@@ -26,6 +26,7 @@ import {
   renameEntry,
   type Failure,
   type JobOptions,
+  type Placed,
   type Progress,
 } from '@/lib/operations'
 import { combine, PdfError, type MissingPages } from '@/lib/pdf'
@@ -49,7 +50,22 @@ export interface Notice {
   kind: 'done' | 'problem'
   text: string
   failures?: Failure[]
-  action?: { label: string; run(): void }
+  action?: Action
+  otherAction?: Action
+}
+
+interface Action {
+  label: string
+  run(): void
+}
+
+/** What a message offers after a job. All are asked afterwards, when the result is known. */
+interface Offer {
+  undo?(): Action | undefined
+  /** For what failed. */
+  failed?(failures: Failure[]): Action | undefined
+  /** Added to the text when not everything is done. */
+  note?(): string | undefined
 }
 
 const UPLOADS = 'uploads'
@@ -537,32 +553,41 @@ function markChanged(level: Level | null) {
 async function runJob(
   label: string,
   /** A function when the name is only known afterwards, and null when something else tells the result. */
-  done: string | (() => string) | null,
+  done: string | ((placed: Placed[]) => string) | null,
   action: (options: JobOptions) => Promise<Failure[]>,
-  /** Buttons to offer in the message afterwards. */
-  offer: { done?: Notice['action']; failed?(failures: Failure[]): Notice['action'] } = {},
+  offer: Offer = {},
 ) {
   if (job.value) return
   const controller = new AbortController()
   const cancel = () => controller.abort()
+  const placed: Placed[] = []
+  const withNote = (text: string) => [text, offer.note?.()].filter(Boolean).join(' ')
   job.value = { label, progress: { name: '', files: 0 }, cancel }
   notice.value = null
   try {
     const failures = await action({
       signal: controller.signal,
       onProgress: (progress) => (job.value = { label, progress, cancel }),
+      onDone: (item) => placed.push(item),
     })
     if (failures.length) {
-      notice.value = { kind: 'problem', text: t.value.someFailed, failures, action: offer.failed?.(failures) }
+      const text = withNote(t.value.someFailed)
+      const [action, otherAction] = [offer.failed?.(failures), offer.undo?.()]
+      notice.value = { kind: 'problem', text, failures, action, otherAction }
     } else if (done) {
-      notice.value = { kind: 'done', text: typeof done === 'string' ? done : done(), action: offer.done }
+      const text = typeof done === 'string' ? done : done(placed)
+      notice.value = { kind: 'done', text, action: offer.undo?.() }
     }
   } catch (error) {
-    problem(controller.signal.aborted ? t.value.stopped : explainError(error), leftBehind(error))
+    const text = withNote(controller.signal.aborted ? t.value.stopped : explainError(error))
+    notice.value = { kind: 'problem', text, failures: leftBehind(error), otherAction: offer.undo?.() }
   } finally {
     await findUndownloaded()
     job.value = null
+    const result = notice.value
     await refresh()
+    // Without access the list fails too, but what happened to the job matters more.
+    if (result?.kind === 'problem' && notice.value?.kind === 'problem') notice.value = result
   }
 }
 
@@ -578,6 +603,12 @@ async function canChange(folder: Folder | null): Promise<boolean> {
 }
 
 const count = (items: Entry[]) => (items.length === 1 ? items[0]!.name : t.value.items(items.length))
+
+/** Adds the new name of a single item, when its own name was taken. */
+const withNewName = (text: string) => (placed: Placed[]) => {
+  const [only, ...others] = placed
+  return only && !others.length && only.from !== only.to ? `${text} ${t.value.gotName(only.to)}` : text
+}
 
 async function createFolder() {
   const folder = here.value
@@ -604,7 +635,7 @@ async function addEntries(added: Entry[]) {
   const folder = here.value
   if (!folder || !added.length || !(await canChange(folder))) return
   const level = container.value
-  await runJob(t.value.addingFiles, t.value.added(count(added)), (options) => {
+  await runJob(t.value.addingFiles, withNewName(t.value.added(count(added))), (options) => {
     markChanged(level)
     return copyEntries(added, folder, options)
   })
@@ -686,7 +717,7 @@ async function remove(
   }
   const trash = onDisk ? new DiskTrash(folder.root) : new MemoryTrash()
   const undo = () =>
-    runJob(t.value.restoring, t.value.restored(count(items)), (options) => trash.restore(folder, options))
+    runJob(t.value.restoring, withNewName(t.value.restored(count(items))), (options) => trash.restore(folder, options))
   await runJob(
     t.value.deleting,
     onDisk ? t.value.movedToTrash(count(items), TRASH) : t.value.deleted(count(items)),
@@ -695,7 +726,8 @@ async function remove(
       return trash.take(items, folder, options)
     },
     {
-      done: { label: t.value.undo, run: undo },
+      undo: () => (trash.canRestore ? { label: t.value.undo, run: undo } : undefined),
+      note: () => (onDisk && trash.canRestore ? t.value.restInTrash(TRASH) : undefined),
       failed: onDisk ? offerRest : undefined,
     },
   )
@@ -720,12 +752,12 @@ async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder,
   // What comes out of an archive, or leaves this PC, has no original outside this tab.
   const mark = archive.value || source instanceof DiskFolder ? 'edited' : 'moved'
   if (action === 'move') {
-    await runJob(t.value.moving, t.value.moved(count(items), target.name), (options) => {
+    await runJob(t.value.moving, withNewName(t.value.moved(count(items), target.name)), (options) => {
       markChanged(level)
       return track(target, level, mark, () => moveEntries(items, source, target, options))
     })
   } else {
-    await runJob(t.value.copying, t.value.copied(count(items), target.name), (options) => {
+    await runJob(t.value.copying, withNewName(t.value.copied(count(items), target.name)), (options) => {
       markChanged(level)
       const copy = () => (level.archive ? copyEntries(items, target, options) : copyToKeep(items, target, options))
       // A copy from this PC is like adding a file: the original stays where it was.
@@ -758,7 +790,8 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   const zip = entry ? await readArchive(entry) : archive.value
   if (!zip || !(await unlocked(zip)) || !(await acceptsRisks(await zip.root.list())) || !(await canChange(target))) return
   const folderName = zip.baseName || t.value.extractedFolder
-  await runJob(t.value.extracting, t.value.extracted(folderName), (options) => {
+  const extracted = ([folder]: Placed[]) => t.value.extracted(folder?.to ?? folderName)
+  await runJob(t.value.extracting, extracted, (options) => {
     markChanged(level)
     const folder: Entry = { kind: 'directory', name: folderName, open: async () => zip.root }
     return track(target, level, 'edited', () => copyEntries([folder], target, options))

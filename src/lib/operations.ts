@@ -1,14 +1,18 @@
 import { t } from '@/i18n'
 import {
+  AccessLostError,
   ChangedError,
+  DiskFolder,
+  isNotEmpty,
   NameTakenError,
+  RefusedNameError,
   removeMade,
   UnfinishedFileError,
   type Entry,
   type FileEntry,
   type Folder,
 } from './folders'
-import { NameSet, sameName } from './names'
+import { isGitName, NameSet, sameName } from './names'
 import { PdfError } from './pdf'
 
 export interface Progress {
@@ -28,11 +32,24 @@ export interface Failure {
 export interface JobOptions {
   signal?: AbortSignal
   onProgress?(progress: Progress): void
+  /** Called for each item that was copied, or of which at least a part was moved. */
+  onDone?(placed: Placed): void
 }
 
-/** The user pressed Stop. The failures say what is not as it was before. */
+/** An item in its new place, where it can have another name. */
+export interface Placed {
+  from: string
+  to: string
+}
+
+/**
+ * The user pressed Stop or withdrew access. The failures say what is not as it was before.
+ */
 export class StoppedError extends Error {
-  constructor(readonly failures: Failure[]) {
+  constructor(
+    readonly failures: Failure[],
+    override readonly cause: unknown,
+  ) {
     super('Stopped')
   }
 }
@@ -44,9 +61,11 @@ export function leftBehind(error: unknown): Failure[] | undefined {
 }
 
 export function explainError(error: unknown): string {
-  if (error instanceof UnfinishedFileError) return explainError(error.cause)
+  if (error instanceof UnfinishedFileError || error instanceof StoppedError) return explainError(error.cause)
+  if (error instanceof AccessLostError) return t.value.errors.notAllowed
   if (!(error instanceof Error)) return t.value.errors.unknown
   if (error instanceof NameTakenError) return t.value.nameTaken
+  if (error instanceof RefusedNameError) return t.value.errors.refusedName(error.message)
   if (error instanceof ChangedError) return t.value.errors.changed
   if (error instanceof PdfError) return t.value.pdfProblems[error.problem]
   switch (error.name) {
@@ -98,12 +117,19 @@ interface Copied {
   folder?: { source: Folder; children: Copied[] }
 }
 
+const isAccessLost = (error: unknown) =>
+  error instanceof AccessLostError ||
+  (error instanceof UnfinishedFileError && error.cause instanceof AccessLostError)
+
 /** Something the job made in the target. */
 interface Made {
   folder: Folder
   name: string
   path: string
 }
+
+/** "partly" means that the copy is complete, but not every original could be removed. */
+type Outcome = 'done' | 'partly' | 'failed'
 
 class Job {
   files = 0
@@ -112,6 +138,8 @@ class Job {
   private made: Made[] = []
   private unfinished: Made[] = []
   private item = ''
+  private hasHiddenFiles = false
+  private removed = 0
 
   constructor(private readonly options: JobOptions) {}
 
@@ -138,11 +166,14 @@ class Job {
       const copied = await this.copyParts(entry, target, name, taken)
       if (copied && whole) await this.checkOriginals(copied)
       const isWhole = copied && this.failures.length === failuresBefore
-      if (isWhole) return copied
+      if (isWhole) {
+        if (!whole) this.options.onDone?.({ from: entry.name, to: copied.path })
+        return copied
+      }
     } catch (error) {
-      if (!this.options.signal?.aborted) throw error
+      if (!this.options.signal?.aborted && !isAccessLost(error)) throw error
       await this.discard()
-      throw new StoppedError(this.failures)
+      throw new StoppedError(this.failures, error)
     }
     if (whole) await this.discard()
     else for (const { path } of await removeAll(this.unfinished)) this.report(path, t.value.unfinishedStays)
@@ -153,7 +184,7 @@ class Job {
   private async checkOriginals({ path, original, folder }: Copied) {
     this.options.signal?.throwIfAborted()
     try {
-      if (original) await checkUnchanged(original, path)
+      if (original) await checkUnchanged(original)
     } catch (error) {
       // A file that is gone has no newer contents to lose, and the copy may be the last one.
       const isGone = error instanceof DOMException && error.name === 'NotFoundError'
@@ -219,6 +250,8 @@ class Job {
       return { name: entry.name, path, folder: { source, children } }
     } catch (error) {
       this.options.signal?.throwIfAborted()
+      // All other files would fail too.
+      if (isAccessLost(error)) throw error
       this.fail(path, error)
       return null
     }
@@ -231,21 +264,52 @@ class Job {
     target: Folder,
     name: string,
     taken?: NameSet,
-  ): Promise<boolean> {
+  ): Promise<Outcome> {
+    this.item = entry.name
+    const git = target instanceof DiskFolder && (await findGit(entry, this.options.signal))
+    if (git) {
+      this.fail(git, new RefusedNameError('.git'))
+      return 'failed'
+    }
     const copied = await this.copy(entry, target, name, taken, true)
-    if (!copied) return false
+    if (!copied) return 'failed'
     // From here on the copy may be the only one, so it always stays.
+    this.hasHiddenFiles = false
+    this.removed = 0
+    const isRemoved = await this.removeOriginals(copied, source, entry.name)
+    if (this.hasHiddenFiles) this.failures.push({ name: entry.name, reason: t.value.hiddenFilesStay, item: entry.name })
+    if (this.removed) this.options.onDone?.({ from: entry.name, to: copied.path })
+    return isRemoved ? 'done' : 'partly'
+  }
+
+  /** Goes on after a problem, so no other file stays behind in both places. */
+  private async removeOriginals({ name, original, folder }: Copied, parent: Folder, path: string): Promise<boolean> {
+    let isEmpty = true
+    for (const child of folder?.children ?? []) {
+      const isRemoved = await this.removeOriginals(child, folder!.source, `${path}/${child.name}`)
+      isEmpty &&= isRemoved
+    }
+    if (!isEmpty) return false
     try {
-      await removeCopied(copied, source)
+      if (original) await checkUnchanged(original)
+      await parent.removeSingle(name)
+      this.removed++
       return true
     } catch (error) {
-      const isNotEmpty = error instanceof DOMException && error.name === 'InvalidModificationError'
-      const reason = isNotEmpty ? t.value.hiddenFilesStay : t.value.originalStays(explainError(error))
-      const changedPath = error instanceof ChangedError ? error.path : undefined
-      this.fail(changedPath ?? entry.name, error, reason)
+      if (folder && isNotEmpty(error)) this.hasHiddenFiles = true
+      else this.fail(path, error, t.value.originalStays(explainError(error)))
       return false
     }
   }
+}
+
+/** Looks before anything is copied, because a move that can't be finished must not begin. */
+async function findGit(entry: Entry, signal?: AbortSignal): Promise<string | null> {
+  if (isGitName(entry.name)) return entry.name
+  if (entry.kind !== 'directory') return null
+  const folder = await entry.open()
+  const path = folder instanceof DiskFolder && (await folder.findGit(signal))
+  return path ? `${entry.name}/${path}` : null
 }
 
 /** Newest first, so a folder is empty when it is its turn. Returns what could not be removed. */
@@ -257,14 +321,8 @@ async function removeAll(made: Made[]): Promise<Made[]> {
   return left
 }
 
-async function checkUnchanged({ file, version }: NonNullable<Copied['original']>, path: string) {
-  if ((await file.version?.()) !== version) throw new ChangedError(path)
-}
-
-async function removeCopied({ name, path, original, folder }: Copied, parent: Folder): Promise<void> {
-  for (const child of folder?.children ?? []) await removeCopied(child, folder!.source)
-  if (original) await checkUnchanged(original, path)
-  await parent.removeSingle(name)
+async function checkUnchanged({ file, version }: NonNullable<Copied['original']>) {
+  if ((await file.version?.()) !== version) throw new ChangedError()
 }
 
 const isInside = async (entry: Entry, target: Folder) =>
@@ -328,13 +386,14 @@ export async function renameEntry(
   let current = entry
   for (const [index, name] of steps.entries()) {
     const job = new Job(options)
-    let done = false
+    let outcome: Outcome = 'failed'
     try {
-      done = await job.move(current, folder, folder, name)
+      outcome = await job.move(current, folder, folder, name)
     } finally {
-      if (!done && index) job.report(current.name, t.value.renamedHalfway(entry.name))
+      if (outcome !== 'done' && index) job.report(current.name, t.value.renamedHalfway(entry.name))
     }
-    if (!done) return job.failures
+    if (outcome === 'partly' && name !== newName) job.report(name, t.value.renamedHalfway(entry.name))
+    if (outcome !== 'done') return job.failures
     current = (await folder.list()).find((item) => sameName(item.name, name)) ?? current
   }
   return []
@@ -352,7 +411,8 @@ export async function deleteEntries(
     try {
       await folder.remove(entry.name)
     } catch (error) {
-      failures.push({ name: entry.name, reason: explainError(error) })
+      const hasHiddenFiles = entry.kind === 'directory' && isNotEmpty(error)
+      failures.push({ name: entry.name, reason: hasHiddenFiles ? t.value.hiddenFilesLeft : explainError(error) })
     }
   }
   return failures

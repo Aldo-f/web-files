@@ -261,6 +261,31 @@ describe('saving a zip that another program changed', () => {
   })
 })
 
+describe('withdrawing access during a copy', () => {
+  it('ends the job, and keeps working copies with their edits', async () => {
+    await files.openUploads([text('note.txt', 'note')])
+    await files.saveFile(new File(['edited'], 'note.txt'))
+    disk.write('big.bin', 'big')
+    disk.write('sub/a.txt', 'a')
+    await openDisk()
+    disk.stall('big.bin')
+    const sub = entry('sub')
+    if (sub.kind !== 'directory') throw new Error('Not a folder')
+    const copying = files.transfer('copy', [entry('big.bin')], await sub.open(), files.path.value[0]!)
+    await vi.waitFor(() => expect(files.job.value).not.toBeNull())
+    disk.permission = 'prompt'
+    await copying
+    expect(files.job.value).toBeNull()
+    expect(files.notice.value).toMatchObject({ kind: 'problem' })
+    expect(files.notice.value?.text).toMatch(/^The browser has no permission/)
+
+    expect(files.unsaved.value).toBe(true)
+    await files.goTo(files.locations.value.find(({ onDisk }) => !onDisk)!)
+    await files.downloadItems([entry('note.txt')])
+    expect(await downloads[0]!.text()).toBe('edited')
+  })
+})
+
 describe('names that appear while a dialog is open', () => {
   /** Another program saves a file just before the question is answered. */
   async function answerAfter(name: string, typed: string) {
@@ -300,6 +325,51 @@ describe('deleting', () => {
     await files.remove([entry('a.txt')])
     expect(names()).toEqual(['Web Files - Deleted', 'b.txt'])
     files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt']))
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
+  })
+
+  it('can be undone for what was deleted when something else failed', async () => {
+    for (const name of ['a', 'b', 'c']) disk.write(`${name}.txt`, name)
+    await openDisk()
+    disk.fail('getFile', 'b.txt', 'NotReadableError')
+    await files.remove(files.entries.value.slice())
+    const notice = files.notice.value!
+    expect(notice.text).toContain('What was deleted is in “Web Files - Deleted”.')
+    expect(notice.action?.label).toBe('Delete permanently')
+    expect(notice.otherAction?.label).toBe('Undo')
+    disk.repair()
+    expect(Object.keys(disk.contents())).toHaveLength(3)
+    expect(disk.contents()).toMatchObject({ 'b.txt': 'b' })
+    notice.otherAction!.run()
+    await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt', 'c.txt']))
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b', 'c.txt': 'c' })
+  })
+
+  it('has no Undo when nothing was deleted', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    disk.fail('getFile', 'a.txt', 'NotReadableError')
+    await files.remove([entry('a.txt')])
+    expect(files.notice.value).toMatchObject({ kind: 'problem', otherAction: undefined })
+    expect(files.notice.value?.text).toBe('Some items could not be finished.')
+
+    // A complete copy that is still at its old place too has nothing to undo.
+    disk.repair()
+    disk.fail('remove', 'a.txt', 'NoModificationAllowedError')
+    await files.remove([entry('a.txt')])
+    expect(files.notice.value).toMatchObject({ kind: 'problem', otherAction: undefined })
+    expect(disk.contents()).toMatchObject({ 'a.txt': 'a' })
+  })
+
+  it('can be undone after Stop', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    await openDisk()
+    disk.when('write', 'b.txt', () => files.job.value!.cancel())
+    await files.remove(files.entries.value.slice())
+    expect(disk.contents()).toMatchObject({ 'b.txt': 'b' })
+    files.notice.value!.otherAction!.run()
     await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt']))
     expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
   })
@@ -394,6 +464,37 @@ describe('moving, renaming and extracting', () => {
     await answer('c.txt')
     await renaming
     expect(disk.contents()).toEqual({ 'b.txt': 'b', 'c.txt': 'a' })
+  })
+
+  it('names the folder that was really made when extracting', async () => {
+    disk.write('a/old.txt', 'old')
+    await openDisk()
+    await files.extract(await makeZip('a.zip', { 'new.txt': 'new' }), level(), files.path.value[0]!)
+    expect(disk.contents()).toHaveProperty('a (2)/new.txt')
+    expect(files.notice.value?.text).toBe('Extracted to “a (2)”.')
+  })
+
+  it('names the new name of one item that is added, copied, moved or put back', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('sub/a.txt', 'old')
+    await openDisk()
+    const [top, sub] = [files.path.value[0]!, entry('sub')]
+    if (sub.kind !== 'directory') throw new Error('Not a folder')
+    const shown = () => files.notice.value?.text
+
+    await files.addEntries([text('a.txt', 'added')])
+    expect(shown()).toBe('Added a.txt. The new name is “a (2).txt”.')
+    await files.transfer('copy', [entry('a.txt')], await sub.open(), top)
+    expect(shown()).toBe('Copied a.txt to “sub”. The new name is “a (2).txt”.')
+    await files.transfer('move', [entry('a.txt')], await sub.open(), top)
+    expect(shown()).toBe('Moved a.txt to “sub”. The new name is “a (3).txt”.')
+
+    await files.remove([entry('sub')])
+    disk.write('sub/other.txt', 'other')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(shown()).toBe('Restored sub. The new name is “sub (2)”.'))
+    await files.transfer('copy', files.entries.value.slice(), await level().createFolder('new'), top)
+    expect(shown()).not.toContain('new name')
   })
 
   it('warns before suspicious files are put on the disk', async () => {
@@ -1028,17 +1129,5 @@ describe('showing what is not downloaded', () => {
     await saveIn('a.txt')
     expect(files.editedHere.value.size).toBe(0)
     expect(files.editedIn(files.current.value)).toEqual([])
-  })
-})
-
-// Remove `.fails` when the issue is solved.
-describe('known bugs', () => {
-  it.fails('#174 names the folder that was really made', async () => {
-    disk.write('a/old.txt', 'old')
-    await openDisk()
-    const [level] = files.path.value
-    await files.extract(await makeZip('a.zip', { 'new.txt': 'new' }), level!.folder, level!)
-    expect(disk.contents()).toHaveProperty('a (2)/new.txt')
-    expect(files.notice.value?.text).toContain('a (2)')
   })
 })

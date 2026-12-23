@@ -137,6 +137,7 @@ export const fr: Messages = {
   moved: (what, folder) => `Déplacé vers « ${folder} » : ${what}.`,
   copying: 'Copie',
   copied: (what, folder) => `Copié vers « ${folder} » : ${what}.`,
+  gotName: (name) => `Le nouveau nom est « ${name} ».`,
   extracting: 'Extraction',
   extracted: (folder) => `Extrait vers « ${folder} ».`,
   extractedFolder: 'Extrait',
@@ -181,7 +182,9 @@ export const fr: Messages = {
   originalInPlace: 'L’original reste à sa place.',
   originalStays: (reason) => `Copié, mais l’original est toujours là. ${reason}`,
   hiddenFilesStay:
-    'Ce dossier contient des fichiers que le navigateur cache à ce site, tels que les fichiers .dll, .ini ou .lnk. Les autres ont été déplacés, tandis que ceux-là sont restés à leur emplacement d’origine.',
+    'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que les fichiers .dll, .ini ou .lnk, ou des liens symboliques. Le reste a été déplacé, tandis que ceux-là sont restés à leur emplacement d’origine. Déplacez-les ou supprimez-les dans votre gestionnaire de fichiers.',
+  hiddenFilesLeft:
+    'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que des liens symboliques, et ne peut donc pas être supprimé ici. Ses autres fichiers sont supprimés. Supprimez le reste dans votre gestionnaire de fichiers.',
   nameTaken: 'Ce nom est déjà utilisé ici.',
   nameMissing: 'Entrez un nom.',
   nameCharacters: 'Un nom ne peut pas contenir < > : " / \\ | ? *',
@@ -193,6 +196,7 @@ export const fr: Messages = {
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Reconnectez le dossier et autorisez l’accès.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
+    refusedName: (name: string) => `Le navigateur ne laisse pas les sites créer « ${name} ». Faites-le dans votre gestionnaire de fichiers.`,
     changed: 'Un autre programme l’a modifié entre-temps.',
     inUse: 'Un autre programme est en train de l’utiliser. Fermez ce programme et réessayez.',
     noSpace: 'L’espace libre est insuffisant.',
@@ -233,6 +237,7 @@ export const fr: Messages = {
   restoring: 'Restauration',
   restored: (what) => `Restauré : ${what}.`,
   movedToTrash: (what, folder) => `Déplacé vers « ${folder} » : ${what}.`,
+  restInTrash: (folder) => `Ce qui a été supprimé se trouve dans « ${folder} ».`,
   deleteForGood: 'Supprimer définitivement',
   inTrash: 'Il s’agit de fichiers supprimés. Si vous les supprimez ici, c’est définitif.',
 

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
-import { expect, test } from './fixtures'
+import { expect, openFiles, test, testFile } from './fixtures'
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chrome and Edge can add a folder')
 
@@ -196,5 +196,43 @@ for (const { name, contents, edit } of kinds) {
     await expect(page.getByText(`Saved ${copy}.`)).toBeVisible()
     expect(await readFile(page, name)).toEqual(newer)
     expect((await readFile(page, copy)).length).toBeGreaterThan(0)
+  })
+}
+
+for (const reason of ['Stop', 'withdrawing access'] as const) {
+  test(`${reason} ends a copy when the browser never answers a write`, async ({ page }) => {
+    await openDisk(page)
+    await writeFiles(page, { 'big.bin': 'x'.repeat(5_000_000), 'sub/other.txt': 'other' })
+    await openFiles(page, testFile('note.txt', 'old'))
+    await page.getByRole('textbox', { name: 'Contents of note.txt' }).fill('edited')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Saved note.txt.')).toBeVisible()
+    await page.evaluate(() => {
+      FileSystemFileHandle.prototype.createWritable = async () =>
+        new WritableStream({ write: () => new Promise(() => {}) }) as FileSystemWritableFileStream
+    })
+
+    await page.getByRole('button', { name: 'Add folder' }).first().click()
+    await page.getByRole('checkbox', { name: 'Select big.bin' }).check()
+    await page.getByRole('button', { name: 'Copy to' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('list').getByRole('button').first().click()
+    await dialog.getByRole('button', { name: 'sub', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Copy here' }).click()
+    const stop = page.getByRole('button', { name: 'Stop' })
+    if (reason === 'Stop') {
+      await stop.click()
+      await expect(page.getByText('Stopped.')).toBeVisible({ timeout: 2500 })
+    } else {
+      await expect(stop).toBeVisible()
+      await page.evaluate(() => (FileSystemHandle.prototype.queryPermission = async () => 'prompt'))
+      await expect(page.getByText('The browser has no permission for this.')).toBeVisible()
+    }
+    await expect(stop).toHaveCount(0)
+    expect(await readFolder(page, 'sub')).toEqual(['other'])
+
+    await page.getByRole('button', { name: 'Opened files' }).first().click()
+    await page.getByRole('button', { name: /^note\.txt/ }).click()
+    await expect(page.getByRole('textbox', { name: 'Contents of note.txt' })).toHaveValue('edited')
   })
 }
