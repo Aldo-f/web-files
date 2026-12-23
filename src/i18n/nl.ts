@@ -4,7 +4,7 @@ export const nl: Messages = {
   // Locations
   locations: 'Locaties',
   onThisPc: 'Op deze pc',
-  workingCopy: 'Werkkopie',
+  workingCopyState: (count) => (count ? `Werkkopie, ${count} niet gedownload` : 'Werkkopie'),
   openedFiles: 'Geopende bestanden',
   drive: 'Schijf',
   removeFromList: 'Uit de lijst halen (de bestanden blijven)',
@@ -148,6 +148,11 @@ export const nl: Messages = {
   preparingDownload: 'Download voorbereiden',
   downloading: (what) => `Downloaden: ${what}.`,
   downloadName: 'Bestanden',
+  onlyInTab: (count) =>
+    `${count === 1 ? '1 bewerkt bestand staat' : `${count} bewerkte bestanden staan`} alleen in dit browsertabblad. Download ${count === 1 ? 'het' : 'ze'} om je wijzigingen te bewaren.`,
+  downloadEdited: 'Bewerkte bestanden downloaden',
+  notDownloaded: 'Niet gedownload',
+  notDownloadedHelp: 'Je hebt deze kopie bewerkt. Download deze om je wijzigingen te bewaren.',
   checkDownload: (names) =>
     `De browser slaat ${names.join(', ')} op. ${names.length === 1 ? 'Staat het bestand' : 'Staan ze'} in je map Downloads?`,
   downloadArrived: (count) => (count === 1 ? 'Ja, het staat er' : 'Ja, ze staan er'),
