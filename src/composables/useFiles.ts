@@ -26,7 +26,7 @@ import {
   type JobOptions,
   type Progress,
 } from '@/lib/operations'
-import { combine, PdfError } from '@/lib/pdf'
+import { combine, PdfError, type MissingPages } from '@/lib/pdf'
 import { findRisks, type Finding } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
 import { DiskTrash, MemoryTrash, TRASH } from '@/lib/trash'
@@ -740,10 +740,21 @@ async function addPdf(typed: string, make: (name: string, options: JobOptions) =
   })
 }
 
+/** Asks whether to go on without the pages of a damaged PDF that can't be read. */
+async function acceptsMissing({ name, readable, total }: MissingPages) {
+  const answer = await ask({
+    title: t.value.missingPagesTitle(name),
+    body: t.value.missingPagesBody(readable, total),
+    confirm: t.value.continueAnyway,
+    danger: true,
+  })
+  return answer !== null
+}
+
 /** Makes one PDF from PDFs and images, in this order. */
 async function combinePdfs(items: FileEntry[], name: string) {
   if (!(await mayCloseEditor()) || !(await unlocked(archive.value))) return
-  await addPdf(name, (fullName, options) => combine(items, fullName, options))
+  await addPdf(name, (fullName, options) => combine(items, fullName, { ...options, acceptsMissing }))
 }
 
 /** Asks for a name, and saves a PDF made from the open file next to it. */

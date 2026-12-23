@@ -9,12 +9,15 @@ export default defineConfig({
   workers: 3,
   forbidOnly: !!process.env.CI,
   use: {
-    ...devices['Desktop Chrome'],
     baseURL: `http://localhost:${PORT}/`,
     locale: 'en-US',
     // A trace reads blob: pictures again, which the security policy blocks.
     screenshot: 'only-on-failure',
   },
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+  ],
   webServer: {
     command: `npm run preview -- --port ${PORT} --strictPort`,
     port: PORT,

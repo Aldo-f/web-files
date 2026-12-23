@@ -10,7 +10,7 @@
     "test:unit": "vitest",
     "test:e2e": "playwright test",
     "build-only": "vite build",
-    "type-check": "vue-tsc --build"
+    "type-check": "tsc --build --runExternalCode"
   },
   "dependencies": {
     "@lucide/vue": "^1.94.0",
@@ -32,16 +32,16 @@
     "@types/node": "^26.6.11",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vitest/coverage-v8": "^5.1.2",
+    "@vue/content-mapper": "4.0.0-alpha.17",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "npm-run-all2": "^9.1.0",
-    "typescript": "~6.0.0",
+    "typescript": "~7.1.2",
     "vite": "^8.4.4",
     "vite-plugin-vue-devtools": "^8.2.1",
-    "vitest": "^5.1.2",
-    "vue-tsc": "^3.4.3"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "^22.18.0 || >=24.12.0"
