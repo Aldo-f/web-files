@@ -50,7 +50,7 @@ export interface Notice {
 
 const UPLOADS = 'uploads'
 
-const { ask } = useDialogs()
+const { ask, question } = useDialogs()
 
 const locations = shallowRef<Location[]>([])
 const current = shallowRef<Location | null>(null)
@@ -312,8 +312,11 @@ async function open(entry: Entry) {
   }
 }
 
-/** Opens an archive, asking for a password when its contents can't be listed without one. */
-async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
+/**
+ * Opens an archive, asking for a password when its contents can't be listed without one. That
+ * takes a moment, so it only asks when the archive is still wanted by then.
+ */
+async function readArchive(entry: FileEntry, isWanted: () => boolean): Promise<ZipArchive | null> {
   const fail = (error: unknown) => {
     const reason =
       error instanceof ArchiveError
@@ -331,6 +334,7 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
       if (!(error instanceof ArchiveError && error.problem === 'password')) throw error
       hidesNames = error.hidesNames
     }
+    if (!isWanted()) return null
     let opened: ZipArchive | null = null
     let failure: unknown
     const answered = await askPassword(entry.name, async (password, options) => {
@@ -353,11 +357,11 @@ async function openZip(entry: FileEntry) {
   if (!(await unlocked(archive.value))) return
   const levels = path.value
   const openedBefore = opened.value
-  loading.value = true
-  const zip = await readArchive(entry)
-  loading.value = false
   // Opening can take a while. Don't pull away what was opened or typed in the meantime.
-  const isStillWanted = () => path.value === levels && opened.value === openedBefore
+  const isStillWanted = () => path.value === levels && opened.value === openedBefore && !question.value
+  loading.value = true
+  const zip = await readArchive(entry, isStillWanted)
+  loading.value = false
   if (zip && isStillWanted() && (await mayCloseEditor()) && isStillWanted()) await show([...levels, { folder: zip.root, archive: zip }])
 }
 
@@ -726,7 +730,8 @@ async function acceptsRisks(items: Entry[]): Promise<boolean> {
 /** Unpacks an archive into a new folder named after it. */
 async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   if (!(await unlocked(archive.value))) return
-  const zip = entry ? await readArchive(entry) : archive.value
+  const levels = path.value
+  const zip = entry ? await readArchive(entry, () => path.value === levels) : archive.value
   if (!zip || !(await unlocked(zip)) || !(await acceptsRisks(await zip.root.list())) || !(await canChange(target))) return
   const folderName = zip.baseName || t.value.extractedFolder
   await runJob(t.value.extracting, t.value.extracted(folderName), (options) => {

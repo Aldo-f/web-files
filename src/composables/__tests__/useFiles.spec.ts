@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDisk } from '@/lib/__tests__/fakeDisk'
+import { OLD_ZIPS, oldZipFile } from '@/lib/__tests__/oldZips'
 import { fileEntry, type FileEntry } from '@/lib/folders'
 
 const downloads = vi.hoisted(() => [] as File[])
@@ -22,7 +23,7 @@ interface FakeArchive {
   files: Record<string, string>
 }
 
-const unpacked = vi.hoisted(() => ({ archive: null as unknown }))
+const unpacked = vi.hoisted(() => ({ archive: null as unknown, ready: Promise.resolve() }))
 
 /** Answers like 7-Zip, for the archive in `unpacked`. */
 vi.mock('@/lib/sevenZip.worker?worker&inline', () => ({
@@ -38,7 +39,7 @@ vi.mock('@/lib/sevenZip.worker?worker&inline', () => ({
         request.password === password
           ? { status: 'done', files: contents, folders: [] }
           : { status: 'password', hidesNames }
-      queueMicrotask(() => this.onmessage?.({ data }))
+      unpacked.ready.then(() => this.onmessage?.({ data }))
     }
     terminate() {}
   },
@@ -205,6 +206,55 @@ describe('saving', () => {
 })
 
 describe('unlocking', () => {
+  describe('an archive that takes a while to read', () => {
+    let finishReading: () => void
+
+    beforeEach(async () => {
+      unpacked.archive = { password: 'pass', files: { 'a.txt': 'a' } }
+      unpacked.ready = new Promise((resolve) => (finishReading = resolve))
+      await files.openUploads([text('box.7z', '7z'), text('mid.zip', 'zip')])
+    })
+    afterEach(() => {
+      unpacked.ready = Promise.resolve()
+    })
+
+    it('does not replace the question you are answering', async () => {
+      const opening = files.open(entry('box.7z'))
+      const renaming = files.rename(entry('mid.zip'))
+      const title = await vi.waitFor(() => dialogs.question.value!.title)
+      expect(title).toBe('Rename mid.zip')
+      finishReading()
+      await opening
+      expect(dialogs.question.value?.title).toBe(title)
+      await answer('new.zip')
+      await renaming
+      expect(names()).toEqual(['box.7z', 'new.zip'])
+      expect(dialogs.question.value).toBeNull()
+    })
+
+    it.each(['open', 'extract'])('asks nothing after you left the folder (%s)', async (action) => {
+      const [level] = files.path.value
+      const archive = entry('box.7z') as FileEntry
+      const reading = action === 'open' ? files.open(archive) : files.extract(archive, level!.folder, level!)
+      await openDisk()
+      finishReading()
+      await reading
+      expect(dialogs.question.value).toBeNull()
+      expect(files.current.value?.onDisk).toBe(true)
+    })
+  })
+
+  it('asks questions one after another', async () => {
+    const first = dialogs.ask({ title: 'first', confirm: 'OK' })
+    const second = dialogs.ask({ title: 'second', confirm: 'OK' })
+    const third = dialogs.ask({ title: 'third', confirm: 'OK' })
+    for (const title of ['first', 'second', 'third']) {
+      await vi.waitFor(() => expect(dialogs.question.value?.title).toBe(title))
+      dialogs.question.value!.answer(title)
+    }
+    expect(await Promise.all([first, second, third])).toEqual(['first', 'second', 'third'])
+  })
+
   it('asks for a password when the field is empty', async () => {
     await files.openUploads([await makeZip('a.zip', { 'a.txt': 'a' }, { password: 'pass' })])
     const opening = files.open(entry('a.txt'))
@@ -228,17 +278,11 @@ describe('unlocking', () => {
     expect(files.opened.value?.name).toBe('a.txt')
   })
 
-  it('always blames the password when it is wrong', async () => {
-    const contents = { 'a.txt': 'secret' }
-    await files.openUploads([await makeZip('a.zip', contents, { password: 'pass', zipCrypto: true })])
+  it.each(OLD_ZIPS)('always blames the password when it is wrong ($kind)', async (made) => {
+    await files.openUploads([fileEntry(oldZipFile(made))])
     const opening = files.open(entry('a.txt'))
-    const { check } = (await vi.waitFor(() => dialogs.question.value!.input))!
-    // Until one gets past the quick check, as 1 in 256 does.
-    let problem: string | null = ''
-    for (let number = 0; !problem?.includes('damaged'); number++) {
-      problem = await check!(`w${number}`)
-      expect(problem).toMatch(/^This password is wrong/)
-    }
+    expect((await answer('w0')).problem).toBe('This password is wrong.')
+    expect((await answer(made.guess)).problem).toBe('This password is wrong, or the archive is damaged.')
     await answer('pass')
     await opening
     expect(files.opened.value?.name).toBe('a.txt')
