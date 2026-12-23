@@ -969,14 +969,22 @@ const withPdfEnding = (name: string) => (/\.pdf$/i.test(name) ? name : `${name}.
 const newPdfProblem = (name: string, taken: NameSet) =>
   nameProblem(name) ?? (taken.has(withPdfEnding(name)) ? t.value.nameTaken : null)
 
+/** More attached files than this are counted instead of named. */
+const MAX_NAMED = 3
+
 /** Puts a new PDF in the open folder. */
-async function addPdf(typed: string, make: (name: string, options: JobOptions) => Promise<File>) {
+async function addPdf(
+  typed: string,
+  make: (name: string, options: JobOptions) => Promise<File>,
+  /** What else to say afterwards. */
+  more = () => '',
+) {
   const folder = here.value
   if (!folder || !(await canChange(folder))) return
   let name = withPdfEnding(typed)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
-  await runJob(t.value.creatingPdf, () => t.value.created(name), async (options) => {
+  await runJob(t.value.creatingPdf, () => `${t.value.created(name)} ${more()}`.trim(), async (options) => {
     try {
       const made = fileEntry(await make(name, options))
       const pdf = inWorkingCopy ? asEdited(made) : made
@@ -1002,10 +1010,22 @@ async function acceptsMissing({ name, readable, total }: MissingPages) {
   return answer !== null
 }
 
+/** Attached files are easy to miss, and can hold more than someone wants to share. */
+function attachedText(names: string[]) {
+  if (!names.length) return ''
+  return names.length > MAX_NAMED ? t.value.attachedCount(names.length) : t.value.attachedNames(names.join(', '))
+}
+
 /** Makes one PDF from PDFs and images, in this order. */
 async function combinePdfs(items: FileEntry[], name: string) {
   if (!(await mayCloseEditor()) || !(await unlocked(archive.value))) return
-  await addPdf(name, (fullName, options) => combine(items, fullName, { ...options, acceptsMissing }))
+  let attached: string[] = []
+  const onAttachments = (names: string[]) => (attached = names)
+  await addPdf(
+    name,
+    (fullName, options) => combine(items, fullName, { ...options, acceptsMissing, onAttachments }),
+    () => attachedText(attached),
+  )
 }
 
 /** Asks for a name, and saves a PDF made from the open file next to it. */
