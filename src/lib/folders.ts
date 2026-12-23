@@ -83,7 +83,8 @@ export function fileEntry(file: File, name = file.name): FileEntry {
 const isError = (error: unknown, name: string) => error instanceof DOMException && error.name === name
 
 /** USB sticks with FAT32 keep the time in steps of 2 seconds, so the size helps there. */
-const versionOf = ({ size, lastModified }: File) => `${size} ${lastModified}`
+export const versionOf = ({ size, lastModified }: Pick<File, 'size' | 'lastModified'>) =>
+  `${size} ${lastModified}`
 
 /** Pauses in milliseconds. After Stop, the browser can hold on to a file a little longer. */
 const RETRIES = [50, 150, 500]
@@ -181,6 +182,16 @@ export class DiskFolder implements Folder {
     })
     if (handle) await write(handle, entry, signal)
     else await this.createFile(name, entry, signal)
+  }
+
+  /** Null when there is no file with this name. */
+  async versionOf(name: string): Promise<string | null> {
+    try {
+      return versionOf(await (await this.handle.getFileHandle(name)).getFile())
+    } catch (error) {
+      if (isError(error, 'NotFoundError')) return null
+      throw error
+    }
   }
 
   async remove(name: string): Promise<void> {

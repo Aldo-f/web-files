@@ -200,6 +200,15 @@ export const fr: Messages = {
     unsafe: 'Le navigateur a bloqué ce fichier, le jugeant dangereux.',
   },
 
+  // Changed by another program
+  changedTitle: (name) => `${name} a été modifié sur le disque`,
+  changedBody: 'Un autre programme ou onglet a enregistré ce fichier après son ouverture. Si vous le remplacez, cette version sera perdue.',
+  overwrite: 'Remplacer',
+  saveAsCopy: 'Enregistrer une copie',
+  fileOutdated: 'Un autre programme a modifié ce fichier. Vous voyez encore l’ancien contenu.',
+  zipOutdated:
+    'Un autre programme a modifié ce zip après son ouverture, donc rien n’a été enregistré. Les fichiers que vous n’avez pas modifiés ne peuvent plus être lus. Pour garder vos modifications, téléchargez les fichiers modifiés un par un.',
+
   // Suspicious files
   risks: {
     hiddenDirection: () => 'Le nom contient des caractères cachés pour faire croire qu’il s’agit d’un autre type de fichier. Ne l’ouvrez pas.',
