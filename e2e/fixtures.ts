@@ -57,11 +57,11 @@ export function makeTar(files: [path: string, content: string][]): Buffer {
   return Buffer.concat([...blocks, Buffer.alloc(1024)])
 }
 
-/** Give paths for real files on this PC. */
+/** Takes made-up files, or the paths of real ones on this PC. */
 export async function openFiles(page: Page, ...files: TestFile[] | string[]) {
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Open files' }).first().click()
-  await (await chooser).setFiles(files)
+  await (await chooser).setFiles(files as TestFile[] | string[])
 }
 
 export { expect }
