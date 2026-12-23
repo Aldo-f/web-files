@@ -11,6 +11,7 @@ const layer = useTemplateRef('layer')
 /** In points. */
 const size = ref({ width: 595, height: 842 })
 const shownWidth = ref(595)
+const incomplete = ref(false)
 let visible = false
 let active = true
 let drawing: Promise<void> = Promise.resolve()
@@ -37,9 +38,13 @@ function draw() {
       return
     }
     try {
-      await props.form.draw(props.index, canvas.value!, box.value!.clientWidth * window.devicePixelRatio)
+      const width = box.value!.clientWidth * window.devicePixelRatio
+      const isComplete = await props.form.draw(props.index, canvas.value!, width)
+      if (current === request) incomplete.value = !isComplete
     } catch (error) {
-      if (current === request) console.error(error)
+      if (current !== request) return
+      incomplete.value = true
+      console.error(error)
     }
   })
 }
@@ -77,6 +82,7 @@ onBeforeUnmount(() => {
   >
     <canvas ref="canvas" role="img" :aria-label="t.page(index + 1)"></canvas>
     <div ref="layer" class="layer"></div>
+    <span v-if="incomplete" class="incomplete">{{ t.pageIncomplete }}</span>
   </div>
 </template>
 
@@ -185,5 +191,15 @@ canvas {
   padding-inline: 0;
   font-family: monospace;
   letter-spacing: calc(var(--comb-width) - 1ch);
+}
+.incomplete {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.25rem;
+  background: #fff;
+  color: #000;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
 }
 </style>

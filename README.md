@@ -77,7 +77,7 @@ The site also works offline after the first visit, and is available in English, 
 - Combined PDFs and pages saved as a new PDF lose their bookmarks, and forms may no longer be fillable.
 - Text and drawings that you add in the PDF viewer of the browser are only saved with the download button inside that viewer. Older Adobe forms (XFA) can't be filled in here.
 - Text added to a PDF can only use Western European characters.
-- Page thumbnails of a PDF can miss some fonts or images. The saved PDF still has them.
+- Page thumbnails of a PDF can miss some fonts. When a picture can't be shown, the page says so. The saved PDF still has them.
 - Copying never replaces a file. A duplicate gets a number, like `photo (2).jpg`.
 
 ### Full access to downloads on a managed PC

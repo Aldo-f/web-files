@@ -290,6 +290,7 @@ export const fr: Messages = {
   formField: 'Champ',
   pages: 'Pages',
   page: (number) => `Page ${number}`,
+  pageIncomplete: 'Une partie de cette page ne peut pas être affichée ici.',
   pagesHelp: 'Sélectionnez des pages pour les modifier. Faites-les glisser pour changer l’ordre.',
   pagesSelected: (count) => (count === 1 ? '1 page sélectionnée' : `${count} pages sélectionnées`),
   moveEarlier: 'Avancer',
