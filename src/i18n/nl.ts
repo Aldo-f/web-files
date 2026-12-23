@@ -33,7 +33,7 @@ export const nl: Messages = {
   checkDownloadsHelp:
     'Kies je map Downloads om een kopie ervan te bekijken. Als je hier iets verwijdert of bewerkt, verandert de echte map niet. De browser noemt dit ‘uploaden’, maar je bestanden blijven op deze pc.',
   addFolderHelp:
-    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt op deze pc zelf. De browser onthoudt de map meestal. Voor de map Downloads zelf staat de browser dit niet toe.',
+    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt op deze pc zelf. De browser onthoudt de map meestal. De map Downloads zelf kun je niet toevoegen. Gebruik daarvoor ‘Downloads bekijken’.',
   addFolderUnsupported:
     'Deze browser kan niet rechtstreeks in een map werken. Gebruik daarvoor Edge of Chrome op een computer.',
 
@@ -51,6 +51,9 @@ export const nl: Messages = {
   onDiskHelp: (trash) =>
     `Dit zijn de echte bestanden op deze pc. Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
   selectedCount: (count) => `${count} geselecteerd`,
+  selectionHelp: 'Vink bestanden aan om ze te kopiëren, verplaatsen, hernoemen of verwijderen.',
+  selectionActions: 'Acties voor de selectie',
+  more: 'Meer',
   extract: 'Uitpakken',
   download: 'Downloaden',
   downloadAsZip: 'Downloaden als zip',
@@ -100,7 +103,7 @@ export const nl: Messages = {
     'De browser kan dit bestand niet tonen. Misschien is het beschadigd of heeft het een andere indeling.',
   viewOnly: {
     large: 'Dit bestand is groot. Alleen de eerste 512 KB wordt getoond.',
-    encoding: 'Dit bestand is niet opgeslagen als UTF-8. Je kunt het alleen bekijken.',
+    encoding: 'Dit tekstbestand is opgeslagen in een oudere indeling (geen UTF-8). Je kunt het bekijken, maar niet bewerken.',
   },
 
   // Choosing a destination
@@ -171,6 +174,16 @@ export const nl: Messages = {
   extractedFolder: 'Uitgepakt',
   savingZip: 'Zip opslaan',
   saved: (name) => `${name} is opgeslagen.`,
+  samePassword: (archive) => `De zip heeft hetzelfde wachtwoord als ${archive}.`,
+  noPassword: 'De zip heeft geen wachtwoord.',
+  explorerCantOpen: 'Windows Verkenner kan die niet openen. Gebruik 7-Zip of deze app.',
+  keepPasswordTitle: (archive) => `Het wachtwoord van ${archive} behouden?`,
+  zipShowsNames: 'Een zip kan de namen van de bestanden niet verbergen.',
+  withPassword:
+    'Met het wachtwoord kan Windows Verkenner de zip niet openen. Je krijgt dan een foutmelding. 7-Zip en deze app kunnen het wel.',
+  withoutPassword: 'Zonder het wachtwoord kan iedereen die de zip heeft de bestanden openen.',
+  keepPassword: 'Wachtwoord behouden',
+  saveWithoutPassword: 'Opslaan zonder wachtwoord',
   preparingDownload: 'Download voorbereiden',
   losesDot: (name) =>
     `De browser slaat dit op als ‘${name}’. Zet de punt terug, of download het als zip.`,
@@ -210,6 +223,8 @@ export const nl: Messages = {
   emptyPick: 'Die map is leeg.',
   noFolderPick: 'Deze browser kan hier geen hele map openen, alleen losse bestanden.',
   insideItself: 'Een map kan niet in zichzelf staan.',
+  movedHalfway: (folder) =>
+    `Het verplaatsen is halverwege gestopt. Sommige bestanden staan al in ‘${folder}’ en konden niet worden teruggezet. De rest staat nog op de oude plek.`,
   unfinishedStays: 'Een onvolledige kopie kon niet worden verwijderd. Verwijder die zelf.',
   renamedHalfway: (name) => `Dit is ‘${name}’. Het heeft deze naam omdat het hernoemen halverwege is gestopt.`,
   originalInPlace: 'Het blijft staan waar het staat.',
@@ -227,6 +242,7 @@ export const nl: Messages = {
   errors: {
     unknown: 'Er ging iets mis.',
     notAllowed: 'De browser heeft hier geen toestemming voor. Klik opnieuw op de toegevoegde map in de lijst en geef toegang.',
+    noAnswer: 'De browser gaf geen antwoord. Probeer het opnieuw.',
     notInTrash: 'Het staat niet meer bij de verwijderde bestanden en kan dus niet worden teruggezet.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
     notReadable: 'Het kan niet worden gelezen. Misschien is het gewijzigd of gebruikt een ander programma het.',
@@ -330,6 +346,9 @@ export const nl: Messages = {
   apply: 'Toepassen',
   startOver: 'Alle wijzigingen ongedaan maken',
   cropHelp: 'Sleep over de afbeelding of vul de getallen in.',
+  imageTurned: (isRight) => `${isRight ? 'Rechtsom' : 'Linksom'} gedraaid.`,
+  imageCropped: (width, height) => `Bijgesneden tot ${width} bij ${height} pixels.`,
+  imageResized: (width, height) => `Formaat gewijzigd naar ${width} bij ${height} pixels.`,
   left: 'Links',
   top: 'Boven',
   width: 'Breedte',
@@ -347,16 +366,25 @@ export const nl: Messages = {
   attachedCount: (count) => `Ook ${count} bijlagen van de originelen zitten erin.`,
   moveUp: (name) => `${name} omhoog`,
   moveDown: (name) => `${name} omlaag`,
+  fileMoved: (name, place, total) => `${name} staat nu op plaats ${place} van ${total}.`,
   combinedName: 'Samengevoegd',
   editPages: 'Pagina’s bewerken',
   backToPreview: 'Terug naar voorbeeld',
   fillForm: 'Formulier invullen',
   viewerHelp: 'Tekst en tekeningen die je hieronder toevoegt, worden alleen opgeslagen met de downloadknop in de viewer.',
+  noViewerHelp: 'Deze browser kan zelf geen pdf’s tonen. Daarom zijn de pagina’s hieronder afbeeldingen. Links werken niet en tekst kan niet worden geselecteerd.',
   formScripts: 'Berekeningen en controles in dit formulier werken hier niet.',
   formXfa: 'Dit is een ouder soort Adobe-formulier (XFA), dat hier niet kan worden ingevuld.',
   formField: 'Veld',
   pages: 'Pagina’s',
   page: (number) => `Pagina ${number}`,
+  pageName: (place, before, isTurned) =>
+    `Pagina ${place}${before === place ? '' : `, was pagina ${before}`}${isTurned ? ', gedraaid' : ''}`,
+  pagesTurned: (pages, isRight) =>
+    `${pages.length === 1 ? `Pagina ${pages[0]}` : `${pages.length} pagina’s`} ${isRight ? 'rechtsom' : 'linksom'} gedraaid.`,
+  pagesMoved: (count, place, total) =>
+    count === 1 ? `Nu op plaats ${place} van ${total}.` : `De eerste van ${count} pagina’s staat nu op plaats ${place} van ${total}.`,
+  pagesDeleted: (count, left) => `${count === 1 ? '1 pagina' : `${count} pagina’s`} verwijderd, nog ${left} over.`,
   pageIncomplete: 'Een deel van deze pagina kan hier niet worden getoond.',
   pagesHelp: 'Selecteer pagina’s om ze te wijzigen. Sleep om de volgorde te veranderen.',
   pagesSelected: (count) => (count === 1 ? '1 pagina geselecteerd' : `${count} pagina’s geselecteerd`),
@@ -379,6 +407,7 @@ export const nl: Messages = {
   clear: 'Wissen',
   placeSignature: 'Op pagina zetten',
   stampHelp: 'Verplaats door te slepen, op een lege plek van de pagina te tikken of met de pijltjestoetsen. Sleep de stip om de grootte te wijzigen.',
+  stampPlace: (left, top) => `${left} van links, ${top} van boven.`,
   larger: 'Groter',
   smaller: 'Kleiner',
   removeStamp: 'Van pagina verwijderen',
@@ -393,16 +422,19 @@ export const nl: Messages = {
   pdfProblems: {
     password: 'Deze pdf is beveiligd met een wachtwoord en kan hier niet worden gewijzigd.',
     damaged: 'Deze pdf is misschien beschadigd.',
+    browser: 'Deze pdf kan niet worden geopend in deze browser. Een update van de browser kan helpen.',
     unreadable: 'Deze pdf heeft een deel dat hier niet kan worden gelezen. Er is niets gewijzigd, omdat er tekst zou kunnen verdwijnen.',
     characters: 'De tekst heeft tekens die hier niet in een pdf kunnen.',
     image: 'Deze afbeelding kan niet in een pdf. Misschien is het bestand beschadigd of heeft het een ander formaat.',
   },
 
   // Checksum
-  checksum: 'Controlesom',
-  calculate: (algorithm: string) => `${algorithm} berekenen`,
+  checksum: 'Controleren of een download in orde is',
+  checksumHelp:
+    'Sommige websites tonen een lange code (controlesom) bij een download. Plak die hier. Als de codes overeenkomen, is het bestand volledig en ongewijzigd.',
+  calculate: (algorithm: string) => `De code van dit bestand tonen (${algorithm})`,
   calculating: 'Berekenen…',
-  expectedChecksum: 'Vergelijken met de controlesom van de website',
+  expectedChecksum: 'Code van de website',
   checksumMatches: 'Ze komen overeen. De download is in orde.',
   checksumDiffers: 'Ze komen niet overeen. Het bestand is beschadigd of niet het verwachte bestand.',
   checksumSeveral: 'Deze lijst heeft meerdere controlesommen. Plak alleen die van dit bestand.',
