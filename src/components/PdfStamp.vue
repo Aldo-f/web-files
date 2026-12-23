@@ -3,7 +3,7 @@ import { Check, PenLine, Trash2, Type, ZoomIn, ZoomOut } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
-import { unsupportedCharacters, type Stamp } from '@/lib/pdf'
+import { TEXT_SIZES, unsupportedCharacters, type Stamp } from '@/lib/pdf'
 import type { PdfPages } from '@/lib/pdfPages'
 import PdfPage from './PdfPage.vue'
 import PdfStampLayer from './PdfStampLayer.vue'
@@ -73,8 +73,13 @@ function write(event: Event) {
 }
 
 function setSize(event: Event) {
-  const size = Number((event.target as HTMLInputElement).value)
-  if (active.value?.kind === 'text' && size >= 4 && size <= 200) replace({ ...active.value, size })
+  const input = event.target as HTMLInputElement
+  if (active.value?.kind !== 'text') return
+  // An empty field has no nearest size, so that one goes back to the size that is used.
+  const wanted = input.value ? Number(input.value) : active.value.size
+  const size = Math.min(Math.max(wanted, TEXT_SIZES.min), TEXT_SIZES.max)
+  input.value = String(size)
+  replace({ ...active.value, size })
 }
 
 function remove(id: number) {
@@ -145,8 +150,8 @@ watch(
             <textarea ref="field" class="field" rows="2" :value="active.text" @input="write"></textarea>
           </label>
           <label>
-            {{ t.textSize }}
-            <input class="field" type="number" min="4" max="200" step="0.5" :value="active.size" @change="setSize" />
+            {{ t.textSize(TEXT_SIZES.min, TEXT_SIZES.max) }}
+            <input class="field" type="number" :min="TEXT_SIZES.min" :max="TEXT_SIZES.max" step="0.5" :value="active.size" @change="setSize" />
           </label>
         </div>
         <p v-if="wrong && active.kind === 'text'" class="problem" role="alert">{{ t.unsupportedCharacters(wrong) }}</p>

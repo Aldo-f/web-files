@@ -388,7 +388,7 @@ export const nl: Messages = {
   addText: 'Tekst toevoegen',
   addSignature: 'Handtekening toevoegen',
   text: 'Tekst',
-  textSize: 'Tekstgrootte',
+  textSize: (min, max) => `Tekstgrootte (${min} tot ${max})`,
   signature: 'Handtekening',
   signatureHelp: 'Teken hier je handtekening.',
   signatureNote: 'Dit is een tekening, geen gecertificeerde digitale handtekening.',

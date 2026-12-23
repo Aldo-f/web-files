@@ -285,10 +285,10 @@ async function save() {
       <form v-if="range !== null" class="extract" @submit.prevent="extract">
         <label>
           {{ t.extractRange }}
-          <input v-model="range" class="field" autocomplete="off" :aria-invalid="rangeProblem" @input="rangeProblem = false" />
+          <input v-model="range" class="field" autocomplete="off" :aria-invalid="rangeProblem" aria-describedby="range-problem" @input="rangeProblem = false" />
         </label>
         <button class="button primary">{{ t.save }}</button>
-        <p class="problem" role="alert">{{ rangeProblem ? t.extractRangeWrong(choices.length) : '' }}</p>
+        <p id="range-problem" class="problem" role="alert">{{ rangeProblem ? t.extractRangeWrong(choices.length) : '' }}</p>
       </form>
 
       <footer>

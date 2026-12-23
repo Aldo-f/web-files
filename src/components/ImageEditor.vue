@@ -85,8 +85,9 @@ function open(next: 'crop' | 'resize') {
   measure()
 }
 
-/** Keeps the other side in proportion. */
+/** Keeps the other side in proportion. An empty field says nothing about it. */
 function keepRatio(from: 'width' | 'height') {
+  if (!size[from]) return
   const { width, height } = naturalSize()
   if (from === 'width') size.height = Math.max(1, Math.round((Number(size.width) * height) / width))
   else size.width = Math.max(1, Math.round((Number(size.height) * width) / height))
@@ -95,7 +96,6 @@ function keepRatio(from: 'width' | 'height') {
 function applySize() {
   const source = picture()
   const [width, height] = [Math.round(Number(size.width)), Math.round(Number(size.height))]
-  if (width < 1 || height < 1) return
   change(width, height, (context) => context.drawImage(source, 0, 0, width, height))
 }
 
@@ -196,7 +196,7 @@ onBeforeUnmount(() => observer.disconnect())
       <form v-else-if="tool === 'resize'" class="numbers" @submit.prevent="applySize">
         <label v-for="side in ['width', 'height'] as const" :key="side">
           {{ t[side] }}
-          <input v-model.number="size[side]" class="field" type="number" min="1" :max="MAX_SIDE" @input="keepRatio(side)" />
+          <input v-model.number="size[side]" class="field" type="number" min="1" :max="MAX_SIDE" required @input="keepRatio(side)" />
         </label>
         <button class="button primary">{{ t.apply }}</button>
       </form>

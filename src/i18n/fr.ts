@@ -386,7 +386,7 @@ export const fr: Messages = {
   addText: 'Ajouter du texte',
   addSignature: 'Ajouter une signature',
   text: 'Texte',
-  textSize: 'Taille du texte',
+  textSize: (min, max) => `Taille du texte (${min} à ${max})`,
   signature: 'Signature',
   signatureHelp: 'Dessinez votre signature ici.',
   signatureNote: 'Il s’agit d’un dessin, et non d’une signature numérique certifiée.',
