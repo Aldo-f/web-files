@@ -95,6 +95,31 @@ test('a resting hand does not change a signature', async ({ page, browserName })
   expect(await drawing() === alone).toBe(true)
 })
 
+test('a tap leaves a dot in a signature', async ({ page, browserName }) => {
+  await openEditor(page)
+  await page.getByRole('button', { name: 'Add signature' }).click()
+  const pad = page.locator('.pad canvas')
+  /** The size of everything that is drawn, in pixels of the picture. */
+  const inkOf = (target: Locator) =>
+    target.evaluate(async (element: HTMLCanvasElement | HTMLImageElement) => {
+      const image = await createImageBitmap(element)
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, image.width, image.height)
+      const inked = Array.from({ length: data.length / 4 }, (_, index) => index).filter((index) => data[index * 4 + 3]! > 100)
+      const sizeOf = (values: number[]) => (values.length ? Math.max(...values) - Math.min(...values) + 1 : 0)
+      return { width: sizeOf(inked.map((index) => index % image.width)), height: sizeOf(inked.map((index) => Math.floor(index / image.width))) }
+    })
+  const place = page.getByRole('button', { name: 'Place on page' })
+  await expect(place).toBeDisabled()
+  const touch = await touchScreen(page, browserName)
+  await (await touch(pad, 0.5, 0.5)).lift()
+  const dot = await inkOf(pad)
+  for (const side of [dot.width, dot.height]) expect(Math.abs(side - 7)).toBeLessThanOrEqual(1)
+  await place.click()
+  expect(await inkOf(page.locator('.stamp img'))).toEqual(dot)
+})
+
 test('a second finger does not move or resize text', async ({ page, browserName }) => {
   await openEditor(page)
   await page.getByRole('button', { name: 'Add text' }).click()

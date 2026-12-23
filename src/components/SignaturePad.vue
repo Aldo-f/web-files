@@ -7,6 +7,7 @@ const WIDTH = 900
 const HEIGHT = 360
 const LINE = 7
 const MARGIN = 6
+const INK = '#10182b'
 
 const emit = defineEmits<{ place: [image: string, ratio: number]; cancel: [] }>()
 const canvas = useTemplateRef('canvas')
@@ -18,7 +19,7 @@ function draw(event: PointerEvent): Drag {
   const element = canvas.value!
   const context = element.getContext('2d')!
   const bounds = element.getBoundingClientRect()
-  Object.assign(context, { lineWidth: LINE, lineCap: 'round', lineJoin: 'round', strokeStyle: '#10182b' })
+  Object.assign(context, { lineWidth: LINE, lineCap: 'round', lineJoin: 'round', strokeStyle: INK, fillStyle: INK })
   const point = ({ clientX, clientY }: PointerEvent) => ({
     x: ((clientX - bounds.left) / bounds.width) * WIDTH,
     y: ((clientY - bounds.top) / bounds.height) * HEIGHT,
@@ -38,6 +39,10 @@ function draw(event: PointerEvent): Drag {
       bottom: Math.max(area.bottom, next.y),
     }
   }
+  // A line without length is not drawn, so a tap needs its own dot.
+  context.beginPath()
+  context.arc(last.x, last.y, LINE / 2, 0, 2 * Math.PI)
+  context.fill()
   line(event)
   empty.value = false
   return { move: line }
