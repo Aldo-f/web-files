@@ -17,7 +17,7 @@ configure({ useWebWorkers: false, useCompressionStream: true })
 
 interface Encryption {
   password: string
-  /** The older zip encryption. Kept when the original used it, so the same programs open it. */
+  /** The older zip encryption. Kept when every file used it, so the same programs open it. */
   zipCrypto: boolean
 }
 
@@ -86,7 +86,7 @@ export class ZipArchive {
       if (!smallest.zipCrypto || error instanceof DOMException) throw error
       return 'unsure'
     }
-    this.encryption.value = { password, zipCrypto: smallest.zipCrypto }
+    this.encryption.value = { password, zipCrypto: this.encrypted.every((entry) => entry.zipCrypto) }
     return 'open'
   }
 
