@@ -346,6 +346,7 @@ export const en = {
   backToPreview: 'Back to preview',
   fillForm: 'Fill in form',
   viewerHelp: 'Text and drawings you add below are only saved with the download button inside the viewer.',
+  noViewerHelp: 'This browser can’t show PDFs itself, so the pages below are pictures. Links don’t work and text can’t be selected.',
   formScripts: 'Calculations and checks in this form don’t run here.',
   formXfa: 'This is an older kind of Adobe form (XFA), which can’t be filled in here.',
   formField: 'Field',

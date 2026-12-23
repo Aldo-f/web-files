@@ -349,6 +349,7 @@ export const fr: Messages = {
   backToPreview: 'Retour à l’aperçu',
   fillForm: 'Remplir le formulaire',
   viewerHelp: 'Le texte et les dessins que vous ajoutez ci-dessous ne sont enregistrés qu’avec le bouton de téléchargement de la visionneuse.',
+  noViewerHelp: 'Ce navigateur ne peut pas afficher les PDF. Les pages ci-dessous sont donc des images. Les liens ne fonctionnent pas et le texte ne peut pas être sélectionné.',
   formScripts: 'Les calculs et les contrôles de ce formulaire ne fonctionnent pas ici.',
   formXfa: 'Il s’agit d’un ancien type de formulaire Adobe (XFA), qui ne peut pas être rempli ici.',
   formField: 'Champ',

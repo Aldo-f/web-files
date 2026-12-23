@@ -95,6 +95,7 @@ On a Mac, Cmd works in place of Ctrl.
 - Combined PDFs lose their bookmarks, and forms may no longer be fillable. With more than one PDF, the structure for screen readers (headings, reading order and descriptions of pictures) is lost too. Files that are attached to a PDF, such as the data of an electronic invoice, are in the combined PDF too, and the app tells you so. The mark for archiving (PDF/A) is lost.
 - Pages saved as a new PDF keep that structure, but not the bookmarks, attachments, scripts, author and digital signatures of the original.
 - Text and drawings that you add in the PDF viewer of the browser are only saved with the download button inside that viewer. Older Adobe forms (XFA) can't be filled in here.
+- When the browser can't show PDFs itself, the preview has pictures of the pages, without working links or text to select.
 - Text added to a PDF can only use Western European characters.
 - Page thumbnails of a PDF can miss some fonts. When a picture can't be shown, the page says so. The saved PDF still has them.
 - When a USB stick is pulled out during a copy, empty files can stay behind. The app names them when you open that folder again, and offers to remove them.

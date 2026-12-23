@@ -351,6 +351,7 @@ export const nl: Messages = {
   backToPreview: 'Terug naar voorbeeld',
   fillForm: 'Formulier invullen',
   viewerHelp: 'Tekst en tekeningen die je hieronder toevoegt, worden alleen opgeslagen met de downloadknop in de viewer.',
+  noViewerHelp: 'Deze browser kan zelf geen pdf’s tonen. Daarom zijn de pagina’s hieronder afbeeldingen. Links werken niet en tekst kan niet worden geselecteerd.',
   formScripts: 'Berekeningen en controles in dit formulier werken hier niet.',
   formXfa: 'Dit is een ouder soort Adobe-formulier (XFA), dat hier niet kan worden ingevuld.',
   formField: 'Veld',

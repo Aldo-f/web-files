@@ -5,8 +5,11 @@ import type { Stamp } from '@/lib/pdf'
 import type { PdfPages } from '@/lib/pdfPages'
 import PdfStampLayer from './PdfStampLayer.vue'
 
-/** `width` is the width of the drawing in pixels. It is shown as wide as there is room for. */
-const props = defineProps<{ pages: PdfPages; index: number; turn: number; width: number; stamps: Stamp[]; label: string }>()
+/**
+ * `width` is the width of the drawing in pixels. It is shown as wide as there is room for. A `large`
+ * drawing takes a lot of memory, so it is only kept while it is in view.
+ */
+const props = defineProps<{ pages: PdfPages; index: number; turn: number; width: number; stamps: Stamp[]; label: string; large?: boolean }>()
 
 const box = useTemplateRef('box')
 const canvas = useTemplateRef('canvas')
@@ -37,8 +40,14 @@ async function draw() {
   isDrawn = true
 }
 
+function release() {
+  canvas.value!.width = 0
+  isDrawn = false
+}
+
 const observer = new IntersectionObserver((changes) => {
   isVisible = changes.at(-1)!.isIntersecting
+  if (props.large && !isVisible && isDrawn) release()
   if (isDrawn) return
   // Pages that are scrolled past don't have to be drawn, so the ones in view come first.
   if (isVisible) draw()
@@ -52,7 +61,11 @@ watch(
     if (isVisible) draw()
   },
 )
-onMounted(() => observer.observe(box.value!))
+onMounted(async () => {
+  observer.observe(box.value!)
+  // Pages get their own size right away, so they don't move while someone scrolls.
+  if (props.large) size.value = await props.pages.size(props.index, props.turn).catch(() => size.value)
+})
 onBeforeUnmount(() => {
   drawing.abort()
   observer.disconnect()
