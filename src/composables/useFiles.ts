@@ -686,8 +686,7 @@ async function addEntries(added: Entry[]) {
 
 async function rename(entry: Entry) {
   const folder = here.value
-  if (!folder || !(await mayCloseEditor())) return
-  opened.value = null
+  if (!folder) return
   const taken = new NameSet((await folder.names()).filter((name) => name !== entry.name))
   const name = await ask({
     title: t.value.renameTitle(entry.name),
@@ -699,12 +698,22 @@ async function rename(entry: Entry) {
     },
   })
   if (name === null || name === entry.name) return
-  if (!(await unlocked(archive.value)) || !(await canChange(folder))) return
+  const before = opened.value
+  const isOpen = before?.name === entry.name
+  if (isOpen && !(await mayCloseEditor())) return
+  // The text in the editor was given up just now, so show the file again in any case.
+  const reopen = () => {
+    if (!isOpen || here.value !== folder || opened.value !== before) return
+    const found = entries.value.findLast((item) => item.name === name || item.name === entry.name)
+    opened.value = found?.kind === 'file' ? { ...found } : null
+  }
+  if (!(await unlocked(archive.value)) || !(await canChange(folder))) return reopen()
   const level = container.value
   await runJob(t.value.renaming, t.value.renamed(name), (options) => {
     markChanged(level)
     return track(folder, level, 'moved', () => renameEntry(entry, name, folder, options))
   })
+  reopen()
 }
 
 /**

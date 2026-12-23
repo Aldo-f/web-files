@@ -274,6 +274,20 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test('keeps the open file when renaming', async ({ page }) => {
+  await openFiles(page, testFile('notes.txt', 'text'))
+  await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('typed')
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toHaveValue('typed')
+
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.getByRole('textbox', { name: 'New name' }).fill('renamed.txt')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(page.getByRole('textbox', { name: 'Contents of renamed.txt' })).toHaveValue('text')
+})
+
 test('keeps the results of a search right after a rename and a new file', async ({ page }) => {
   await openFiles(page, testFile('plain.txt', 'a'), testFile('other.txt', 'b'))
   await page.getByRole('searchbox').fill('plain')
