@@ -34,6 +34,7 @@ export const de: Messages = {
   refresh: 'Aktualisieren',
   zipChanged: 'Diese ZIP-Datei enthält Änderungen, die noch nicht gespeichert wurden.',
   insideZip: 'Sie befinden sich in einer ZIP-Datei. Sie können sie wie einen Ordner bearbeiten.',
+  zipBlocked: 'Dieser Browser erlaubt keine Änderungen im Ordner dieser Datei, daher kann sie dort nicht gespeichert werden. Den Inhalt können Sie weiterhin herunterladen.',
   extractAll: 'Alles entpacken',
   saveZip: 'ZIP-Datei speichern',
   saveAndDownloadZip: 'ZIP-Datei speichern und herunterladen',

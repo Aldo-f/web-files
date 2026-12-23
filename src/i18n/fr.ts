@@ -34,6 +34,7 @@ export const fr: Messages = {
   refresh: 'Actualiser',
   zipChanged: 'Ce fichier ZIP contient des modifications qui n’ont pas encore été enregistrées.',
   insideZip: 'Vous êtes dans un fichier ZIP. Vous pouvez le modifier comme un dossier.',
+  zipBlocked: 'Ce navigateur n’autorise pas de modifications dans le dossier de ce fichier, il ne peut donc pas y être enregistré. Vous pouvez toujours télécharger son contenu.',
   extractAll: 'Tout extraire',
   saveZip: 'Enregistrer le ZIP',
   saveAndDownloadZip: 'Enregistrer et télécharger le ZIP',

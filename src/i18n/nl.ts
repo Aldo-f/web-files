@@ -34,6 +34,7 @@ export const nl: Messages = {
   refresh: 'Vernieuwen',
   zipChanged: 'Deze zip heeft wijzigingen die nog niet zijn opgeslagen.',
   insideZip: 'Je bent in een zip. Je kunt hem bewerken zoals een map.',
+  zipBlocked: 'Deze browser staat geen wijzigingen toe in de map van dit bestand. Je kunt het daar dus niet opslaan. Downloaden wat erin zit, kan wel.',
   extractAll: 'Alles uitpakken',
   saveZip: 'Zip opslaan',
   saveAndDownloadZip: 'Zip opslaan en downloaden',
