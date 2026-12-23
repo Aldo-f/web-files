@@ -267,6 +267,11 @@ export const de: Messages = {
 
   // Office files
   officeNote: 'Einfache Ansicht: Das Layout kann von der tatsächlichen Datei abweichen.',
+  documentNote:
+    'Einfache Ansicht: Das Layout kann abweichen, und Kopfzeilen, Fußzeilen und Kommentare fehlen.',
+  documentIncomplete:
+    'Einige Teile, zum Beispiel Formeln oder Diagramme, können hier nicht angezeigt werden. Öffnen Sie die Datei in Word, um alles zu sehen.',
+  formula: '[Formel]',
   officeLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
   sheetCut: 'Es werden nur die ersten 500 Zeilen und 50 Spalten angezeigt.',
   emptySheet: 'Dieses Blatt ist leer.',

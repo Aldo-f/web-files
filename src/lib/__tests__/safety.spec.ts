@@ -48,7 +48,7 @@ describe('Word preview', () => {
       '<form action="https://example.com"><input name="a"></form><style>p{}</style>' +
       '<a href="https://example.com">link</a><img src="https://example.com/a.png">' +
       '<img src="data:image/png;base64,AAAA">'
-    const html = await readDocument(await makeZip({ 'word/document.xml': '<x/>' }))
+    const { html } = await readDocument(await makeZip({ 'word/document.xml': '<x/>' }))
     expect(html).toContain('<p>Text</p>')
     expect(html).toContain('data:image/png;base64,AAAA')
     expect(html).not.toMatch(/script|iframe|form|input|style|onclick|href|example\.com/)

@@ -1,5 +1,7 @@
+import { t } from '@/i18n'
 import { fileEntry, type Folder, type MemoryFolder } from './folders'
-import { addListNumbers } from './wordNumbers'
+import { addListNumbers, attribute, find } from './wordNumbers'
+import { showAllText } from './wordParts'
 import { ZipArchive, zipFile } from './zip'
 
 export interface Sheet {
@@ -101,8 +103,14 @@ async function findPart(root: MemoryFolder, folder: string, owner: string, kind:
   return target.startsWith('/') ? target.slice(1) : folder + target
 }
 
-/** Changes what the converter would show in a wrong way. */
-async function prepareDocument(file: File): Promise<File> {
+export interface WordPreview {
+  html: string
+  /** Something in the document is not in the preview, or only as a mark. */
+  isIncomplete: boolean
+}
+
+/** Changes what the converter would leave out or show in a wrong way. */
+async function prepareDocument(file: File): Promise<{ prepared: File; isIncomplete: boolean }> {
   const root = await openPackage(file)
   const path = (await findPart(root, '', '', 'officeDocument')) ?? 'word/document.xml'
   const split = path.lastIndexOf('/') + 1
@@ -110,11 +118,19 @@ async function prepareDocument(file: File): Promise<File> {
     const found = await findPart(root, path.slice(0, split), path.slice(split), kind)
     return found ? Part.read(root, found) : undefined
   }
-  const [body, numbering, styles] = [await Part.read(root, path), await related('numbering'), await related('styles')]
-  if (!body || !numbering) return file
-  addListNumbers(body.xml, numbering.xml, styles?.xml)
-  await body.save()
-  return zipFile(file.name, await root.list()).read()
+  const body = await Part.read(root, path)
+  if (!body) return { prepared: file, isIncomplete: false }
+  const [numbering, styleSheet] = [await related('numbering'), await related('styles')]
+  const styles = new Map(
+    (styleSheet ? find(styleSheet.xml, 'style') : []).map((style) => [attribute(style, 'styleId') ?? '', style]),
+  )
+  let isComplete = true
+  for (const part of [body, await related('footnotes'), await related('endnotes')]) {
+    if (part && !showAllText(part.xml, styles, t.value.formula)) isComplete = false
+    if (part === body && numbering && !addListNumbers(body.xml, numbering.xml, styles)) isComplete = false
+    await part?.save()
+  }
+  return { prepared: await zipFile(file.name, await root.list()).read(), isIncomplete: !isComplete }
 }
 
 const HEADINGS = [1, 2, 3, 4, 5, 6].flatMap((level) => [
@@ -133,8 +149,8 @@ const NESTED_LISTS = [2, 3, 4, 5].flatMap((level) => {
 })
 
 /** Turns a Word document into safe HTML: no scripts, styles, forms or links. */
-export async function readDocument(file: File): Promise<string> {
-  const prepared = await prepareDocument(file)
+export async function readDocument(file: File): Promise<WordPreview> {
+  const { prepared, isIncomplete } = await prepareDocument(file)
   const [{ default: mammoth }, { default: purify }] = await Promise.all([
     import('mammoth'),
     import('dompurify'),
@@ -143,7 +159,7 @@ export async function readDocument(file: File): Promise<string> {
     { arrayBuffer: await prepared.arrayBuffer() },
     { styleMap: [...HEADINGS, ...NESTED_LISTS] },
   )
-  return purify.sanitize(showCheckboxes(value), {
+  const html = purify.sanitize(showCheckboxes(value), {
     ALLOWED_TAGS:
       'p h1 h2 h3 h4 h5 h6 strong em b i u s sub sup br ul ol li table thead tbody tr th td img blockquote pre'.split(' '),
     ALLOWED_ATTR: ['src', 'alt', 'colspan', 'rowspan'],
@@ -152,6 +168,7 @@ export async function readDocument(file: File): Promise<string> {
     // Only pictures that are part of the document.
     ALLOWED_URI_REGEXP: /^data:image\/(png|jpe?g|gif|webp|bmp);base64,/i,
   })
+  return { html, isIncomplete }
 }
 
 /** Reads the values of an Excel file. Formulas show their last result. */

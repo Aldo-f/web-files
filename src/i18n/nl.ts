@@ -270,6 +270,10 @@ export const nl: Messages = {
 
   // Office files
   officeNote: 'Eenvoudige weergave: de opmaak kan afwijken van het echte bestand.',
+  documentNote: 'Eenvoudige weergave: de opmaak kan afwijken, en kopteksten, voetteksten en opmerkingen zijn weggelaten.',
+  documentIncomplete:
+    'Sommige onderdelen, zoals formules of grafieken, kunnen hier niet worden getoond. Open het bestand in Word om alles te zien.',
+  formula: '[formule]',
   officeLarge: 'Dit bestand is te groot om hier te tonen.',
   sheetCut: 'Alleen de eerste 500 rijen en 50 kolommen worden getoond.',
   emptySheet: 'Dit werkblad is leeg.',
