@@ -2,11 +2,12 @@
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { describe, expect, it, vi } from 'vitest'
 import { pickLanguage } from '@/i18n'
-import { checksum, parseChecksum } from '../checksum'
+import { checksum, parseChecksums } from '../checksum'
 import { fileEntry, MemoryFolder, type Entry, type FileEntry, type Folder } from '../folders'
 import { formatSize, nameProblem, NameSet, safeName, splitName } from '../names'
 import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
+import { trimSheet } from '../sheetCells'
 import { previewType, readText } from '../preview'
 import { readHead } from '../head'
 import { contentRisk, findRisks, nameRisk, riskOf } from '../risk'
@@ -288,9 +289,81 @@ describe('checksum', () => {
   it('calculates and recognizes checksums', async () => {
     const sha256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
     expect(await checksum(text('a', 'abc'), 'SHA-256')).toBe(sha256)
+    expect(await checksum(text('a', 'abc'), 'SHA-384')).toBe(
+      'cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7',
+    )
     expect(await checksum(text('a', 'abc'), 'MD5')).toBe('900150983cd24fb0d6963f7d28e17f72')
-    expect(parseChecksum(`SHA256: ${sha256.toUpperCase()}  file.zip`)).toEqual({ algorithm: 'SHA-256', value: sha256 })
-    expect(parseChecksum('abc123')).toBeNull()
+    expect(parseChecksums(`SHA256: ${sha256.toUpperCase()}  file.zip`, 'a')).toEqual({
+      algorithm: 'SHA-256',
+      values: [sha256],
+      isForThisFile: true,
+    })
+    expect(parseChecksums('abc123', 'a')).toBeNull()
+  })
+
+  const MINE = 'a1'.repeat(32)
+  const OTHER = 'b2'.repeat(32)
+  const CODE = 'c3'.repeat(16)
+
+  it.each([
+    ['sha256sum', `${OTHER}  old-setup.exe\n${MINE}  setup.exe\n`],
+    ['binary files', `${OTHER} *old setup.exe\r\n${MINE} *setup.exe`],
+    ['folders', `${OTHER}  ./setup.exe.sig\n${MINE}  ./win/setup.exe`],
+    ['BSD', `SHA256 (old-setup.exe) = ${OTHER}\nSHA256 (setup.exe) = ${MINE}`],
+    ['names first', `old-setup.exe: ${OTHER}\nsetup.exe: ${MINE}`],
+    ['labels', `old-setup.exe SHA256: ${OTHER}\nsetup.exe SHA256: ${MINE}`],
+    ['a table', `| old-setup.exe | 2 MB | \`${OTHER}\` |\n| setup.exe | 1 MB | \`${MINE}\` |`],
+    ['PowerShell', `SHA256  ${OTHER}  C:\\old\\setup.msi\nSHA256  ${MINE}  C:\\new\\setup.exe`],
+    ['a weaker one too', `${CODE}  setup.exe\n${OTHER}  old-setup.exe\n${MINE}  setup.exe`],
+  ])('uses the line of the file in a list: %s', (_, list) => {
+    const expected = { algorithm: 'SHA-256', values: [MINE], isForThisFile: true }
+    expect(parseChecksums(list, 'setup.exe')).toEqual(expected)
+    expect(parseChecksums(list, 'setup (1).exe')).toEqual(expected)
+  })
+
+  it('prefers the full name to the name without a number', () => {
+    const list = `${OTHER}  a.zip\n${MINE}  a (1).zip`
+    expect(parseChecksums(list, 'a (1).zip')?.values).toEqual([MINE])
+    expect(parseChecksums(list, 'a.zip')?.values).toEqual([OTHER])
+  })
+
+  it('does not know which one to use when the file is not in the list', () => {
+    expect(parseChecksums(`${OTHER}  old-setup.exe\n${MINE}  b.exe`, 'setup.exe')).toEqual({
+      algorithm: 'SHA-256',
+      values: [OTHER, MINE],
+      isForThisFile: false,
+    })
+  })
+
+  it.each([`SHA256 (build-${CODE}.txt) = ${MINE}`, `${MINE}  build-${CODE}.txt`, `build-${CODE}.txt ${MINE}`])(
+    'does not take a code in a name for a checksum: %s',
+    (line) => {
+      for (const name of [`build-${CODE}.txt`, 'renamed.txt']) {
+        expect(parseChecksums(line, name)).toEqual({ algorithm: 'SHA-256', values: [MINE], isForThisFile: true })
+      }
+    },
+  )
+
+  it.each([
+    ['MD5', 32],
+    ['SHA-1', 40],
+    ['SHA-256', 64],
+    ['SHA-384', 96],
+    ['SHA-512', 128],
+  ])('reads every notation of %s', (algorithm, length) => {
+    const value = '0123456789abcdef'.repeat(8).slice(0, length)
+    const pairs = value.match(/../g)!
+    const notations = [value, pairs.join(':').toUpperCase(), pairs.join(' '), `${algorithm}: ${pairs.join(' ')}`]
+    if (length >= 64) {
+      const label = algorithm.toLowerCase().replace('-', '')
+      const base64 = btoa(String.fromCharCode(...pairs.map((pair) => parseInt(pair, 16))))
+      notations.push(`${label}-${base64}`, `${label}_${value}`, `${label}-${value}`)
+    }
+    for (const notation of notations) {
+      expect(parseChecksums(notation, 'a'), notation).toEqual({ algorithm, values: [value], isForThisFile: true })
+    }
+    // One character is missing.
+    expect(parseChecksums(value.slice(1), 'a')).toBeNull()
   })
 })
 
@@ -327,5 +400,22 @@ describe('Excel sizes', () => {
     expect(sheetIsTooLarge('<row r="1"><c r="A1"/><c r="C1"/></row>')).toBe(false)
     expect(sheetIsTooLarge('<row r="1"><c r="A1"/></row><row><c r="XFD1048576"/></row>')).toBe(true)
     expect(sheetIsTooLarge('<c r="&#88;FD1048576"/>')).toBe(true)
+    expect(sheetIsTooLarge('<x:row><x:c s="1" r="XFD1048576"></x:c></x:row>')).toBe(true)
+    expect(sheetIsTooLarge(`<c x="a>b" y='"' r='XFD1048576'/>`)).toBe(true)
+  })
+
+  it('does not take text in a cell for a place', () => {
+    const text = '<row r="1"><c r="A1" t="inlineStr"><is><t>radius r = "5 cm"</t></is></c>'
+    expect(sheetIsTooLarge(`${text}<c r="B1"><f>IF(A1=" r='x'",1,2)</f><v>1</v></c><col r="x"/></row>`)).toBe(false)
+  })
+
+  it('checks a hostile sheet quickly', () => {
+    const start = performance.now()
+    sheetIsTooLarge('<c '.repeat(40_000))
+    sheetIsTooLarge(`<c ${'a="'.repeat(40_000)}`)
+    sheetIsTooLarge(`<c${' r '.repeat(40_000)}>`)
+    trimSheet('<row r="501"><c>'.repeat(40_000))
+    trimSheet(`<c r="A501">${'<v '.repeat(40_000)}</c>`)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 })
