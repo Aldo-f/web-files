@@ -1,4 +1,5 @@
-import { NameSet } from './names'
+import { markInUse, withLock } from './locks'
+import { isGitName, NameSet } from './names'
 
 export type ByteSink = WritableStream<Uint8Array<ArrayBuffer>>
 
@@ -11,6 +12,8 @@ export interface FileEntry {
   read(signal?: AbortSignal): Promise<File>
   /** Streams the contents without closing the target, so large files never fill memory. */
   writeTo(target: ByteSink, signal?: AbortSignal): Promise<void>
+  /** Only for a file on disk: another value when another program changed it. */
+  version?(): Promise<string>
 }
 
 export interface FolderEntry {
@@ -21,13 +24,38 @@ export interface FolderEntry {
 
 export type Entry = FileEntry | FolderEntry
 
+/** Something already has the name of a new file or folder. */
+export class NameTakenError extends Error {}
+
+/** Writing a new file stopped halfway, and the empty or partial file could not be removed. */
+export class UnfinishedFileError extends Error {
+  constructor(
+    readonly file: string,
+    override readonly cause: unknown,
+  ) {
+    super(file)
+  }
+}
+
+/** Another program changed a file while the app was copying it. */
+export class ChangedError extends Error {}
+
+/** The browser never lets a site make something with this name. */
+export class RefusedNameError extends Error {}
+
+/** The user withdrew access to a folder while the app was using it. */
+export class AccessLostError extends Error {}
+
 export interface Folder {
   readonly name: string
   list(): Promise<Entry[]>
   names(): Promise<string[]>
   /** Asks for edit access when needed. Must run soon after a click. */
   allowChanges(): Promise<boolean>
+  /** Makes a new folder. Fails with a `NameTakenError` when something has this name. */
   createFolder(name: string): Promise<Folder>
+  /** Writes a new file. Fails with a `NameTakenError` when something has this name. */
+  createFile(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void>
   /** Writes a file, replacing the contents when the name already exists. */
   put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void>
   /** Removes a file, or a folder with everything in it. */
@@ -51,6 +79,104 @@ export function fileEntry(file: File, name = file.name): FileEntry {
     read: async () => file,
     writeTo: (target, signal) =>
       file.stream().pipeTo(target, { signal, preventClose: true, preventAbort: true }),
+  }
+}
+
+const isError = (error: unknown, name: string) => error instanceof DOMException && error.name === name
+
+/**
+ * Something is left in a folder that should be removed. The browser gives the second error for a
+ * folder that only has a link to something that is gone.
+ */
+export const isNotEmpty = (error: unknown) =>
+  isError(error, 'InvalidModificationError') || isError(error, 'InvalidStateError')
+
+/** USB sticks with FAT32 keep the time in steps of 2 seconds, so the size helps there. */
+export const versionOf = ({ size, lastModified }: Pick<File, 'size' | 'lastModified'>) =>
+  `${size} ${lastModified}`
+
+/** Pauses in milliseconds. After Stop, the browser can hold on to a file a little longer. */
+const RETRIES = [50, 150, 300]
+/** Milliseconds that a step may take to end by itself after Stop. */
+const STOP_LIMIT = 400
+const ABORT_LIMIT = 200
+const ACCESS_CHECK = 2000
+
+const pause = (time: number) => new Promise<void>((done) => setTimeout(done, time))
+
+/**
+ * Waits for a step on disk, but not for ever. The browser never answers a write that was going
+ * on when the user withdrew access, and then Stop would not work either.
+ */
+async function answered<T>(
+  step: Promise<T>,
+  root: FileSystemDirectoryHandle,
+  mode: 'read' | 'readwrite',
+  signal?: AbortSignal,
+): Promise<T> {
+  let stop = () => {}
+  let timer: ReturnType<typeof setInterval> | undefined
+  const givenUp = new Promise<never>((_, reject) => {
+    stop = () => void pause(STOP_LIMIT).then(() => reject(signal!.reason))
+    if (signal?.aborted) stop()
+    else signal?.addEventListener('abort', stop)
+    timer = setInterval(async () => {
+      const access = await root.queryPermission({ mode }).catch(() => null)
+      if (access && access !== 'granted') reject(new AccessLostError())
+    }, ACCESS_CHECK)
+  })
+  try {
+    return await Promise.race([step, givenUp])
+  } finally {
+    clearInterval(timer)
+    signal?.removeEventListener('abort', stop)
+  }
+}
+
+/**
+ * Removes something the app just made, and returns if that worked. A folder that got contents
+ * from another program stays, because that isn't ours to remove.
+ */
+export async function removeMade(folder: Folder, name: string): Promise<boolean> {
+  for (const time of [...RETRIES, null]) {
+    try {
+      await folder.removeSingle(name)
+      return true
+    } catch (error) {
+      if (isError(error, 'NotFoundError') || isNotEmpty(error)) return true
+      if (time === null || !isError(error, 'NoModificationAllowedError')) return false
+      await pause(time)
+    }
+  }
+  return false
+}
+
+/** The lock for writing to a file with this name. */
+export const writing = (name: string) => `write ${name}`
+
+async function write(
+  handle: FileSystemFileHandle,
+  root: FileSystemDirectoryHandle,
+  entry: FileEntry,
+  signal?: AbortSignal,
+) {
+  const wait = <T>(step: Promise<T>) => answered(step, root, 'readwrite', signal)
+  // The browser writes to a temporary file and swaps it in on close,
+  // so an existing file stays intact when something goes wrong.
+  const release = await markInUse(writing(handle.name), signal)
+  const opening = handle.createWritable()
+  const abort = async () => (await opening).abort()
+  try {
+    const writable = await wait(opening)
+    await wait(entry.writeTo(writable, signal))
+    signal?.throwIfAborted()
+    await wait(writable.close())
+    release()
+  } catch (error) {
+    // This can wait for ever too, for the same write. Until then, the file stays in use.
+    const aborting = abort().catch(() => {}).then(release)
+    await Promise.race([aborting, pause(ABORT_LIMIT)])
+    throw error
   }
 }
 
@@ -90,28 +216,69 @@ export class DiskFolder implements Folder {
   }
 
   async createFolder(name: string): Promise<DiskFolder> {
+    return this.claim(name, () => this.openFolder(name))
+  }
+
+  /** Opens a folder, and makes it when it is missing. */
+  async openFolder(name: string): Promise<DiskFolder> {
     const handle = await this.handle.getDirectoryHandle(name, { create: true })
     return new DiskFolder(handle, this.root)
   }
 
-  async put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
-    const isNew = await this.handle.getFileHandle(name).then(
-      () => false,
-      () => true,
-    )
-    const handle = await this.handle.getFileHandle(name, { create: true })
-    let writable: FileSystemWritableFileStream | undefined
+  /**
+   * Null when there is no folder with this name. Reading the list fails when this folder itself is
+   * gone, such as on a USB stick that was pulled out.
+   */
+  async findFolder(name: string): Promise<DiskFolder | null> {
+    if (!(await this.names()).includes(name)) return null
+    return new DiskFolder(await this.handle.getDirectoryHandle(name), this.root)
+  }
+
+  async createFile(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
+    const make = () => this.handle.getFileHandle(name, { create: true })
+    const handle = await this.claim(name, make, signal)
     try {
-      // The browser writes to a temporary file and swaps it in on close,
-      // so an existing file stays intact when something goes wrong.
-      writable = await handle.createWritable()
-      await entry.writeTo(writable, signal)
-      await writable.close()
+      await write(handle, this.root, entry, signal)
     } catch (error) {
-      await writable?.abort().catch(() => {})
-      if (isNew) await this.remove(name).catch(() => {})
+      throw (await removeMade(this, name)) ? error : new UnfinishedFileError(name, error)
+    }
+  }
+
+  async put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
+    const handle = await this.handle.getFileHandle(name).catch((error: unknown) => {
+      if (isError(error, 'NotFoundError')) return null
+      throw error
+    })
+    if (handle) await write(handle, this.root, entry, signal)
+    else await this.createFile(name, entry, signal)
+  }
+
+  /** The path of the first thing called .git in this folder, or null. */
+  async findGit(signal?: AbortSignal): Promise<string | null> {
+    for await (const child of this.handle.values()) {
+      signal?.throwIfAborted()
+      if (isGitName(child.name)) return child.name
+      if (child.kind !== 'directory') continue
+      const inner = await new DiskFolder(child as FileSystemDirectoryHandle, this.root).findGit(signal)
+      if (inner) return `${child.name}/${inner}`
+    }
+    return null
+  }
+
+  /** Null when there is no file with this name. */
+  async fileNamed(name: string): Promise<File | null> {
+    try {
+      return await (await this.handle.getFileHandle(name)).getFile()
+    } catch (error) {
+      if (isError(error, 'NotFoundError')) return null
       throw error
     }
+  }
+
+  /** Null when there is no file with this name. */
+  async versionOf(name: string): Promise<string | null> {
+    const file = await this.fileNamed(name)
+    return file && versionOf(file)
   }
 
   async remove(name: string): Promise<void> {
@@ -126,6 +293,33 @@ export class DiskFolder implements Folder {
     return other instanceof DiskFolder && (await this.handle.resolve(other.handle)) !== null
   }
 
+  /**
+   * Makes an empty item when the name is free. Other tabs wait for that, but not for the
+   * contents, because by then the name is taken.
+   */
+  private claim<T>(name: string, make: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    const checkAndMake = async () => {
+      await this.checkFree(name)
+      return make().catch((error: unknown) => {
+        throw isError(error, 'SecurityError') ? new RefusedNameError(name) : error
+      })
+    }
+    const take = () => answered(checkAndMake(), this.root, 'readwrite', signal)
+    return withLock('new name', take, signal)
+  }
+
+  /** Asks the disk itself, because each disk has its own rules for which names are equal. */
+  private async checkFree(name: string): Promise<void> {
+    try {
+      await this.handle.getFileHandle(name)
+    } catch (error) {
+      if (isError(error, 'NotFoundError')) return
+      // A folder has this name.
+      if (!isError(error, 'TypeMismatchError')) throw error
+    }
+    throw new NameTakenError(name)
+  }
+
   private folderEntry(handle: FileSystemDirectoryHandle): FolderEntry {
     return {
       kind: 'directory',
@@ -136,13 +330,31 @@ export class DiskFolder implements Folder {
 
   private async diskFileEntry(handle: FileSystemFileHandle): Promise<FileEntry> {
     const file = await handle.getFile().catch(() => null)
+    const version = async () => versionOf(await handle.getFile())
     return {
       kind: 'file',
       name: handle.name,
       size: file?.size ?? null,
       modified: file ? new Date(file.lastModified) : null,
       read: () => handle.getFile(),
-      writeTo: async (target, signal) => fileEntry(await handle.getFile()).writeTo(target, signal),
+      writeTo: async (target, signal) => {
+        const contents = await handle.getFile()
+        const before = versionOf(contents)
+        // Also after an error, because the browser can stop when the file changes.
+        const checkUnchanged = async () => {
+          if (signal?.aborted) return
+          const after = await version().catch(() => before)
+          if (after !== before) throw new ChangedError()
+        }
+        try {
+          await answered(fileEntry(contents).writeTo(target, signal), this.root, 'read', signal)
+        } catch (error) {
+          await checkUnchanged()
+          throw error
+        }
+        await checkUnchanged()
+      },
+      version,
     }
   }
 }
@@ -182,11 +394,18 @@ export class MemoryFolder implements Folder {
   }
 
   async createFolder(name: string): Promise<MemoryFolder> {
+    this.checkFree(name)
     return this.descend([name])
   }
 
+  async createFile(name: string, entry: FileEntry): Promise<void> {
+    this.checkFree(name)
+    await this.put(name, entry)
+  }
+
   async put(name: string, entry: FileEntry): Promise<void> {
-    this.files.set(name, { ...entry, name })
+    // The working copy has its own life, also when the file on disk is changed or gone.
+    this.files.set(name, { ...entry, name, version: undefined })
   }
 
   async remove(name: string): Promise<void> {
@@ -208,6 +427,10 @@ export class MemoryFolder implements Folder {
       if (await folder.contains(other)) return true
     }
     return false
+  }
+
+  private checkFree(name: string) {
+    if (this.folders.has(name) || this.files.has(name)) throw new NameTakenError(name)
   }
 
   /** Adds a file under a path, creating the folders on the way. Never replaces a file. */
