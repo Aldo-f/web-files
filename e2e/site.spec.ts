@@ -109,13 +109,14 @@ test('asks again after a wrong password for an older zip', async ({ page }) => {
 })
 
 test('shows that it checks the password of a large older zip, and can stop', async ({ page }, testInfo) => {
-  // Stops reading halfway, so a fast computer isn't done before the message appears.
+  // Stops halfway while it checks the password, so a fast computer isn't done before the message.
   await page.addInitScript(() => {
     const { stream, arrayBuffer } = Blob.prototype
     let total = 0
     const read = async (size: number) => {
+      if (!document.querySelector('dialog[open]')) return
       total += size
-      if (total > 5_000_000) await new Promise(() => {})
+      if (total > 3_000_000) await new Promise(() => {})
     }
     // zip.js uses one or the other, depending on the browser.
     Blob.prototype.arrayBuffer = async function () {
@@ -124,16 +125,20 @@ test('shows that it checks the password of a large older zip, and can stop', asy
     }
     Blob.prototype.stream = function () {
       const slow = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
-        async transform(part, controller) {
-          await read(part.length)
-          controller.enqueue(part)
+        async transform(whole, controller) {
+          // Firefox gives contents in memory as one part.
+          for (let start = 0; start < whole.length; start += 65_536) {
+            const part = whole.slice(start, start + 65_536)
+            await read(part.length)
+            controller.enqueue(part)
+          }
         },
       })
       return stream.call(this).pipeThrough(slow)
     }
   })
   await page.reload()
-  const content = 'x'.repeat(10 * 1024 * 1024)
+  const content = 'x'.repeat(6 * 1024 * 1024)
   const zip = await makeZip({ 'a.txt': content }, { password: 'pass', zipCrypto: true, level: 0 })
   // Firefox reads a file on disk in parts, but one from memory all at once.
   const path = testInfo.outputPath('old.zip')
