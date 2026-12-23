@@ -4,7 +4,7 @@ export const fr: Messages = {
   // Locations
   locations: 'Emplacements',
   onThisPc: 'Sur ce PC',
-  workingCopy: 'Copie de travail',
+  workingCopyState: (count) => (count ? `Copie de travail, ${count} non téléchargé${count === 1 ? '' : 's'}` : 'Copie de travail'),
   openedFiles: 'Fichiers ouverts',
   drive: 'Lecteur',
   removeFromList: 'Retirer de la liste (les fichiers sont conservés)',
@@ -113,7 +113,9 @@ export const fr: Messages = {
   wrongPassword: 'Ce mot de passe est incorrect.',
   wrongPasswordOrDamaged: 'Ce mot de passe est incorrect, ou l’archive est endommagée.',
   closeTitle: (name) => `Fermer ${name} ?`,
-  closeBody: 'Cet emplacement contient des fichiers modifiés que vous n’avez pas téléchargés. Ces modifications seront perdues.',
+  closeBody: 'Cet emplacement contient des modifications que vous n’avez pas téléchargées. Elles seront perdues.',
+  closeWhenDownloaded: (names) =>
+    `Fermez seulement si ${names.join(', ')} ${names.length === 1 ? 'se trouve' : 'se trouvent'} dans votre dossier Téléchargements.`,
   closeConfirm: 'Fermer et perdre les modifications',
   createFolder: 'Créer un dossier',
   renameTitle: (name) => `Renommer ${name}`,
@@ -144,6 +146,20 @@ export const fr: Messages = {
   preparingDownload: 'Préparation du téléchargement',
   downloading: (what) => `Téléchargement : ${what}.`,
   downloadName: 'Fichiers',
+  readyToSave: (name) => `${name} est prêt`,
+  chooseWhere: 'Choisir où enregistrer',
+  onlyInTab: (count) =>
+    `${count === 1 ? '1 fichier modifié existe' : `${count} fichiers modifiés existent`} uniquement dans cet onglet. Téléchargez-${count === 1 ? 'le' : 'les'} pour conserver vos modifications.`,
+  downloadEdited: 'Télécharger les fichiers modifiés',
+  notDownloaded: 'Non téléchargé',
+  notDownloadedHelp: 'Vous avez modifié cette copie. Téléchargez-la pour conserver vos modifications.',
+  checkDownload: (names) =>
+    `Le navigateur enregistre ${names.join(', ')}. ${names.length === 1 ? 'Le fichier est-il' : 'Les fichiers sont-ils'} dans votre dossier Téléchargements ?`,
+  downloadArrived: (count) => (count === 1 ? 'Oui, il y est' : 'Oui, ils y sont'),
+  no: 'Non',
+  downloadBlocked: 'Les téléchargements sont peut-être bloqués sur ce PC. Adressez-vous à l’administrateur.',
+  downloadBlockedUseFolder:
+    'Les téléchargements sont peut-être bloqués sur ce PC. Adressez-vous à l’administrateur, ou enregistrez dans un dossier avec « Ajouter un dossier ».',
 
   // Problems
   someFailed: 'Certains éléments n’ont pas pu être traités.',
