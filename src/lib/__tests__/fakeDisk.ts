@@ -1,4 +1,4 @@
-type Step = 'getFile' | 'create' | 'write' | 'late' | 'close' | 'remove'
+type Step = 'list' | 'getFile' | 'create' | 'write' | 'late' | 'close' | 'remove'
 
 interface FileNode {
   kind: 'file'
@@ -228,6 +228,7 @@ class FakeFolderHandle extends FakeHandle {
 
   async *values() {
     if (this.disk.permission !== 'granted') throw new DOMException('No access', 'NotAllowedError')
+    this.disk.check('list', this.name)
     for (const child of [...this.node.children.values()]) {
       const isHidden = HIDDEN.test(child.name) || (child.name && REFUSED.test(child.name)) || (child.kind === 'file' && child.link)
       if (!isHidden) yield this.handleOf(child)

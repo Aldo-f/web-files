@@ -8,6 +8,7 @@ import {
   LargeFileError,
   LongNameError,
   NameTakenError,
+  NoReadAccessError,
   RefusedNameError,
   removeMade,
   SourceError,
@@ -74,6 +75,7 @@ export function explainError(error: unknown): string {
   if (error instanceof UnfinishedFileError || error instanceof StoppedError) return explainError(error.cause)
   if (error instanceof AccessLostError) return t.value.errors.notAllowed
   if (error instanceof SourceError) return t.value.unreadableFile
+  if (error instanceof NoReadAccessError) return t.value.errors.noReadAccess
   if (error instanceof LargeFileError) return `${explainError(error.cause)} ${t.value.errors.largeFile}`
   if (error instanceof LongNameError) return t.value.errors.longName
   if (error instanceof BadNameError) return t.value.errors.badName
