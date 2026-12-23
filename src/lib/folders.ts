@@ -77,8 +77,8 @@ export interface Folder {
   remove(name: string): Promise<void>
   /**
    * Removes a file or an empty folder, and fails for a folder that still has something in it.
-   * The browser leaves some files out of `list`, such as .dll and .ini, so a folder can hold
-   * more than this app knows about.
+   * The browser leaves some files out of `list`, such as .lnk and desktop.ini, so a folder can
+   * hold more than this app knows about.
    */
   removeSingle(name: string): Promise<void>
   /** True for the folder itself and for everything below it. */

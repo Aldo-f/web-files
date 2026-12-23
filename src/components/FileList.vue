@@ -7,6 +7,7 @@ import { successor } from '@/lib/focus'
 import { DiskFolder, type Entry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
+import { isShortcut } from '@/lib/shortcut'
 import EntryIcon from './EntryIcon.vue'
 import FileThumbnail from './FileThumbnail.vue'
 import RiskIcon from './RiskIcon.vue'
@@ -143,13 +144,25 @@ function selectTo(from: Entry, to: Entry) {
   selected.value = new Set([...range.before, ...names.slice(first, last! + 1)])
 }
 
+/**
+ * The file that was clicked last. Safari on a Mac then gives focus to the list and not to the
+ * button. Null after a click beside the files, so Delete does nothing.
+ */
+let lastClicked: string | null = null
+
+function rememberClick(event: MouseEvent) {
+  const control = (event.target as HTMLElement).closest<HTMLElement>('[data-entry], [data-row] input')
+  lastClicked = (control && visible.value[rowOf(control, nameButtons())]?.name) ?? null
+}
+
 const MOVES = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End'])
 const GRID_MOVES = new Set(['ArrowLeft', 'ArrowRight'])
 
 function keydown(event: KeyboardEvent) {
   const { key } = event
   const buttons = nameButtons()
-  const index = rowOf(event.target as HTMLElement, buttons)
+  const isOnList = event.target === list.value
+  const index = isOnList ? visible.value.findIndex(({ name }) => name === lastClicked) : rowOf(event.target as HTMLElement, buttons)
   const focused = visible.value[index]
   // What is focused can be seen, and an old selection may be out of view.
   const targets = focused && !selected.value.has(focused.name) ? [focused] : selection.value
@@ -165,7 +178,7 @@ function keydown(event: KeyboardEvent) {
     remove(targets, event.shiftKey)
   } else if (key === 'F2' && targets.length === 1) {
     rename(targets[0]!)
-  } else if (key.toLowerCase() === 'a' && (event.ctrlKey || event.metaKey)) {
+  } else if (isShortcut(event, 'a')) {
     selectAll(true)
   } else if (key === 'Escape' && selection.value.length) {
     selectAll(false)
@@ -196,6 +209,7 @@ watch(path, (levels, before) => {
   const isGoingUp = parent >= 0 && before.length > levels.length && before[parent] === levels[parent]
   cameFrom = isGoingUp ? before[parent + 1]!.folder.name : null
   place = null
+  lastClicked = null
 })
 watch([path, loading], async () => {
   if (loading.value || cameFrom === null) return
@@ -229,7 +243,7 @@ defineExpose({ focusRow })
 </script>
 
 <template>
-  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @focusin="remember" @keydown="keydown">
+  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @click="rememberClick" @focusin="remember" @keydown="keydown">
     <template v-if="matches.length && grid">
       <div class="sort">
         <label>
