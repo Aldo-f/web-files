@@ -66,8 +66,12 @@ export default defineConfig({
   // Relative addresses, so the site also works in a subfolder such as GitHub Pages.
   base: './',
   plugins: [vue(), vueDevTools(), contentSecurityPolicy, offline],
-  // The worker with 7-Zip is large, but only loads when it is needed.
-  build: { chunkSizeWarningLimit: 4000 },
+  build: {
+    // The same versions as under "Browsers" in the README.
+    target: ['chrome111', 'edge111', 'firefox115', 'safari16.4'],
+    // The worker with 7-Zip is large, but only loads when it is needed.
+    chunkSizeWarningLimit: 4000,
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
