@@ -150,10 +150,10 @@ test('does not take focus back after a click on an empty place', async ({ page }
 test('keeps focus in the PDF editor', async ({ page }) => {
   await openFiles(page, await makePdf())
   await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
-  const first = page.getByRole('button', { name: 'Page 1', exact: true })
+  const first = page.getByRole('button', { name: /^Page 1\b/ })
   await first.press('Enter')
   await page.getByRole('button', { name: 'Delete pages' }).press('Enter')
-  await expect(page.getByRole('button', { name: 'Page 3' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Page 3/ })).toHaveCount(0)
   await expect(first).toBeFocused()
 
   await first.press('Enter')
