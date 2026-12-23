@@ -1076,6 +1076,81 @@ describe('saving with the dialog of the browser', () => {
   })
 })
 
+describe('replacing an original', () => {
+  /** Like a file on this PC: it can't be read after another file took its place. */
+  function original(file: File) {
+    let isReplaced = false
+    const { arrayBuffer } = File.prototype
+    file.arrayBuffer = async () => {
+      if (isReplaced) throw new DOMException('Changed', 'NotReadableError')
+      return arrayBuffer.call(file)
+    }
+    return { file: fileEntry(file), replace: () => (isReplaced = true) }
+  }
+
+  const contentsOf = async (name: string) => {
+    const file = await (entry(name) as FileEntry).read()
+    return new TextDecoder().decode(await file.arrayBuffer())
+  }
+
+  async function renameTo(from: string, to: string) {
+    const renaming = files.rename(entry(from))
+    await answer(to)
+    await renaming
+  }
+
+  it('keeps a renamed file that was not downloaded yet', async () => {
+    const { file, replace } = original(new File(['old'], 'a.txt'))
+    await files.openUploads([file, text('b.txt', 'b')])
+    await renameTo('a.txt', 'backup.txt')
+    const showSaveFilePicker = vi.fn(async () => {
+      replace()
+      throw new DOMException('Cancelled', 'AbortError')
+    })
+    Object.assign(window, { showSaveFilePicker })
+    await files.downloadItems([entry('b.txt')])
+    expect(showSaveFilePicker).toHaveBeenCalledOnce()
+    expect(await contentsOf('backup.txt')).toBe('old')
+  })
+
+  it.each(['large', 'unreadable'])('downloads without the dialog when other work is too %s to keep', async (why) => {
+    const { file, replace } = original(new File(['old'], 'a.txt'))
+    const size = why === 'large' ? 600 * 1024 * 1024 : 3
+    await files.openUploads([{ ...file, size }, text('b.txt', 'b')])
+    await renameTo('a.txt', 'backup.txt')
+    if (why === 'unreadable') replace()
+    const showSaveFilePicker = vi.fn()
+    Object.assign(window, { showSaveFilePicker })
+    await files.downloadItems([entry('b.txt')])
+    expect(showSaveFilePicker).not.toHaveBeenCalled()
+    expect(downloads.map(({ name }) => name)).toEqual(['b.txt'])
+  })
+
+  it('does not read files without changes', async () => {
+    const reading = vi.fn(async () => new File(['a'], 'a.txt'))
+    await files.openUploads([{ ...text('a.txt', 'a'), read: reading }, text('b.txt', 'b')])
+    Object.assign(window, { showSaveFilePicker: vi.fn() })
+    await files.downloadItems([entry('b.txt')])
+    expect(reading).not.toHaveBeenCalled()
+  })
+
+  it('explains why a zip can not be saved, and keeps its edits', async () => {
+    await files.openUploads([await makeZip('a.zip', { 'in.txt': 'old', 'other.txt': 'other' })])
+    await files.open(entry('in.txt'))
+    await files.saveFile(new File(['edited'], 'in.txt'))
+    Object.assign(entry('other.txt'), {
+      read: async () => {
+        throw new DOMException('Changed', 'NotReadableError')
+      },
+    })
+    await files.saveZip()
+    expect(files.notice.value?.failures?.[0]?.reason).toContain('The original on this PC may have been')
+    expect(files.archiveChanged.value).toBe(true)
+    await files.downloadItems([entry('in.txt')])
+    expect(await downloads[0]!.text()).toBe('edited')
+  })
+})
+
 describe('showing what is not downloaded', () => {
   async function saveIn(name: string, content = 'edited') {
     await files.open(entry(name))
