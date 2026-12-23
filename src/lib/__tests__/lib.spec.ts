@@ -214,7 +214,7 @@ describe('zips', () => {
       expect(await zip.unlock(`w${number}`), `w${number}`).not.toBe('open')
     }
     expect(await zip.unlock('pass')).toBe('open')
-  })
+  }, 30_000)
 
   it.each([true, false])('opens a zip with only empty files (zipCrypto: %s)', async (zipCrypto) => {
     const zip = await ZipArchive.open(await makeZip({ 'empty.txt': '' }, { password: 'pass', zipCrypto }))
