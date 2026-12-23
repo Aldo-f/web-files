@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, X } from '@lucide/vue'
+import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, Scale, X } from '@lucide/vue'
 import { nextTick, useTemplateRef } from 'vue'
 import { useFiles, type Location } from '@/composables/useFiles'
 import { currentLanguage, LANGUAGES, t } from '@/i18n'
 import { fileEntry } from '@/lib/folders'
+import AddressLink from './AddressLink.vue'
 import FilePicker from './FilePicker.vue'
-import SourceLink from './SourceLink.vue'
 
 const { locations, current, editedIn, supportsDisk, goTo, addDiskFolder, removeLocation, openUploads, openFolderCopy } =
   useFiles()
+
+/** In full, because a kiosk shows it. */
+const licensesAddress = new URL('licenses.txt', window.location.href).href
 
 async function add() {
   const location = await addDiskFolder()
@@ -82,7 +85,12 @@ async function remove(location: Location) {
         </select>
       </label>
       <p>{{ t.privacy }}</p>
-      <SourceLink />
+      <AddressLink address="https://github.com/KobeBrandt/web-files" :label="t.sourceCode">
+        <CodeXml aria-hidden="true" />
+      </AddressLink>
+      <AddressLink :address="licensesAddress" :label="t.licenses">
+        <Scale aria-hidden="true" />
+      </AddressLink>
     </div>
   </aside>
 </template>
