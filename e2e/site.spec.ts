@@ -25,10 +25,10 @@ const makeDocument = (text: string) =>
       `<w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`,
   })
 
-async function make7z(name: string, content: string): Promise<Uint8Array> {
+async function make7z(name: string, content: string, ...options: string[]): Promise<Uint8Array> {
   const program = await SevenZip({ print: () => {} })
   program.FS.writeFile(name, content)
-  program.callMain(['a', 'made.7z', name])
+  program.callMain(['a', ...options, 'made.7z', name])
   return program.FS.readFile('made.7z') as Uint8Array
 }
 
@@ -142,6 +142,34 @@ test('opens a .7z', async ({ page }) => {
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue('from 7-Zip')
 })
+
+for (const hidesNames of [false, true]) {
+  test(`keeps the password of a .7z saved as zip (hidden names: ${hidesNames})`, async ({ page }) => {
+    const options = ['-ppass', `-mhe=${hidesNames ? 'on' : 'off'}`]
+    await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'old', ...options)))
+    const password = page.getByRole('textbox', { name: 'Password' })
+    await password.fill('wrong')
+    await password.press('Enter')
+    await expect(page.getByText('This password is wrong, or the archive is damaged.')).toBeVisible()
+    await password.fill('pass')
+    await password.press('Enter')
+    await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Contents of inside.txt' }).fill('edited')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save as zip' }).click()
+    const question = page.getByRole('dialog', { name: 'The file names will be readable' })
+    if (hidesNames) await question.getByRole('button', { name: 'Save as zip' }).click()
+    const bytes = await readFile(await (await download).path())
+    await expect(page.getByText('The zip has the same password as box.7z.')).toBeVisible()
+
+    const [saved] = await new ZipReader(new BlobReader(new Blob([bytes]))).getEntries()
+    if (!saved || saved.directory) throw new Error('No file')
+    expect(saved).toMatchObject({ encrypted: true, zipCrypto: false })
+    expect(await saved.getData(new TextWriter(), { password: 'pass' })).toBe('edited')
+  })
+}
 
 test('shows a Word document', async ({ page }) => {
   await openFiles(page, testFile('letter.docx', await makeDocument('Dear reader')))

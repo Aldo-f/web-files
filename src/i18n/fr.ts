@@ -143,6 +143,11 @@ export const fr: Messages = {
   extractedFolder: 'Extrait',
   savingZip: 'Enregistrement du ZIP',
   saved: (name) => `Enregistré : ${name}.`,
+  samePassword: (archive) => `Le ZIP a le même mot de passe que ${archive}.`,
+  openProtectedZip: 'Si votre ordinateur ne peut pas l’ouvrir, utilisez 7-Zip ou cette application.',
+  readableNamesTitle: 'Les noms des fichiers seront lisibles',
+  readableNamesBody: (archive) =>
+    `Tout le monde peut voir les noms des fichiers dans un ZIP, même sans le mot de passe. ${archive} les masque. Le contenu garde le mot de passe.`,
   preparingDownload: 'Préparation du téléchargement',
   downloading: (what) => `Téléchargement : ${what}.`,
   downloadName: 'Fichiers',

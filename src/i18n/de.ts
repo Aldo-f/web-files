@@ -143,6 +143,11 @@ export const de: Messages = {
   extractedFolder: 'Entpackt',
   savingZip: 'ZIP-Datei wird gespeichert',
   saved: (name) => `Gespeichert: ${name}.`,
+  samePassword: (archive) => `Die ZIP-Datei hat dasselbe Passwort wie ${archive}.`,
+  openProtectedZip: 'Wenn Ihr Computer sie nicht öffnen kann, verwenden Sie 7-Zip oder diese App.',
+  readableNamesTitle: 'Die Dateinamen werden lesbar',
+  readableNamesBody: (archive) =>
+    `Jeder kann die Namen der Dateien in einer ZIP-Datei sehen, auch ohne das Passwort. ${archive} verbirgt sie. Der Inhalt behält das Passwort.`,
   preparingDownload: 'Download wird vorbereitet',
   downloading: (what) => `Download: ${what}.`,
   downloadName: 'Dateien',

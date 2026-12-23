@@ -146,6 +146,11 @@ export const nl: Messages = {
   extractedFolder: 'Uitgepakt',
   savingZip: 'Zip opslaan',
   saved: (name) => `${name} is opgeslagen.`,
+  samePassword: (archive) => `De zip heeft hetzelfde wachtwoord als ${archive}.`,
+  openProtectedZip: 'Kan je computer die niet openen, gebruik dan 7-Zip of deze app.',
+  readableNamesTitle: 'De bestandsnamen worden leesbaar',
+  readableNamesBody: (archive) =>
+    `Iedereen kan de namen van de bestanden in een zip zien, ook zonder het wachtwoord. ${archive} verbergt ze. De inhoud houdt het wachtwoord.`,
   preparingDownload: 'Download voorbereiden',
   downloading: (what) => `Downloaden: ${what}.`,
   downloadName: 'Bestanden',

@@ -13,6 +13,34 @@ vi.mock('@/lib/storage', () => ({
   forgetFolder: async () => {},
 }))
 
+interface FakeArchive {
+  password: string
+  hidesNames?: boolean
+  files: Record<string, string>
+}
+
+const unpacked = vi.hoisted(() => ({ archive: null as unknown }))
+
+/** Answers like 7-Zip, for the archive in `unpacked`. */
+vi.mock('@/lib/sevenZip.worker?worker&inline', () => ({
+  default: class {
+    onmessage?: (event: { data: unknown }) => void
+    postMessage(request: { password: string }) {
+      const { password, hidesNames, files } = unpacked.archive as FakeArchive
+      const contents = Object.entries(files).map(([name, content]) => ({
+        path: [name],
+        file: new File([content], name),
+      }))
+      const data =
+        request.password === password
+          ? { status: 'done', files: contents, folders: [] }
+          : { status: 'password', hidesNames }
+      queueMicrotask(() => this.onmessage?.({ data }))
+    }
+    terminate() {}
+  },
+}))
+
 let disk: FakeDisk
 let files: ReturnType<(typeof import('../useFiles'))['useFiles']>
 let dialogs: ReturnType<(typeof import('../useDialogs'))['useDialogs']>
@@ -186,6 +214,71 @@ describe('unlocking', () => {
     await answer('pass')
     await opening
     expect(files.opened.value?.name).toBe('a.txt')
+  })
+})
+
+describe('saving another archive as a zip', () => {
+  const readZip = async (file: File, password?: string) => {
+    const found: Record<string, string> = {}
+    for (const item of await new ZipReader(new BlobReader(file), { password }).getEntries()) {
+      if (item.directory) continue
+      expect(item).toMatchObject({ encrypted: !!password, zipCrypto: false })
+      found[item.filename] = await (await item.getData(new BlobWriter())).text()
+    }
+    return found
+  }
+
+  async function openAndEdit(archive: FakeArchive) {
+    unpacked.archive = archive
+    const opening = files.openUploads([text('box.7z', '7z')])
+    if (archive.password) await answer(archive.password)
+    await opening
+    await files.open(entry('a.txt'))
+    await files.saveFile(new File(['edited'], 'a.txt'))
+  }
+
+  it('keeps its password for every file, and says so', async () => {
+    await openAndEdit({ password: 'pass', files: { 'a.txt': 'a', 'b.txt': 'b' } })
+    await files.saveZip()
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
+    expect(files.notice.value?.text).toContain('The zip has the same password as box.7z.')
+    expect(files.archive.value).toMatchObject({ name: 'box.zip', locked: false })
+  })
+
+  it('gives no password when the archive had none', async () => {
+    await openAndEdit({ password: '', files: { 'a.txt': 'a' } })
+    await files.saveZip()
+    expect(await readZip(downloads[0]!)).toEqual({ 'a.txt': 'edited' })
+    expect(files.notice.value?.text).toBe('Saved box.zip.')
+  })
+
+  it('asks first when the archive hides the names of its files', async () => {
+    await openAndEdit({ password: 'pass', hidesNames: true, files: { 'a.txt': 'a' } })
+    const refused = files.saveZip()
+    expect((await answer(null)).question.title).toBe('The file names will be readable')
+    await refused
+    expect(downloads).toEqual([])
+    const accepted = files.saveZip()
+    await answer()
+    await accepted
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'a.txt': 'edited' })
+  })
+
+  it('uses the password of the zip around an archive without one', async () => {
+    unpacked.archive = { password: '', files: { 'a.txt': 'a' } }
+    const outer = files.openUploads([await makeZip('outer.zip', { 'box.7z': '7z' }, { password: 'pass' })])
+    await outer
+    const opening = files.open(entry('box.7z'))
+    await answer('pass')
+    await opening
+    await files.open(entry('a.txt'))
+    await files.saveFile(new File(['edited'], 'a.txt'))
+    await files.saveZip()
+    expect(files.notice.value?.text).toBe('Saved box.zip. The zip has the same password as outer.zip.')
+    await files.goUp(1)
+    const made = entry('box.zip')
+    if (made.kind !== 'file') throw new Error('Not a file')
+    expect(await readZip(await made.read(), 'pass')).toEqual({ 'a.txt': 'edited' })
   })
 })
 

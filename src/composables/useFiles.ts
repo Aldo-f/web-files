@@ -71,6 +71,10 @@ const undownloaded = shallowRef<ReadonlySet<string>>(new Set())
 
 const here = computed(() => path.value.at(-1)?.folder ?? null)
 const archive = computed(() => path.value.findLast((level) => level.archive)?.archive ?? null)
+/** The archive whose password a new zip made here gets. An archive without one can be inside another. */
+const passwordSource = computed(
+  () => path.value.findLast((level) => level.archive?.hasPassword)?.archive ?? null,
+)
 const archiveChanged = computed(() => !!archive.value && changedZips.value.has(archive.value))
 const selection = computed(() => entries.value.filter((entry) => selected.value.has(entry.name)))
 const unsaved = computed(
@@ -236,16 +240,18 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
   }
   try {
     const file = await entry.read()
+    let hidesNames = false
     try {
       return await openArchive(file, entry.name)
     } catch (error) {
       if (!(error instanceof ArchiveError && error.problem === 'password')) throw error
+      hidesNames = error.hidesNames
     }
     let opened: ZipArchive | null = null
     let failure: unknown
     const answered = await askPassword(entry.name, async (password, options) => {
       try {
-        opened = await openArchive(file, entry.name, { password, signal: options?.signal })
+        opened = await openArchive(file, entry.name, { password, hidesNames, signal: options?.signal })
       } catch (error) {
         if (error instanceof ArchiveError && error.problem === 'password') return t.value.wrongPasswordOrDamaged
         failure = error
@@ -765,10 +771,25 @@ async function saveFile(file: File) {
   return true
 }
 
+/** Asks whether the names of files, which the original hides, may be readable in the new zip. */
+async function acceptsReadableNames(zip: ZipArchive): Promise<boolean> {
+  if (!zip.hidesNames) return true
+  const answer = await ask({
+    title: t.value.readableNamesTitle,
+    body: t.value.readableNamesBody(zip.name),
+    confirm: t.value.saveAsZip,
+  })
+  return answer !== null
+}
+
+const withPasswordNote = (done: string, source: ZipArchive | null) =>
+  source ? `${done} ${t.value.samePassword(source.name)}` : done
+
 /** Writes the edits back into the zip file itself, in the folder that holds it. */
 async function saveZip() {
   const zip = archive.value
   if (!zip || !(await mayCloseEditor()) || !(await unlocked(zip))) return
+  if (!(await acceptsReadableNames(zip))) return
   const before = path.value
   const index = before.findIndex((level) => level.archive === zip)
   const parent = before[index - 1]!.folder
@@ -781,9 +802,12 @@ async function saveZip() {
   const name = zip.isZip
     ? zip.name
     : new NameSet(await parent.names()).claim(`${zip.baseName}.zip`)
+  const source = zip.isZip ? zip : (passwordSource.value ?? zip)
+  const saved = withPasswordNote(t.value.saved(name), zip.isZip ? null : passwordSource.value)
+  const done = !zip.isZip && zip.hasPassword ? `${saved} ${t.value.openProtectedZip}` : saved
 
-  await runJob(t.value.savingZip, t.value.saved(name), async ({ signal }) => {
-    await putZip(parent, name, await zip.toFile(name), signal)
+  await runJob(t.value.savingZip, done, async ({ signal }) => {
+    await putZip(parent, name, await zip.toFile(name, source), signal)
     changedZips.value = without(changedZips.value, zip)
     markChanged(outer)
 
@@ -791,7 +815,7 @@ async function saveZip() {
     const saved = (await parent.list()).find((item) => item.name === name) as FileEntry
     const file = await saved.read()
     const fresh = await openArchive(file, name)
-    fresh.unlockLike(zip)
+    fresh.unlockLike(source)
     const levels: Level[] = [...before.slice(0, index), { folder: fresh.root, archive: fresh }]
     for (const depth of inside.keys()) {
       levels.push({ folder: fresh.root.descend(inside.slice(0, depth + 1)) })

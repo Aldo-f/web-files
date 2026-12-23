@@ -141,6 +141,11 @@ export const en = {
   extractedFolder: 'Extracted',
   savingZip: 'Saving zip',
   saved: (name: string) => `Saved ${name}.`,
+  samePassword: (archive: string) => `The zip has the same password as ${archive}.`,
+  openProtectedZip: 'If your computer can’t open it, use 7-Zip or this app.',
+  readableNamesTitle: 'The file names will be readable',
+  readableNamesBody: (archive: string) =>
+    `Anyone can see the names of the files in a zip, even without the password. ${archive} hides them. The contents keep the password.`,
   preparingDownload: 'Preparing download',
   downloading: (what: string) => `Downloading ${what}.`,
   downloadName: 'Files',
