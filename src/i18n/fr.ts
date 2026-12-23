@@ -17,11 +17,13 @@ export const fr: Messages = {
     'Vos fichiers ne sont jamais envoyés vers un serveur. Le navigateur peut parler d’« importer » quand vous les ouvrez, mais ils restent sur ce PC.',
   language: 'Langue',
   sourceCode: 'Code source sur GitHub',
+  copyAddress: 'Copier l’adresse',
+  addressCopied: 'Copié',
 
   // Welcome
   welcomeTitle: 'Ouvrez un fichier, un fichier ZIP ou un dossier',
   openFilesHelp:
-    'Consultez ou modifiez des copies de fichiers et de fichiers ZIP. Les originaux ne sont jamais modifiés, même si vous supprimez un élément ici. Téléchargez le résultat pour conserver vos modifications. Vous pouvez également déposer des fichiers ici.',
+    'Consultez ou modifiez des copies de fichiers et de fichiers ZIP. Les originaux ne sont pas modifiés, même si vous supprimez un élément ici, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez le résultat pour conserver vos modifications. Vous pouvez également déposer des fichiers ici.',
   checkDownloadsHelp:
     'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
   addFolderHelp:
@@ -37,7 +39,7 @@ export const fr: Messages = {
   extractAll: 'Tout extraire',
   saveZip: 'Enregistrer le ZIP',
   saveAndDownloadZip: 'Enregistrer et télécharger le ZIP',
-  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés. Téléchargez les fichiers pour conserver vos modifications. Laissez les originaux à leur place tant que cet onglet est ouvert.',
+  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications. Laissez les originaux à leur place tant que cet onglet est ouvert.',
   onDiskHelp: (trash) =>
     `Ce sont les vrais fichiers de ce PC. Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
   selectedCount: (count) => `Sélection : ${count}`,
@@ -103,7 +105,7 @@ export const fr: Messages = {
   // Questions
   cancel: 'Annuler',
   discardTitle: (names) => `Abandonner les modifications de ${names} ?`,
-  discardText: 'Le texte que vous avez modifié n’a pas été enregistré.',
+  discardText: 'Vos modifications de ce fichier n’ont pas été enregistrées.',
   discardZip: 'Vos modifications ne sont pas encore enregistrées dans le fichier ZIP.',
   discard: 'Abandonner les modifications',
   keepEditing: 'Continuer à modifier',

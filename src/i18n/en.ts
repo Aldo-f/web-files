@@ -15,11 +15,13 @@ export const en = {
     'Your files are never sent to a server. The browser may call opening them “upload”, but they stay on this PC.',
   language: 'Language',
   sourceCode: 'Source code on GitHub',
+  copyAddress: 'Copy address',
+  addressCopied: 'Copied',
 
   // Welcome
   welcomeTitle: 'Open a file, a zip or a folder',
   openFilesHelp:
-    'View or edit copies of files and zips. The originals never change, even when you delete something here. Download the result to keep your edits. You can also drop files here.',
+    'View or edit copies of files and zips. The originals don’t change, even when you delete something here, unless you choose to replace one when you save. Download the result to keep your edits. You can also drop files here.',
   checkDownloadsHelp:
     'Pick your Downloads folder to look through a copy of it. Deleting or editing here doesn’t change the real folder. The browser calls this “upload”, but your files stay on this PC.',
   addFolderHelp:
@@ -35,7 +37,7 @@ export const en = {
   extractAll: 'Extract all',
   saveZip: 'Save zip',
   saveAndDownloadZip: 'Save and download zip',
-  workingCopyHelp: 'This is a working copy. The originals don’t change. Download files to keep your edits. Leave the originals in place while this tab is open.',
+  workingCopyHelp: 'This is a working copy. The originals don’t change, unless you choose to replace one when you save. Download files to keep your edits. Leave the originals in place while this tab is open.',
   onDiskHelp: (trash: string) =>
     `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
@@ -101,7 +103,7 @@ export const en = {
   // Questions
   cancel: 'Cancel',
   discardTitle: (names: string) => `Discard changes to ${names}?`,
-  discardText: 'The text you changed has not been saved.',
+  discardText: 'Your changes to this file have not been saved.',
   discardZip: 'Your edits are not saved in the zip yet.',
   discard: 'Discard changes',
   keepEditing: 'Keep editing',
