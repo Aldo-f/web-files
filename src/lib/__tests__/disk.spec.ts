@@ -213,6 +213,20 @@ describe('copying and moving on disk', () => {
     })
   })
 
+  it.each(['works', 'broken'] as const)('say that a link stays behind when it %s', async (link) => {
+    disk.write('links/a.txt', 'a')
+    disk.link('links/s', link)
+    const [moved, ...others] = await renameEntry(await find(folder, 'links'), 'new', folder)
+    expect(others).toEqual([])
+    expect(moved!.reason).toMatch(/symbolic links.*file manager/)
+    expect(disk.contents()).toEqual({ 'links/s': '', 'new/a.txt': 'a' })
+
+    const [deleted] = await deleteEntries([await find(folder, 'links')], folder)
+    expect(deleted!.reason).toMatch(/links.*can’t be removed here.*file manager/)
+    expect(deleted!.reason).not.toContain('was moved')
+    expect(disk.contents()).toEqual({ 'links/s': '', 'new/a.txt': 'a' })
+  })
+
   it('names every original that can not be removed, and removes the others', async () => {
     for (const name of ['1', '2', '3']) disk.write(`from/${name}.txt`, name)
     disk.fail('remove', '2.txt', 'NoModificationAllowedError')
