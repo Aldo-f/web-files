@@ -143,6 +143,25 @@ test('opens a .7z', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue('from 7-Zip')
 })
 
+test('keeps the password when a folder of a protected zip is downloaded', async ({ page }) => {
+  const contents = { 'a.txt': 'a', 'dir/b.txt': 'b' }
+  await openFiles(page, testFile('prot.zip', await makeZip(contents, { password: 'pass' })))
+  await page.getByRole('checkbox', { name: 'dir' }).check()
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  const password = page.getByRole('textbox', { name: 'Password' })
+  await password.fill('pass')
+  const download = page.waitForEvent('download')
+  await password.press('Enter')
+  const bytes = await readFile(await (await download).path())
+  await expect(page.getByText('The zip has the same password as prot.zip.')).toBeVisible()
+
+  const entries = await new ZipReader(new BlobReader(new Blob([bytes]))).getEntries()
+  const saved = entries.find(({ filename }) => filename === 'dir/b.txt')
+  if (!saved || saved.directory) throw new Error('No file')
+  expect(saved).toMatchObject({ encrypted: true, zipCrypto: false })
+  expect(await saved.getData(new TextWriter(), { password: 'pass' })).toBe('b')
+})
+
 for (const hidesNames of [false, true]) {
   test(`keeps the password of a .7z saved as zip (hidden names: ${hidesNames})`, async ({ page }) => {
     const options = ['-ppass', `-mhe=${hidesNames ? 'on' : 'off'}`]

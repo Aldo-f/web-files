@@ -55,7 +55,7 @@ function pauses(): () => Promise<void> {
 /** An opened archive. Its contents can be edited; `toFile` describes the resulting zip. */
 export class ZipArchive {
   /** Reactive, so warnings appear once the contents can be read. */
-  private readonly encryption = shallowRef<Encryption>()
+  readonly encryption = shallowRef<Encryption>()
   private readonly encrypted: ZipFileEntry[] = []
 
   private constructor(
@@ -154,7 +154,7 @@ export class ZipArchive {
 
   /** The zip with all edits, and with the password of `source` if that has one. */
   async toFile(name = this.name, source: ZipArchive = this): Promise<FileEntry> {
-    return zipFile(name, await this.root.list(), source.encryption.value)
+    return zipFile(name, await this.root.list(), source)
   }
 
   /** An empty file has nothing that shows a wrong password. */
@@ -188,8 +188,9 @@ export class ZipArchive {
   }
 }
 
-/** Describes a zip of these entries. It is built when it is read or written. */
-export function zipFile(name: string, entries: Entry[], encryption?: Encryption): FileEntry {
+/** Describes a zip of these entries, with the password of `source` if that has one. It is built when it is read or written. */
+export function zipFile(name: string, entries: Entry[], source?: ZipArchive | null): FileEntry {
+  const encryption = source?.encryption.value
   const build = async (target: ByteSink | BlobWriter, signal?: AbortSignal) => {
     const writer = new ZipWriter(target, { ...encryption, preventClose: true, signal })
     await addAll(writer, entries, '', signal)

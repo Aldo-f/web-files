@@ -669,9 +669,10 @@ async function createZip(items: Entry[]) {
   if (answer === null || !(await canChange(folder))) return
   const name = withEnding(answer)
   const level = container.value
-  await runJob(t.value.creatingZip, t.value.created(name), async ({ signal, onProgress }) => {
+  const source = passwordSource.value
+  await runJob(t.value.creatingZip, withPasswordNote(t.value.created(name), source), async ({ signal, onProgress }) => {
     onProgress?.({ name, files: 0 })
-    await putZip(folder, name, zipFile(name, items), signal)
+    await putZip(folder, name, zipFile(name, items, source), signal)
     markChanged(level)
     return []
   })
@@ -833,8 +834,10 @@ async function downloadItems(items: Entry[]) {
   const only = items.length === 1 ? items[0]! : null
   const downloaded = undownloadedIn(items)
   const zipName = `${only?.name ?? here.value?.name.replace(/\.zip$/i, '') ?? t.value.downloadName}.zip`
-  await runJob(t.value.preparingDownload, t.value.downloading(count(items)), async ({ signal }) => {
-    const entry = only?.kind === 'file' ? only : zipFile(zipName, items)
+  const source = only?.kind === 'file' ? null : passwordSource.value
+  const done = withPasswordNote(t.value.downloading(count(items)), source)
+  await runJob(t.value.preparingDownload, done, async ({ signal }) => {
+    const entry = only?.kind === 'file' ? only : zipFile(zipName, items, source)
     const file = await entry.read(signal)
     download(new File([file], entry.name, { type: 'application/octet-stream' }))
     undownloaded.value = without(undownloaded.value, ...downloaded)

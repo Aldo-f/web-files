@@ -86,6 +86,16 @@ async function makeZip(name: string, contents: Record<string, string>, options =
   return fileEntry(new File([await writer.close()], name))
 }
 
+const readZip = async (file: File, password?: string) => {
+  const found: Record<string, string> = {}
+  for (const item of await new ZipReader(new BlobReader(file), { password }).getEntries()) {
+    if (item.directory) continue
+    expect(item).toMatchObject({ encrypted: !!password, zipCrypto: false })
+    found[item.filename] = await (await item.getData(new BlobWriter())).text()
+  }
+  return found
+}
+
 describe('leaving with changes', () => {
   it('asks before text that was typed is lost', async () => {
     await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
@@ -218,16 +228,6 @@ describe('unlocking', () => {
 })
 
 describe('saving another archive as a zip', () => {
-  const readZip = async (file: File, password?: string) => {
-    const found: Record<string, string> = {}
-    for (const item of await new ZipReader(new BlobReader(file), { password }).getEntries()) {
-      if (item.directory) continue
-      expect(item).toMatchObject({ encrypted: !!password, zipCrypto: false })
-      found[item.filename] = await (await item.getData(new BlobWriter())).text()
-    }
-    return found
-  }
-
   async function openAndEdit(archive: FakeArchive) {
     unpacked.archive = archive
     const opening = files.openUploads([text('box.7z', '7z')])
@@ -279,6 +279,60 @@ describe('saving another archive as a zip', () => {
     const made = entry('box.zip')
     if (made.kind !== 'file') throw new Error('Not a file')
     expect(await readZip(await made.read(), 'pass')).toEqual({ 'a.txt': 'edited' })
+  })
+})
+
+describe('a new zip of files in an archive', () => {
+  const CONTENTS = { 'a.txt': 'a', 'dir/b.txt': 'b', 'dir/c.txt': 'c' }
+
+  async function openZip(name: string, contents: Record<string, string>, password?: string) {
+    await files.openUploads([await makeZip(name, contents, { password })])
+  }
+
+  it('keeps the password in a download, and says so', async () => {
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const downloading = files.downloadItems([entry('dir')])
+    await answer('pass')
+    await downloading
+    expect(downloads[0]!.name).toBe('dir.zip')
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'dir/b.txt': 'b', 'dir/c.txt': 'c' })
+    expect(files.notice.value?.text).toBe('Downloading dir. The zip has the same password as prot.zip.')
+
+    await files.downloadItems([entry('a.txt')])
+    expect(await downloads[1]!.text()).toBe('a')
+    expect(files.notice.value?.text).toBe('Downloading a.txt.')
+  })
+
+  it('keeps the password in a created zip, and says so', async () => {
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const zipping = files.createZip([entry('a.txt'), entry('dir')])
+    await answer('pass')
+    await vi.waitFor(() => expect(dialogs.question.value?.title).toBe('Create zip'))
+    await answer('made.zip')
+    await zipping
+    expect(files.notice.value?.text).toBe('Created made.zip. The zip has the same password as prot.zip.')
+    await files.downloadItems([entry('made.zip')])
+    expect(await readZip(downloads[0]!, 'pass')).toEqual(CONTENTS)
+  })
+
+  it('uses the password of the archive around a zip without one', async () => {
+    const inner = await (await makeZip('inner.zip', CONTENTS)).read()
+    const writer = new ZipWriter(new BlobWriter(), { password: 'pass' })
+    await writer.add('inner.zip', new BlobReader(inner))
+    await files.openUploads([fileEntry(new File([await writer.close()], 'outer.zip'))])
+    const opening = files.open(entry('inner.zip'))
+    await answer('pass')
+    await opening
+    await files.downloadItems([entry('dir')])
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'dir/b.txt': 'b', 'dir/c.txt': 'c' })
+    expect(files.notice.value?.text).toContain('the same password as outer.zip.')
+  })
+
+  it('has no password when the archive has none', async () => {
+    await openZip('open.zip', CONTENTS)
+    await files.downloadItems([entry('dir')])
+    expect(await readZip(downloads[0]!)).toEqual({ 'dir/b.txt': 'b', 'dir/c.txt': 'c' })
+    expect(files.notice.value?.text).toBe('Downloading dir.')
   })
 })
 
