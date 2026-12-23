@@ -79,7 +79,7 @@ export class ZipArchive {
     try {
       // Reading a whole entry also verifies its checksum. The quick password check
       // of the older zip encryption accepts 1 in 256 wrong passwords.
-      await smallest.getData(new BlobWriter(), { password, checkSignature: true })
+      await smallest.getData(new WritableStream(), { password, checkSignature: true })
     } catch (error) {
       if (error instanceof Error && error.message === ERR_INVALID_PASSWORD) return 'wrong'
       // A DOMException comes from the browser, for example when the zip itself can't be read.
