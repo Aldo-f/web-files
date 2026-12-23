@@ -7,7 +7,7 @@ import type { FileEntry } from '@/lib/folders'
 import { formatSize } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet } from '@/lib/office'
 import { explainError } from '@/lib/operations'
-import { previewType, readText, type TextContent } from '@/lib/preview'
+import { previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
 import { riskOf, type Risk } from '@/lib/risk'
 import ChecksumBox from './ChecksumBox.vue'
 import PdfPane from './PdfPane.vue'
@@ -48,6 +48,7 @@ function obstacle(entry: FileEntry): (() => string) | null {
   const size = entry.size ?? 0
   if (!type) return () => t.value.noPreview
   if (archive.value && size > MEMORY_LIMIT) return () => t.value.tooLargeInZip
+  if (type.mime === 'image/svg+xml' && size > SVG_LIMIT) return () => t.value.officeLarge
   if ((type.kind === 'document' || type.kind === 'sheet') && size > OFFICE_LIMIT) {
     return () => t.value.officeLarge
   }
@@ -61,7 +62,7 @@ async function read(entry: FileEntry): Promise<Preview> {
   if (kind === 'document') return { kind, html: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
   const typed = new File([file], entry.name, { type: mime })
-  const url = URL.createObjectURL(typed)
+  const url = await previewUrl(typed)
   return kind === 'pdf' ? { kind, url, file: typed } : { kind, mime, url }
 }
 

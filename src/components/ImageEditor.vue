@@ -17,8 +17,10 @@ const stage = useTemplateRef('stage')
 const edited = ref(false)
 const problem = ref(false)
 const tool = ref<'crop' | 'resize' | null>(null)
-const size = reactive({ width: 0, height: 0 })
-const area = reactive({ left: 0, top: 0, width: 0, height: 0 })
+/** An empty number field gives an empty text, which counts as 0. */
+type Typed = number | ''
+const size = reactive<Record<'width' | 'height', Typed>>({ width: 0, height: 0 })
+const area = reactive<Record<'left' | 'top' | 'width' | 'height', Typed>>({ left: 0, top: 0, width: 0, height: 0 })
 /** Where the picture is on screen, so the crop frame can be drawn over it. */
 const shown = reactive({ left: 0, top: 0, scale: 1 })
 
@@ -80,32 +82,37 @@ function open(next: 'crop' | 'resize') {
 /** Keeps the other side in proportion. */
 function keepRatio(from: 'width' | 'height') {
   const { width, height } = naturalSize()
-  if (from === 'width') size.height = Math.max(1, Math.round((size.width * height) / width))
-  else size.width = Math.max(1, Math.round((size.height * width) / height))
+  if (from === 'width') size.height = Math.max(1, Math.round((Number(size.width) * height) / width))
+  else size.width = Math.max(1, Math.round((Number(size.height) * width) / height))
 }
 
 function applySize() {
   const source = picture()
-  const [width, height] = [Math.round(size.width), Math.round(size.height)]
+  const [width, height] = [Math.round(Number(size.width)), Math.round(Number(size.height))]
   if (width < 1 || height < 1) return
   change(width, height, (context) => context.drawImage(source, 0, 0, width, height))
 }
 
-const clamp = (value: number, low: number, high: number) =>
+const clamp = (value: Typed, low: number, high: number) =>
   Math.round(Math.min(Math.max(value || 0, low), high))
 
 function keepInside() {
   const { width, height } = naturalSize()
-  area.left = clamp(area.left, 0, width - 1)
-  area.top = clamp(area.top, 0, height - 1)
-  area.width = clamp(area.width, 1, width - area.left)
-  area.height = clamp(area.height, 1, height - area.top)
+  const left = clamp(area.left, 0, width - 1)
+  const top = clamp(area.top, 0, height - 1)
+  const inside = {
+    left,
+    top,
+    width: clamp(area.width, 1, width - left),
+    height: clamp(area.height, 1, height - top),
+  }
+  Object.assign(area, inside)
+  return inside
 }
 
 function applyCrop() {
-  keepInside()
+  const { left, top, width, height } = keepInside()
   const source = picture()
-  const { left, top, width, height } = area
   change(width, height, (context) =>
     context.drawImage(source, left, top, width, height, 0, 0, width, height),
   )
@@ -167,10 +174,10 @@ onBeforeUnmount(() => observer.disconnect())
       <div v-if="tool === 'crop'" class="crop" @pointerdown.prevent="drag">
         <div
           :style="{
-            left: `${shown.left + area.left * shown.scale}px`,
-            top: `${shown.top + area.top * shown.scale}px`,
-            width: `${area.width * shown.scale}px`,
-            height: `${area.height * shown.scale}px`,
+            left: `${shown.left + Number(area.left) * shown.scale}px`,
+            top: `${shown.top + Number(area.top) * shown.scale}px`,
+            width: `${Number(area.width) * shown.scale}px`,
+            height: `${Number(area.height) * shown.scale}px`,
           }"
         ></div>
       </div>
