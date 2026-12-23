@@ -97,6 +97,14 @@ async function submit() {
         <button type="button" class="button" @click="question.answer(null)">
           {{ question.cancel ?? t.cancel }}
         </button>
+        <button
+          v-if="question.alternative"
+          type="button"
+          class="button"
+          @click="question.answer(question.alternative.value)"
+        >
+          {{ question.alternative.label }}
+        </button>
         <button class="button" :class="question.danger ? 'danger' : 'primary'" :disabled="checking">
           {{ question.confirm }}
         </button>
