@@ -313,6 +313,9 @@ export const nl: Messages = {
   signedTitle: 'Deze pdf heeft een digitale handtekening',
   signedBody: 'Als je wijzigingen opslaat, is die handtekening niet meer geldig.',
   saveAnyway: 'Toch opslaan',
+  missingPagesTitle: (name) => `${name} is beschadigd`,
+  missingPagesBody: (readable, total) =>
+    `Slechts ${readable} van de ${total} pagina’s kunnen worden gelezen. De andere zullen ontbreken.`,
   pdfProblems: {
     password: 'Deze pdf is beveiligd met een wachtwoord en kan hier niet worden gewijzigd.',
     damaged: 'Deze pdf is misschien beschadigd.',

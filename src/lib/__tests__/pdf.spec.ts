@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { imageTurn } from '../imageHead'
 import {
   changePages, checkPdf, combine, extractPages, fitsInPdf, formatPages, moveItems, parsePages,
-  unsupportedCharacters, type PageChoice, type Stamp,
+  unsupportedCharacters, type MissingPages, type PageChoice, type Stamp,
 } from '../pdf'
 
 const PNG =
@@ -44,6 +44,21 @@ async function drawings(file: Blob): Promise<string> {
 }
 const hex = (text: string) => Buffer.from(text, 'latin1').toString('hex').toUpperCase()
 
+/** Damages the start of the third of six pages, so libraries can't find it. */
+async function pdfWithDamagedPage(): Promise<File> {
+  const doc = await load(await makePdf(6))
+  const { objectNumber } = doc.getPage(2).ref
+  const text = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1')
+  const damaged = text.replace(`\n${objectNumber} 0 obj`, (start) => 'x'.repeat(start.length))
+  expect(damaged).not.toBe(text)
+  return asFile(Buffer.from(damaged, 'latin1'), 'midbad.pdf')
+}
+
+async function cutOffPdf(): Promise<File> {
+  const bytes = await (await load(await makePdf(6))).save({ useObjectStreams: false })
+  return asFile(bytes.slice(0, bytes.length * 0.75), 'cutoff.pdf')
+}
+
 /** Links the first page to the last one. */
 async function linkedPdf(): Promise<File> {
   const doc = await load(await makePdf(3))
@@ -80,6 +95,27 @@ describe('combining', () => {
     const image = source(asFile(new TextEncoder().encode('not an image'), 'broken.jpg'))
     await expect(combine([good, broken], 'a.pdf')).rejects.toMatchObject({ problem: 'damaged', file: 'broken.pdf' })
     await expect(combine([good, image], 'a.pdf')).rejects.toMatchObject({ problem: 'image', file: 'broken.jpg' })
+  })
+
+  it.each([['damaged page', pdfWithDamagedPage], ['cut off file', cutOffPdf]])('names a PDF with a %s', async (_, make) => {
+    const file = await make()
+    await expect(combine([source(file)], 'a.pdf')).rejects.toMatchObject({ problem: 'damaged', file: file.name })
+  })
+
+  it('can go on without the pages of a damaged PDF', async () => {
+    const asked: MissingPages[] = []
+    const acceptsMissing = async (missing: MissingPages) => asked.push(missing) > 0
+    const result = await combine([source(await pdfWithDamagedPage())], 'a.pdf', { acceptsMissing })
+    expect(asked).toEqual([{ name: 'midbad.pdf', readable: 5, total: 6 }])
+    expect(await widths(result)).toEqual([101, 102, 104, 105, 106])
+  })
+
+  it('accepts a PDF with a wrong list of positions', async () => {
+    const bytes = await (await load(await makePdf(3))).save({ useObjectStreams: false })
+    const text = Buffer.from(bytes).toString('latin1').replace(/startxref\n\d+/, 'startxref\n9')
+    const file = asFile(Buffer.from(text, 'latin1'))
+    expect(await checkPdf(file)).toEqual({ signed: false, count: 3 })
+    expect(await widths(await combine([source(file)], 'a.pdf'))).toEqual([101, 102, 103])
   })
 
   it('stops when asked', async () => {
@@ -137,8 +173,8 @@ describe('changing pages', () => {
   it('refuses files with a password and finds digital signatures', async () => {
     const doc = await load(await makePdf(1))
     doc.context.register(doc.context.obj({ Type: 'Sig', ByteRange: [0, 1, 2, 3] }))
-    expect(await checkPdf(asFile(await doc.save()))).toEqual({ signed: true })
-    expect(await checkPdf(await makePdf(1))).toEqual({ signed: false })
+    expect(await checkPdf(asFile(await doc.save()))).toEqual({ signed: true, count: 1 })
+    expect(await checkPdf(await makePdf(1))).toEqual({ signed: false, count: 1 })
     doc.context.trailerInfo.Encrypt = doc.context.register(doc.context.obj({ Filter: 'Standard', O: PDFString.of('x') }))
     const locked = asFile(await doc.save({ useObjectStreams: false }))
     await expect(checkPdf(locked)).rejects.toMatchObject({ problem: 'password' })
