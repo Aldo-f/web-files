@@ -85,7 +85,7 @@ On a Mac, Cmd works in place of Ctrl.
 - Browsers don't let a site change the Downloads folder itself. Subfolders and most other folders are fine.
 - Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there. When you select everything and delete it, that folder stays.
 - Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin.
-- The browser hides some files from sites, such as `.dll`, `.ini` and `.lnk`, and symbolic links. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
+- The browser hides some files from sites: shortcuts (`.lnk` and `.url`), `desktop.ini`, `Thumbs.db` and symbolic links. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
 - Browsers don't let a site make a `.git` folder. A project folder that has one can't be moved, renamed or put in `Web Files - Deleted`, and a copy of it misses that part.
 - PDFs with a password can't be edited or combined. Editing a PDF with a digital signature makes that signature invalid.
 - Combined PDFs and pages saved as a new PDF lose their bookmarks, and forms may no longer be fillable.

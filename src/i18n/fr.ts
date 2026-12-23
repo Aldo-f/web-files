@@ -201,7 +201,7 @@ export const fr: Messages = {
   originalInPlace: 'L’original reste à sa place.',
   originalStays: (reason) => `Copié, mais l’original est toujours là. ${reason}`,
   hiddenFilesStay:
-    'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que les fichiers .dll, .ini ou .lnk, ou des liens symboliques. Le reste a été déplacé, tandis que ceux-là sont restés à leur emplacement d’origine. Déplacez-les ou supprimez-les dans votre gestionnaire de fichiers.',
+    'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que les fichiers .lnk ou .url, desktop.ini, Thumbs.db ou des liens symboliques. Le reste a été déplacé, tandis que ceux-là sont restés à leur emplacement d’origine. Déplacez-les ou supprimez-les dans votre gestionnaire de fichiers.',
   hiddenFilesLeft:
     'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que des liens symboliques, et ne peut donc pas être supprimé ici. Ses autres fichiers sont supprimés. Supprimez le reste dans votre gestionnaire de fichiers.',
   nameTaken: 'Ce nom est déjà utilisé ici.',

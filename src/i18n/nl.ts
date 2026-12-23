@@ -204,7 +204,7 @@ export const nl: Messages = {
   originalInPlace: 'Het blijft staan waar het staat.',
   originalStays: (reason) => `Gekopieerd, maar het origineel staat er nog. ${reason}`,
   hiddenFilesStay:
-    'Deze map bevat bestanden of koppelingen die de browser voor deze site verbergt, zoals .dll-, .ini- of .lnk-bestanden, of symbolische koppelingen. De rest is verplaatst, maar die zijn blijven staan. Verplaats of verwijder ze in je bestandsbeheer.',
+    'Deze map bevat bestanden of koppelingen die de browser voor deze site verbergt, zoals .lnk- of .url-bestanden, desktop.ini, Thumbs.db of symbolische koppelingen. De rest is verplaatst, maar die zijn blijven staan. Verplaats of verwijder ze in je bestandsbeheer.',
   hiddenFilesLeft:
     'Deze map bevat bestanden of koppelingen die de browser voor deze site verbergt, zoals symbolische koppelingen, en kan hier dus niet worden verwijderd. De andere bestanden erin zijn verwijderd. Verwijder de rest in je bestandsbeheer.',
   nameTaken: 'Deze naam bestaat hier al.',
