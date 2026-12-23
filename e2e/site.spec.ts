@@ -194,6 +194,25 @@ test('gives safe advice for a dangerous file', async ({ page }) => {
   await expect(page.getByText('There is no preview for this kind of file. You can still download, copy or move it.')).toBeVisible()
 })
 
+test('leaves out suspicious files, and shows them from the warning', async ({ page }) => {
+  const zip = await makeZip({ 'a.txt': 'a', '1.exe': 'x', '2.exe': 'x', '3.exe': 'x', 'sub/invoice.pdf.exe': 'x', 'sub/b.txt': 'b' })
+  await openFiles(page, testFile('box.zip', zip))
+  await page.getByRole('button', { name: 'Show all' }).click()
+  await expect(page.getByRole('button', { name: 'Show all' })).toBeHidden()
+  await page.getByRole('button', { name: 'sub/invoice.pdf.exe' }).click()
+  await expect(page.getByRole('heading', { name: 'invoice.pdf.exe' })).toBeVisible()
+  await expect(page.getByText('Dangerous. A program')).toBeVisible()
+
+  await page.getByRole('checkbox', { name: 'Select all' }).check()
+  await page.getByRole('button', { name: 'Download as zip' }).click()
+  const safe = page.getByRole('dialog').getByRole('button', { name: 'Leave out 1 file' })
+  await expect(safe).toBeFocused()
+  const download = page.waitForEvent('download')
+  await page.keyboard.press('Enter')
+  expect((await download).suggestedFilename()).toBe('b.txt')
+  await expect(page.getByText('Left out 1 suspicious file.')).toBeVisible()
+})
+
 test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()

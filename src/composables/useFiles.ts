@@ -25,7 +25,7 @@ import {
   type Progress,
 } from '@/lib/operations'
 import { combine, PdfError, type MissingPages } from '@/lib/pdf'
-import { findRisks, type RiskReport } from '@/lib/risk'
+import { findRisks, leaveOut, type RiskReport } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
 import { DiskTrash, MemoryTrash, TRASH } from '@/lib/trash'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
@@ -671,21 +671,27 @@ async function copyToKeep(items: Entry[], target: Folder, options: JobOptions) {
 }
 
 /** `level` is the zip or location that `target` belongs to. */
-async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder, level: Level) {
+async function transfer(action: 'copy' | 'move', chosen: Entry[], target: Folder, level: Level) {
   const source = here.value
   if (!source || !(await mayCloseEditor()) || !(await unlocked(archive.value))) return
-  if (archive.value && target instanceof DiskFolder && !(await acceptsRisks(items))) return
-  if (!(await canChange(target)) || (action === 'move' && !(await canChange(source)))) return
+  const isMove = action === 'move'
+  const checked =
+    archive.value && target instanceof DiskFolder
+      ? await withoutRisks(chosen, isMove ? t.value.moveEverything : t.value.copyEverything, isMove)
+      : { items: chosen, leftOut: 0 }
+  if (!checked) return
+  const { items, leftOut } = checked
+  if (!(await canChange(target)) || (isMove && !(await canChange(source)))) return
   opened.value = null
   // What comes out of an archive, or leaves this PC, has no original outside this tab.
   const mark = archive.value || source instanceof DiskFolder ? 'edited' : 'moved'
-  if (action === 'move') {
-    await runJob(t.value.moving, t.value.moved(count(items), target.name), (options) => {
+  if (isMove) {
+    await runJob(t.value.moving, withLeftOut(t.value.moved(count(items), target.name), leftOut), (options) => {
       markChanged(level)
       return track(target, level, mark, () => moveEntries(items, source, target, options))
     })
   } else {
-    await runJob(t.value.copying, t.value.copied(count(items), target.name), (options) => {
+    await runJob(t.value.copying, withLeftOut(t.value.copied(count(items), target.name), leftOut), (options) => {
       markChanged(level)
       const copy = () => (level.archive ? copyEntries(items, target, options) : copyToKeep(items, target, options))
       // A copy from this PC is like adding a file: the original stays where it was.
@@ -696,31 +702,74 @@ async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder,
 
 const SHOWN_NAMES = 8
 
-/** Warns before suspicious files are put on this PC. */
-async function acceptsRisks(items: Entry[]): Promise<boolean> {
+/**
+ * Warns before suspicious files are put on this PC. Returns what to go on with, or null to stop.
+ * `everything` is the button that takes the suspicious files too.
+ */
+async function withoutRisks(items: Entry[], everything: string, isMove = false) {
   const { findings, checkedOnly } = await findRisks(items, true).catch(() => NO_RISKS)
-  if (!findings.length && !checkedOnly) return true
+  if (!findings.length && !checkedOnly) return { items, leftOut: 0 }
+  const safe = await leaveOut(items, new Set(findings.map(({ path }) => path)))
+  const hasFiles = (await filesIn(safe)).length > 0
+  // Moving a folder removes it, together with what would be left out.
+  const canLeaveOut = findings.length > 0 && hasFiles && !(isMove && findings.some(({ path }) => path.includes('/')))
   const shown = findings.slice(0, SHOWN_NAMES)
   const answer = await ask({
     title: findings.length ? t.value.risksTitle(findings.length) : t.value.partlyChecked,
     body: [checkedOnly && t.value.checkedOnly(checkedOnly), t.value.risksBody].filter(Boolean).join(' '),
     list: shown.map(({ path, risk }) => ({ name: path, text: t.value.risks[risk.reason](risk.actual) })),
     more: findings.length - shown.length,
-    confirm: t.value.continueAnyway,
-    danger: true,
+    ...(canLeaveOut
+      ? {
+          confirm: t.value.leaveOut(findings.length),
+          alternative: { label: everything, value: 'everything', danger: true },
+        }
+      : { confirm: t.value.continueAnyway, danger: true }),
   })
-  return answer !== null
+  if (answer === null) return null
+  const isEverything = !canLeaveOut || answer === 'everything'
+  return isEverything ? { items, leftOut: 0 } : { items: safe, leftOut: findings.length }
+}
+
+/** Adds to the message about a job that some files were left out. */
+const withLeftOut = (text: string, count: number) => (count ? `${text} ${t.value.leftOut(count)}` : text)
+
+/** Opens the folder of a suspicious file in the open archive, and shows the file. */
+async function openRisk(filePath: string) {
+  const zip = archive.value
+  if (!zip) return
+  const levels = path.value.slice(0, path.value.findIndex((level) => level.archive === zip) + 1)
+  const folders = filePath.split('/')
+  const name = folders.pop()!
+  try {
+    for (const folder of folders) {
+      const found = (await levels.at(-1)!.folder.list()).find((entry) => entry.name === folder)
+      if (found?.kind !== 'directory') return
+      levels.push({ folder: await found.open() })
+    }
+    const entry = (await levels.at(-1)!.folder.list()).find((item) => item.name === name)
+    if (entry) await openResult({ entry, levels })
+  } catch (error) {
+    problem(explainError(error))
+  }
 }
 
 /** Unpacks an archive into a new folder named after it. */
 async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   if (!(await unlocked(archive.value))) return
   const zip = entry ? await readArchive(entry) : archive.value
-  if (!zip || !(await unlocked(zip)) || !(await acceptsRisks(await zip.root.list())) || !(await canChange(target))) return
+  if (!zip || !(await unlocked(zip))) return
+  const checked = await withoutRisks(await zip.root.list(), t.value.extractEverything)
+  if (!checked || !(await canChange(target))) return
+  let { root } = zip
+  if (checked.leftOut) {
+    root = new MemoryFolder('')
+    await copyEntries(checked.items, root)
+  }
   const folderName = zip.baseName || t.value.extractedFolder
-  await runJob(t.value.extracting, t.value.extracted(folderName), (options) => {
+  await runJob(t.value.extracting, withLeftOut(t.value.extracted(folderName), checked.leftOut), (options) => {
     markChanged(level)
-    const folder: Entry = { kind: 'directory', name: folderName, open: async () => zip.root }
+    const folder: Entry = { kind: 'directory', name: folderName, open: async () => root }
     return track(target, level, 'edited', () => copyEntries([folder], target, options))
   })
 }
@@ -903,11 +952,15 @@ async function saveZip() {
 }
 
 /** Saves items on this PC, outside the app. Several items become one zip. */
-async function downloadItems(items: Entry[]) {
-  if (!items.length || !(await unlocked(archive.value))) return
-  if (archive.value && !(await acceptsRisks(items))) return
+async function downloadItems(chosen: Entry[]) {
+  if (!chosen.length || !(await unlocked(archive.value))) return
+  const checked = archive.value
+    ? await withoutRisks(chosen, t.value.downloadEverything)
+    : { items: chosen, leftOut: 0 }
+  if (!checked) return
+  const { items, leftOut } = checked
   const zipName = items.length === 1 ? items[0]!.name : here.value?.name.replace(/\.zip$/i, '')
-  await sendItems(items, zipName ?? t.value.downloadName)
+  await sendItems(items, zipName ?? t.value.downloadName, leftOut)
 }
 
 /** Downloads every edited file in this working copy, and nothing else. */
@@ -921,7 +974,7 @@ async function downloadEdited() {
   await sendItems(await folder.list(), current.value?.name ?? t.value.downloadName)
 }
 
-async function sendItems(items: Entry[], baseName: string) {
+async function sendItems(items: Entry[], baseName: string, leftOut = 0) {
   const only = items.length === 1 ? items[0]! : null
   const edits = current.value?.onDisk ? [] : await editsIn(items)
   const zipName = `${baseName}.zip`
@@ -930,7 +983,11 @@ async function sendItems(items: Entry[], baseName: string) {
     const contents = await entry.read(signal)
     const prepared = new File([contents], entry.name, { type: 'application/octet-stream' })
     const { file, place } = await chooseFor(prepared, signal)
-    if (place !== 'cancelled') await deliver(file, place, edits, count(items), signal)
+    if (place === 'cancelled') return []
+    await deliver(file, place, edits, count(items), signal)
+    if (leftOut && notice.value?.kind !== 'problem') {
+      notice.value = { kind: 'done', text: withLeftOut(notice.value?.text ?? '', leftOut).trim() }
+    }
     return []
   })
 }
@@ -938,7 +995,7 @@ async function sendItems(items: Entry[], baseName: string) {
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, job, notice, editorChanged,
   here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, downloadsToCheck, editedIn, editedHere,
-  refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
+  refresh, goTo, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, rename, remove, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

@@ -224,6 +224,14 @@ export const de: Messages = {
   risksInArchive: (count) =>
     count === 1 ? '1 Datei hier sieht verdächtig aus:' : `${count} Dateien hier sehen verdächtig aus:`,
   continueAnyway: 'Trotzdem fortfahren',
+  leaveOut: (count) => (count === 1 ? '1 Datei weglassen' : `${count} Dateien weglassen`),
+  extractEverything: 'Alles entpacken',
+  copyEverything: 'Alles kopieren',
+  moveEverything: 'Alles verschieben',
+  downloadEverything: 'Alles herunterladen',
+  leftOut: (count) =>
+    count === 1 ? '1 verdächtige Datei wurde weggelassen.' : `${count} verdächtige Dateien wurden weggelassen.`,
+  showAllRisks: 'Alle anzeigen',
   andMore: (count) => `Und ${count} weitere`,
 
   // Deleting with undo

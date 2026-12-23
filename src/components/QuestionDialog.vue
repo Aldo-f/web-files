@@ -70,7 +70,21 @@ async function submit() {
         <button type="button" class="button" @click="question.answer(null)">
           {{ question.cancel ?? t.cancel }}
         </button>
-        <button class="button" :class="question.danger ? 'danger' : 'primary'" :disabled="checking">
+        <button
+          v-if="question.alternative"
+          type="button"
+          class="button"
+          :class="{ risky: question.alternative.danger }"
+          @click="question.answer(question.alternative.value)"
+        >
+          {{ question.alternative.label }}
+        </button>
+        <button
+          class="button"
+          :class="question.danger ? 'danger' : 'primary'"
+          :disabled="checking"
+          :autofocus="question.alternative?.danger"
+        >
           {{ question.confirm }}
         </button>
       </div>
@@ -99,6 +113,12 @@ async function submit() {
 
 .input {
   margin-top: 1rem;
+}
+
+/* Outlined, so the filled button beside it stands out. */
+.risky {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 label {

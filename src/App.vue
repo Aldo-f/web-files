@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import {
   Archive, ChevronRight, Copy, Download, FilePlus, Files, FolderInput, FolderPlus, LayoutGrid, List,
-  PackagePlus, Pencil, RefreshCw, Save, Trash2, TriangleAlert, X,
+  PackagePlus, Pencil, RefreshCw, Save, Trash2, X,
 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import ArchiveRisks from './components/ArchiveRisks.vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
@@ -22,7 +23,7 @@ import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved, inTrash, archiveRisks, downloadsToCheck } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved, inTrash, downloadsToCheck } = files
 
 const search = ref('')
 const below = ref(false)
@@ -207,19 +208,7 @@ onBeforeUnmount(() => {
         <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
         <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
 
-        <div v-if="archive && (archiveRisks.findings.length || archiveRisks.checkedOnly)" class="risks">
-          <TriangleAlert aria-hidden="true" />
-          <p>
-            <template v-if="archiveRisks.findings.length">
-              {{ t.risksInArchive(archiveRisks.findings.length) }}
-              <strong>{{ archiveRisks.findings.slice(0, 3).map(({ path: file }) => file).join(', ') }}</strong>
-              <template v-if="archiveRisks.findings.length > 3">&hellip;</template>
-            </template>
-            <template v-if="archiveRisks.checkedOnly">
-              {{ t.checkedOnly(archiveRisks.checkedOnly) }}
-            </template>
-          </p>
-        </div>
+        <ArchiveRisks v-if="archive" :key="archive.name" />
 
         <div class="tools">
           <template v-if="selection.length">
@@ -426,26 +415,6 @@ main {
 
 .zip span {
   flex: 1 1 14rem;
-}
-
-.risks {
-  display: flex;
-  gap: 0.625rem;
-  margin: 0 1rem 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--caution);
-  border-radius: var(--radius);
-  overflow-wrap: anywhere;
-}
-
-.risks svg {
-  flex: none;
-  width: 1.125rem;
-  color: var(--caution);
-}
-
-.risks strong {
-  font-weight: 600;
 }
 
 .view {

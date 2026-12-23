@@ -1,4 +1,4 @@
-import type { Entry, FileEntry } from './folders'
+import { MemoryFolder, type Entry, type FileEntry } from './folders'
 import { readHead } from './head'
 import { extensionOf, splitName } from './names'
 
@@ -213,4 +213,18 @@ export async function findRisks(
       .sort((a, b) => b.risk.level.localeCompare(a.risk.level)),
     checkedOnly: unread.length > limit ? limit : null,
   }
+}
+
+/** Copies the list without the files at these paths. Folders stay, also when they become empty. */
+export async function leaveOut(items: Entry[], paths: Set<string>): Promise<Entry[]> {
+  const copy = async (entries: Entry[], target: MemoryFolder, path: string) => {
+    for (const entry of entries) {
+      if (entry.kind === 'directory') {
+        const folder = await target.createFolder(entry.name)
+        await copy(await (await entry.open()).list(), folder, `${path}${entry.name}/`)
+      } else if (!paths.has(path + entry.name)) await target.put(entry.name, entry)
+    }
+    return target.list()
+  }
+  return copy(items, new MemoryFolder(''), '')
 }
