@@ -167,6 +167,8 @@ test('puts a photo in a PDF without its details, and with the same pixels', asyn
   ])
   await openFiles(page, testFile('photo.jpg', photo))
   await page.getByRole('checkbox', { name: 'photo.jpg' }).check()
+  // Next to the opened photo there is no room for every action.
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.getByRole('button', { name: 'Create PDF' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Create PDF' }).click()
   await page.getByRole('button', { name: 'photo.pdf Not downloaded', exact: true }).click()
