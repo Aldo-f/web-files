@@ -158,6 +158,26 @@ describe('text', () => {
 })
 
 describe('checksums', () => {
+  it('gives the page a turn in between, and stops in the middle of a large part', async () => {
+    let now = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 30))
+    const content = new Uint8Array(8 * 1024 * 1024)
+    const entry: FileEntry = {
+      ...fileEntry(new File([content], 'a')),
+      writeTo: async (target) => target.getWriter().write(content),
+    }
+    const parts: number[] = []
+    const value = await checksum(entry, 'SHA-256', { onProgress: (part) => parts.push(part) })
+    expect(value).toBe(createHash('sha256').update(content).digest('hex'))
+    expect(parts).toEqual([0.25, 0.5, 0.75, 1])
+
+    const controller = new AbortController()
+    const onProgress = vi.fn(() => controller.abort())
+    await expect(checksum(entry, 'SHA-256', { signal: controller.signal, onProgress })).rejects.toThrow()
+    expect(onProgress).toHaveBeenCalledTimes(1)
+    clock.mockRestore()
+  })
+
   it.each([
     ['MD5', 'md5'],
     ['SHA-1', 'sha1'],

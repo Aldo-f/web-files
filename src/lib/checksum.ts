@@ -110,11 +110,29 @@ export function parseChecksums(text: string, fileName: string): PastedChecksums 
   return { algorithm, values, isForThisFile }
 }
 
-/** Reads the file in parts, so its size doesn't matter. */
+const PART = 1024 * 1024
+/** In milliseconds. After this much work the page gets a turn. */
+const TURN = 50
+
+/**
+ * Lets the page handle clicks and draw. A timer can wait a second when the tab is in the
+ * background, and `scheduler.yield()` goes on before the other work of the page.
+ */
+const pause = () =>
+  new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      resolve()
+    }
+    port2.postMessage(null)
+  })
+
+/** Reads the file in parts, so its size doesn't matter. `onProgress` gets a number from 0 to 1. */
 export async function checksum(
   entry: FileEntry,
   algorithm: Algorithm,
-  signal?: AbortSignal,
+  { signal, onProgress }: { signal?: AbortSignal; onProgress?: (part: number) => void } = {},
 ): Promise<string> {
   const { createMD5, createSHA1, createSHA256, createSHA384, createSHA512 } = await import('hash-wasm')
   const create = {
@@ -126,9 +144,21 @@ export async function checksum(
   }
   const hash = await create[algorithm]()
   hash.init()
+  let done = 0
+  let turnStart = performance.now()
   const sink = new WritableStream<Uint8Array<ArrayBuffer>>({
-    write(chunk) {
-      hash.update(chunk)
+    async write(chunk) {
+      // A file in memory can come as one big chunk.
+      for (let start = 0; start < chunk.length; start += PART) {
+        const part = chunk.subarray(start, start + PART)
+        hash.update(part)
+        done += part.length
+        if (performance.now() - turnStart < TURN) continue
+        onProgress?.(entry.size ? Math.min(done / entry.size, 1) : 0)
+        await pause()
+        signal?.throwIfAborted()
+        turnStart = performance.now()
+      }
     },
   })
   await entry.writeTo(sink, signal)

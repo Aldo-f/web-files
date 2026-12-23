@@ -2,7 +2,7 @@ import { File as NodeFile } from 'node:buffer'
 import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { checksum } from '@/lib/checksum'
-import { fileEntry } from '@/lib/folders'
+import { fileEntry, type FileEntry } from '@/lib/folders'
 import ChecksumBox from '../ChecksumBox.vue'
 
 const MATCH = 'They match. The download is intact.'
@@ -55,4 +55,35 @@ it('compares with the line of the file in a list, and never blames it for anothe
   await says(MATCH)
   await field.setValue(`${wrong}  b.txt\n${await checksum(text('third'), 'SHA-256')}  c.txt`)
   await says('This list has several checksums. Paste only the one for this file.')
+})
+
+it('shows how far it is, and stops when asked or when the file is closed', async () => {
+  // Every part takes longer than the page may wait.
+  let now = 0
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 100))
+  const signals: AbortSignal[] = []
+  const endless: FileEntry = {
+    ...text('hello'),
+    size: 10,
+    async writeTo(target, signal) {
+      signals.push(signal!)
+      const writer = target.getWriter()
+      await writer.write(new Uint8Array(4))
+      await new Promise((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason)))
+    },
+  }
+  const box = mount(ChecksumBox, { props: { entry: endless } })
+  await box.get('button').trigger('click')
+  await vi.waitFor(() => expect(box.get('.progress').text()).toContain('40%'), 4000)
+
+  await box.get('button').trigger('click')
+  expect(signals[0]!.aborted).toBe(true)
+  expect(box.get('button').text()).toBe('Calculate SHA-256')
+  expect(box.get('[role=status]').text()).toBe('')
+
+  await box.get('button').trigger('click')
+  await vi.waitFor(() => expect(signals).toHaveLength(2))
+  box.unmount()
+  expect(signals[1]!.aborted).toBe(true)
+  clock.mockRestore()
 })

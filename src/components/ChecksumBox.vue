@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { t } from '@/i18n'
+import { locale, t } from '@/i18n'
 import { checksum, parseChecksums, type Algorithm } from '@/lib/checksum'
 import type { FileEntry } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
@@ -11,6 +11,11 @@ const expected = ref('')
 const algorithm = ref<Algorithm>('SHA-256')
 const result = ref('')
 const busy = ref(false)
+const progress = ref(0)
+const percentage = computed(() =>
+  // Rounded down, because 100% means that it is done.
+  (Math.floor(progress.value * 100) / 100).toLocaleString(locale.value, { style: 'percent' }),
+)
 const problem = ref<string | null>(null)
 let controller = new AbortController()
 
@@ -31,15 +36,26 @@ async function calculate(next: Algorithm) {
   algorithm.value = next
   result.value = ''
   problem.value = null
+  progress.value = 0
   busy.value = true
   try {
-    const value = await checksum(props.entry, next, signal)
+    const value = await checksum(props.entry, next, {
+      signal,
+      onProgress: (part) => {
+        if (!signal.aborted) progress.value = part
+      },
+    })
     if (!signal.aborted) result.value = value
   } catch (error) {
     if (!signal.aborted) problem.value = explainError(error)
   } finally {
     if (!signal.aborted) busy.value = false
   }
+}
+
+function stop() {
+  controller.abort()
+  busy.value = false
 }
 
 watch(wanted, (next) => {
@@ -51,8 +67,7 @@ watch(wanted, (next) => {
 watch(
   () => props.entry,
   () => {
-    controller.abort()
-    busy.value = false
+    stop()
     result.value = ''
     problem.value = null
     if (wanted.value) calculate(needed.value)
@@ -69,9 +84,11 @@ onBeforeUnmount(() => controller.abort())
         {{ algorithm }}
         <code>{{ result }}</code>
       </p>
-      <button v-else type="button" class="button" :disabled="busy" @click="calculate(needed)">
-        {{ busy ? t.calculating : t.calculate(needed) }}
-      </button>
+      <div v-else-if="busy" class="progress">
+        <span>{{ t.calculating }} {{ percentage }}</span>
+        <button type="button" class="button" @click="stop">{{ t.stop }}</button>
+      </div>
+      <button v-else type="button" class="button" @click="calculate(needed)">{{ t.calculate(needed) }}</button>
       <label>
         {{ t.expectedChecksum }}
         <!-- An input would remove the line breaks of a list. -->
@@ -130,6 +147,13 @@ code {
 strong {
   font-weight: 600;
   color: var(--accent);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .wrong {
