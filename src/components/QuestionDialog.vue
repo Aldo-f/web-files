@@ -115,7 +115,12 @@ async function submit() {
         >
           {{ question.alternative.label }}
         </button>
-        <button class="button" :class="question.danger ? 'danger' : 'primary'" :disabled="checking">
+        <button
+          class="button"
+          :class="question.danger ? 'danger' : 'primary'"
+          :disabled="checking"
+          :autofocus="question.prefersConfirm"
+        >
           {{ question.confirm }}
         </button>
       </div>

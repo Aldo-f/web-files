@@ -203,17 +203,38 @@ dialog::backdrop {
 
 /* The page scrolls here. Keeps what gets focus out from under a message. */
 @media (max-width: 48rem) {
+  html {
+    --covered: 0rem;
+
+    scroll-padding-bottom: var(--covered);
+  }
+
+  html:has(.bar) {
+    --covered: 3.5rem;
+  }
+
   html:has(.toast) {
-    scroll-padding-bottom: 6rem;
+    --covered: 6rem;
+  }
+
+  html:has(.bar):has(.toast) {
+    --covered: 9.25rem;
+  }
+
+  html:has(.with-pane) {
+    --covered: 0rem;
   }
 
   html:has(.with-pane .toast) {
-    scroll-padding-block: 6rem 0;
+    --covered: 6rem;
+
+    scroll-padding-block: var(--covered) 0;
   }
 
-  /* The message itself is always in view. */
+  /* These are always in view themselves. */
+  .bar button,
   .toast button {
-    scroll-margin-block: -6rem;
+    scroll-margin-block: calc(-1 * var(--covered));
   }
 }
 

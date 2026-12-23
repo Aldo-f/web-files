@@ -56,7 +56,10 @@ async function expectText(page: Page, row: string, name: string, text: string) {
 
 async function sendTo(page: Page, name: string, action: 'Extract' | 'Copy to', confirm: string) {
   await page.getByRole('checkbox', { name: `Select ${name}` }).check()
-  await page.getByRole('button', { name: action, exact: true }).click()
+  const button = page.getByRole('button', { name: action, exact: true })
+  // Next to an opened file there is not always room for every action.
+  if (!(await button.isVisible())) await page.getByRole('button', { name: 'More', exact: true }).click()
+  await button.click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Opened files' }).click()
   await dialog.getByRole('button', { name: confirm }).click()

@@ -115,7 +115,7 @@ const undownloaded = shallowRef<ReadonlyMap<Location, FoundFile[]>>(new Map())
  * Files given to the browser with changes that only exist here. A page can't see whether the
  * browser saved or blocked them, so the person has to say that they arrived.
  */
-const sent = shallowRef<{ name: string; edits: Edit[] }[]>([])
+const sent = shallowRef<{ name: string; edits: Edit[]; note?: string }[]>([])
 
 /** What the pane shows of a file on disk, to notice when another program saves it. */
 const shownVersion = shallowRef<{ entry: FileEntry; version: string } | null>(null)
@@ -124,6 +124,10 @@ const zipVersions = new WeakMap<ZipArchive, string>()
 
 const here = computed(() => path.value.at(-1)?.folder ?? null)
 const archive = computed(() => path.value.findLast((level) => level.archive)?.archive ?? null)
+/** The archive whose password a new zip made here gets. An archive without one can be inside another. */
+const passwordSource = computed(
+  () => path.value.findLast((level) => level.archive?.hasPassword)?.archive ?? null,
+)
 const archiveChanged = computed(() => !!archive.value && changedZips.value.has(archive.value))
 const selection = computed(() => entries.value.filter((entry) => selected.value.has(entry.name)))
 const unsaved = computed(
@@ -145,6 +149,7 @@ const editedHere = computed(() => {
 })
 /** Names of the downloads to ask about. */
 const downloadsToCheck = computed(() => [...new Set(unconfirmed.value.map(({ name }) => name))])
+const downloadNotes = computed(() => [...new Set(unconfirmed.value.flatMap(({ note }) => note || []))])
 const inTrash = computed(
   () => here.value instanceof DiskFolder && path.value.some((level) => level.folder.name === TRASH),
 )
@@ -226,23 +231,29 @@ async function chooseFor(file: File, signal?: AbortSignal, saving?: ZipArchive):
   return { file: ready, place: await choosePlace(file.name) }
 }
 
+const withNote = (text: string, note?: string) => (note ? `${text} ${note}` : text)
+
 /**
- * Saves the file in the chosen place, or else gives it to the browser as a download. Returns false
- * when that failed, after showing why.
+ * Saves the file in the chosen place, or else gives it to the browser as a download. `note` is
+ * something to know about the file, and is told together with the result. Returns false when that
+ * failed, after showing why.
  */
 async function deliver(
   file: File,
   place: Exclude<Place, 'cancelled'>,
   edits: Edit[],
-  what: string,
+  { what, note, downloadAsZip }: {
+    what: string
+    note?: string
+    /** Offered when the browser would change the name. */
+    downloadAsZip?: () => void
+  },
   signal?: AbortSignal,
-  /** Offered when the browser would change the name. */
-  downloadAsZip?: () => void,
 ) {
   try {
     if (place && (await writeTo(place, file, signal))) {
       for (const edit of edits) edit.kept = true
-      notice.value = { kind: 'done', text: t.value.saved(place.name) }
+      notice.value = { kind: 'done', text: withNote(t.value.saved(place.name), note) }
       return true
     }
   } catch (error) {
@@ -252,11 +263,11 @@ async function deliver(
   }
   download(file)
   const name = downloadedName(file.name)
-  if (edits.length) sent.value = [...sent.value, { name, edits }]
+  if (edits.length) sent.value = [...sent.value, { name, edits, note }]
   if (name !== file.name && downloadAsZip) {
     const action = { label: t.value.downloadAsZip, run: downloadAsZip }
-    notice.value = { kind: 'done', text: t.value.losesDot(name), action }
-  } else if (!edits.length) notice.value = { kind: 'done', text: t.value.downloading(what) }
+    notice.value = { kind: 'done', text: withNote(t.value.losesDot(name), note), action }
+  } else if (!edits.length) notice.value = { kind: 'done', text: withNote(t.value.downloading(what), note) }
   return true
 }
 
@@ -448,18 +459,20 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
       if (entry.version) zipVersions.set(zip, versionOf(found))
       return zip
     }
+    let hidesNames = false
     try {
       const zip = await openArchive(file, entry.name)
       if (isHeld) markHeld((await filesIn(await zip.root.list())).map((item) => item.file))
       return remember(zip)
     } catch (error) {
       if (!(error instanceof ArchiveError && error.problem === 'password')) throw error
+      hidesNames = error.hidesNames
     }
     let opened: ZipArchive | null = null
     let failure: unknown
     const answered = await askPassword(entry.name, async (password, options) => {
       try {
-        opened = remember(await openArchive(file, entry.name, { password, signal: options?.signal }))
+        opened = remember(await openArchive(file, entry.name, { password, hidesNames, signal: options?.signal }))
       } catch (error) {
         if (error instanceof ArchiveError && error.problem === 'password') return t.value.wrongPasswordOrDamaged
         failure = error
@@ -1203,6 +1216,26 @@ async function saveFile(contents: File | (() => Promise<File | null>)) {
   return true
 }
 
+/** Asks whether a new zip gets the password of `source`. Returns null when the person cancels. */
+async function choosePassword(zip: ZipArchive, source: ZipArchive): Promise<{ keep: boolean } | null> {
+  const about = [
+    zip.hidesNames && t.value.zipShowsNames,
+    !source.opensInExplorer && t.value.withPassword,
+    t.value.withoutPassword,
+  ]
+  const answer = await ask({
+    title: t.value.keepPasswordTitle(source.name),
+    body: about.filter(Boolean).join(' '),
+    confirm: t.value.keepPassword,
+    alternative: { label: t.value.saveWithoutPassword, value: 'without' },
+    prefersConfirm: true,
+  })
+  return answer === null ? null : { keep: answer !== 'without' }
+}
+
+const passwordNote = (source: ZipArchive) =>
+  withNote(t.value.samePassword(source.name), source.opensInExplorer ? '' : t.value.explorerCantOpen)
+
 /** The zip on this PC, that the other files in it are read from, is not the one that was opened. */
 const isSourceGone = (error: unknown) =>
   !(error instanceof DOMException) || ['NotReadableError', 'NotFoundError'].includes(error.name)
@@ -1211,6 +1244,10 @@ const isSourceGone = (error: unknown) =>
 async function saveZip() {
   const zip = archive.value
   if (!zip || !(await mayCloseEditor()) || !(await unlocked(zip))) return
+  // Other archives become a new zip, and that can have the same password.
+  const original = zip.isZip ? null : passwordSource.value
+  const choice = original && (await choosePassword(zip, original))
+  if (original && !choice) return
   const before = path.value
   const index = before.findIndex((level) => level.archive === zip)
   const parent = before[index - 1]!.folder
@@ -1223,12 +1260,16 @@ async function saveZip() {
   let name = zip.isZip ? zip.name : `${zip.baseName}.zip`
   const version = zip.isZip && parent instanceof DiskFolder ? zipVersions.get(zip) : undefined
   const outdated = [{ name, reason: t.value.zipOutdated }]
+  const keepsPassword = !original || choice?.keep
+  const source = keepsPassword ? (original ?? zip) : null
+  const newZipNote = original && (keepsPassword ? passwordNote(original) : t.value.noPassword)
+  const note = newZipNote ?? undefined
 
-  const done = isUpload ? null : () => t.value.saved(name)
+  const done = isUpload ? null : () => withNote(t.value.saved(name), note)
   await runJob(t.value.savingZip, done, async ({ signal }) => {
     // The save dialog shows the name, so it has to be known before that.
     if (isUpload && !zip.isZip) name = parent.nameSet(await parent.names()).claim(name)
-    const zipped = await zip.toFile(name)
+    const zipped = await zip.toFile(name, source)
     let contents: File | null = null
     try {
       if (!current.value?.onDisk) contents = await zipped.read(signal)
@@ -1262,14 +1303,14 @@ async function saveZip() {
     const saved = (await parent.list()).find((item) => item.name === name) as FileEntry
     const written = await saved.read()
     const fresh = await openArchive(written, name)
-    fresh.unlockLike(zip)
+    if (source) fresh.unlockLike(source)
     if (saved.version) zipVersions.set(fresh, versionOf(written))
     const levels: Level[] = [...before.slice(0, index), { folder: fresh.root, archive: fresh }]
     for (const depth of inside.keys()) {
       levels.push({ folder: fresh.root.descend(inside.slice(0, depth + 1)) })
     }
     if (path.value === before) await show(levels)
-    if (chosen) await deliver(chosen.file, chosen.place, editsOf(saved), name, signal)
+    if (chosen) await deliver(chosen.file, chosen.place, editsOf(saved), { what: name, note }, signal)
     return []
   })
 }
@@ -1337,7 +1378,8 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
     const prepared = new File([contents], name, { type: 'application/octet-stream' })
     const { file, place } = await chooseFor(prepared, signal)
     if (place === 'cancelled') return []
-    isSent = await deliver(file, place, edits, count(items), signal, () => sendItems(items, baseName, 'zip'))
+    const downloadAsZip = () => sendItems(items, baseName, 'zip')
+    isSent = await deliver(file, place, edits, { what: count(items), downloadAsZip }, signal)
     return isSent ? skipped : []
   }
   const action = (options: JobOptions) =>
@@ -1354,7 +1396,7 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
 
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, editedIn, editedHere,
+  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,

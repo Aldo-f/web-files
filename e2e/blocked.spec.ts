@@ -56,6 +56,16 @@ test('turns off what changes a blocked folder, and says why', async ({ page }) =
   await expect(page.getByRole('region').getByRole('button', { name: 'Download' })).toBeEnabled()
 })
 
+test('turns off the same actions under More', async ({ page }) => {
+  await page.setViewportSize({ width: 420, height: 800 })
+  await openRealFolder(page, 'denied')
+  await tick(page, 'b.png')
+  await button(page, 'More').click()
+  const more = page.locator('#more-actions')
+  await expect(more.getByRole('button', { name: 'Delete' })).toBeDisabled()
+  await expect(more.getByRole('button', { name: 'Copy to' })).toBeEnabled()
+})
+
 test('says that a zip in a blocked folder can’t be saved', async ({ page }) => {
   await openRealFolder(page, 'denied')
   await row(page, 'box.zip').click()
