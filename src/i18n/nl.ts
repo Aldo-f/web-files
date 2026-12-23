@@ -117,6 +117,8 @@ export const nl: Messages = {
   wrongPasswordOrDamaged: 'Dit wachtwoord klopt niet, of het archief is beschadigd.',
   closeTitle: (name) => `${name} sluiten?`,
   closeBody: 'Er zijn wijzigingen die je niet hebt gedownload. Die gaan verloren.',
+  closeWhenDownloaded: (names) =>
+    `Sluit alleen als ${names.join(', ')} in je map Downloads ${names.length === 1 ? 'staat' : 'staan'}.`,
   closeConfirm: 'Sluiten zonder opslaan',
   createFolder: 'Map maken',
   renameTitle: (name) => `Naam van ${name} wijzigen`,
@@ -146,6 +148,13 @@ export const nl: Messages = {
   preparingDownload: 'Download voorbereiden',
   downloading: (what) => `Downloaden: ${what}.`,
   downloadName: 'Bestanden',
+  checkDownload: (names) =>
+    `De browser slaat ${names.join(', ')} op. ${names.length === 1 ? 'Staat het bestand' : 'Staan ze'} in je map Downloads?`,
+  downloadArrived: (count) => (count === 1 ? 'Ja, het staat er' : 'Ja, ze staan er'),
+  no: 'Nee',
+  downloadBlocked: 'Downloads zijn misschien geblokkeerd op deze pc. Vraag het aan de beheerder.',
+  downloadBlockedUseFolder:
+    'Downloads zijn misschien geblokkeerd op deze pc. Vraag het aan de beheerder, of sla op in een map met ‘Map toevoegen’.',
 
   // Problems
   someFailed: 'Niet alles is gelukt.',
