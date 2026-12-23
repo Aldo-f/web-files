@@ -1,5 +1,5 @@
 import type { SevenZipModule } from '7z-wasm'
-import { blamesPassword } from './sevenZipLog'
+import { blamesPassword, itemErrors } from './sevenZipLog'
 
 export interface UnpackRequest {
   file: File
@@ -52,7 +52,9 @@ export async function unpack(
     if (listing.code > 1) return { status: 'damaged' }
     const details = listing.text.split('\n----------\n')[1] ?? ''
     const size = [...details.matchAll(/^Size = (\d+)/gm)].reduce((sum, m) => sum + Number(m[1]), 0)
-    if (size > limit) return { status: 'large' }
+    // A .gz has no real size: its last 4 bytes can also be from a damaged or longer file.
+    const hasSize = !/^Type = gzip$/m.test(listing.text)
+    if (hasSize && size > limit) return { status: 'large' }
 
     // Stays empty when there is nothing in the archive.
     FS.mkdir(output)
@@ -60,7 +62,7 @@ export async function unpack(
     const result = withLimit(program, limit, () => run('x', input, `-o${output}`, '-aou'))
     if (!result) return { status: 'large' }
     if (blamesPassword(result.text, input)) return { status: 'password' }
-    if (result.code > 1) return { status: 'damaged' }
+    if (result.code > 1 && !isComplete(result.text)) return { status: 'damaged' }
     FS.unlink(input)
 
     const names = list(program, output)
@@ -71,6 +73,10 @@ export async function unpack(
     return { status: 'done', ...collect(program, output) }
   }
 }
+
+/** Extra bytes after a .gz don't change what was in it. */
+const isComplete = (log: string) =>
+  itemErrors(log)?.every(({ reason }) => reason === 'There are some data after the end of the payload data')
 
 /**
  * Stops an action that writes too much, and then returns null. The sizes in the listing can be
