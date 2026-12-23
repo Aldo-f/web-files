@@ -1,12 +1,8 @@
 // @vitest-environment node
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FakeDisk } from '@/lib/__tests__/fakeDisk'
-import { fileEntry, MemoryFolder, type FileEntry } from '@/lib/folders'
-})
-
 import { FakeDisk, goneFile } from '@/lib/__tests__/fakeDisk'
-import { fileEntry, type FileEntry } from '@/lib/folders'
+import { fileEntry, MemoryFolder, type FileEntry } from '@/lib/folders'
 
 const downloads = vi.hoisted(() => [] as File[])
 
