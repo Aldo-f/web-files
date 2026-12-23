@@ -141,6 +141,8 @@ export const en = {
   savingZip: 'Saving zip',
   saved: (name: string) => `Saved ${name}.`,
   preparingDownload: 'Preparing download',
+  losesDot: (name: string) =>
+    `The browser saves this as “${name}”. Put the dot back, or download it as a zip.`,
   downloading: (what: string) => `Downloading ${what}.`,
   downloadName: 'Files',
   readyToSave: (name: string) => `${name} is ready`,
