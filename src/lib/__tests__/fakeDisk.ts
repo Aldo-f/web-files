@@ -1,4 +1,4 @@
-type Step = 'getFile' | 'create' | 'write' | 'late' | 'close' | 'remove'
+type Step = 'getFile' | 'create' | 'write' | 'late' | 'close' | 'remove' | 'move'
 
 interface FileNode {
   kind: 'file'
@@ -46,7 +46,10 @@ export class FakeDisk {
   answer: PermissionState = 'granted'
   private readonly failures = new Map<string, { error: string; times: number }>()
 
+  /** Some browsers can move a file without copying it. */
+  canMove = false
   private readonly stalled = new Set<string>()
+  private readonly delays = new Map<string, Promise<void>>()
   private readonly events = new Map<string, () => void>()
 
   constructor(private readonly system: 'windows' | 'mac' | 'linux' = 'windows') {}
@@ -82,6 +85,33 @@ export class FakeDisk {
   /** Never answers a write to this file, as when access is withdrawn in the browser. */
   stall(name: string) {
     this.stalled.add(this.key(name))
+  }
+
+  /** Moves this file only after the returned function is called. */
+  delayMove(name: string): () => void {
+    let go = () => {}
+    this.delays.set(this.key(name), new Promise((done) => (go = done)))
+    return go
+  }
+
+  /** Like the browser, this replaces a file that has the name. */
+  async move(node: DiskNode, target: FolderNode, name: string) {
+    this.check('move', node.name)
+    await this.delays.get(this.key(node.name))
+    const parent = this.parentOf(node, this.tree)
+    if (!parent) throw missing()
+    parent.children.delete(this.key(node.name))
+    node.name = this.stored(name)
+    target.children.set(this.key(name), node)
+  }
+
+  private parentOf(node: DiskNode, folder: FolderNode): FolderNode | null {
+    for (const child of folder.children.values()) {
+      if (child === node) return folder
+      const found = child.kind === 'directory' && this.parentOf(node, child)
+      if (found) return found
+    }
+    return null
   }
 
   async answered(name: string) {
@@ -186,6 +216,12 @@ class FakeHandle {
 
 class FakeFileHandle extends FakeHandle {
   declare readonly node: FileNode
+  readonly move?: (folder: FakeFolderHandle, name: string) => Promise<void>
+
+  constructor(disk: FakeDisk, node: FileNode) {
+    super(disk, node)
+    if (disk.canMove) this.move = (folder, name) => disk.move(node, folder.node, name)
+  }
 
   async getFile() {
     this.disk.check('getFile', this.name)
