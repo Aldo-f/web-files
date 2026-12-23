@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import SevenZip from '7z-wasm'
 import { PDFDocument } from 'pdf-lib'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, openFiles, test, testFile } from './fixtures'
 
 async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
@@ -12,7 +12,9 @@ async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
   return new Uint8Array(await (await writer.close()).arrayBuffer())
 }
 
-const makeDocument = (text: string) =>
+const paragraph = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`
+
+const makeDocument = (body: string) =>
   makeZip({
     '[Content_Types].xml':
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -22,8 +24,9 @@ const makeDocument = (text: string) =>
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
     'word/document.xml':
-      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-      `<w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`,
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
+      'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">' +
+      `<w:body>${body}</w:body></w:document>`,
   })
 
 async function make7z(name: string, content: string): Promise<Uint8Array> {
@@ -210,8 +213,18 @@ test('opens a .7z', async ({ page }) => {
 })
 
 test('shows a Word document', async ({ page }) => {
-  await openFiles(page, testFile('letter.docx', await makeDocument('Dear reader')))
+  await openFiles(page, testFile('letter.docx', await makeDocument(paragraph('Dear reader'))))
   await expect(page.getByText('Dear reader')).toBeVisible()
+})
+
+test('shows the checkboxes of a Word document', async ({ page }) => {
+  const checkbox = (checked: 0 | 1) =>
+    `<w:sdt><w:sdtPr><w14:checkbox><w14:checked w14:val="${checked}"/></w14:checkbox></w:sdtPr>` +
+    `<w:sdtContent>${paragraph('?')}</w:sdtContent></w:sdt>`
+  const body = checkbox(1) + paragraph('YESITEM') + checkbox(0) + paragraph('NOITEM')
+  await openFiles(page, testFile('form.docx', await makeDocument(body)))
+  await expect(page.locator('.document p')).toHaveText(['☒', 'YESITEM', '☐', 'NOITEM'])
+  await expect(page.locator('.document input')).toHaveCount(0)
 })
 
 test('shows the pages of a PDF', async ({ page }) => {
@@ -277,15 +290,80 @@ test('opens without a connection after the first visit', async ({ page, context 
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`has no accessibility errors in ${colorScheme} mode`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme })
-    const check = async () => {
-      const { violations } = await new AxeBuilder({ page }).analyze()
-      expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([])
-    }
-    await check()
-    await openFiles(page, testFile('notes.txt', 'text'))
-    await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toBeVisible()
-    await check()
+  test.describe(`${colorScheme} mode`, () => {
+    // Set before the page loads. Switching later lets the buttons fade to their new colour,
+    // and the check then sometimes measures a colour halfway.
+    test.use({ colorScheme })
+
+    test('has no accessibility errors', async ({ page }) => {
+      const check = async () => {
+        const { violations } = await new AxeBuilder({ page }).analyze()
+        expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([])
+      }
+      await check()
+      await openFiles(page, testFile('notes.txt', 'text'))
+      await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toBeVisible()
+      await check()
+    })
   })
 }
+
+/** Waits between the clicks until the page has changed, which is when the second one went wrong. */
+async function doubleClick(page: Page, target: Locator, changed: Locator) {
+  const { x, y, width, height } = (await target.boundingBox())!
+  await page.mouse.move(x + Math.min(width / 2, 60), y + height / 2)
+  await page.mouse.down({ clickCount: 1 })
+  await page.mouse.up({ clickCount: 1 })
+  await expect(changed).toBeVisible()
+  await page.mouse.down({ clickCount: 2 })
+  await page.mouse.up({ clickCount: 2 })
+}
+
+for (const [width, height] of [[1366, 768], [1280, 720]] as const) {
+  for (const language of ['en', 'nl', 'fr', 'de']) {
+    test(`double-click opens the right file at ${width} px in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.evaluate((choice) => localStorage.setItem('web-files-language', choice), language)
+      await page.reload()
+      const names = Array.from({ length: 8 }, (_, index) => `file${index}.txt`)
+      await page.locator('input[type=file]:not([webkitdirectory])').first().setInputFiles(names.map((name) => testFile(name, name)))
+      const title = page.locator('#pane-title')
+      await doubleClick(page, page.getByRole('button', { name: 'file5.txt', exact: true }), title)
+      await expect(title).toContainText('file5.txt')
+      // Two clicks at different places are not a double-click.
+      await page.getByRole('button', { name: 'file2.txt', exact: true }).click()
+      await expect(title).toContainText('file2.txt')
+    })
+  }
+}
+
+const NESTED = { 'Folder/Sub/deep.txt': 'deep', 'other.txt': 'other' }
+
+for (const view of ['List', 'Thumbnails']) {
+  test(`double-click opens one folder in ${view}`, async ({ page }) => {
+    await openFiles(page, testFile('box.zip', await makeZip(NESTED)), testFile('a.txt', 'a'))
+    await page.getByRole('button', { name: view, exact: true }).click()
+    const items = page.locator('[data-entry]')
+    const current = page.locator('main nav [aria-current=page]')
+    await doubleClick(page, items.filter({ hasText: 'box.zip' }), items.filter({ hasText: 'Folder' }).first())
+    await expect(current).toHaveText('box.zip')
+    await doubleClick(page, items.filter({ hasText: 'Folder' }).first(), items.filter({ hasText: 'Sub' }))
+    await expect(current).toHaveText('Folder')
+    await items.filter({ hasText: 'Sub' }).press('Enter')
+    await expect(current).toHaveText('Sub')
+  })
+}
+
+test('double-click opens one folder as the destination', async ({ page }) => {
+  await openFiles(page, testFile('box.zip', await makeZip(NESTED)))
+  await page.getByRole('checkbox', { name: 'Select other.txt' }).check()
+  await page.getByRole('button', { name: 'Copy to' }).click()
+  const dialog = page.getByRole('dialog')
+  const folder = (name: string) => dialog.locator('ul').getByRole('button', { name, exact: true })
+  await doubleClick(page, folder('box.zip'), folder('Folder'))
+  await expect(dialog.locator('nav button')).toHaveText(['Folders', 'box.zip'])
+  await doubleClick(page, folder('Folder'), folder('Sub'))
+  await expect(dialog.locator('nav button')).toHaveText(['Folders', 'box.zip', 'Folder'])
+  await folder('Sub').press('Enter')
+  await expect(dialog.locator('nav button')).toHaveText(['Folders', 'box.zip', 'Folder', 'Sub'])
+})

@@ -181,6 +181,10 @@ export const en = {
   allowOpen: (name: string) => `Allow access to open “${name}”.`,
   allowChanges: (name: string) => `Allow changes to “${name}” to do this.`,
   zipDamaged: 'The archive may be damaged.',
+  zipSourceGone:
+    'The original on this PC may have been changed, replaced or deleted after you opened it, so this zip can’t be made. You can still download the files you edited in it.',
+  pdfSourceGone:
+    'This can’t be saved. The original on this PC may have been changed, replaced or deleted after you opened it. Open the PDF again and repeat your changes.',
   emptyPick: 'That folder is empty.',
   noFolderPick: 'This browser can’t open a whole folder here, only separate files.',
   insideItself: 'A folder can’t go inside itself.',
