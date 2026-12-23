@@ -92,8 +92,10 @@ export function detailsOf(lib: Library, doc: PDFDocument): PdfDetails {
 /** The pages themselves stay as they are. What nothing refers to any more still has to be dropped. */
 export function removeDetails(lib: Library, doc: PDFDocument) {
   const { catalog, context } = doc
-  // Something else can still refer to a file, so it is emptied too.
-  for (const file of filesIn(lib, doc, dictsIn(lib, doc))) for (const key of file.keys()) file.delete(key)
+  const dicts = dictsIn(lib, doc)
+  // Something else can still refer to a file or its pin, so those are emptied too.
+  for (const file of filesIn(lib, doc, dicts)) for (const key of file.keys()) file.delete(key)
+  for (const pin of dicts.filter((dict) => isPin(lib, dict))) pin.delete(lib.PDFName.of('FS'))
   for (const { node } of doc.getPages()) {
     const notes = node.Annots()
     const isKept = (note: PDFObject) => {

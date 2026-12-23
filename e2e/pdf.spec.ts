@@ -101,11 +101,11 @@ test('shows hidden details of a PDF, and removes them when saving', async ({ pag
   await remove.press('Enter')
   await expect(remove).toBeFocused()
   await save.click()
-  await expect(save).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Edit pages' })).toBeVisible()
   const saved = await PDFDocument.load(await downloadOpened(page), { updateMetadata: false })
   expect(saved.getPageCount()).toBe(2)
   expect(saved.getAuthor()).toBeUndefined()
-  expect(saved.catalog.has(PDFName.of('Names')) && saved.catalog.lookup(PDFName.of('Names'))!.toString()).not.toContain('EmbeddedFiles')
+  expect(String(saved.catalog.lookup(PDFName.of('Names')))).not.toContain('EmbeddedFiles')
 })
 
 test('edits a PDF with a wrong list of positions', async ({ page }) => {
