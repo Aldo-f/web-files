@@ -316,6 +316,8 @@ test.describe('coming back with the Back button', () => {
     await page.clock.install()
     await page.reload()
     await openFiles(page, testFile('doc.txt', 'private'))
+    // Firefox logs an error when the page reloads while the text editor is still loading.
+    await expect(field(page)).toBeVisible()
   })
   const field = (page: Page) => page.getByRole('textbox', { name: 'Contents of doc.txt' })
 
