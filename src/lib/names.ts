@@ -4,6 +4,10 @@ import { locale, t } from '@/i18n'
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f]/
 
+const MAX_LENGTH = 255
+/** Room for a number such as " (12)", when the name is already used. */
+const NUMBER_ROOM = 8
+
 /** Windows treats names that only differ in case as the same file. */
 export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
@@ -11,6 +15,14 @@ export function splitName(name: string): { base: string; extension: string } {
   const dot = name.lastIndexOf('.')
   if (dot <= 0) return { base: name, extension: '' }
   return { base: name.slice(0, dot), extension: name.slice(dot) }
+}
+
+/** Puts an ending behind a name, and cuts off the name when it would get too long. */
+export function withEnding(name: string, ending: string): string {
+  const room = MAX_LENGTH - NUMBER_ROOM - ending.length
+  if (name.length <= room) return name + ending
+  // Not in the middle of a character that takes two places.
+  return name.slice(0, room).replace(/[\ud800-\udbff]$/, '').trimEnd() + ending
 }
 
 export const extensionOf = (name: string) => splitName(name).extension.slice(1).toLowerCase()
@@ -21,7 +33,7 @@ export function nameProblem(name: string): string | null {
   if (FORBIDDEN.test(name)) return t.value.nameCharacters
   if (/[. ]$/.test(name)) return t.value.nameEnd
   if (WINDOWS_RESERVED.test(name)) return t.value.nameReserved
-  if (name.length > 255) return t.value.nameTooLong
+  if (name.length > MAX_LENGTH) return t.value.nameTooLong
   return null
 }
 

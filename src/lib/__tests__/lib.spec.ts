@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { pickLanguage } from '@/i18n'
 import { checksum, parseChecksum } from '../checksum'
 import { fileEntry, MemoryFolder, type Entry, type FileEntry, type Folder } from '../folders'
-import { formatSize, nameProblem, NameSet, safeName } from '../names'
+import { formatSize, nameProblem, NameSet, safeName, withEnding } from '../names'
 import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
 import { previewType, readText } from '../preview'
@@ -34,6 +34,16 @@ async function makeZip(files: Record<string, string>, options = {}): Promise<Fil
 }
 
 describe('names', () => {
+  it('stay short enough with an ending and a number', () => {
+    expect(withEnding('scan', ' - pages 1-3, 5.pdf')).toBe('scan - pages 1-3, 5.pdf')
+    for (const name of ['a'.repeat(251), `${'a'.repeat(236)}\u{1f600}\u{1f600}\u{1f600}`, `${'a'.repeat(230)} ${'b'.repeat(20)}`]) {
+      const suggestion = withEnding(name, ' - 1.pdf')
+      expect(suggestion).toMatch(/\S - 1\.pdf$/)
+      expect(suggestion.isWellFormed()).toBe(true)
+      expect(nameProblem(new NameSet([suggestion]).claim(suggestion))).toBeNull()
+    }
+  })
+
   it('numbers duplicates and ignores case', () => {
     const taken = new NameSet(['Photo.JPG', 'photo (2).jpg'])
     expect(taken.claim('photo.jpg')).toBe('photo (3).jpg')

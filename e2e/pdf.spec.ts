@@ -135,6 +135,23 @@ test('selects all pages or a range', async ({ page }) => {
   expect(saved.getPages().map((item) => item.getRotation().angle)).toEqual(Array(12).fill(90))
 })
 
+test('suggests a short name for many separate pages', async ({ page }) => {
+  await openFiles(page, testFile('long.pdf', await (await makePdf(60)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  await page.getByRole('button', { name: 'Save pages as a new PDF' }).click()
+  const suggest = async (range: string) => {
+    await page.getByRole('textbox', { name: 'Pages, such as' }).fill(range)
+    await page.locator('.extract').getByRole('button', { name: 'Save' }).click()
+    return page.getByRole('dialog').getByRole('textbox')
+  }
+  await expect(await suggest('1-3, 5')).toHaveValue('long - pages 1-3, 5.pdf')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  const odd = Array.from({ length: 30 }, (_, index) => index * 2 + 1).join(', ')
+  await expect(await suggest(odd)).toHaveValue('long - 30 pages.pdf')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('.toast')).toHaveText('Created long - 30 pages.pdf.')
+})
+
 test('puts a photo in a PDF without its details, and with the same pixels', async ({ page }) => {
   const picture = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(64, 32)
