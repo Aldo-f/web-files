@@ -92,7 +92,7 @@ On a Mac, Cmd works in place of Ctrl.
 - The browser hides some files from sites: shortcuts (`.lnk` and `.url`), `desktop.ini`, `Thumbs.db` and symbolic links. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message. Only deleting permanently removes them too, but not a folder with symbolic links.
 - Browsers don't let a site make a `.git` folder. A project folder that has one can't be moved, renamed or put in `Web Files - Deleted`, and a copy of it misses that part.
 - PDFs with a password can't be edited or combined. Editing a PDF with a digital signature makes that signature invalid.
-- Combined PDFs lose their bookmarks, and forms may no longer be fillable. With more than one PDF, the structure for screen readers (headings, reading order and descriptions of pictures) is lost too.
+- Combined PDFs lose their bookmarks, and forms may no longer be fillable. With more than one PDF, the structure for screen readers (headings, reading order and descriptions of pictures) is lost too. Files that are attached to a PDF, such as the data of an electronic invoice, are in the combined PDF too, and the app tells you so. The mark for archiving (PDF/A) is lost.
 - Pages saved as a new PDF keep that structure, but not the bookmarks, attachments, scripts, author and digital signatures of the original.
 - Text and drawings that you add in the PDF viewer of the browser are only saved with the download button inside that viewer. Older Adobe forms (XFA) can't be filled in here.
 - Text added to a PDF can only use Western European characters.

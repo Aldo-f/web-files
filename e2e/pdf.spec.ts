@@ -52,6 +52,37 @@ test('asks before it combines a damaged PDF', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Combined.pdf Not downloaded', exact: true })).toBeVisible()
 })
 
+test('says which attached files come along when combining', async ({ page }) => {
+  const invoice = async (count: number) => {
+    const document = await makePdf(1)
+    for (let index = 1; index <= count; index++) await document.attach(Buffer.from('<x/>'), `data${index}.xml`)
+    return document.save()
+  }
+  const combine = async (...names: string[]) => {
+    // The files of the previous time are still selected.
+    for (const name of ['one.pdf', 'many.pdf', 'plain.pdf', 'plain2.pdf']) {
+      await page.getByRole('checkbox', { name }).setChecked(names.includes(name))
+    }
+    await page.getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
+  }
+  await openFiles(
+    page,
+    testFile('one.pdf', await invoice(1)),
+    testFile('many.pdf', await invoice(4)),
+    testFile('plain.pdf', await invoice(0)),
+    testFile('plain2.pdf', await invoice(0)),
+  )
+  await combine('one.pdf', 'plain.pdf')
+  await expect(page.locator('.toast')).toHaveText(
+    'Created Combined.pdf. It also contains files that were attached to the originals: data1.xml.',
+  )
+  await combine('many.pdf', 'plain.pdf')
+  await expect(page.locator('.toast')).toContainText('It also contains 4 files that were attached to the originals.')
+  await combine('plain.pdf', 'plain2.pdf')
+  await expect(page.locator('.toast')).toHaveText('Created Combined (3).pdf.')
+})
+
 test('edits a PDF with a wrong list of positions', async ({ page }) => {
   const text = Buffer.from(await (await makePdf(3)).save({ useObjectStreams: false })).toString('latin1')
   const repaired = Buffer.from(text.replace(/startxref\n\d+/, 'startxref\n9'), 'latin1')

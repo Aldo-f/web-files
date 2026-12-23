@@ -342,6 +342,8 @@ export const nl: Messages = {
   combineHelp: 'De bestanden komen in deze volgorde achter elkaar. De originelen blijven.',
   combineLoss: 'Bladwijzers gaan niet mee, en formulieren zijn misschien niet meer invulbaar.',
   combineLossSeveral: 'Bladwijzers en de structuur voor schermlezers gaan niet mee, en formulieren zijn misschien niet meer invulbaar.',
+  attachedNames: (names) => `Ook deze bestanden uit de bijlagen van de originelen zitten erin: ${names}.`,
+  attachedCount: (count) => `Ook ${count} bijlagen van de originelen zitten erin.`,
   moveUp: (name) => `${name} omhoog`,
   moveDown: (name) => `${name} omlaag`,
   combinedName: 'Samengevoegd',

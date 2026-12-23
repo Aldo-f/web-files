@@ -340,6 +340,8 @@ export const fr: Messages = {
   combineHelp: 'Les fichiers sont placés les uns à la suite des autres dans cet ordre. Les originaux sont conservés.',
   combineLoss: 'Les signets ne sont pas inclus, et il se peut que les formulaires ne puissent plus être remplis.',
   combineLossSeveral: 'Les signets et la structure pour les lecteurs d’écran ne sont pas inclus, et il se peut que les formulaires ne puissent plus être remplis.',
+  attachedNames: (names) => `Il contient aussi des fichiers joints aux originaux : ${names}.`,
+  attachedCount: (count) => `Il contient aussi ${count} fichiers joints aux originaux.`,
   moveUp: (name) => `Déplacer ${name} vers le haut`,
   moveDown: (name) => `Déplacer ${name} vers le bas`,
   combinedName: 'Fusionné',

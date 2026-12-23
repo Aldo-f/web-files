@@ -4,6 +4,7 @@ import type {
 import { imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
 import { drawAnswers } from './pdfAnswers'
+import { attachmentsIn, listAttachments } from './pdfAttachments'
 import { reachable, removeFields, removeStructure, type Removed } from './pdfCleanup'
 import { addLayers } from './pdfLayers'
 import { linkDirectly, moveLabels, removePlaces } from './pdfPlaces'
@@ -192,9 +193,10 @@ function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
     const node = target.context.lookup(copy) as PDFPage['node']
     target.addPage(lib.PDFPage.of(node, copy, target))
   }
-  assertReadable(lib, target.context.enumerateIndirectObjects().map(([, object]) => object))
   addLayers(lib, target, source, copier.copy)
-  return { source, copier }
+  const attachments = attachmentsIn(lib, source).map((attachment) => ({ ...attachment, file: copier.copy(attachment.file) }))
+  assertReadable(lib, target.context.enumerateIndirectObjects().map(([, object]) => object))
+  return { source, copier, attachments }
 }
 
 type Appended = ReturnType<typeof appendPages>
@@ -247,6 +249,8 @@ export interface CombineOptions {
   onProgress?(progress: { name: string; files: number }): void
   /** Decides whether to continue without the missing pages. */
   acceptsMissing?(missing: MissingPages): Promise<boolean>
+  /** Gets the names of the files inside the PDFs, which are in the new PDF too. */
+  onAttachments?(names: string[]): void
 }
 
 async function openComplete(lib: Library, file: Blob, name: string, { acceptsMissing }: CombineOptions) {
@@ -284,6 +288,8 @@ export async function combine(
   }
   signal?.throwIfAborted()
   copyForScreenReaders(lib, target, pdfs)
+  const attached = listAttachments(lib, target, pdfs.flatMap(({ attachments }) => attachments))
+  if (attached.length) options.onAttachments?.(attached)
   return toFile(target, name)
 }
 
