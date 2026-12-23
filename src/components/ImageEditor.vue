@@ -2,6 +2,7 @@
 import { Crop, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
+import { giveFocus } from '@/lib/focus'
 
 /** Formats the browser can write. GIF and vector images would lose what makes them special. */
 const EDITABLE = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -23,6 +24,8 @@ const obstacle = computed(() => {
 const image = useTemplateRef('image')
 const canvas = useTemplateRef('canvas')
 const stage = useTemplateRef('stage')
+const cropButton = useTemplateRef('cropButton')
+const resizeButton = useTemplateRef('resizeButton')
 /** The browser knows the size before it has read the whole picture. Drawing it then gives an empty one. */
 const isLoaded = ref(false)
 const edited = ref(false)
@@ -59,7 +62,9 @@ function change(width: number, height: number, draw: (context: CanvasRenderingCo
   view.getContext('2d')!.drawImage(next, 0, 0)
   edited.value = true
   problem.value = false
+  const button = tool.value === 'resize' ? resizeButton : cropButton
   tool.value = null
+  giveFocus(() => button.value)
   emit('change', true)
 }
 
@@ -162,6 +167,7 @@ function startOver() {
   edited.value = false
   problem.value = false
   tool.value = null
+  giveFocus(() => cropButton.value)
   emit('change', false)
 }
 
@@ -242,10 +248,10 @@ onBeforeUnmount(() => observer.disconnect())
         <button type="button" class="icon-button" :title="t.rotateRight" :aria-label="t.rotateRight" :disabled="!isLoaded" @click="rotate(1)">
           <RotateCw aria-hidden="true" />
         </button>
-        <button type="button" class="icon-button" :title="t.crop" :aria-label="t.crop" :aria-pressed="tool === 'crop'" :disabled="!isLoaded" @click="open('crop')">
+        <button ref="cropButton" type="button" class="icon-button" :title="t.crop" :aria-label="t.crop" :aria-pressed="tool === 'crop'" :disabled="!isLoaded" @click="open('crop')">
           <Crop aria-hidden="true" />
         </button>
-        <button type="button" class="icon-button" :title="t.resize" :aria-label="t.resize" :aria-pressed="tool === 'resize'" :disabled="!isLoaded" @click="open('resize')">
+        <button ref="resizeButton" type="button" class="icon-button" :title="t.resize" :aria-label="t.resize" :aria-pressed="tool === 'resize'" :disabled="!isLoaded" @click="open('resize')">
           <Scaling aria-hidden="true" />
         </button>
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!edited" @click="startOver">
@@ -262,18 +268,17 @@ onBeforeUnmount(() => observer.disconnect())
 <style scoped>
 .editor {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
-  min-height: 0;
 }
 
 .stage {
   position: relative;
   display: grid;
-  flex: 1;
+  flex: 1 0 12rem;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  min-height: 8rem;
+  min-height: 0;
   margin: 0 1rem 1rem;
 }
 
