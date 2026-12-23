@@ -107,6 +107,13 @@ describe('errors', () => {
   })
 })
 
+/** empty.txt and a.txt ("secret text"), stored with the older encryption and the password "pass". */
+const EMPTY_AND_FILLED =
+  'UEsDBBQAAQAAAAAAIVoAAAAADAAAAAAAAAAJAAAAZW1wdHkudHh0PnmR7hpaGfQ8jECkUEsDBBQAAQAAAAAAIVrsGi' +
+  'EiFwAAAAsAAAAFAAAAYS50eHQ+eZHuGloZ9DyMQIY/Mm4vBxrKPgVi/FBLAQIUABQAAQAAAAAAIVoAAAAADAAAAAAA' +
+  'AAAJAAAAAAAAAAAAAAAAAAAAAABlbXB0eS50eHRQSwECFAAUAAEAAAAAACFa7BohIhcAAAALAAAABQAAAAAAAAAAAA' +
+  'AAAAAzAAAAYS50eHRQSwUGAAAAAAIAAgBqAAAAbQAAAAAA'
+
 describe('zips', () => {
   it('keeps both files when a zip has the same name twice', async () => {
     const file = await makeZip({ 'aa.txt': 'first', 'bb.txt': 'second' })
@@ -176,6 +183,23 @@ describe('zips', () => {
     expect(await zip.unlock(await passwordPastQuickCheck(file))).toBe('unsure')
     expect(zip.locked).toBe(true)
     expect(await zip.unlock('pass')).toBe('open')
+  })
+
+  it('does not check a password with an empty file', async () => {
+    // Like `zip -P` makes it. zip.js compresses an empty file, and then it does show a wrong password.
+    const bytes = Buffer.from(EMPTY_AND_FILLED, 'base64')
+    const zip = await ZipArchive.open(new File([bytes], 'a.zip'))
+    for (let number = 0; number < 2000; number++) {
+      expect(await zip.unlock(`w${number}`), `w${number}`).not.toBe('open')
+    }
+    expect(await zip.unlock('pass')).toBe('open')
+  }, 30_000)
+
+  it.each([true, false])('opens a zip with only empty files (zipCrypto: %s)', async (zipCrypto) => {
+    const zip = await ZipArchive.open(await makeZip({ 'empty.txt': '' }, { password: 'pass', zipCrypto }))
+    expect(zip.locked).toBe(true)
+    expect(await zip.unlock('pass')).toBe('open')
+    expect(await contents(zip.root, 'empty.txt')).toBe('')
   })
 
   it('does not blame the password when the zip can not be read', async () => {
