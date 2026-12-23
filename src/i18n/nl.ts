@@ -33,7 +33,7 @@ export const nl: Messages = {
   checkDownloadsHelp:
     'Kies je map Downloads om een kopie ervan te bekijken. Als je hier iets verwijdert of bewerkt, verandert de echte map niet. De browser noemt dit ‘uploaden’, maar je bestanden blijven op deze pc.',
   addFolderHelp:
-    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt op deze pc zelf. De browser onthoudt de map meestal. Voor de map Downloads zelf staat de browser dit niet toe.',
+    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt op deze pc zelf. De browser onthoudt de map meestal. De map Downloads zelf kun je niet toevoegen. Gebruik daarvoor ‘Downloads bekijken’.',
   addFolderUnsupported:
     'Deze browser kan niet rechtstreeks in een map werken. Gebruik daarvoor Edge of Chrome op een computer.',
 
@@ -102,7 +102,7 @@ export const nl: Messages = {
     'De browser kan dit bestand niet tonen. Misschien is het beschadigd of heeft het een andere indeling.',
   viewOnly: {
     large: 'Dit bestand is groot. Alleen de eerste 512 KB wordt getoond.',
-    encoding: 'Dit bestand is niet opgeslagen als UTF-8. Je kunt het alleen bekijken.',
+    encoding: 'Dit tekstbestand is opgeslagen in een oudere indeling (geen UTF-8). Je kunt het bekijken, maar niet bewerken.',
   },
 
   // Choosing a destination
@@ -403,10 +403,12 @@ export const nl: Messages = {
   },
 
   // Checksum
-  checksum: 'Controlesom',
-  calculate: (algorithm: string) => `${algorithm} berekenen`,
+  checksum: 'Controleren of een download in orde is',
+  checksumHelp:
+    'Sommige websites tonen een lange code (controlesom) bij een download. Plak die hier. Als de codes overeenkomen, is het bestand volledig en ongewijzigd.',
+  calculate: (algorithm: string) => `De code van dit bestand tonen (${algorithm})`,
   calculating: 'Berekenen…',
-  expectedChecksum: 'Vergelijken met de controlesom van de website',
+  expectedChecksum: 'Code van de website',
   checksumMatches: 'Ze komen overeen. De download is in orde.',
   checksumDiffers: 'Ze komen niet overeen. Het bestand is beschadigd of niet het verwachte bestand.',
   checksumSeveral: 'Deze lijst heeft meerdere controlesommen. Plak alleen die van dit bestand.',

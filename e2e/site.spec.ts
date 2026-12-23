@@ -48,8 +48,9 @@ test('finds the file in a pasted list of checksums', async ({ page }) => {
   await openFiles(page, testFile('two.txt', 'two.txt'))
   // The contents move the checksum down when they appear, so a click before that can miss.
   await expect(page.getByRole('textbox', { name: 'Contents of two.txt' })).toHaveValue('two.txt')
-  await page.getByText('Checksum', { exact: true }).click()
-  const field = page.getByRole('textbox', { name: 'Compare with the checksum' })
+  await page.getByText('Check that a download is intact').click()
+  const field = page.getByRole('textbox', { name: 'Code from the website' })
+  await expect(field).toHaveAccessibleDescription(/^Some websites show a long code \(checksum\)/)
   await field.fill(line('one.txt') + line('two.txt'))
   await expect(page.getByText('They match.')).toBeVisible()
 
