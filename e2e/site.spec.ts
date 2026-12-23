@@ -11,7 +11,9 @@ async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
   return new Uint8Array(await (await writer.close()).arrayBuffer())
 }
 
-const makeDocument = (text: string) =>
+const paragraph = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`
+
+const makeDocument = (body: string) =>
   makeZip({
     '[Content_Types].xml':
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -21,8 +23,9 @@ const makeDocument = (text: string) =>
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
     'word/document.xml':
-      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-      `<w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`,
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
+      'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">' +
+      `<w:body>${body}</w:body></w:document>`,
   })
 
 async function make7z(name: string, content: string): Promise<Uint8Array> {
@@ -72,8 +75,18 @@ test('opens a .7z', async ({ page }) => {
 })
 
 test('shows a Word document', async ({ page }) => {
-  await openFiles(page, testFile('letter.docx', await makeDocument('Dear reader')))
+  await openFiles(page, testFile('letter.docx', await makeDocument(paragraph('Dear reader'))))
   await expect(page.getByText('Dear reader')).toBeVisible()
+})
+
+test('shows the checkboxes of a Word document', async ({ page }) => {
+  const checkbox = (checked: 0 | 1) =>
+    `<w:sdt><w:sdtPr><w14:checkbox><w14:checked w14:val="${checked}"/></w14:checkbox></w:sdtPr>` +
+    `<w:sdtContent>${paragraph('?')}</w:sdtContent></w:sdt>`
+  const body = checkbox(1) + paragraph('YESITEM') + checkbox(0) + paragraph('NOITEM')
+  await openFiles(page, testFile('form.docx', await makeDocument(body)))
+  await expect(page.locator('.document p')).toHaveText(['☒', 'YESITEM', '☐', 'NOITEM'])
+  await expect(page.locator('.document input')).toHaveCount(0)
 })
 
 test('shows the pages of a PDF', async ({ page }) => {
