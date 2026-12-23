@@ -40,6 +40,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Combine** PDFs, JPGs and PNGs into one PDF, in the order you choose. You can also turn a single image into a PDF.
 - **Edit pages:** rotate, delete and reorder pages.
 - **Save pages as a new PDF**, such as `1-3, 5`.
+- **Fill in forms** and save them. Calculations and checks in the form don't run.
 - **Add text or a drawn signature** to a page. The signature is a drawing, not a certified digital signature.
 
 ### Check downloads
@@ -74,6 +75,7 @@ The site also works offline after the first visit, and is available in English, 
 - The browser hides some files from sites, such as `.dll`, `.ini` and `.lnk`. They are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message.
 - PDFs with a password can't be edited or combined. Editing a PDF with a digital signature makes that signature invalid.
 - Combined PDFs and pages saved as a new PDF lose their bookmarks, and forms may no longer be fillable.
+- Text and drawings that you add in the PDF viewer of the browser are only saved with the download button inside that viewer. Older Adobe forms (XFA) can't be filled in here.
 - Text added to a PDF can only use Western European characters.
 - Page thumbnails of a PDF can miss some fonts or images. The saved PDF still has them.
 - Copying never replaces a file. A duplicate gets a number, like `photo (2).jpg`.

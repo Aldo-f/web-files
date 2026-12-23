@@ -10,8 +10,8 @@ export interface PdfPages {
   close(): void
 }
 
-/** Opens a PDF to draw its pages. Loaded only when needed, because PDF.js is large. */
-export async function openPages(file: Blob): Promise<PdfPages> {
+/** Loaded only when needed, because PDF.js is large. */
+export async function openDocument(file: Blob): Promise<{ doc: PDFDocumentProxy; close(): void }> {
   const [{ getDocument, PDFWorker }, { default: Worker }] = await Promise.all([
     import('pdfjs-dist'),
     // Inline, because then the worker follows the rule that this page can't send requests.
@@ -31,12 +31,18 @@ export async function openPages(file: Blob): Promise<PdfPages> {
       })
   }
   try {
-    return { ...pagesOf(await task.promise), close }
+    return { doc: await task.promise, close }
   } catch (error) {
     close()
     const isLocked = error instanceof Error && error.name === 'PasswordException'
     throw new PdfError(isLocked ? 'password' : 'damaged')
   }
+}
+
+/** Opens a PDF to draw its pages. */
+export async function openPages(file: Blob): Promise<PdfPages> {
+  const { doc, close } = await openDocument(file)
+  return { ...pagesOf(doc), close }
 }
 
 function pagesOf(doc: PDFDocumentProxy): Omit<PdfPages, 'close'> {
