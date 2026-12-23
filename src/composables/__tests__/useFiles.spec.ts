@@ -193,6 +193,70 @@ describe('deleting', () => {
   })
 })
 
+describe('renaming an open file', () => {
+  async function openEdited() {
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+  }
+
+  it('changes nothing after cancelling', async () => {
+    await openEdited()
+    const before = files.opened.value
+    const renaming = files.rename(entry('a.txt'))
+    expect((await answer(null)).question.title).toBe('Rename a.txt')
+    await renaming
+    expect(files.opened.value).toBe(before)
+    expect(files.editorChanged.value).toBe(true)
+  })
+
+  it('asks about unsaved text after the name, and keeps it when that is cancelled', async () => {
+    await openEdited()
+    const before = files.opened.value
+    const renaming = files.rename(entry('a.txt'))
+    await answer('c.txt')
+    expect((await answer(null)).question.title).toBe('Discard changes to a.txt?')
+    await renaming
+    expect(files.opened.value).toBe(before)
+    expect(files.editorChanged.value).toBe(true)
+    expect(names()).toEqual(['a.txt', 'b.txt'])
+  })
+
+  it('keeps the file open under its new name', async () => {
+    await openEdited()
+    const renaming = files.rename(entry('a.txt'))
+    await answer('c.txt')
+    await answer()
+    await renaming
+    expect(files.opened.value?.name).toBe('c.txt')
+    expect(await (await files.opened.value!.read()).text()).toBe('a')
+  })
+
+  it('shows the file again when renaming fails', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    await files.open(entry('a.txt'))
+    const before = files.opened.value
+    disk.fail('write', 'c.txt', 'QuotaExceededError')
+    const renaming = files.rename(entry('a.txt'))
+    await answer('c.txt')
+    await renaming
+    expect(files.opened.value?.name).toBe('a.txt')
+    expect(files.opened.value).not.toBe(before)
+  })
+
+  it('leaves another open file and its unsaved text alone', async () => {
+    await openEdited()
+    const before = files.opened.value
+    const renaming = files.rename(entry('b.txt'))
+    await answer('c.txt')
+    await renaming
+    expect(names()).toEqual(['a.txt', 'c.txt'])
+    expect(files.opened.value).toBe(before)
+    expect(files.editorChanged.value).toBe(true)
+  })
+})
+
 describe('moving, renaming and extracting', () => {
   it('moves items to another folder', async () => {
     disk.write('a.txt', 'a')

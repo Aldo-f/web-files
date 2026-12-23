@@ -182,6 +182,20 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test('keeps the open file when renaming', async ({ page }) => {
+  await openFiles(page, testFile('notes.txt', 'text'))
+  await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('typed')
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toHaveValue('typed')
+
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.getByRole('textbox', { name: 'New name' }).fill('renamed.txt')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(page.getByRole('textbox', { name: 'Contents of renamed.txt' })).toHaveValue('text')
+})
+
 test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
