@@ -41,6 +41,9 @@ export const en = {
   onDiskHelp: (trash: string) =>
     `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
+  selectionHelp: 'Tick files to copy, move, rename or delete them.',
+  selectionActions: 'Actions for the selection',
+  more: 'More',
   extract: 'Extract',
   download: 'Download',
   downloadAsZip: 'Download as zip',
