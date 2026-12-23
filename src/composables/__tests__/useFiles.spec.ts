@@ -226,6 +226,119 @@ describe('moving, renaming and extracting', () => {
   })
 })
 
+describe('edits that are not downloaded yet', () => {
+  /** Opens a working copy with an edited a.txt and an empty folder "sub". */
+  async function openEdited() {
+    await files.openUploads([text('a.txt', 'a')])
+    await files.saveFile(new File(['edited'], 'a.txt'))
+    await makeFolder('sub')
+  }
+
+  async function makeFolder(name: string) {
+    const making = files.createFolder()
+    await answer(name)
+    await making
+  }
+
+  async function move(items: string[], folder: string) {
+    const target = entry(folder)
+    if (target.kind !== 'directory') throw new Error('Not a folder')
+    await files.transfer('move', items.map(entry), await target.open(), files.path.value[0]!)
+  }
+
+  async function renameTo(from: string, to: string) {
+    const renaming = files.rename(entry(from))
+    await answer(to)
+    await renaming
+  }
+
+  /** Closes the working copy, and tells whether that asked first. */
+  async function asksToClose() {
+    const closing = files.removeLocation(files.current.value!)
+    const asked = await vi
+      .waitFor(() => expect(dialogs.question.value).not.toBeNull(), { timeout: 100 })
+      .then(() => true, () => false)
+    if (asked) dialogs.question.value!.answer(null)
+    await closing
+    return asked
+  }
+
+  it('are safe after moving the file and downloading it', async () => {
+    await openEdited()
+    await move(['a.txt'], 'sub')
+    expect(files.unsaved.value).toBe(true)
+    await files.open(entry('sub'))
+    await files.downloadItems([entry('a.txt')])
+    expect(await downloads[0]!.text()).toBe('edited')
+    expect(files.unsaved.value).toBe(false)
+    expect(await asksToClose()).toBe(false)
+  })
+
+  it('are safe after downloading the folder they were moved to', async () => {
+    await openEdited()
+    await move(['a.txt'], 'sub')
+    await files.downloadItems([entry('sub')])
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('still count when another file with the old name is deleted', async () => {
+    await openEdited()
+    await move(['a.txt'], 'sub')
+    await files.openUploads([text('a.txt', 'a')])
+    await files.remove([entry('a.txt')])
+    expect(files.unsaved.value).toBe(true)
+    expect(await asksToClose()).toBe(true)
+  })
+
+  it('stay right when only a part could be moved', async () => {
+    await openEdited()
+    await files.openUploads([text('b.txt', 'b')])
+    await files.saveFile(new File(['edited b'], 'b.txt'))
+    // A folder can't go inside itself, so only a.txt moves.
+    await move(['sub', 'a.txt'], 'sub')
+    expect(files.notice.value?.failures).toHaveLength(1)
+    await files.downloadItems([entry('sub')])
+    expect(files.unsaved.value).toBe(true)
+    await files.downloadItems([entry('b.txt')])
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('stay right after renaming the file or its folder', async () => {
+    await openEdited()
+    await renameTo('a.txt', 'A.txt')
+    await move(['A.txt'], 'sub')
+    await renameTo('sub', 'other')
+    expect(files.unsaved.value).toBe(true)
+    await files.downloadItems([entry('other')])
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('stop counting after deleting, and count again after undo under a new name', async () => {
+    await openEdited()
+    await files.remove([entry('a.txt')])
+    expect(files.unsaved.value).toBe(false)
+    const undo = files.notice.value!.action!.run
+    await files.openUploads([text('a.txt', 'another')])
+    undo()
+    await vi.waitFor(() => expect(names()).toEqual(['a (2).txt', 'a.txt', 'sub']))
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+    expect(files.unsaved.value).toBe(true)
+    await files.downloadItems([entry('a.txt')])
+    expect(files.unsaved.value).toBe(true)
+    await files.downloadItems([entry('a (2).txt')])
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('stop counting when the working copy is closed', async () => {
+    await openEdited()
+    const closing = files.removeLocation(files.current.value!)
+    await answer()
+    await closing
+    expect(files.locations.value).toEqual([])
+    expect(files.unsaved.value).toBe(false)
+  })
+})
+
 // Remove `.fails` when the issue is solved.
 describe('known bugs', () => {
   it.fails('#6 warns when a working copy has a new zip', async () => {
