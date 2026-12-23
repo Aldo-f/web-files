@@ -32,6 +32,6 @@ npm run build
 npm run test:e2e
 ```
 
-The last one opens the built site in a browser. Run `npx playwright install chromium` once before it.
+The last one opens the built site in Chromium and Firefox. Run `npx playwright install chromium firefox` once before it.
 
 Your contribution is published under the [MIT license](LICENSE).
