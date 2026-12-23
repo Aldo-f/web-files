@@ -242,6 +242,80 @@ describe('names that a disk sees as equal', () => {
   })
 })
 
+describe('files that another program saves during a job', () => {
+  const LATER = Date.UTC(2026, 6, 1)
+  const save = (path: string) => disk.write(path, 'NEW', LATER)
+  const doc = () => find(folder, 'doc.txt')
+
+  beforeEach(() => {
+    disk.write('doc.txt', 'old')
+    disk.write('Photos/1.jpg', '1')
+    disk.write('Photos/2.jpg', '2')
+  })
+
+  it.each([
+    ['move', async () => moveEntries([await doc()], folder, await folder.openFolder('to'))],
+    ['rename', async () => renameEntry(await doc(), 'new.txt', folder)],
+    ['delete', async () => new DiskTrash(disk.root).take([await doc()], folder, {})],
+  ])('stay where they are after a %s', async (action, run) => {
+    // While it is being copied, and between copying and removing.
+    for (const step of ['write', 'close'] as const) {
+      disk.write('doc.txt', 'old')
+      disk.when(step, action === 'rename' ? 'new.txt' : 'doc.txt', () => save('doc.txt'))
+      const [failure, ...others] = await run()
+      expect(others).toEqual([])
+      expect(failure).toMatchObject({ item: 'doc.txt', changed: true })
+      expect(failure!.reason).toContain('Another program changed it')
+      const kept = Object.entries(disk.contents()).filter(([path]) => !path.startsWith('Photos') && path !== 'to/')
+      expect(kept).toEqual([['doc.txt', 'NEW']])
+    }
+  })
+
+  it.each([
+    ['with another time but the same size', 'ABC', LATER],
+    ['that became shorter', 'o', undefined],
+  ])('are not copied %s', async (_, content, modified) => {
+    const target = await folder.createFolder('to')
+    disk.when('write', 'doc.txt', () => disk.write('doc.txt', content, modified))
+    expect(await copyEntries([await doc()], target)).toMatchObject([{ name: 'doc.txt', changed: true }])
+    expect(disk.contents()).toMatchObject({ 'doc.txt': content, 'to/': '' })
+  })
+
+  it('keep their whole folder in place', async () => {
+    const target = await folder.createFolder('to')
+    disk.when('write', '2.jpg', () => save('Photos/1.jpg'))
+    const failures = await moveEntries([await find(folder, 'Photos')], folder, target)
+    expect(failures).toMatchObject([{ name: 'Photos/1.jpg', item: 'Photos', changed: true }])
+    expect(disk.contents()).toMatchObject({ 'Photos/1.jpg': 'NEW', 'Photos/2.jpg': '2', 'to/': '' })
+  })
+
+  it('are not removed, and neither is the copy, once removing has begun', async () => {
+    const target = await folder.createFolder('to')
+    disk.when('remove', '1.jpg', () => save('Photos/2.jpg'))
+    const failures = await moveEntries([await find(folder, 'Photos')], folder, target)
+    expect(failures).toMatchObject([{ name: 'Photos/2.jpg', changed: true }])
+    const contents = { 'Photos/2.jpg': 'NEW', 'to/Photos/1.jpg': '1', 'to/Photos/2.jpg': '2' }
+    expect(disk.contents()).toMatchObject(contents)
+  })
+
+  it('that are gone leave the copy, because it may be the last one', async () => {
+    const target = await folder.createFolder('to')
+    const entries = [await doc()]
+    disk.when('close', 'doc.txt', () => void folder.remove('doc.txt'))
+    expect(await moveEntries(entries, folder, target)).toHaveLength(1)
+    expect(disk.contents()).toMatchObject({ 'to/doc.txt': 'old' })
+  })
+
+  it('can be moved inside a working copy, also when the file on disk is gone', async () => {
+    const memory = new MemoryFolder('memory')
+    await copyEntries([await doc()], memory)
+    await folder.remove('doc.txt')
+    const sub = await memory.createFolder('sub')
+    expect(await moveEntries([await find(memory, 'doc.txt')], memory, sub)).toEqual([])
+    expect(await sub.names()).toEqual(['doc.txt'])
+  })
+})
+
 describe('names that appear during a job', () => {
   it('make a file and a folder get a number', async () => {
     disk.write('from/a.txt', 'mine')

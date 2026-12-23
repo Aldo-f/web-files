@@ -420,7 +420,7 @@ async function runJob(
   done: string | (() => string),
   action: (options: JobOptions) => Promise<Failure[]>,
   /** Buttons to offer in the message afterwards. */
-  offer: { done?: Notice['action']; failed?: Notice['action'] } = {},
+  offer: { done?: Notice['action']; failed?(failures: Failure[]): Notice['action'] } = {},
 ) {
   if (job.value) return
   const controller = new AbortController()
@@ -433,7 +433,7 @@ async function runJob(
       onProgress: (progress) => (job.value = { label, progress, cancel }),
     })
     if (failures.length) {
-      notice.value = { kind: 'problem', text: t.value.someFailed, failures, action: offer.failed }
+      notice.value = { kind: 'problem', text: t.value.someFailed, failures, action: offer.failed?.(failures) }
     } else notice.value = { kind: 'done', text: typeof done === 'string' ? done : done(), action: offer.done }
   } catch (error) {
     problem(controller.signal.aborted ? t.value.stopped : explainError(error), leftBehind(error))
@@ -554,10 +554,20 @@ async function remove(
     return
   }
 
-  /** Only what could not be deleted, even when something else is open or selected by then. */
-  const removeRest = async () => {
-    const names = new Set(await folder.names())
-    await remove(items.filter((item) => names.has(item.name)), true, folder, level)
+  /**
+   * Only what could not be deleted, even when something else is open or selected by then. A file
+   * that another program just changed is left out, because its new contents exist nowhere else.
+   */
+  const offerRest = (failures: Failure[]) => {
+    const changed = new Set(failures.flatMap((failure) => (failure.changed ? [failure.item] : [])))
+    if (failures.every(({ item }) => changed.has(item))) return
+    const removeRest = async () => {
+      const names = new Set(await folder.names())
+      const rest = items.filter(({ name }) => names.has(name) && !changed.has(name))
+      await remove(rest, true, folder, level)
+    }
+    // For example when there is no room for a copy.
+    return { label: t.value.deleteForGood, run: removeRest }
   }
   const trash = onDisk ? new DiskTrash(folder.root) : new MemoryTrash()
   const undo = () =>
@@ -575,8 +585,7 @@ async function remove(
     },
     {
       done: { label: t.value.undo, run: undo },
-      // For example when there is no room for a copy.
-      failed: onDisk ? { label: t.value.deleteForGood, run: removeRest } : undefined,
+      failed: onDisk ? offerRest : undefined,
     },
   )
 }

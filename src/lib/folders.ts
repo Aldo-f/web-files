@@ -12,6 +12,8 @@ export interface FileEntry {
   read(signal?: AbortSignal): Promise<File>
   /** Streams the contents without closing the target, so large files never fill memory. */
   writeTo(target: ByteSink, signal?: AbortSignal): Promise<void>
+  /** Only for a file on disk: another value when another program changed it. */
+  version?(): Promise<string>
 }
 
 export interface FolderEntry {
@@ -32,6 +34,13 @@ export class UnfinishedFileError extends Error {
     override readonly cause: unknown,
   ) {
     super(file)
+  }
+}
+
+/** Another program changed a file while the app was copying it. */
+export class ChangedError extends Error {
+  constructor(readonly path?: string) {
+    super('Changed')
   }
 }
 
@@ -72,6 +81,9 @@ export function fileEntry(file: File, name = file.name): FileEntry {
 }
 
 const isError = (error: unknown, name: string) => error instanceof DOMException && error.name === name
+
+/** USB sticks with FAT32 keep the time in steps of 2 seconds, so the size helps there. */
+const versionOf = ({ size, lastModified }: File) => `${size} ${lastModified}`
 
 /** Pauses in milliseconds. After Stop, the browser can hold on to a file a little longer. */
 const RETRIES = [50, 150, 500]
@@ -217,13 +229,30 @@ export class DiskFolder implements Folder {
 
   private async diskFileEntry(handle: FileSystemFileHandle): Promise<FileEntry> {
     const file = await handle.getFile().catch(() => null)
+    const version = async () => versionOf(await handle.getFile())
     return {
       kind: 'file',
       name: handle.name,
       size: file?.size ?? null,
       modified: file ? new Date(file.lastModified) : null,
       read: () => handle.getFile(),
-      writeTo: async (target, signal) => fileEntry(await handle.getFile()).writeTo(target, signal),
+      writeTo: async (target, signal) => {
+        const contents = await handle.getFile()
+        const before = versionOf(contents)
+        // Also after an error, because the browser can stop when the file changes.
+        const checkUnchanged = async () => {
+          const after = await version().catch(() => before)
+          if (!signal?.aborted && after !== before) throw new ChangedError()
+        }
+        try {
+          await fileEntry(contents).writeTo(target, signal)
+        } catch (error) {
+          await checkUnchanged()
+          throw error
+        }
+        await checkUnchanged()
+      },
+      version,
     }
   }
 }
@@ -273,7 +302,8 @@ export class MemoryFolder implements Folder {
   }
 
   async put(name: string, entry: FileEntry): Promise<void> {
-    this.files.set(name, { ...entry, name })
+    // The working copy has its own life, also when the file on disk is changed or gone.
+    this.files.set(name, { ...entry, name, version: undefined })
   }
 
   async remove(name: string): Promise<void> {
