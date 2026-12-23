@@ -71,11 +71,16 @@ export class ZipArchive {
     readonly root: MemoryFolder,
     /** False for other kinds of archives, which can only be saved as a new zip. */
     readonly isZip: boolean,
+    /** True when the names of its files can't be seen without the password. A zip can't do that. */
+    readonly hidesNames = false,
   ) {}
 
-  /** For the contents of an archive that is not a zip. */
-  static fromFolder(root: MemoryFolder): ZipArchive {
-    return new ZipArchive(root, false)
+  /** For the contents of an archive that is not a zip. `password` is the one it needed, if any. */
+  static fromFolder(root: MemoryFolder, password = '', hidesNames = false): ZipArchive {
+    const archive = new ZipArchive(root, false, hidesNames)
+    const [rawPassword] = passwordForms(password)
+    if (password && rawPassword) archive.encryption.value = { rawPassword, zipCrypto: false }
+    return archive
   }
 
   get name(): string {
@@ -101,6 +106,16 @@ export class ZipArchive {
 
   get locked(): boolean {
     return this.encrypted.length > 0 && !this.encryption.value
+  }
+
+  /** True when its password is known, so that a new zip can get the same one. */
+  get hasPassword(): boolean {
+    return !!this.encryption.value
+  }
+
+  /** Windows File Explorer can't open AES, which a new zip gets unless the older encryption is kept. */
+  get opensInExplorer(): boolean {
+    return !this.encryption.value || this.encryption.value.zipCrypto
   }
 
   async unlock(password: string, options: UnlockOptions = {}): Promise<UnlockResult> {
@@ -151,9 +166,9 @@ export class ZipArchive {
     this.encryption.value = other.encryption.value
   }
 
-  /** The zip with all edits. A zip that had a password keeps it. */
-  async toFile(name = this.name): Promise<FileEntry> {
-    return zipFile(name, await this.root.list(), this.encryption.value)
+  /** The zip with all edits, and with the password of `source` if that has one. */
+  async toFile(name = this.name, source: ZipArchive | null = this): Promise<FileEntry> {
+    return zipFile(name, await this.root.list(), source?.encryption.value)
   }
 
   /** An empty file has nothing that shows a wrong password. */
