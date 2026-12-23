@@ -1,8 +1,6 @@
 import { nameInText } from '@/lib/showName'
 import type { Messages } from './en'
 
-/** Makes the name of a new file, so it needs the exact name. */
-const EXACT = new Set(['extractedName'])
 /** The place of an argument that is a sentence, in which the names are safe already. */
 const SENTENCES: Record<string, number> = { cantShow: 0, cantAddFolder: 0, originalStays: 0, cantOpen: 1, cantSave: 1 }
 
@@ -16,7 +14,7 @@ const safe = (value: unknown): unknown => {
 
 function protect(texts: Texts): Texts {
   const entries = Object.entries(texts).map(([key, text]) => {
-    if (typeof text === 'function' && !EXACT.has(key)) {
+    if (typeof text === 'function') {
       const message = text as Message
       const protectedMessage: Message = (...values) =>
         message(...values.map((value, index) => (SENTENCES[key] === index ? value : safe(value))))
@@ -28,5 +26,8 @@ function protect(texts: Texts): Texts {
   return Object.fromEntries(entries) as Texts
 }
 
-/** Names of files can hold hidden characters that turn the rest of a message around. */
+/**
+ * Names of files can hold hidden characters that turn the rest of a message around. So a message is
+ * only to look at: never make the name of a new file with one.
+ */
 export const withSafeNames = (messages: Messages) => protect(messages) as Messages

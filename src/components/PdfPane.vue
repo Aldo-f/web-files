@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { ArrowLeft, FilePen, TextCursorInput } from '@lucide/vue'
-import { onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
 import type { FormInfo } from '@/lib/pdfForm'
+import { hasPdfViewer } from '@/lib/pdfViewer'
 import { showName } from '@/lib/showName'
 import { part } from './part'
 
 const PdfEditor = part(() => import('./PdfEditor.vue'))
+const PdfViewer = part(() => import('./PdfViewer.vue'))
 const PdfForm = part(() => import('./PdfForm.vue'))
 
 const props = defineProps<{ url: string; file: File; saving: boolean }>()
@@ -19,6 +21,8 @@ const mode = ref<'view' | 'pages' | 'form'>('view')
 const form = shallowRef<FormInfo | null>(null)
 const bar = useTemplateRef('bar')
 const viewer = useTemplateRef('viewer')
+const hasViewer = hasPdfViewer()
+const help = computed(() => (hasViewer ? t.value.viewerHelp : t.value.noViewerHelp))
 
 onMounted(async () => {
   const { findForm } = await import('@/lib/pdfForm')
@@ -68,8 +72,9 @@ async function show(next: typeof mode.value) {
     @save="$emit('save', $event)"
   />
   <template v-else>
-    <p class="help">{{ form?.kind === 'xfa' ? `${t.formXfa} ${t.viewerHelp}` : t.viewerHelp }}</p>
-    <iframe ref="viewer" translate="no" :src="`${url}#navpanes=0&view=FitH`" :title="showName(file.name)"></iframe>
+    <p class="help">{{ form?.kind === 'xfa' ? `${t.formXfa} ${help}` : help }}</p>
+    <PdfViewer v-if="!hasViewer" :file="file" />
+    <iframe v-else ref="viewer" translate="no" :src="`${url}#navpanes=0&view=FitH`" :title="showName(file.name)"></iframe>
   </template>
 </template>
 

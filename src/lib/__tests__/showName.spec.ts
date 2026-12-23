@@ -22,9 +22,8 @@ describe('showing names', () => {
     expect(t.value.errors.refusedName(DISGUISED)).toContain('invoice\ufffdfdp.exe')
   })
 
-  it('does not change a sentence inside a message, or the name of a new file', () => {
+  it('does not change a sentence inside a message', () => {
     const reason = t.value.errors.refusedName(DISGUISED)
     expect(t.value.cantSave('a.txt', reason)).toContain(reason)
-    expect(t.value.extractedName(DISGUISED)).toContain(DISGUISED)
   })
 })
