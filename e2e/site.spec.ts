@@ -120,15 +120,20 @@ test('opens without a connection after the first visit', async ({ page, context 
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`has no accessibility errors in ${colorScheme} mode`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme })
-    const check = async () => {
-      const { violations } = await new AxeBuilder({ page }).analyze()
-      expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([])
-    }
-    await check()
-    await openFiles(page, testFile('notes.txt', 'text'))
-    await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toBeVisible()
-    await check()
+  test.describe(`${colorScheme} mode`, () => {
+    // Set before the page loads. Switching later lets the buttons fade to their new colour,
+    // and the check then sometimes measures a colour halfway.
+    test.use({ colorScheme })
+
+    test('has no accessibility errors', async ({ page }) => {
+      const check = async () => {
+        const { violations } = await new AxeBuilder({ page }).analyze()
+        expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([])
+      }
+      await check()
+      await openFiles(page, testFile('notes.txt', 'text'))
+      await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toBeVisible()
+      await check()
+    })
   })
 }
