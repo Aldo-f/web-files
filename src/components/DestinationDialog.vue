@@ -51,6 +51,10 @@ async function show(next: Folder[]) {
   }
 }
 
+async function enter(folder: FolderEntry) {
+  await show([...path.value, await folder.open()])
+}
+
 async function begin(choice: Start) {
   const { folder } = choice.level
   problem.value = null
@@ -88,10 +92,11 @@ onMounted(() => dialog.value?.showModal())
       </template>
     </nav>
 
+    <!-- The list changes after one click, so the second of a double-click would hit another folder. -->
     <ul class="folders">
       <template v-if="start">
         <li v-for="folder in folders" :key="folder.name">
-          <button type="button" @click="folder.open().then((opened) => show([...path, opened]))">
+          <button type="button" @click="$event.detail < 2 && enter(folder)">
             <FolderIcon aria-hidden="true" />{{ folder.name }}
           </button>
         </li>
@@ -99,7 +104,7 @@ onMounted(() => dialog.value?.showModal())
       </template>
       <template v-else>
         <li v-for="choice in starts" :key="choice.name">
-          <button type="button" @click="begin(choice)">
+          <button type="button" @click="$event.detail < 2 && begin(choice)">
             <FolderIcon aria-hidden="true" />{{ choice.name }}
           </button>
         </li>

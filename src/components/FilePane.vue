@@ -4,6 +4,7 @@ import { type Component, defineAsyncComponent, onBeforeUnmount, ref, shallowRef,
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
+import { fitsInMemory, holdFile } from '@/lib/hold'
 import { formatSize } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet } from '@/lib/office'
 import { explainError } from '@/lib/operations'
@@ -31,7 +32,7 @@ type Preview =
   | { kind: 'document'; html: string }
   | { kind: 'sheet'; sheets: Sheet[] }
 
-const { opened, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, isJustSaved, downloadItems } = useFiles()
+const { opened, current: location, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, isJustSaved, downloadItems } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
@@ -67,7 +68,9 @@ async function read(entry: FileEntry): Promise<Preview> {
   if (kind === 'text') return { kind, content: await readText(file) }
   if (kind === 'document') return { kind, html: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
-  const typed = new File([file], entry.name, { type: mime })
+  // Changed pages are saved from this file, also when its original was replaced meanwhile.
+  const isHeld = kind === 'pdf' && !location.value?.onDisk && fitsInMemory(file.size)
+  const typed = new File([isHeld ? await holdFile(file) : file], entry.name, { type: mime })
   const url = await previewUrl(typed)
   return kind === 'pdf' ? { kind, url, file: typed } : { kind, mime, url }
 }
