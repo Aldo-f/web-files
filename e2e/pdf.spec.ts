@@ -91,6 +91,50 @@ test('edits a PDF with a wrong list of positions', async ({ page }) => {
   await expect(page.locator('canvas')).toHaveCount(3)
 })
 
+test('selects all pages or a range', async ({ page }) => {
+  await openFiles(page, testFile('long.pdf', await (await makePdf(12)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  const pageButton = (number: number) => page.getByRole('button', { name: `Page ${number}`, exact: true })
+  const isSelected = async (...numbers: number[]) => {
+    const pressed = await page.locator('.pages button').evaluateAll((buttons) =>
+      buttons.flatMap((button, index) => (button.getAttribute('aria-pressed') === 'true' ? [index + 1] : [])),
+    )
+    expect(pressed).toEqual(numbers)
+  }
+  await pageButton(2).click()
+  await pageButton(6).click({ modifiers: ['Shift'] })
+  await isSelected(2, 3, 4, 5, 6)
+  await expect(page.locator('[aria-live=polite]', { hasText: '5 pages selected' })).toBeVisible()
+  // A shorter range replaces the first one, and other pages stay selected.
+  await pageButton(4).click({ modifiers: ['Shift'] })
+  await isSelected(2, 3, 4)
+  await pageButton(8).click()
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Shift+ArrowRight')
+  await isSelected(2, 3, 4, 8, 9, 10)
+  await page.keyboard.press('Shift+ArrowLeft')
+  await isSelected(2, 3, 4, 8, 9)
+  await expect(pageButton(9)).toBeFocused()
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowDown')
+  await isSelected(2, 3, 4, 8, 9, 10, 11, 12)
+
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+  await isSelected()
+  await pageButton(3).focus()
+  await page.keyboard.press('Control+a')
+  await expect(page.getByText('12 pages selected')).toBeVisible()
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+
+  await page.getByRole('button', { name: 'Select all' }).click()
+  await page.getByRole('button', { name: 'Rotate right' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.toast')).toBeVisible()
+  const saved = await PDFDocument.load(await downloadOpened(page))
+  expect(saved.getPages().map((item) => item.getRotation().angle)).toEqual(Array(12).fill(90))
+})
+
 test('puts a photo in a PDF without its details, and with the same pixels', async ({ page }) => {
   const picture = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(64, 32)
@@ -138,4 +182,15 @@ test('keeps a page that is listed twice when the other one is deleted', async ({
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved terms.pdf.')).toBeVisible()
   expect((await PDFDocument.load(await downloadOpened(page))).getPageCount()).toBe(3)
+})
+
+test('keeps focus when all pages are selected', async ({ page }) => {
+  await openFiles(page, testFile('pages.pdf', await (await makePdf(3)).save()))
+  await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
+  const all = page.getByRole('button', { name: 'Select all' })
+  const clear = page.getByRole('button', { name: 'Clear selection' })
+  await all.press('Enter')
+  await expect(clear).toBeFocused()
+  await clear.press('Enter')
+  await expect(all).toBeFocused()
 })
