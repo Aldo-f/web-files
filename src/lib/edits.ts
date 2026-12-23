@@ -13,7 +13,7 @@ export interface Edit {
 export interface TrackedFile extends FileEntry {
   /** The contents are nowhere else. */
   edited?: Edit
-  /** Only the name or folder is new. The original still has the contents. */
+  /** Moved, renamed or copied: only the name or folder is new, the original has the contents. */
   moved?: Edit
 }
 

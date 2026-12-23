@@ -145,6 +145,8 @@ export const fr: Messages = {
   preparingDownload: 'Préparation du téléchargement',
   downloading: (what) => `Téléchargement : ${what}.`,
   downloadName: 'Fichiers',
+  readyToSave: (name) => `${name} est prêt`,
+  chooseWhere: 'Choisir où enregistrer',
   onlyInTab: (count) =>
     `${count === 1 ? '1 fichier modifié existe' : `${count} fichiers modifiés existent`} uniquement dans cet onglet. Téléchargez-${count === 1 ? 'le' : 'les'} pour conserver vos modifications.`,
   downloadEdited: 'Télécharger les fichiers modifiés',
