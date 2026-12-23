@@ -1257,6 +1257,32 @@ describe('saving with the dialog of the browser', () => {
   })
 })
 
+describe('downloading a name that starts with a dot', () => {
+  it('says which name it gets, and offers a zip', async () => {
+    await files.openUploads([text('.env', 'secret'), text('b.txt', 'b')])
+    await files.downloadItems([entry('.env')])
+    expect(files.notice.value?.text).toContain('“env”')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(downloads.map(({ name }) => name)).toEqual(['.env', 'env.zip']))
+    const [zipped] = await new ZipReader(new BlobReader(downloads[1]!)).getEntries()
+    expect(zipped!.filename).toBe('.env')
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+
+    await files.downloadItems([entry('b.txt')])
+    expect(files.notice.value).toEqual({ kind: 'done', text: 'Downloading b.txt.' })
+  })
+
+  it('still asks whether an edited file arrived', async () => {
+    await files.openUploads([text('.env', 'old')])
+    await files.open(entry('.env'))
+    await files.saveFile(new File(['new'], '.env'))
+    await files.downloadItems([entry('.env')])
+    expect(files.notice.value?.text).toContain('“env”')
+    expect(files.downloadsToCheck.value).toEqual(['env'])
+    expect(files.unsaved.value).toBe(true)
+  })
+})
+
 describe('replacing an original', () => {
   /** Like a file on this PC: it can't be read after another file took its place. */
   function original(file: File) {

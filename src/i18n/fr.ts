@@ -159,6 +159,8 @@ export const fr: Messages = {
   savingZip: 'Enregistrement du ZIP',
   saved: (name) => `Enregistré : ${name}.`,
   preparingDownload: 'Préparation du téléchargement',
+  losesDot: (name) =>
+    `Le navigateur enregistre ce fichier sous le nom « ${name} ». Remettez le point, ou téléchargez-le dans un fichier ZIP.`,
   downloading: (what) => `Téléchargement : ${what}.`,
   downloadName: 'Fichiers',
   readyToSave: (name) => `${name} est prêt`,

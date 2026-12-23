@@ -274,6 +274,18 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test('says that the browser leaves out the dot of a name', async ({ page }) => {
+  await openFiles(page, testFile('.env', 'a'), testFile('b.txt', 'b'))
+  await page.getByRole('checkbox', { name: 'Select .env' }).check()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  expect((await download).suggestedFilename()).toBe('env')
+  await expect(page.getByText('The browser saves this as “env”.')).toBeVisible()
+  const zip = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download as zip' }).click()
+  expect((await zip).suggestedFilename()).toBe('env.zip')
+})
+
 test('keeps the open file when renaming', async ({ page }) => {
   await openFiles(page, testFile('notes.txt', 'text'))
   await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('typed')

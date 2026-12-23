@@ -162,6 +162,8 @@ export const nl: Messages = {
   savingZip: 'Zip opslaan',
   saved: (name) => `${name} is opgeslagen.`,
   preparingDownload: 'Download voorbereiden',
+  losesDot: (name) =>
+    `De browser slaat dit op als ‘${name}’. Zet de punt terug, of download het als zip.`,
   downloading: (what) => `Downloaden: ${what}.`,
   downloadName: 'Bestanden',
   readyToSave: (name) => `${name} is klaar`,

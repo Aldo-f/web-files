@@ -159,6 +159,8 @@ export const de: Messages = {
   savingZip: 'ZIP-Datei wird gespeichert',
   saved: (name) => `Gespeichert: ${name}.`,
   preparingDownload: 'Download wird vorbereitet',
+  losesDot: (name) =>
+    `Der Browser speichert dies als „${name}“. Setzen Sie den Punkt wieder davor, oder laden Sie es als ZIP-Datei herunter.`,
   downloading: (what) => `Download: ${what}.`,
   downloadName: 'Dateien',
   readyToSave: (name) => `${name} ist bereit`,
