@@ -6,9 +6,12 @@ export type RiskReason =
   | 'hiddenDirection'
   | 'doubleExtension'
   | 'hiddenProgram'
+  | 'unnamedProgram'
   | 'program'
   | 'script'
   | 'shortcut'
+  | 'diskImage'
+  | 'loader'
   | 'macros'
   | 'mismatch'
 
@@ -22,14 +25,26 @@ export interface Risk {
 
 const set = (list: string) => new Set(list.split(' '))
 
-const PROGRAMS = set('exe com scr pif cpl msi msix msixbundle appx appinstaller dll sys ocx jar')
-const SCRIPTS = set('bat cmd ps1 psm1 vbs vbe js jse wsf wsh hta sct reg msc')
-const SHORTCUTS = set('lnk url scf library-ms search-ms settingcontent-ms')
+const PROGRAMS = set(
+  'exe com scr pif cpl msi msix msixbundle appx appinstaller dll sys ocx jar ' +
+  'xll wll msp mst msu appxbundle jnlp application diagcab pkg')
+const SCRIPTS = set(
+  'bat cmd ps1 psm1 vbs vbe js jse wsf wsh hta sct reg msc ' +
+  'vb chm hlp inf py pyw command')
+const SHORTCUTS = set(
+  'lnk url scf library-ms search-ms settingcontent-ms ' +
+  'searchconnector-ms appref-ms website rdp desktop')
+const DISK_IMAGES = set('iso img vhd vhdx dmg')
+/** Documents that can hold programs, or fetch data that runs one. */
+const LOADERS = set('one iqy slk')
 const MACROS = set('docm dotm xlsm xltm xlam xlsb pptm potm ppam ppsm')
 const HARMLESS_LOOKING =
-  /\.(pdf|docx?|xlsx?|pptx?|odt|rtf|txt|csv|jpe?g|png|gif|webp|mp[34]|mov|avi|zip|rar|7z|html?)\s*$/i
+  /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|txt|csv|epub|eml|jpe?g|png|gif|webp|svg|heic|tiff?|bmp|mp[34]|m4a|wav|mov|avi|zip|rar|7z|html?)\s*$/i
 /** Characters that reverse the text direction, so "cod.exe" can look like "exe.doc". */
 const DIRECTION = /[‪-‮⁦-⁩]/
+
+/** Characters that show as nothing or as an empty space. */
+const BLANK = /[\s\p{Cf}\u115f\u1160\u2800\u3164\uffa0]/gu
 
 type Type = 'exe' | 'elf' | 'pdf' | 'png' | 'jpg' | 'gif' | 'zip' | 'rar' | '7z' | 'gz' | 'ole' | 'rtf' | 'html'
 
@@ -66,24 +81,29 @@ const EXPECTED: Record<string, Type[]> = {
 }
 
 /** Windows programs that are not named .exe but have the same contents. */
-const EXE_CONTENTS = set('exe com scr pif cpl dll sys ocx drv efi mui ax acm tsp node pyd')
+const EXE_CONTENTS = set('exe com scr pif cpl dll sys ocx drv efi mui ax acm tsp node pyd mun rll tlb winmd fon')
 
 export const HEAD_LENGTH = 64
+
+const BLANKS_AT_END = new RegExp(`(?:${BLANK.source})+$`, 'u')
+
+const NAMED_REASONS: [RiskReason, Set<string>][] = [
+  ['program', PROGRAMS],
+  ['script', SCRIPTS],
+  ['shortcut', SHORTCUTS],
+  ['diskImage', DISK_IMAGES],
+  ['loader', LOADERS],
+]
 
 export function nameRisk(name: string): Risk | null {
   if (DIRECTION.test(name)) return { level: 'danger', reason: 'hiddenDirection' }
   const extension = extensionOf(name)
   const { base } = splitName(name)
-  const reason = PROGRAMS.has(extension)
-    ? 'program'
-    : SCRIPTS.has(extension)
-      ? 'script'
-      : SHORTCUTS.has(extension)
-        ? 'shortcut'
-        : null
+  const [reason] = NAMED_REASONS.find(([, extensions]) => extensions.has(extension)) ?? []
   if (reason) {
+    const visible = base.replace(BLANK, '')
     // Many spaces push the real extension out of sight.
-    const isHidden = HARMLESS_LOOKING.test(base) || /\s{4,}$/.test(base)
+    const isHidden = HARMLESS_LOOKING.test(visible) || (base.match(BLANKS_AT_END)?.[0].length ?? 0) >= 4
     return isHidden ? { level: 'danger', reason: 'doubleExtension' } : { level: 'caution', reason }
   }
   return MACROS.has(extension) ? { level: 'caution', reason: 'macros' } : null
@@ -102,23 +122,41 @@ export function contentRisk(name: string, head: Uint8Array): Risk | null {
   const extension = extensionOf(name)
   const expected = Object.hasOwn(EXPECTED, extension) ? EXPECTED[extension] : undefined
   if (type === 'exe') {
-    // Two letters can also start a normal text, so only judge names that are checked.
-    return expected && !EXE_CONTENTS.has(extension) && head.includes(0)
+    // Two letters can also start a normal text.
+    if (EXE_CONTENTS.has(extension) || !head.includes(0)) return null
+    return expected || HARMLESS_LOOKING.test(name)
       ? { level: 'danger', reason: 'hiddenProgram' }
-      : null
+      : { level: 'caution', reason: 'unnamedProgram' }
   }
   if (!expected || expected.includes(type)) return null
   return { level: 'caution', reason: 'mismatch', actual: TYPE_NAMES[type] }
 }
 
 const hasExpectedType = (name: string) => Object.hasOwn(EXPECTED, extensionOf(name))
+const needsReading = (name: string) => !EXE_CONTENTS.has(extensionOf(name))
+
+const OLD_OFFICE = set('doc dot xls xlt ppt pot pps')
+const OLD_OFFICE_LIMIT = 5 * 1024 * 1024
+/** Word and Excel keep macros in a part with this name, written with two bytes per letter. */
+const MACRO_PART = [...'_VBA_PROJECT'].join('\0')
+/** PowerPoint packs that part, but says in a record (VBAInfoAtom) that it is there. */
+const MACRO_RECORD = /\x1f\0\xff\x03\x14\0{3}\x02\0{2}\x04\x0c\0{3}[^]{4}\x01\0{3}/
+
+async function hasMacros(entry: FileEntry) {
+  if ((entry.size ?? Infinity) > OLD_OFFICE_LIMIT) return false
+  const contents = new TextDecoder('latin1').decode(await (await entry.read()).arrayBuffer())
+  return contents.includes(MACRO_PART) || MACRO_RECORD.test(contents)
+}
 
 /** Checks the name, and the start of the contents when those can be read. */
 export async function riskOf(entry: FileEntry): Promise<Risk | null> {
   const byName = nameRisk(entry.name)
-  if (byName || !hasExpectedType(entry.name)) return byName
+  if (byName || !needsReading(entry.name)) return byName
   const head = await readHead(entry, HEAD_LENGTH).catch(() => null)
-  return head && contentRisk(entry.name, head)
+  if (!head) return null
+  const risk = contentRisk(entry.name, head)
+  if (risk || !OLD_OFFICE.has(extensionOf(entry.name)) || detectType(head) !== 'ole') return risk
+  return (await hasMacros(entry).catch(() => false)) ? { level: 'caution', reason: 'macros' } : null
 }
 
 export interface Finding {
@@ -153,7 +191,9 @@ export async function findRisks(
     }
   }
   await visit(items, '')
-  const unread = readContents ? files.filter(({ entry, risk }) => !risk && hasExpectedType(entry.name)) : []
+  const unread = readContents ? files.filter(({ entry, risk }) => !risk && needsReading(entry.name)) : []
+  // These have the most to hide, so they go first when there are too many.
+  unread.sort((a, b) => Number(hasExpectedType(b.entry.name)) - Number(hasExpectedType(a.entry.name)))
   for (const file of unread.slice(0, limit)) file.risk = await riskOf(file.entry)
   return {
     findings: files

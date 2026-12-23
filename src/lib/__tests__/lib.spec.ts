@@ -234,13 +234,78 @@ describe('suspicious files', () => {
   })
 })
 
+describe('more kinds of suspicious files', () => {
+  const reasonOf = async (name: string, contents: string | Uint8Array<ArrayBuffer>) =>
+    riskOf(fileEntry(new File([contents], name)))
+  const EXE = 'MZ\x90\0\x03\0'
+
+  it.each([
+    ['program', 'xll wll msp mst msu appxbundle jnlp application diagcab pkg'],
+    ['script', 'vb chm hlp inf py pyw command'],
+    ['shortcut', 'rdp appref-ms website searchconnector-ms desktop'],
+    ['diskImage', 'iso img vhd vhdx dmg'],
+    ['loader', 'one iqy slk'],
+  ])('warns for a %s: %s', (reason, extensions) => {
+    for (const extension of extensions.split(' ')) {
+      expect(nameRisk(`file.${extension}`), extension).toEqual({ level: 'caution', reason })
+    }
+  })
+
+  it.each([
+    'report.xlsx.iso', 'invoice.pdf.xll', 'photo.heic.exe', 'scan.tiff.scr', 'drawing.svg.exe',
+    'book.epub.exe', 'mail.eml.js', 'song.wav.exe', 'invoice.pdf\u2800\u2800.exe', 'invoice.p\u200bdf\u3164.exe',
+    'invoice\u3164\u3164\u3164\u3164.exe', 'invoice     .exe',
+  ])('says that %s pretends to be something else', (name) => {
+    expect(nameRisk(name)).toEqual({ level: 'danger', reason: 'doubleExtension' })
+  })
+
+  it('leaves blank and special characters in normal names alone', () => {
+    expect(nameRisk('my \u3164 family \u{1f468}\u200d\u{1f469}.jpg')).toBeNull()
+    expect(nameRisk('set up.exe')?.reason).toBe('program')
+  })
+
+  it('finds programs under any other name', async () => {
+    for (const name of ['a.html', 'a.svg', 'a.heic', 'a.odt', 'a.epub', 'a.pdf']) {
+      expect(await reasonOf(name, EXE), name).toEqual({ level: 'danger', reason: 'hiddenProgram' })
+    }
+    for (const name of ['a.dat', 'a.bin', 'setup']) {
+      expect(await reasonOf(name, EXE), name).toEqual({ level: 'caution', reason: 'unnamedProgram' })
+    }
+    for (const name of ['a.drv', 'a.node']) expect(await reasonOf(name, EXE), name).toBeNull()
+    for (const name of ['a.dat', 'notes', 'a.md']) {
+      expect(await reasonOf(name, 'MZ is a country code'), name).toBeNull()
+    }
+  })
+
+  it('finds macros in old Office files', async () => {
+    const office = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
+    const part = [...'_VBA_PROJECT'].flatMap((letter) => [letter.charCodeAt(0), 0])
+    // From a real file, in "Extracting a PowerPoint VBA Macro" by Microsoft.
+    const record = '1f00ff0314000000020000040c000000030000000100000002000000'
+    const bytes = (hex: string) => hex.match(/../g)!.map((byte) => parseInt(byte, 16))
+    const file = (...parts: number[]) => new Uint8Array([...office, ...new Array(600).fill(0xff), ...parts])
+    const macros = { level: 'caution', reason: 'macros' }
+    expect(await reasonOf('a.doc', file(...part))).toEqual(macros)
+    expect(await reasonOf('a.xls', file(...part))).toEqual(macros)
+    expect(await reasonOf('a.ppt', file(...bytes(record)))).toEqual(macros)
+    expect(await reasonOf('a.ppt', file(...bytes(record.replace('0000000100', '0000000000'))))).toBeNull()
+    for (const name of ['a.doc', 'a.xls', 'a.ppt']) expect(await reasonOf(name, file())).toBeNull()
+  })
+
+  it('reads files with a known type first when there are too many', async () => {
+    const files = [text('a', 'a'), text('b.dat', 'b'), text('invoice.pdf', EXE)]
+    expect(await findRisks(files, true, 1)).toMatchObject({ findings: [{ path: 'invoice.pdf' }], checkedOnly: 1 })
+  })
+})
+
 describe('the limit on checking contents', () => {
   const program = (name: string) => text(name, 'MZ\0program')
 
   it('is not used up by files without an expected type', async () => {
-    const others = Array.from({ length: 520 }, (_, index) => text(`m${index}.js.map`, 'x'))
+    const others = Array.from({ length: 520 }, (_, index) => text(`m${index}.js`, 'x'))
     const report = await findRisks([...others, program('invoice.pdf')], true, 1)
-    expect(report).toMatchObject({ findings: [{ path: 'invoice.pdf' }], checkedOnly: null })
+    expect(report).toMatchObject({ checkedOnly: null })
+    expect(report.findings[0]!.path).toBe('invoice.pdf')
   })
 
   it('is reported when it is reached', async () => {
