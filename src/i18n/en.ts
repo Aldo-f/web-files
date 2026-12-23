@@ -2,7 +2,7 @@ export const en = {
   // Locations
   locations: 'Locations',
   onThisPc: 'On this PC',
-  workingCopy: 'Working copy',
+  workingCopyState: (count: number) => (count ? `Working copy, ${count} not downloaded` : 'Working copy'),
   openedFiles: 'Opened files',
   drive: 'Drive',
   removeFromList: 'Remove from list (keeps the files)',
@@ -111,8 +111,10 @@ export const en = {
   wrongPassword: 'This password is wrong.',
   wrongPasswordOrDamaged: 'This password is wrong, or the archive is damaged.',
   closeTitle: (name: string) => `Close ${name}?`,
-  closeBody: 'It has edited files that you have not downloaded. Those edits will be lost.',
-  closeConfirm: 'Close and lose edits',
+  closeBody: 'It has changes that you have not downloaded. Those changes will be lost.',
+  closeWhenDownloaded: (names: string[]) =>
+    `Close only when ${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} in your Downloads folder.`,
+  closeConfirm: 'Close and lose changes',
   createFolder: 'Create folder',
   renameTitle: (name: string) => `Rename ${name}`,
   newName: 'New name',
@@ -143,6 +145,20 @@ export const en = {
   preparingDownload: 'Preparing download',
   downloading: (what: string) => `Downloading ${what}.`,
   downloadName: 'Files',
+  readyToSave: (name: string) => `${name} is ready`,
+  chooseWhere: 'Choose where to save',
+  onlyInTab: (count: number) =>
+    `${count === 1 ? '1 edited file is' : `${count} edited files are`} only in this browser tab. Download ${count === 1 ? 'it' : 'them'} to keep your changes.`,
+  downloadEdited: 'Download edited files',
+  notDownloaded: 'Not downloaded',
+  notDownloadedHelp: 'You edited this copy. Download it to keep your changes.',
+  checkDownload: (names: string[]) =>
+    `The browser is saving ${names.join(', ')}. ${names.length === 1 ? 'Is it' : 'Are they'} in your Downloads folder?`,
+  downloadArrived: (count: number): string => (count === 1 ? 'Yes, it’s there' : 'Yes, they’re there'),
+  no: 'No',
+  downloadBlocked: 'Downloads may be blocked on this PC. Ask the administrator.',
+  downloadBlockedUseFolder:
+    'Downloads may be blocked on this PC. Ask the administrator, or save in a folder with “Add folder”.',
 
   // Problems
   someFailed: 'Some items could not be finished.',

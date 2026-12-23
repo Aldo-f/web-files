@@ -5,7 +5,7 @@ import { currentLanguage, LANGUAGES, t } from '@/i18n'
 import { fileEntry } from '@/lib/folders'
 import FilePicker from './FilePicker.vue'
 
-const { locations, current, supportsDisk, goTo, addDiskFolder, removeLocation, openUploads, openFolderCopy } =
+const { locations, current, editedIn, supportsDisk, goTo, addDiskFolder, removeLocation, openUploads, openFolderCopy } =
   useFiles()
 
 async function add() {
@@ -30,7 +30,7 @@ async function add() {
             <component :is="location.onDisk ? HardDrive : Files" aria-hidden="true" />
             <span>
               {{ location.name }}
-              <small>{{ location.onDisk ? t.onThisPc : t.workingCopy }}</small>
+              <small>{{ location.onDisk ? t.onThisPc : t.workingCopyState(editedIn(location).length) }}</small>
             </span>
           </button>
           <button

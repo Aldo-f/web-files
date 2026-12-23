@@ -1,7 +1,8 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { ArchiveError, isArchive, openArchive } from '@/lib/archives'
-import { download } from '@/lib/download'
+import { canChoosePlace, choosePlace, download, type Place, writeTo } from '@/lib/download'
+import { asEdited, type Edit, editsOf, filesIn, type FoundFile, isEdited, markNew } from '@/lib/edits'
 import {
   ChangedError,
   DiskFolder,
@@ -57,8 +58,8 @@ export interface Notice {
 interface Undoes {
   /** The zip or location where it was. Without it, there is nothing to put the items back in. */
   place: ZipArchive | Location | null
-  /** Edits that were not downloaded yet. */
-  edited: string[]
+  /** The edits in it. Some can be downloaded by now. */
+  edits: Edit[]
 }
 
 interface Action {
@@ -95,8 +96,13 @@ const editorChanged = ref(false)
 const changedZips = shallowRef<ReadonlySet<ZipArchive>>(new Set())
 /** Suspicious files in the opened archive. */
 const archiveRisks = shallowRef<Finding[]>([])
-/** Edited uploads that have not been downloaded yet. */
-const undownloaded = shallowRef<ReadonlySet<string>>(new Set())
+/** Changed files in each working copy that have not been downloaded yet. */
+const undownloaded = shallowRef<ReadonlyMap<Location, FoundFile[]>>(new Map())
+/**
+ * Files given to the browser with changes that only exist here. A page can't see whether the
+ * browser saved or blocked them, so the person has to say that they arrived.
+ */
+const sent = shallowRef<{ name: string; edits: Edit[] }[]>([])
 
 /** What the pane shows of a file on disk, to notice when another program saves it. */
 const shownVersion = shallowRef<{ entry: FileEntry; version: string } | null>(null)
@@ -110,6 +116,22 @@ const selection = computed(() => entries.value.filter((entry) => selected.value.
 const unsaved = computed(
   () => editorChanged.value || changedZips.value.size > 0 || undownloaded.value.size > 0,
 )
+/** Leaves out what was saved again or deleted since: an answer can't settle that. */
+const unconfirmed = computed(() => {
+  const waiting = new Set([...undownloaded.value.values()].flat().flatMap(({ file }) => editsOf(file)))
+  return sent.value.filter(({ edits }) => edits.some((edit) => waiting.has(edit)))
+})
+const editedIn = (location: Location | null) =>
+  (location && undownloaded.value.get(location)?.filter(({ file }) => isEdited(file))) ?? []
+/** Names in the open folder that are edited, or that have something edited inside. */
+const editedHere = computed(() => {
+  if (archive.value) return new Set<string>()
+  const folders = path.value.slice(1).map((level) => level.folder.name)
+  const below = editedIn(current.value).filter((found) => folders.every((name, index) => found.path[index] === name))
+  return new Set(below.map((found) => found.path[folders.length] ?? found.file.name))
+})
+/** Names of the downloads to ask about. */
+const downloadsToCheck = computed(() => [...new Set(unconfirmed.value.map(({ name }) => name))])
 const inTrash = computed(
   () => here.value instanceof DiskFolder && path.value.some((level) => level.folder.name === TRASH),
 )
@@ -146,16 +168,66 @@ function problem(text: string, failures?: Failure[]) {
   notice.value = { kind: 'problem', text, failures }
 }
 
-const uploadKey = (name: string) =>
-  [current.value?.id, ...path.value.slice(1).map((level) => level.folder.name), name].join('/')
+const isWorkingCopy = () => !archive.value && !current.value?.onDisk
 
-/** Edits to an upload or to anything inside an uploaded folder. */
-const undownloadedIn = (items: Entry[]) => {
-  const keys = items.map((item) => uploadKey(item.name))
-  return [...undownloaded.value].filter((edited) =>
-    keys.some((key) => edited === key || edited.startsWith(`${key}/`)),
-  )
+/** Looks again which changes only exist here. Closing the tab can't wait for this, so it is kept. */
+async function findUndownloaded() {
+  const found = new Map<Location, FoundFile[]>()
+  for (const location of locations.value) {
+    if (location.onDisk) continue
+    const changed = (await filesIn(await location.folder.list())).filter(({ file }) => editsOf(file).length)
+    if (changed.length) found.set(location, changed)
+  }
+  undownloaded.value = found
 }
+
+const editsIn = async (items: Entry[]) => (await filesIn(items)).flatMap(({ file }) => editsOf(file))
+
+/** Lets the person choose where to save, when the browser can do that. */
+async function chooseFor(file: File, signal?: AbortSignal): Promise<{ file: File; place: Place }> {
+  if (!canChoosePlace(file)) return { file, place: null }
+  const ready = new File([await file.arrayBuffer()], file.name, { type: file.type })
+  signal?.throwIfAborted()
+  // The dialog only opens shortly after a click, and preparing the file can take longer.
+  if (navigator.userActivation?.isActive === false) {
+    const answer = await ask({ title: t.value.readyToSave(file.name), confirm: t.value.chooseWhere })
+    if (answer === null) return { file: ready, place: 'cancelled' }
+  }
+  return { file: ready, place: await choosePlace(file.name) }
+}
+
+/** Saves the file in the chosen place, or else gives it to the browser as a download. */
+async function deliver(file: File, place: Exclude<Place, 'cancelled'>, edits: Edit[], what: string, signal?: AbortSignal) {
+  try {
+    if (place && (await writeTo(place, file, signal))) {
+      for (const edit of edits) edit.kept = true
+      notice.value = { kind: 'done', text: t.value.saved(place.name) }
+      return
+    }
+  } catch (error) {
+    signal?.throwIfAborted()
+    return problem(t.value.cantSave(file.name, explainError(error)))
+  }
+  download(file)
+  if (edits.length) sent.value = [...sent.value, { name: file.name, edits }]
+  else notice.value = { kind: 'done', text: t.value.downloading(what) }
+}
+
+/** Only these versions are safe. What was changed after the download still counts. */
+async function confirmDownloads() {
+  for (const edit of unconfirmed.value.flatMap(({ edits }) => edits)) edit.kept = true
+  sent.value = []
+  await findUndownloaded()
+}
+
+function denyDownloads() {
+  sent.value = []
+  problem(supportsDisk ? t.value.downloadBlockedUseFolder : t.value.downloadBlocked)
+}
+
+/** Remembers the files that the action puts in a working copy. Changes in a zip belong to that zip. */
+const track = <T>(folder: Folder, level: Level | null, mark: 'edited' | 'moved', action: () => Promise<T>) =>
+  folder instanceof MemoryFolder && !level?.archive ? markNew(folder, mark, action) : action()
 
 // --- Moving around -------------------------------------------------------
 
@@ -415,20 +487,23 @@ async function removeLocation(location: Location) {
   const isCurrent = current.value === location
   if (isCurrent && !(await mayLeaveFor([]))) return
   const { undoes } = notice.value ?? {}
-  const deleted = undoes?.place === location ? undoes.edited : []
-  const lost = [...undownloaded.value].filter((key) => key.startsWith(`${location.id}/`)).concat(deleted)
+  const deleted = undoes?.place === location ? undoes.edits.filter((edit) => !edit.kept) : []
+  const lost = [...(undownloaded.value.get(location)?.flatMap(({ file }) => editsOf(file)) ?? []), ...deleted]
   if (lost.length) {
+    const arriving = unconfirmed.value.filter(({ edits }) => edits.some((edit) => lost.includes(edit)))
+    const isAllSent = lost.every((edit) => arriving.some(({ edits }) => edits.includes(edit)))
+    const names = [...new Set(arriving.map(({ name }) => name))]
     const answer = await ask({
       title: t.value.closeTitle(location.name),
-      body: t.value.closeBody,
+      body: isAllSent ? t.value.closeWhenDownloaded(names) : t.value.closeBody,
       confirm: t.value.closeConfirm,
       danger: true,
     })
     if (answer === null) return
-    undownloaded.value = without(undownloaded.value, ...lost)
   }
   locations.value = locations.value.filter((item) => item !== location)
   forgetUndo(location)
+  await findUndownloaded()
   if (location.onDisk) await forgetFolder(location.id).catch(() => {})
   if (isCurrent) {
     current.value = null
@@ -481,8 +556,8 @@ function markChanged(level: Level | null) {
 
 async function runJob(
   label: string,
-  /** A function when the name is only known afterwards. */
-  done: string | ((placed: Placed[]) => string),
+  /** A function when the name is only known afterwards, and null when something else tells the result. */
+  done: string | ((placed: Placed[]) => string) | null,
   action: (options: JobOptions) => Promise<Failure[]>,
   offer: Offer = {},
 ) {
@@ -503,7 +578,7 @@ async function runJob(
       const text = withNote(t.value.someFailed)
       const [action, otherAction] = [offer.failed?.(failures), offer.undo?.()]
       notice.value = { kind: 'problem', text, failures, action, otherAction }
-    } else {
+    } else if (done) {
       const text = typeof done === 'string' ? done : done(placed)
       notice.value = { kind: 'done', text, action: offer.undo?.() }
     }
@@ -511,6 +586,7 @@ async function runJob(
     const text = withNote(controller.signal.aborted ? t.value.stopped : explainError(error))
     notice.value = { kind: 'problem', text, failures: leftBehind(error), otherAction: offer.undo?.() }
   } finally {
+    await findUndownloaded()
     job.value = null
     if (offer.undo?.()) notice.value = { ...notice.value!, undoes: offer.undoes }
     const result = notice.value
@@ -586,16 +662,10 @@ async function rename(entry: Entry) {
   })
   if (name === null || name === entry.name) return
   if (!(await unlocked(archive.value)) || !(await canChange(folder))) return
-  const edited = undownloadedIn([entry])
-  const [oldKey, newKey] = [uploadKey(entry.name), uploadKey(name)]
-  undownloaded.value = new Set([
-    ...without(undownloaded.value, ...edited),
-    ...edited.map((key) => newKey + key.slice(oldKey.length)),
-  ])
   const level = container.value
   await runJob(t.value.renaming, t.value.renamed(name), (options) => {
     markChanged(level)
-    return renameEntry(entry, name, folder, options)
+    return track(folder, level, 'moved', () => renameEntry(entry, name, folder, options))
   })
 }
 
@@ -631,8 +701,6 @@ async function remove(
   if (folder === here.value && items.some((item) => item.name === opened.value?.name)) {
     opened.value = null
   }
-  const edited = onDisk ? [] : undownloadedIn(items)
-  undownloaded.value = without(undownloaded.value, ...edited)
 
   if (permanent) {
     await runJob(t.value.deleting, t.value.deleted(count(items)), (options) =>
@@ -657,18 +725,15 @@ async function remove(
     return { label: t.value.deleteForGood, run: removeRest }
   }
   const trash = onDisk ? new DiskTrash(folder.root) : new MemoryTrash()
+  const edits = onDisk ? [] : await editsIn(items)
   // An Undo that fails, such as on a full disk, can be tried again for the rest.
   const offerUndo: Offer = {
-    undoes: { place: level?.archive ?? current.value, edited },
+    undoes: { place: level?.archive ?? current.value, edits },
     undo: () => (trash.canRestore ? { label: t.value.undo, run: undo } : undefined),
     note: () => (onDisk && trash.canRestore ? t.value.restInTrash(TRASH) : undefined),
   }
   const undo = () => {
-    const restore = async (options: JobOptions) => {
-      const failures = await trash.restore(folder, options)
-      undownloaded.value = new Set([...undownloaded.value, ...edited])
-      return failures
-    }
+    const restore = (options: JobOptions) => trash.restore(folder, options)
     return runJob(t.value.restoring, withNewName(t.value.restored(count(items))), restore, offerUndo)
   }
   await runJob(
@@ -682,6 +747,15 @@ async function remove(
   )
 }
 
+/** Edits that are copied to a folder on this PC are safe there. */
+async function copyToKeep(items: Entry[], target: Folder, options: JobOptions) {
+  const failures = await copyEntries(items, target, options)
+  if (target instanceof DiskFolder && !current.value?.onDisk && !failures.length) {
+    for (const edit of await editsIn(items)) edit.kept = true
+  }
+  return failures
+}
+
 /** `level` is the zip or location that `target` belongs to. */
 async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder, level: Level) {
   const source = here.value
@@ -689,15 +763,19 @@ async function transfer(action: 'copy' | 'move', items: Entry[], target: Folder,
   if (archive.value && target instanceof DiskFolder && !(await acceptsRisks(items))) return
   if (!(await canChange(target)) || (action === 'move' && !(await canChange(source)))) return
   opened.value = null
+  // What comes out of an archive, or leaves this PC, has no original outside this tab.
+  const mark = archive.value || source instanceof DiskFolder ? 'edited' : 'moved'
   if (action === 'move') {
     await runJob(t.value.moving, withNewName(t.value.moved(count(items), target.name)), (options) => {
       markChanged(level)
-      return moveEntries(items, source, target, options)
+      return track(target, level, mark, () => moveEntries(items, source, target, options))
     })
   } else {
     await runJob(t.value.copying, withNewName(t.value.copied(count(items), target.name)), (options) => {
       markChanged(level)
-      return copyEntries(items, target, options)
+      const copy = () => (level.archive ? copyEntries(items, target, options) : copyToKeep(items, target, options))
+      // A copy from this PC is like adding a file: the original stays where it was.
+      return source instanceof DiskFolder && !archive.value ? copy() : track(target, level, mark, copy)
     })
   }
 }
@@ -730,7 +808,7 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   await runJob(t.value.extracting, extracted, (options) => {
     markChanged(level)
     const folder: Entry = { kind: 'directory', name: folderName, open: async () => zip.root }
-    return copyEntries([folder], target, options)
+    return track(target, level, 'edited', () => copyEntries([folder], target, options))
   })
 }
 
@@ -766,7 +844,8 @@ async function createZip(items: Entry[]) {
   await runJob(t.value.creatingZip, () => t.value.created(name), async ({ signal, onProgress }) => {
     onProgress?.({ name, files: 0 })
     const zip = zipFile(name, items)
-    name = await makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
+    const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
+    name = await track(folder, level, 'edited', make)
     markChanged(level)
     return []
   })
@@ -784,10 +863,11 @@ async function addPdf(typed: string, make: (name: string, options: JobOptions) =
   if (!folder || !(await canChange(folder))) return
   let name = withPdfEnding(typed)
   const level = container.value
-  const uploadName = !archive.value && !current.value?.onDisk ? uploadKey(name) : null
+  const inWorkingCopy = isWorkingCopy()
   await runJob(t.value.creatingPdf, () => t.value.created(name), async (options) => {
     try {
-      const pdf = fileEntry(await make(name, options))
+      const made = fileEntry(await make(name, options))
+      const pdf = inWorkingCopy ? asEdited(made) : made
       const taken = new NameSet(await folder.names())
       name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
     } catch (error) {
@@ -795,7 +875,6 @@ async function addPdf(typed: string, make: (name: string, options: JobOptions) =
       throw error
     }
     markChanged(level)
-    if (uploadName) undownloaded.value = new Set([...undownloaded.value, uploadName])
     return []
   })
 }
@@ -896,21 +975,21 @@ async function saveFile(file: File) {
   const entry = opened.value
   let name = entry?.name
   const level = container.value
-  const uploadName = !archive.value && !current.value?.onDisk && name ? uploadKey(name) : null
+  const saving = isWorkingCopy() ? asEdited(fileEntry(file)) : fileEntry(file)
   if (!folder || !entry || !name || !(await canChange(folder))) return false
   try {
     if (folder instanceof DiskFolder) {
       const savedName = await saveOnDisk(folder, entry, file)
       if (savedName === null) return false
       name = savedName
-    } else await folder.put(name, fileEntry(file))
+    } else await folder.put(name, saving)
   } catch (error) {
     problem(t.value.cantSave(name, explainError(error)))
     return false
   }
   if (opened.value === entry) editorChanged.value = false
   markChanged(level)
-  if (uploadName) undownloaded.value = new Set([...undownloaded.value, uploadName])
+  await findUndownloaded()
   notice.value = { kind: 'done', text: t.value.saved(name) }
   await refresh()
   // Point at the saved version, so a download or copy doesn't use the old contents.
@@ -942,21 +1021,29 @@ async function saveZip() {
   const version = zip.isZip && parent instanceof DiskFolder ? zipVersions.get(zip) : undefined
   const outdated = [{ name, reason: t.value.zipOutdated }]
 
-  await runJob(t.value.savingZip, () => t.value.saved(name), async ({ signal }) => {
-    const file = await zip.toFile(name)
-    if (version !== undefined && parent instanceof DiskFolder) {
-      const now = await parent.versionOf(name)
-      if (now !== null && now !== version) return outdated
-      try {
-        await parent.put(name, unlessChanged(file, parent, name, version), signal)
-      } catch (error) {
-        if (error instanceof ChangedError) return outdated
-        throw error
+  const done = isUpload ? null : () => t.value.saved(name)
+  await runJob(t.value.savingZip, done, async ({ signal }) => {
+    // The save dialog shows the name, so it has to be known before that.
+    if (isUpload && !zip.isZip) name = new NameSet(await parent.names()).claim(name)
+    const zipped = await zip.toFile(name)
+    const chosen = isUpload ? await chooseFor(new File([await zipped.read(signal)], name), signal) : null
+    if (chosen?.place === 'cancelled') return []
+    const file = chosen ? fileEntry(chosen.file) : zipped
+    const write = async () => {
+      if (version !== undefined && parent instanceof DiskFolder) {
+        const now = await parent.versionOf(name)
+        if (now !== null && now !== version) throw new ChangedError()
+        return parent.put(name, unlessChanged(file, parent, name, version), signal)
       }
-    } else if (zip.isZip) await putZip(parent, name, file, signal)
-    else {
+      if (zip.isZip) return putZip(parent, name, file, signal)
       const taken = new NameSet(await parent.names())
       name = await makeNew(name, taken, (free) => putZip(parent, free, file, signal, 'createFile'))
+    }
+    try {
+      await (isUpload ? markNew(parent, 'edited', write) : write())
+    } catch (error) {
+      if (error instanceof ChangedError && version !== undefined) return outdated
+      throw error
     }
     changedZips.value = without(changedZips.value, zip)
     markChanged(outer)
@@ -972,31 +1059,48 @@ async function saveZip() {
       levels.push({ folder: fresh.root.descend(inside.slice(0, depth + 1)) })
     }
     if (path.value === before) await show(levels)
-    if (isUpload) download(new File([contents], name))
+    if (chosen) await deliver(chosen.file, chosen.place, editsOf(saved), name, signal)
     return []
   })
 }
 
-/** Sends items to the browser's download folder. Several items become one zip. */
+/** Saves items on this PC, outside the app. Several items become one zip. */
 async function downloadItems(items: Entry[]) {
   if (!items.length || !(await unlocked(archive.value))) return
   if (archive.value && !(await acceptsRisks(items))) return
+  const zipName = items.length === 1 ? items[0]!.name : here.value?.name.replace(/\.zip$/i, '')
+  await sendItems(items, zipName ?? t.value.downloadName)
+}
+
+/** Downloads every edited file in this working copy, and nothing else. */
+async function downloadEdited() {
+  const found = editedIn(current.value)
+  const [only, ...others] = found
+  if (only && !others.length) return sendItems([only.file], only.file.name)
+  // Keeps the folders, because two files can have the same name.
+  const folder = new MemoryFolder('')
+  for (const { file, path } of found) folder.add(path, file)
+  await sendItems(await folder.list(), current.value?.name ?? t.value.downloadName)
+}
+
+async function sendItems(items: Entry[], baseName: string) {
   const only = items.length === 1 ? items[0]! : null
-  const downloaded = undownloadedIn(items)
-  const zipName = `${only?.name ?? here.value?.name.replace(/\.zip$/i, '') ?? t.value.downloadName}.zip`
-  await runJob(t.value.preparingDownload, t.value.downloading(count(items)), async ({ signal }) => {
+  const edits = current.value?.onDisk ? [] : await editsIn(items)
+  const zipName = `${baseName}.zip`
+  await runJob(t.value.preparingDownload, null, async ({ signal }) => {
     const entry = only?.kind === 'file' ? only : zipFile(zipName, items)
-    const file = await entry.read(signal)
-    download(new File([file], entry.name, { type: 'application/octet-stream' }))
-    undownloaded.value = without(undownloaded.value, ...downloaded)
+    const contents = await entry.read(signal)
+    const prepared = new File([contents], entry.name, { type: 'application/octet-stream' })
+    const { file, place } = await chooseFor(prepared, signal)
+    if (place !== 'cancelled') await deliver(file, place, edits, count(items), signal)
     return []
   })
 }
 
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks,
+  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, downloadsToCheck, editedIn, editedHere,
   refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, rename, remove, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems,
+  createFolder, addEntries, rename, remove, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
