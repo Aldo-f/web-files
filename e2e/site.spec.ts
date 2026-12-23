@@ -371,7 +371,7 @@ test('shows a disguised name with its letters in the real order', async ({ page 
   await expect(page.getByRole('region', { name: 'Search results' }).getByText(shown)).toBeVisible()
   await page.getByRole('searchbox').fill('')
   await page.getByRole('checkbox', { name: `Select \u2068${shown}\u2069` }).check()
-  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.locator('[data-entry]').filter({ hasText: shown }).press('Delete')
   await expect(page.locator('.toast').getByText(`Deleted \u2068${shown}\u2069.`)).toBeVisible()
   await isClean()
 })
