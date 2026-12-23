@@ -1,5 +1,5 @@
 import { markInUse, withLock } from './locks'
-import { isGitName, NameSet } from './names'
+import { exactly, isGitName, NameSet } from './names'
 
 export type ByteSink = WritableStream<Uint8Array<ArrayBuffer>>
 
@@ -63,6 +63,8 @@ export interface Folder {
   readonly name: string
   list(): Promise<Entry[]>
   names(): Promise<string[]>
+  /** Names that are compared the way this folder does. */
+  nameSet(names?: Iterable<string>): NameSet
   /** Asks for edit access when needed. Must run soon after a click. */
   allowChanges(): Promise<boolean>
   /** Makes a new folder. Fails with a `NameTakenError` when something has this name. */
@@ -254,6 +256,11 @@ export class DiskFolder implements Folder {
     return names
   }
 
+  /** The browser doesn't say which names the disk sees as equal, so this is the careful answer. */
+  nameSet(names?: Iterable<string>): NameSet {
+    return new NameSet(names)
+  }
+
   async allowChanges(): Promise<boolean> {
     if ((await this.root.queryPermission({ mode: 'readwrite' })) === 'granted') return true
     return (await this.root.requestPermission({ mode: 'readwrite' })) === 'granted'
@@ -435,6 +442,10 @@ export class MemoryFolder implements Folder {
     return [...this.items.keys()]
   }
 
+  nameSet(names?: Iterable<string>): NameSet {
+    return new NameSet(names, exactly)
+  }
+
   async allowChanges(): Promise<boolean> {
     return true
   }
@@ -489,10 +500,8 @@ export class MemoryFolder implements Folder {
   }
 
   private freeName(name: string): string {
-    this.claimed ??= new NameSet(this.items.keys())
-    if (this.items.has(name)) return this.claimed.claim(name)
-    this.claimed.add(name)
-    return name
+    this.claimed ??= this.nameSet(this.items.keys())
+    return this.claimed.claim(name)
   }
 
   /** Opens the folder at a path, creating what is missing. A file that is in the way gets a number. */
