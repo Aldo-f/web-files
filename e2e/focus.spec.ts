@@ -259,7 +259,7 @@ for (const view of ['List', 'Thumbnails']) {
     await page.locator('[data-entry]').first().focus()
     await press(page, 'ArrowDown', 'Enter')
     // Reading this many files takes a while on a busy PC.
-    await expect(page.locator('section textarea')).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('.editor textarea')).toBeVisible({ timeout: 15_000 })
     const isInFile = () => page.evaluate(() => !!document.activeElement?.closest('section'))
     let tabs = 0
     while (!(await isInFile()) && tabs < 10) {
