@@ -16,6 +16,34 @@ vi.mock('@/lib/storage', () => ({
   forgetFolder: async () => {},
 }))
 
+interface FakeArchive {
+  password: string
+  hidesNames?: boolean
+  files: Record<string, string>
+}
+
+const unpacked = vi.hoisted(() => ({ archive: null as unknown }))
+
+/** Answers like 7-Zip, for the archive in `unpacked`. */
+vi.mock('@/lib/sevenZip.worker?worker&inline', () => ({
+  default: class {
+    onmessage?: (event: { data: unknown }) => void
+    postMessage(request: { password: string }) {
+      const { password, hidesNames, files } = unpacked.archive as FakeArchive
+      const contents = Object.entries(files).map(([name, content]) => ({
+        path: [name],
+        file: new File([content], name),
+      }))
+      const data =
+        request.password === password
+          ? { status: 'done', files: contents, folders: [] }
+          : { status: 'password', hidesNames }
+      queueMicrotask(() => this.onmessage?.({ data }))
+    }
+    terminate() {}
+  },
+}))
+
 let disk: FakeDisk
 let files: ReturnType<(typeof import('../useFiles'))['useFiles']>
 let dialogs: ReturnType<(typeof import('../useDialogs'))['useDialogs']>
@@ -63,6 +91,17 @@ async function makeZip(name: string, contents: Record<string, string>, options =
   const writer = new ZipWriter(new BlobWriter(), options)
   for (const [path, content] of Object.entries(contents)) await writer.add(path, new TextReader(content))
   return fileEntry(new File([await writer.close()], name))
+}
+
+/** Lets the dialog pick a file on the disk, or fail. Like the browser, it empties that file. */
+function offerDialog(error?: string) {
+  const picker = vi.fn(async ({ suggestedName }: { suggestedName: string }) => {
+    if (error) throw new DOMException('No dialog', error)
+    disk.write(suggestedName, '')
+    return disk.root.getFileHandle(suggestedName)
+  })
+  Object.assign(window, { showSaveFilePicker: picker })
+  return picker
 }
 
 describe('leaving with changes', () => {
@@ -197,6 +236,139 @@ describe('unlocking', () => {
     await answer('pass')
     await opening
     expect(files.opened.value?.name).toBe('a.txt')
+  })
+})
+
+describe('saving another archive as a zip', () => {
+  const NOTE =
+    'The zip has the same password as box.7z. Windows File Explorer can’t open it. Use 7-Zip or this app.'
+
+  const readZip = async (file: File, password?: string) => {
+    const found: Record<string, string> = {}
+    for (const item of await new ZipReader(new BlobReader(file), { password }).getEntries()) {
+      if (item.directory) continue
+      expect(item).toMatchObject({ encrypted: !!password, zipCrypto: false })
+      found[item.filename] = await (await item.getData(new BlobWriter())).text()
+    }
+    return found
+  }
+
+  async function openAndEdit(archive: FakeArchive) {
+    unpacked.archive = archive
+    const opening = files.openUploads([text('box.7z', '7z')])
+    if (archive.password) await answer(archive.password)
+    await opening
+    await files.open(entry('a.txt'))
+    await files.saveFile(new File(['edited'], 'a.txt'))
+  }
+
+  /** Answers the only question. '' keeps the password, null cancels. */
+  async function saveWith(choice: string | null) {
+    const saving = files.saveZip()
+    const { question } = await answer(choice)
+    await saving
+    expect(dialogs.question.value).toBeNull()
+    return question
+  }
+
+  it('keeps its password for every file, and says so', async () => {
+    await openAndEdit({ password: 'pass', files: { 'a.txt': 'a', 'b.txt': 'b' } })
+    const question = await saveWith('')
+    expect(question).toMatchObject({
+      title: 'Keep the password of box.7z?',
+      confirm: 'Keep password',
+      alternative: { label: 'Save without password' },
+      prefersConfirm: true,
+    })
+    expect(question.body).toContain('Windows File Explorer can’t open the zip')
+    expect(question.body).not.toContain('names')
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
+    expect(files.downloadsToCheck.value).toEqual(['box.zip'])
+    expect(files.downloadNotes.value).toEqual([NOTE])
+    expect(files.archive.value).toMatchObject({ name: 'box.zip', locked: false })
+  })
+
+  it('leaves the password out when asked, and says so', async () => {
+    await openAndEdit({ password: 'pass', files: { 'a.txt': 'a', 'b.txt': 'b' } })
+    await saveWith('without')
+    expect(await readZip(downloads[0]!)).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
+    expect(files.downloadNotes.value).toEqual(['The zip has no password.'])
+    expect(files.archive.value).toMatchObject({ name: 'box.zip', locked: false, hasPassword: false })
+
+    // The choice is only for that zip.
+    await files.goUp(0)
+    const opening = files.open(entry('box.7z'))
+    await answer('pass')
+    await opening
+    await files.open(entry('b.txt'))
+    await files.saveFile(new File(['again'], 'b.txt'))
+    await saveWith('')
+    expect(await readZip(downloads[1]!, 'pass')).toEqual({ 'a.txt': 'a', 'b.txt': 'again' })
+  })
+
+  it('changes nothing when the question is cancelled', async () => {
+    await openAndEdit({ password: 'pass', files: { 'a.txt': 'a' } })
+    await saveWith(null)
+    expect(downloads).toEqual([])
+    expect(files.archive.value?.name).toBe('box.7z')
+    expect(files.archiveChanged.value).toBe(true)
+  })
+
+  it('gives no password when the archive had none', async () => {
+    await openAndEdit({ password: '', files: { 'a.txt': 'a' } })
+    await files.saveZip()
+    expect(await readZip(downloads[0]!)).toEqual({ 'a.txt': 'edited' })
+    expect(files.downloadsToCheck.value).toEqual(['box.zip'])
+    expect(files.downloadNotes.value).toEqual([])
+  })
+
+  it('says it too when the save dialog was used', async () => {
+    offerDialog()
+    await openAndEdit({ password: 'pass', files: { 'a.txt': 'a' } })
+    await saveWith('')
+    const made = await (await disk.root.getFileHandle('box.zip')).getFile()
+    expect(await readZip(made, 'pass')).toEqual({ 'a.txt': 'edited' })
+    expect(files.notice.value).toMatchObject({ kind: 'done', text: `Saved box.zip. ${NOTE}` })
+    expect(files.downloadNotes.value).toEqual([])
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('changes nothing when the save dialog is cancelled', async () => {
+    offerDialog('AbortError')
+    await openAndEdit({ password: 'pass', files: { 'a.txt': 'a' } })
+    await saveWith('without')
+    expect(files.archive.value?.name).toBe('box.7z')
+    expect(files.archiveChanged.value).toBe(true)
+    expect(files.notice.value).toBeNull()
+  })
+
+  it('says in the same question that hidden names become readable', async () => {
+    await openAndEdit({ password: 'pass', hidesNames: true, files: { 'a.txt': 'a' } })
+    const question = await saveWith('')
+    expect(question.body).toMatch(/^A zip can’t hide the names of its files\. With the password/)
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'a.txt': 'edited' })
+  })
+
+  it.each([
+    { choice: '', password: 'pass', note: 'The zip has the same password as outer.zip. Windows File Explorer can’t open it. Use 7-Zip or this app.' },
+    { choice: 'without', password: undefined, note: 'The zip has no password.' },
+  ])('asks the same for an archive without a password in a protected zip: $note', async ({ choice, password, note }) => {
+    unpacked.archive = { password: '', files: { 'a.txt': 'a' } }
+    const outer = files.openUploads([await makeZip('outer.zip', { 'box.7z': '7z' }, { password: 'pass' })])
+    await outer
+    const opening = files.open(entry('box.7z'))
+    await answer('pass')
+    await opening
+    await files.open(entry('a.txt'))
+    await files.saveFile(new File(['edited'], 'a.txt'))
+    expect((await saveWith(choice)).title).toBe('Keep the password of outer.zip?')
+    expect(files.notice.value?.text).toBe(`Saved box.zip. ${note}`)
+    await files.goUp(1)
+    const made = entry('box.zip')
+    if (made.kind !== 'file') throw new Error('Not a file')
+    expect(await readZip(await made.read(), password)).toEqual({ 'a.txt': 'edited' })
+    // The zip around it keeps its own password.
+    expect(files.archive.value).toMatchObject({ name: 'outer.zip', hasPassword: true })
   })
 })
 
@@ -1228,17 +1400,6 @@ describe('a download that may not have arrived', () => {
 })
 
 describe('saving with the dialog of the browser', () => {
-  /** Lets the dialog pick a file on the disk, or fail. Like the browser, it empties that file. */
-  function offerDialog(error?: string) {
-    const picker = vi.fn(async ({ suggestedName }: { suggestedName: string }) => {
-      if (error) throw new DOMException('No dialog', error)
-      disk.write(suggestedName, '')
-      return disk.root.getFileHandle(suggestedName)
-    })
-    Object.assign(window, { showSaveFilePicker: picker })
-    return picker
-  }
-
   async function openEdited(name = 'a.txt') {
     await files.openUploads([text(name, 'old')])
     await files.saveFile(new File(['edited'], name))
