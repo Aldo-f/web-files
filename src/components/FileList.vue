@@ -4,7 +4,7 @@ import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
 import type { Entry } from '@/lib/folders'
-import { extensionOf, formatDate, formatSize } from '@/lib/names'
+import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import EntryIcon from './EntryIcon.vue'
 import FileThumbnail from './FileThumbnail.vue'
@@ -41,8 +41,8 @@ function compare(a: Entry, b: Entry): number {
 }
 
 const matches = computed(() => {
-  const text = props.search.trim().toLowerCase()
-  return entries.value.filter((entry) => entry.name.toLowerCase().includes(text)).sort(compare)
+  const text = searchable(props.search.trim())
+  return entries.value.filter((entry) => searchable(entry.name).includes(text)).sort(compare)
 })
 const visible = computed(() => matches.value.slice(0, limit.value))
 const allSelected = computed(

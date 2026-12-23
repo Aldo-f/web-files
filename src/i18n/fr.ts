@@ -17,11 +17,13 @@ export const fr: Messages = {
     'Vos fichiers ne sont jamais envoyés vers un serveur. Le navigateur peut parler d’« importer » quand vous les ouvrez, mais ils restent sur ce PC.',
   language: 'Langue',
   sourceCode: 'Code source sur GitHub',
+  copyAddress: 'Copier l’adresse',
+  addressCopied: 'Copié',
 
   // Welcome
   welcomeTitle: 'Ouvrez un fichier, un fichier ZIP ou un dossier',
   openFilesHelp:
-    'Consultez ou modifiez des copies de fichiers et de fichiers ZIP. Les originaux ne sont jamais modifiés, même si vous supprimez un élément ici. Téléchargez le résultat pour conserver vos modifications. Vous pouvez également déposer des fichiers ici.',
+    'Consultez ou modifiez des copies de fichiers et de fichiers ZIP. Les originaux ne sont pas modifiés, même si vous supprimez un élément ici, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez le résultat pour conserver vos modifications. Vous pouvez également déposer des fichiers ici.',
   checkDownloadsHelp:
     'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
   addFolderHelp:
@@ -38,7 +40,7 @@ export const fr: Messages = {
   extractAll: 'Tout extraire',
   saveZip: 'Enregistrer le ZIP',
   saveAndDownloadZip: 'Enregistrer et télécharger le ZIP',
-  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés. Téléchargez les fichiers pour conserver vos modifications.',
+  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications.',
   onDiskHelp: (trash) =>
     `Ce sont les vrais fichiers de ce PC. Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
   selectedCount: (count) => `Sélection : ${count}`,
@@ -104,7 +106,7 @@ export const fr: Messages = {
   // Questions
   cancel: 'Annuler',
   discardTitle: (names) => `Abandonner les modifications de ${names} ?`,
-  discardText: 'Le texte que vous avez modifié n’a pas été enregistré.',
+  discardText: 'Vos modifications de ce fichier n’ont pas été enregistrées.',
   discardZip: 'Vos modifications ne sont pas encore enregistrées dans le fichier ZIP.',
   discard: 'Abandonner les modifications',
   keepEditing: 'Continuer à modifier',
@@ -138,12 +140,15 @@ export const fr: Messages = {
   moved: (what, folder) => `Déplacé vers « ${folder} » : ${what}.`,
   copying: 'Copie',
   copied: (what, folder) => `Copié vers « ${folder} » : ${what}.`,
+  gotName: (name) => `Le nouveau nom est « ${name} ».`,
   extracting: 'Extraction',
   extracted: (folder) => `Extrait vers « ${folder} ».`,
   extractedFolder: 'Extrait',
   savingZip: 'Enregistrement du ZIP',
   saved: (name) => `Enregistré : ${name}.`,
   preparingDownload: 'Préparation du téléchargement',
+  losesDot: (name) =>
+    `Le navigateur enregistre ce fichier sous le nom « ${name} ». Remettez le point, ou téléchargez-le dans un fichier ZIP.`,
   downloading: (what) => `Téléchargement : ${what}.`,
   downloadName: 'Fichiers',
   readyToSave: (name) => `${name} est prêt`,
@@ -177,9 +182,14 @@ export const fr: Messages = {
   emptyPick: 'Ce dossier est vide.',
   noFolderPick: 'Ce navigateur ne peut pas ouvrir un dossier entier ici, mais uniquement des fichiers individuels.',
   insideItself: 'Un dossier ne peut pas se trouver à l’intérieur de lui-même.',
+  unfinishedStays: 'Une copie incomplète n’a pas pu être supprimée. Supprimez-la vous-même.',
+  renamedHalfway: (name) => `C’est « ${name} ». Il porte ce nom parce que le renommage s’est arrêté en cours de route.`,
+  originalInPlace: 'L’original reste à sa place.',
   originalStays: (reason) => `Copié, mais l’original est toujours là. ${reason}`,
   hiddenFilesStay:
-    'Ce dossier contient des fichiers que le navigateur cache à ce site, tels que les fichiers .dll, .ini ou .lnk. Les autres ont été déplacés, tandis que ceux-là sont restés à leur emplacement d’origine.',
+    'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que les fichiers .dll, .ini ou .lnk, ou des liens symboliques. Le reste a été déplacé, tandis que ceux-là sont restés à leur emplacement d’origine. Déplacez-les ou supprimez-les dans votre gestionnaire de fichiers.',
+  hiddenFilesLeft:
+    'Ce dossier contient des fichiers ou des liens que le navigateur cache à ce site, tels que des liens symboliques, et ne peut donc pas être supprimé ici. Ses autres fichiers sont supprimés. Supprimez le reste dans votre gestionnaire de fichiers.',
   nameTaken: 'Ce nom est déjà utilisé ici.',
   nameMissing: 'Entrez un nom.',
   nameCharacters: 'Un nom ne peut pas contenir < > : " / \\ | ? *',
@@ -191,6 +201,8 @@ export const fr: Messages = {
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Reconnectez le dossier et autorisez l’accès.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
+    refusedName: (name: string) => `Le navigateur ne laisse pas les sites créer « ${name} ». Faites-le dans votre gestionnaire de fichiers.`,
+    changed: 'Un autre programme l’a modifié entre-temps.',
     inUse: 'Un autre programme est en train de l’utiliser. Fermez ce programme et réessayez.',
     noSpace: 'L’espace libre est insuffisant.',
     badName: 'Le navigateur n’autorise pas ce nom de fichier ou ce type de fichier.',
@@ -198,6 +210,15 @@ export const fr: Messages = {
     missingPart:
       'Une partie de Web Files ne peut pas être chargée. Le site a probablement été mis à jour, ou il n’y a pas de connexion. Enregistrez ou téléchargez votre travail, puis rechargez cette page.',
   },
+
+  // Changed by another program
+  changedTitle: (name) => `${name} a été modifié sur le disque`,
+  changedBody: 'Un autre programme ou onglet a enregistré ce fichier après son ouverture. Si vous le remplacez, cette version sera perdue.',
+  overwrite: 'Remplacer',
+  saveAsCopy: 'Enregistrer une copie',
+  fileOutdated: 'Un autre programme a modifié ce fichier. Vous voyez encore l’ancien contenu.',
+  zipOutdated:
+    'Un autre programme a modifié ce zip après son ouverture, donc rien n’a été enregistré. Les fichiers que vous n’avez pas modifiés ne peuvent plus être lus. Pour garder vos modifications, téléchargez les fichiers modifiés un par un.',
 
   // Suspicious files
   risks: {
@@ -223,6 +244,7 @@ export const fr: Messages = {
   restoring: 'Restauration',
   restored: (what) => `Restauré : ${what}.`,
   movedToTrash: (what, folder) => `Déplacé vers « ${folder} » : ${what}.`,
+  restInTrash: (folder) => `Ce qui a été supprimé se trouve dans « ${folder} ».`,
   deleteForGood: 'Supprimer définitivement',
   inTrash: 'Il s’agit de fichiers supprimés. Si vous les supprimez ici, c’est définitif.',
 
