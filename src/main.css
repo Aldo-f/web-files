@@ -201,6 +201,22 @@ dialog::backdrop {
   white-space: nowrap;
 }
 
+/* The page scrolls here. Keeps what gets focus out from under a message. */
+@media (max-width: 48rem) {
+  html:has(.toast) {
+    scroll-padding-bottom: 6rem;
+  }
+
+  html:has(.with-pane .toast) {
+    scroll-padding-block: 6rem 0;
+  }
+
+  /* The message itself is always in view. */
+  .toast button {
+    scroll-margin-block: -6rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

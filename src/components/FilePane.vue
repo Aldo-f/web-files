@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, Download, FilePen, Pencil, X } from '@lucide/vue'
-import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { type Component, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
@@ -8,15 +8,19 @@ import { fitsInMemory, holdFile } from '@/lib/hold'
 import { formatSize } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
 import { explainError } from '@/lib/operations'
+import { isMissingPart } from '@/lib/parts'
 import { previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
 import { riskOf, type Risk } from '@/lib/risk'
 import ChecksumBox from './ChecksumBox.vue'
+import MissingPart from './MissingPart.vue'
 import RiskIcon from './RiskIcon.vue'
 
-const ImageEditor = defineAsyncComponent(() => import('./ImageEditor.vue'))
-const OfficePreview = defineAsyncComponent(() => import('./OfficePreview.vue'))
-const PdfEditor = defineAsyncComponent(() => import('./PdfEditor.vue'))
-const TextEditor = defineAsyncComponent(() => import('./TextEditor.vue'))
+const part = <T extends Component>(loader: () => Promise<{ default: T }>) =>
+  defineAsyncComponent<T>({ loader, errorComponent: MissingPart })
+const ImageEditor = part(() => import('./ImageEditor.vue'))
+const OfficePreview = part(() => import('./OfficePreview.vue'))
+const PdfEditor = part(() => import('./PdfEditor.vue'))
+const TextEditor = part(() => import('./TextEditor.vue'))
 
 /** Files inside a zip are unpacked into memory to show them. */
 const MEMORY_LIMIT = 300 * 1024 * 1024
@@ -103,7 +107,10 @@ async function load(entry: FileEntry) {
       return
     }
     const isBroken = !(error instanceof DOMException)
-    message.value = () => (isBroken ? brokenMessage() : t.value.cantShow(explainError(error)))
+    message.value = () => {
+      if (isMissingPart(error)) return explainError(error)
+      return isBroken ? brokenMessage() : t.value.cantShow(explainError(error))
+    }
   }
 }
 
@@ -134,12 +141,15 @@ function failed() {
   clear()
   message.value = brokenMessage
 }
+
+const title = useTemplateRef('title')
+defineExpose({ focusTitle: () => title.value?.focus() })
 </script>
 
 <template>
   <section v-if="opened" aria-labelledby="pane-title">
     <header>
-      <h2 id="pane-title">
+      <h2 id="pane-title" ref="title" tabindex="-1">
         {{ opened.name }}
         <small v-if="opened.size !== null">{{ formatSize(opened.size) }}</small>
       </h2>
@@ -154,67 +164,69 @@ function failed() {
       </button>
     </header>
 
-    <p v-if="risk" class="risk" :class="risk.level">
-      <RiskIcon :risk="risk" aria-hidden="true" />
-      <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}</span>
-    </p>
+    <div class="body">
+      <p v-if="risk" class="risk" :class="risk.level">
+        <RiskIcon :risk="risk" aria-hidden="true" />
+        <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}</span>
+      </p>
 
     <p v-if="openedIsOutdated" class="risk" role="status">{{ t.fileOutdated }}</p>
 
-    <p v-if="message" class="message" role="status">{{ message() }}</p>
-    <template v-else-if="preview">
-      <ImageEditor
-        v-if="preview.kind === 'image'"
-        :key="preview.url"
-        :name="opened.name"
-        :url="preview.url"
-        :mime="preview.mime"
-        :changed="editorChanged"
-        :saving="saving"
-        :inert="saving"
-        @change="editorChanged = $event"
-        @save="save"
-        @failed="failed"
-      />
-      <div v-else-if="preview.kind === 'video'" class="media">
-        <video :src="preview.url" controls @error="failed"></video>
-      </div>
-      <div v-else-if="preview.kind === 'audio'" class="media">
-        <audio :src="preview.url" controls @error="failed"></audio>
-      </div>
-      <template v-else-if="preview.kind === 'pdf'">
-        <div class="pdf-bar">
-          <button type="button" class="button" :disabled="saving" @click="togglePages">
-            <component :is="editingPages ? ArrowLeft : FilePen" aria-hidden="true" />
-            {{ editingPages ? t.backToPreview : t.editPages }}
-          </button>
-        </div>
-        <PdfEditor
-          v-if="editingPages"
+      <p v-if="message" class="message" role="status">{{ message() }}</p>
+      <template v-else-if="preview">
+        <ImageEditor
+          v-if="preview.kind === 'image'"
           :key="preview.url"
-          :file="preview.file"
+          :name="opened.name"
+          :url="preview.url"
+          :mime="preview.mime"
+          :changed="editorChanged"
           :saving="saving"
           :inert="saving"
           @change="editorChanged = $event"
           @save="save"
+          @failed="failed"
         />
-        <iframe v-else :src="`${preview.url}#navpanes=0&view=FitH`" :title="opened.name"></iframe>
-      </template>
-      <TextEditor
-        v-else-if="preview.kind === 'text'"
-        :key="request"
-        :name="opened.name"
-        :content="preview.content"
-        :changed="editorChanged"
-        :saving="saving"
-        @change="editorChanged = true"
-        @save="save"
-      />
+        <div v-else-if="preview.kind === 'video'" class="media">
+          <video :src="preview.url" controls @error="failed"></video>
+        </div>
+        <div v-else-if="preview.kind === 'audio'" class="media">
+          <audio :src="preview.url" controls @error="failed"></audio>
+        </div>
+        <template v-else-if="preview.kind === 'pdf'">
+          <div class="pdf-bar">
+            <button type="button" class="button" :disabled="saving" @click="togglePages">
+              <component :is="editingPages ? ArrowLeft : FilePen" aria-hidden="true" />
+              {{ editingPages ? t.backToPreview : t.editPages }}
+            </button>
+          </div>
+          <PdfEditor
+            v-if="editingPages"
+            :key="preview.url"
+            :file="preview.file"
+            :saving="saving"
+            :inert="saving"
+            @change="editorChanged = $event"
+            @save="save"
+          />
+          <iframe v-else :src="`${preview.url}#navpanes=0&view=FitH`" :title="opened.name"></iframe>
+        </template>
+        <TextEditor
+          v-else-if="preview.kind === 'text'"
+          :key="request"
+          :name="opened.name"
+          :content="preview.content"
+          :changed="editorChanged"
+          :saving="saving"
+          @change="editorChanged = true"
+          @save="save"
+        />
       <OfficePreview v-else-if="preview.kind === 'document'" :word="preview.word" />
-      <OfficePreview v-else-if="preview.kind === 'sheet'" :key="request" :sheets="preview.sheets" />
-    </template>
+        <OfficePreview v-else-if="preview.kind === 'sheet'" :key="request" :sheets="preview.sheets" />
+      </template>
 
-    <ChecksumBox :key="opened.name" :entry="opened" />
+      <ChecksumBox :key="opened.name" :entry="opened" />
+    </div>
   </section>
 </template>
 
@@ -224,8 +236,21 @@ section {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  grid-row: 1 / -1;
   border-inline-start: 1px solid var(--line);
+}
+
+header,
+.body {
   background: var(--panel);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 header {
@@ -255,7 +280,7 @@ small {
 
 .media {
   display: grid;
-  flex: 1;
+  flex: 1 0 12rem;
   place-items: center;
   min-height: 0;
   padding: 0 1rem 1rem;
@@ -272,7 +297,7 @@ audio {
 }
 
 iframe {
-  flex: 1;
+  flex: 1 0 12rem;
   width: 100%;
   border: 0;
 }
@@ -296,5 +321,32 @@ iframe {
   flex: 1;
   padding: 0 1rem 0.75rem;
   color: var(--muted);
+}
+
+/* The app shows a message between the name and the contents. */
+@media (max-width: 64rem) {
+  section {
+    display: contents;
+  }
+
+  header,
+  .body {
+    grid-column: 2;
+  }
+
+  header {
+    order: 1;
+  }
+
+  .body {
+    order: 3;
+  }
+}
+
+@media (max-width: 48rem) {
+  .body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
 }
 </style>

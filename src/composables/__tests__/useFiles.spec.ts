@@ -158,6 +158,47 @@ describe('saving', () => {
   })
 })
 
+describe('unlocking', () => {
+  it('asks for a password when the field is empty', async () => {
+    await files.openUploads([await makeZip('a.zip', { 'a.txt': 'a' }, { password: 'pass' })])
+    const opening = files.open(entry('a.txt'))
+    expect((await answer('')).problem).toBe('Enter a password.')
+    await answer(null)
+    await opening
+    expect(files.opened.value).toBeNull()
+  })
+
+  it('explains that accents can fail', async () => {
+    const contents = { 'a.txt': 'secret text' }
+    await files.openUploads([await makeZip('a.zip', contents, { password: 'pass', zipCrypto: true })])
+    const opening = files.open(entry('a.txt'))
+    expect((await answer('wrong')).problem).toMatch(/^This password is wrong.*\.$/)
+    expect((await answer('wrong')).problem).not.toContain('accents')
+    expect((await answer('pass\u00e9')).problem).toMatch(
+      /^This password is wrong.*\. Passwords with accents can fail when the zip was made by an older program\.$/,
+    )
+    await answer('pass')
+    await opening
+    expect(files.opened.value?.name).toBe('a.txt')
+  })
+
+  it('always blames the password when it is wrong', async () => {
+    const contents = { 'a.txt': 'secret' }
+    await files.openUploads([await makeZip('a.zip', contents, { password: 'pass', zipCrypto: true })])
+    const opening = files.open(entry('a.txt'))
+    const { check } = (await vi.waitFor(() => dialogs.question.value!.input))!
+    // Until one gets past the quick check, as 1 in 256 does.
+    let problem: string | null = ''
+    for (let number = 0; !problem?.includes('damaged'); number++) {
+      problem = await check!(`w${number}`)
+      expect(problem).toMatch(/^This password is wrong/)
+    }
+    await answer('pass')
+    await opening
+    expect(files.opened.value?.name).toBe('a.txt')
+  })
+})
+
 describe('saving a file that another program changed', () => {
   const save = (content: string) => files.saveFile(new File([content], 'a.txt'))
   const change = (content: string, month = 5) => disk.write('a.txt', content, Date.UTC(2026, month, 1))
@@ -374,6 +415,73 @@ describe('deleting', () => {
     expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
   })
 
+  it('can be undone again after an Undo that failed', async () => {
+    for (const name of ['a', 'b']) disk.write(`${name}.txt`, name)
+    await openDisk()
+    await files.remove(files.entries.value.slice())
+    disk.fail('write', 'b.txt', 'QuotaExceededError')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(files.notice.value?.kind).toBe('problem'))
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+    expect(files.notice.value).toMatchObject({ failures: [{ name: 'b.txt' }], otherAction: { label: 'Undo' } })
+    expect(files.notice.value!.text).toContain('Web Files - Deleted')
+
+    disk.repair()
+    files.notice.value!.otherAction!.run()
+    await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt']))
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
+    expect(files.notice.value).toMatchObject({ kind: 'done', action: undefined })
+  })
+
+  it('is not undone twice when only the copy in the deleted files stays', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    await files.remove([entry('a.txt')])
+    disk.fail('remove', 'a.txt', 'NoModificationAllowedError')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(files.notice.value?.kind).toBe('problem'))
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+    expect(disk.contents()).toMatchObject({ 'a.txt': 'a' })
+    expect(files.notice.value!.otherAction).toBeUndefined()
+  })
+
+  it('of everything keeps the files that were deleted earlier, and can be undone', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    await openDisk()
+    await files.remove([entry('a.txt')])
+    const [earlier] = Object.keys(disk.contents()).filter((path) => path.endsWith('/a.txt'))
+    await files.remove(files.entries.value.slice())
+    expect(names()).toEqual(['Web Files - Deleted'])
+    expect(disk.contents()).toHaveProperty([earlier!], 'a')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(names()).toEqual(['Web Files - Deleted', 'b.txt']))
+    expect(disk.contents()).toEqual({ [earlier!]: 'a', 'b.txt': 'b' })
+  })
+
+  it('of only the deleted files is permanent, and says what that means', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    await files.remove([entry('a.txt')])
+    const emptying = files.remove([entry('Web Files - Deleted')])
+    const { question } = await answer()
+    await emptying
+    expect(question.body).toContain('deleted earlier')
+    expect(disk.contents()).toEqual({})
+    expect(files.notice.value).toMatchObject({ kind: 'done', action: undefined })
+  })
+
+  it('of everything with Shift is permanent for the deleted files too', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    await openDisk()
+    await files.remove([entry('a.txt')])
+    const deleting = files.remove(files.entries.value.slice(), true)
+    await answer()
+    await deleting
+    expect(disk.contents()).toEqual({})
+  })
+
   it('for good on a full disk leaves no copies behind', async () => {
     disk.write('Photos/1.jpg', '1')
     disk.write('Photos/2.jpg', '2')
@@ -441,6 +549,187 @@ describe('deleting', () => {
     expect((await answer()).question.title).toContain('b.txt')
     await vi.waitFor(() => expect(disk.contents()).not.toHaveProperty('b.txt'))
     expect(Object.values(disk.contents())).toEqual(['a'])
+  })
+})
+
+describe('renaming an open file', () => {
+  async function openEdited() {
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+  }
+
+  it('changes nothing after cancelling', async () => {
+    await openEdited()
+    const before = files.opened.value
+    const renaming = files.rename(entry('a.txt'))
+    expect((await answer(null)).question.title).toBe('Rename a.txt')
+    await renaming
+    expect(files.opened.value).toBe(before)
+    expect(files.editorChanged.value).toBe(true)
+  })
+
+  it('asks about unsaved text after the name, and keeps it when that is cancelled', async () => {
+    await openEdited()
+    const before = files.opened.value
+    const renaming = files.rename(entry('a.txt'))
+    await answer('c.txt')
+    expect((await answer(null)).question.title).toBe('Discard changes to a.txt?')
+    await renaming
+    expect(files.opened.value).toBe(before)
+    expect(files.editorChanged.value).toBe(true)
+    expect(names()).toEqual(['a.txt', 'b.txt'])
+  })
+
+  it('keeps the file open under its new name', async () => {
+    await openEdited()
+    const renaming = files.rename(entry('a.txt'))
+    await answer('c.txt')
+    await answer()
+    await renaming
+    expect(files.opened.value?.name).toBe('c.txt')
+    expect(await (await files.opened.value!.read()).text()).toBe('a')
+  })
+
+  it('shows the file again when renaming fails', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    await files.open(entry('a.txt'))
+    const before = files.opened.value
+    disk.fail('write', 'c.txt', 'QuotaExceededError')
+    const renaming = files.rename(entry('a.txt'))
+    await answer('c.txt')
+    await renaming
+    expect(files.opened.value?.name).toBe('a.txt')
+    expect(files.opened.value).not.toBe(before)
+  })
+
+  it('leaves another open file and its unsaved text alone', async () => {
+    await openEdited()
+    const before = files.opened.value
+    const renaming = files.rename(entry('b.txt'))
+    await answer('c.txt')
+    await renaming
+    expect(names()).toEqual(['a.txt', 'c.txt'])
+    expect(files.opened.value).toBe(before)
+    expect(files.editorChanged.value).toBe(true)
+  })
+})
+
+describe('opening a search result', () => {
+  it('says when it is gone, and leaves everything as it was', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('sub/b.txt', 'b')
+    await openDisk()
+    const [level] = files.path.value
+    const sub = entry('sub')
+    if (sub.kind !== 'directory') throw new Error('Not a folder')
+    const levels = [level!, { folder: await sub.open() }]
+    await files.open(entry('a.txt'))
+    await files.openResult({ entry: text('gone.txt', ''), levels })
+    expect(files.notice.value?.text).toBe('It no longer exists. Refresh the list.')
+    expect(files.opened.value?.name).toBe('a.txt')
+    expect(files.path.value).toHaveLength(1)
+
+    await files.openResult({ entry: text('b.txt', 'b'), levels })
+    expect(files.opened.value?.name).toBe('b.txt')
+    expect(files.path.value).toHaveLength(2)
+  })
+})
+
+describe('a USB stick that is pulled out', () => {
+  /** What is on the stick after it was pulled out while the app wrote this file. */
+  async function interruptUndo() {
+    disk.write('big.bin', 'big')
+    await openDisk()
+    await files.remove([entry('big.bin')])
+    disk.fail('write', 'big.bin', 'NotFoundError')
+    disk.fail('remove', 'big.bin', 'NotFoundError')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(files.notice.value?.kind).toBe('problem'), { timeout: 3000 })
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+    disk.write('big.bin.crswap', 'b')
+    disk.repair()
+  }
+
+  it('gives the full file back with Undo, and never removes the empty one by itself', async () => {
+    await interruptUndo()
+    expect(disk.contents()).toMatchObject({ 'big.bin': '' })
+    files.notice.value!.otherAction!.run()
+    await vi.waitFor(() => expect(names()).toContain('big (2).bin'))
+    expect(disk.contents()).toEqual({ 'big.bin': '', 'big.bin.crswap': 'b', 'big (2).bin': 'big' })
+    expect(files.notice.value?.text).toContain('The new name is “big (2).bin”')
+  })
+
+  it('names the incomplete file when the folder is opened again, and removes it after a question', async () => {
+    await interruptUndo()
+    await files.goTo(files.current.value!)
+    expect(files.incomplete.value.map(({ name }) => name)).toEqual(['big.bin'])
+
+    const staying = files.removeIncomplete()
+    const { question } = await answer(null)
+    await staying
+    expect(question.list).toEqual([{ name: 'big.bin', text: '' }])
+    expect(disk.contents()).toMatchObject({ 'big.bin': '', 'big.bin.crswap': 'b' })
+
+    const removing = files.removeIncomplete()
+    await answer()
+    await removing
+    expect(names()).toEqual(['Web Files - Deleted'])
+    expect(files.incomplete.value).toEqual([])
+    // The full file is still there.
+    expect(Object.values(disk.contents())).toEqual(['big'])
+  })
+
+  it('shows nothing about it in another folder', async () => {
+    disk.write('big.bin', '')
+    disk.write('big.bin.crswap', 'b')
+    disk.write('sub/a.txt', '')
+    await openDisk()
+    expect(files.incomplete.value).toHaveLength(1)
+    await files.open(entry('sub'))
+    expect(files.incomplete.value).toEqual([])
+  })
+})
+
+describe('Undo for something that is closed', () => {
+  it('is gone with the working copy, after a question about the edits it could bring back', async () => {
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+    await files.open(entry('a.txt'))
+    await files.saveFile(new File(['edited'], 'a.txt'))
+    await files.remove([entry('a.txt')])
+
+    const staying = files.removeLocation(files.current.value!)
+    await answer(null)
+    await staying
+    expect(files.notice.value?.action?.label).toBe('Undo')
+
+    const closing = files.removeLocation(files.current.value!)
+    await answer()
+    await closing
+    expect(files.locations.value).toEqual([])
+    expect(files.notice.value).toBeNull()
+    expect(files.unsaved.value).toBe(false)
+  })
+
+  it('is gone with the edits in a zip', async () => {
+    await files.openUploads([await makeZip('a.zip', { 'm.txt': 'm', 'n.txt': 'n' })])
+    await files.remove([entry('m.txt')])
+    const leaving = files.goUp(0)
+    await answer()
+    await leaving
+    expect(files.notice.value).toBeNull()
+  })
+
+  it('still works from another folder', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('sub/b.txt', 'b')
+    await openDisk()
+    await files.remove([entry('a.txt')])
+    await files.open(entry('sub'))
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(files.notice.value?.text).toBe('Restored a.txt.'))
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'sub/b.txt': 'b' })
   })
 })
 
@@ -968,6 +1257,32 @@ describe('saving with the dialog of the browser', () => {
   })
 })
 
+describe('downloading a name that starts with a dot', () => {
+  it('says which name it gets, and offers a zip', async () => {
+    await files.openUploads([text('.env', 'secret'), text('b.txt', 'b')])
+    await files.downloadItems([entry('.env')])
+    expect(files.notice.value?.text).toContain('“env”')
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(downloads.map(({ name }) => name)).toEqual(['.env', 'env.zip']))
+    const [zipped] = await new ZipReader(new BlobReader(downloads[1]!)).getEntries()
+    expect(zipped!.filename).toBe('.env')
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+
+    await files.downloadItems([entry('b.txt')])
+    expect(files.notice.value).toEqual({ kind: 'done', text: 'Downloading b.txt.' })
+  })
+
+  it('still asks whether an edited file arrived', async () => {
+    await files.openUploads([text('.env', 'old')])
+    await files.open(entry('.env'))
+    await files.saveFile(new File(['new'], '.env'))
+    await files.downloadItems([entry('.env')])
+    expect(files.notice.value?.text).toContain('“env”')
+    expect(files.downloadsToCheck.value).toEqual(['env'])
+    expect(files.unsaved.value).toBe(true)
+  })
+})
+
 describe('replacing an original', () => {
   /** Like a file on this PC: it can't be read after another file took its place. */
   function original(file: File) {
@@ -1129,5 +1444,24 @@ describe('showing what is not downloaded', () => {
     await saveIn('a.txt')
     expect(files.editedHere.value.size).toBe(0)
     expect(files.editedIn(files.current.value)).toEqual([])
+  })
+})
+
+describe('the selection after copying', () => {
+  it('is cleared, so it can’t be changed later by mistake', async () => {
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
+    const target = await files.here.value!.createFolder('Work')
+    files.selected.value = new Set(['a.txt'])
+    await files.transfer('copy', [entry('a.txt')], target, files.container.value!)
+    expect(files.selection.value).toEqual([])
+  })
+
+  it('stays when something was not copied', async () => {
+    await files.openUploads([text('a.txt', 'a')])
+    const target = await files.here.value!.createFolder('Work')
+    target.put = () => Promise.reject(new Error('full'))
+    files.selected.value = new Set(['a.txt'])
+    await files.transfer('copy', [entry('a.txt')], target, files.container.value!)
+    expect(files.selection.value).toHaveLength(1)
   })
 })

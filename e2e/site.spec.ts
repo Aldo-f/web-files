@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import SevenZip from '7z-wasm'
@@ -7,8 +7,8 @@ import { PDFDocument } from 'pdf-lib'
 import type { Locator, Page } from '@playwright/test'
 import { expect, openFiles, test, testFile } from './fixtures'
 
-async function makeZip(files: Record<string, string>): Promise<Uint8Array> {
-  const writer = new ZipWriter(new BlobWriter())
+async function makeZip(files: Record<string, string>, options = {}): Promise<Uint8Array<ArrayBuffer>> {
+  const writer = new ZipWriter(new BlobWriter(), options)
   for (const [name, content] of Object.entries(files)) await writer.add(name, new TextReader(content))
   return new Uint8Array(await (await writer.close()).arrayBuffer())
 }
@@ -82,6 +82,83 @@ test('edits a file in a zip and keeps the others', async ({ page }) => {
     if (!entry.directory) found[entry.filename] = await entry.getData(new TextWriter())
   }
   expect(found).toEqual({ 'a.txt': 'edited', 'b.txt': 'b' })
+})
+
+/** A wrong password that the quick check of the older encryption accepts, as 1 in 256 does. */
+async function passwordPastQuickCheck(zip: Uint8Array<ArrayBuffer>): Promise<string> {
+  const [entry] = await new ZipReader(new BlobReader(new Blob([zip]))).getEntries()
+  if (!entry || entry.directory) throw new Error('No file')
+  for (let number = 0; ; number++) {
+    const password = `w${number}`
+    const options = { password, checkPasswordOnly: true }
+    if (await entry.getData(new BlobWriter(), options).then(() => true, () => false)) return password
+  }
+}
+
+test('asks again after a wrong password for an older zip', async ({ page }) => {
+  const zip = await makeZip({ 'a.txt': 'secret '.repeat(100) }, { password: 'pass', zipCrypto: true })
+  await openFiles(page, testFile('old.zip', zip))
+  await page.getByRole('button', { name: 'a.txt', exact: true }).click()
+  const password = page.getByRole('textbox', { name: 'Password' })
+  await password.fill(await passwordPastQuickCheck(zip))
+  await password.press('Enter')
+  await expect(page.getByText('This password is wrong, or the archive is damaged.')).toBeVisible()
+  await password.fill('pass')
+  await password.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveValue(/^secret/)
+})
+
+test('shows that it checks the password of a large older zip, and can stop', async ({ page }, testInfo) => {
+  // Stops halfway while it checks the password, so a fast computer isn't done before the message.
+  await page.addInitScript(() => {
+    const { stream, arrayBuffer } = Blob.prototype
+    let total = 0
+    const read = async (size: number) => {
+      if (!document.querySelector('dialog[open]')) return
+      total += size
+      if (total > 3_000_000) await new Promise(() => {})
+    }
+    // zip.js uses one or the other, depending on the browser.
+    Blob.prototype.arrayBuffer = async function () {
+      await read(this.size)
+      return arrayBuffer.call(this)
+    }
+    Blob.prototype.stream = function () {
+      const slow = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+        async transform(whole, controller) {
+          // Firefox gives contents in memory as one part.
+          for (let start = 0; start < whole.length; start += 65_536) {
+            const part = whole.slice(start, start + 65_536)
+            await read(part.length)
+            controller.enqueue(part)
+          }
+        },
+      })
+      return stream.call(this).pipeThrough(slow)
+    }
+  })
+  await page.reload()
+  const content = 'x'.repeat(6 * 1024 * 1024)
+  const zip = await makeZip({ 'a.txt': content }, { password: 'pass', zipCrypto: true, level: 0 })
+  // Firefox reads a file on disk in parts, but one from memory all at once.
+  const path = testInfo.outputPath('old.zip')
+  await writeFile(path, zip)
+  await openFiles(page, path)
+  const file = page.getByRole('button', { name: 'a.txt', exact: true })
+  const dialog = page.getByRole('dialog')
+  await file.click()
+  await dialog.getByRole('button', { name: 'Unlock' }).click()
+  await expect(dialog.getByText('Enter a password.')).toBeVisible()
+
+  await dialog.getByRole('textbox').fill('pass')
+  await dialog.getByRole('button', { name: 'Unlock' }).click()
+  await expect(dialog.getByRole('status')).toHaveText(/^Checking the password… \d+%$/)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+
+  await file.click()
+  await expect(dialog.getByRole('status')).toBeEmpty()
+  await expect(dialog.getByRole('button', { name: 'Unlock' })).toBeEnabled()
 })
 
 test('warns before closing a tab with a new zip, but not after only viewing', async ({ page }) => {
@@ -242,6 +319,66 @@ test.describe('coming back with the Back button', () => {
   })
 })
 
+test('finds a name with accents from a Mac, in the list and below it', async ({ page }) => {
+  const separate = 'résumé.txt'.normalize('NFD')
+  const composed = 'résumé.txt'.normalize('NFC')
+  const inner = await makeZip({ [separate]: 'a', [composed.toUpperCase()]: 'b', 'other.txt': 'c' })
+  await openFiles(page, testFile('box.zip', inner), testFile(separate, 'd'), testFile('other.txt', 'e'))
+  const field = page.getByRole('searchbox')
+  const rows = page.locator('[data-row]')
+  await expect(rows).toHaveCount(3)
+  for (const typed of ['résumé'.normalize('NFC'), 'résumé'.normalize('NFD'), 'RÉSUMÉ', 'resume']) {
+    await field.fill(typed)
+    await expect(rows).toHaveCount(1)
+  }
+  await page.getByRole('checkbox', { name: 'Also in subfolders and zips' }).check()
+  await expect(page.getByText('3 results')).toBeVisible()
+})
+
+test('says that the browser leaves out the dot of a name', async ({ page }) => {
+  await openFiles(page, testFile('.env', 'a'), testFile('b.txt', 'b'))
+  await page.getByRole('checkbox', { name: 'Select .env' }).check()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  expect((await download).suggestedFilename()).toBe('env')
+  await expect(page.getByText('The browser saves this as “env”.')).toBeVisible()
+  const zip = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download as zip' }).click()
+  expect((await zip).suggestedFilename()).toBe('env.zip')
+})
+
+test('keeps the open file when renaming', async ({ page }) => {
+  await openFiles(page, testFile('notes.txt', 'text'))
+  await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('typed')
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toHaveValue('typed')
+
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.getByRole('textbox', { name: 'New name' }).fill('renamed.txt')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(page.getByRole('textbox', { name: 'Contents of renamed.txt' })).toHaveValue('text')
+})
+
+test('keeps the results of a search right after a rename and a new file', async ({ page }) => {
+  await openFiles(page, testFile('plain.txt', 'a'), testFile('other.txt', 'b'))
+  await page.getByRole('searchbox').fill('plain')
+  await page.getByRole('checkbox', { name: 'Also in subfolders and zips' }).check()
+  const results = page.getByRole('region', { name: 'Search results' })
+  await results.getByRole('button', { name: 'plain.txt' }).click()
+  await page.getByRole('button', { name: 'Rename' }).click()
+  await page.getByRole('textbox', { name: 'New name' }).fill('renamed.txt')
+  await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click()
+  await expect(results.getByText('0 results')).toBeVisible()
+  await expect(results.getByRole('button')).toHaveCount(0)
+
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Add files' }).click()
+  await (await chooser).setFiles(testFile('plain new.txt', 'c'))
+  await expect(results.getByRole('button', { name: 'plain new.txt' })).toBeVisible()
+})
+
 test('opens no other page in a full screen window', async ({ page }) => {
   const link = page.getByRole('link', { name: 'Source code on GitHub' })
   await expect(link).toHaveAttribute('target', '_blank')
@@ -259,9 +396,11 @@ test('opens no other page in a full screen window', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
   await expect(page.locator('a[href]')).toHaveCount(0)
   await expect(page.getByText('https://github.com/KobeBrandt/web-files')).toBeVisible()
-  await page.getByRole('button', { name: 'Copy address' }).click()
-  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
+  await page.getByRole('button', { name: 'Copy address Source code on GitHub' }).click()
+  await expect(page.getByRole('button', { name: 'Copied Source code on GitHub' })).toBeVisible()
   await expect(page).toHaveTitle('https://github.com/KobeBrandt/web-files')
+  await page.getByRole('button', { name: 'Copy address Licenses' }).click()
+  await expect(page).toHaveTitle(new URL('licenses.txt', page.url()).href)
 })
 
 test('opens a .7z', async ({ page }) => {

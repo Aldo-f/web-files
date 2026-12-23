@@ -2,7 +2,9 @@
 import { Save, Search } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
+import { giveFocus } from '@/lib/focus'
 import type { TextContent } from '@/lib/preview'
+import { isShortcut } from '@/lib/shortcut'
 import { TextHistory, type TextChange } from '@/lib/textHistory'
 
 const props = defineProps<{ name: string; content: TextContent; changed: boolean; saving: boolean }>()
@@ -10,6 +12,7 @@ const emit = defineEmits<{ change: []; save: [file: File] }>()
 
 const area = useTemplateRef('area')
 const findField = useTemplateRef('findField')
+const findButton = useTemplateRef('findButton')
 // Text areas use \n for every line, and positions have to match that.
 const text = ref(props.content.text.replace(/\r\n?/g, '\n'))
 const history = new TextHistory(text.value)
@@ -101,11 +104,10 @@ function stepWithEnter(event: KeyboardEvent) {
 
 function onKeydown(event: KeyboardEvent) {
   stepWithEnter(event)
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return
-  const key = event.key.toLowerCase()
-  if (key !== 'z' && key !== 'y') return
+  const isUndo = isShortcut(event, 'z')
+  if (event.isComposing || !(isUndo || isShortcut(event, 'y'))) return
   event.preventDefault()
-  if (key === 'z' && !event.shiftKey) undo()
+  if (isUndo && !event.shiftKey) undo()
   else redo()
 }
 
@@ -143,18 +145,22 @@ function replaceAll() {
 }
 
 function save() {
-  if (props.changed && !props.saving) emit('save', props.content.encode(text.value, props.name))
+  if (!props.changed || props.saving) return
+  emit('save', props.content.encode(text.value, props.name))
+  // Save can't have focus while it is disabled.
+  giveFocus(() => findButton.value)
+}
+
+function useShortcut(event: KeyboardEvent) {
+  if (isShortcut(event, 's')) save()
+  else if (isShortcut(event, 'f')) toggleFind()
+  else return
+  event.preventDefault()
 }
 </script>
 
 <template>
-  <div
-    class="editor"
-    @keydown.ctrl.s.prevent="save"
-    @keydown.meta.s.prevent="save"
-    @keydown.ctrl.f.prevent="toggleFind"
-    @keydown.meta.f.prevent="toggleFind"
-  >
+  <div class="editor" @keydown="useShortcut">
     <p v-if="content.viewOnly" class="note">{{ t.viewOnly[content.viewOnly] }}</p>
 
     <form v-if="finding" class="find" @submit.prevent="findNext" @keydown.esc="toggleFind">
@@ -196,7 +202,7 @@ function save() {
     ></textarea>
 
     <footer>
-      <button type="button" class="button" :aria-pressed="finding" @click="toggleFind">
+      <button ref="findButton" type="button" class="button" :aria-pressed="finding" @click="toggleFind">
         <Search aria-hidden="true" />{{ t.findAndReplace }}
       </button>
       <template v-if="!content.viewOnly">
@@ -212,9 +218,8 @@ function save() {
 <style scoped>
 .editor {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
-  min-height: 0;
 }
 
 .note {
@@ -252,9 +257,8 @@ function save() {
 }
 
 textarea {
-  flex: 1;
+  flex: 1 0 12rem;
   width: 100%;
-  min-height: 8rem;
   padding: 0.75rem 1rem;
   border: 0;
   border-block: 1px solid var(--line);

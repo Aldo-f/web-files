@@ -24,6 +24,7 @@ export const de: Messages = {
   sourceCode: 'Quellcode auf GitHub',
   copyAddress: 'Adresse kopieren',
   addressCopied: 'Kopiert',
+  licenses: 'Lizenzen',
 
   // Welcome
   welcomeTitle: 'Öffnen Sie eine Datei, eine ZIP-Datei oder einen Ordner',
@@ -32,13 +33,14 @@ export const de: Messages = {
   checkDownloadsHelp:
     'Wählen Sie Ihren Ordner „Downloads“ aus, um eine Kopie davon anzusehen. Das Löschen oder Bearbeiten hier hat keine Auswirkungen auf den eigentlichen Ordner. Der Browser bezeichnet dies als „Hochladen“, aber Ihre Dateien bleiben auf diesem PC.',
   addFolderHelp:
-    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner, lässt dies für den Ordner „Downloads“ selbst aber nicht zu.',
+    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens, lässt dies für den Ordner „Downloads“ selbst aber nicht zu.',
   addFolderUnsupported:
     'Dieser Browser kann nicht direkt in einem Ordner arbeiten. Verwenden Sie dafür Edge oder Chrome auf einem Computer.',
 
   // Toolbar
   path: 'Pfad',
   refresh: 'Aktualisieren',
+  reload: 'Neu laden',
   zipChanged: 'Diese ZIP-Datei enthält Änderungen, die noch nicht gespeichert wurden.',
   insideZip: 'Sie befinden sich in einer ZIP-Datei. Sie können sie wie einen Ordner bearbeiten.',
   extractAll: 'Alles entpacken',
@@ -117,8 +119,11 @@ export const de: Messages = {
   hasPassword: (name) => `${name} hat ein Passwort`,
   password: 'Passwort',
   unlock: 'Entsperren',
+  enterPassword: 'Geben Sie ein Passwort ein.',
+  checkingPassword: 'Das Passwort wird geprüft…',
   wrongPassword: 'Dieses Passwort ist falsch.',
   wrongPasswordOrDamaged: 'Dieses Passwort ist falsch oder das Archiv ist beschädigt.',
+  accentsCanFail: 'Passwörter mit Umlauten oder Akzenten funktionieren manchmal nicht, wenn die ZIP-Datei mit einem älteren Programm erstellt wurde.',
   closeTitle: (name) => `${name} schließen?`,
   closeBody: 'Hier gibt es Änderungen, die Sie nicht heruntergeladen haben. Diese gehen verloren.',
   closeWhenDownloaded: (names) =>
@@ -128,7 +133,17 @@ export const de: Messages = {
   renameTitle: (name) => `${name} umbenennen`,
   newName: 'Neuer Name',
   deleteTitle: (what) => `${what} löschen?`,
-  deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft von diesem PC gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden.',
+  incompleteFiles: (count) =>
+    count === 1
+      ? '1 Datei ist hier unvollständig, weil das Schreiben unterbrochen wurde:'
+      : `${count} Dateien sind hier unvollständig, weil das Schreiben unterbrochen wurde:`,
+  removeIncomplete: 'Unvollständige Dateien löschen',
+  removeIncompleteTitle: 'Unvollständige Dateien löschen?',
+  removeIncompleteBody: (folder) =>
+    `Diese Dateien sind leer. Die vollständige Version befindet sich vielleicht noch am alten Ort oder in „${folder}“. Dieser Vorgang kann nicht rückgängig gemacht werden.`,
+  incompleteRemoved: 'Die unvollständigen Dateien wurden gelöscht.',
+  emptyTrash: 'Dadurch werden alle Dateien, die Sie zuvor aus diesem Ordner gelöscht haben, dauerhaft gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden.',
+  deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft von diesem PC gelöscht. In Ordnern gilt das auch für Dateien, die der Browser vor dieser Website verbirgt. Dieser Vorgang kann nicht rückgängig gemacht werden.',
 
   // Jobs
   items: (count) => `${count} Elemente`,
@@ -151,6 +166,8 @@ export const de: Messages = {
   savingZip: 'ZIP-Datei wird gespeichert',
   saved: (name) => `Gespeichert: ${name}.`,
   preparingDownload: 'Download wird vorbereitet',
+  losesDot: (name) =>
+    `Der Browser speichert dies als „${name}“. Setzen Sie den Punkt wieder davor, oder laden Sie es als ZIP-Datei herunter.`,
   downloading: (what) => `Download: ${what}.`,
   downloadName: 'Dateien',
   readyToSave: (name) => `${name} ist bereit`,
@@ -189,7 +206,7 @@ export const de: Messages = {
   originalInPlace: 'Sie bleibt an ihrem Ort.',
   originalStays: (reason) => `Kopiert, aber das Original ist noch da. ${reason}`,
   hiddenFilesStay:
-    'Dieser Ordner enthält Dateien oder Verknüpfungen, die der Browser vor dieser Website verbirgt, wie beispielsweise .dll-, .ini- oder .lnk-Dateien oder symbolische Links. Der Rest wurde verschoben, diese sind jedoch an ihrem ursprünglichen Speicherort geblieben. Verschieben oder löschen Sie sie in Ihrem Dateimanager.',
+    'Dieser Ordner enthält Dateien oder Verknüpfungen, die der Browser vor dieser Website verbirgt, wie beispielsweise .lnk- oder .url-Dateien, desktop.ini, Thumbs.db oder symbolische Links. Der Rest wurde verschoben, diese sind jedoch an ihrem ursprünglichen Speicherort geblieben. Verschieben oder löschen Sie sie in Ihrem Dateimanager.',
   hiddenFilesLeft:
     'Dieser Ordner enthält Dateien oder Verknüpfungen, die der Browser vor dieser Website verbirgt, wie beispielsweise symbolische Links, und kann hier deshalb nicht gelöscht werden. Die anderen Dateien darin sind gelöscht. Löschen Sie den Rest in Ihrem Dateimanager.',
   nameTaken: 'Dieser Name wird hier bereits verwendet.',
@@ -200,7 +217,8 @@ export const de: Messages = {
   nameTooLong: 'Dieser Name ist zu lang.',
   errors: {
     unknown: 'Es ist ein Fehler aufgetreten.',
-    notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Verbinden Sie den Ordner erneut und erlauben Sie den Zugriff.',
+    notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Klicken Sie in der Liste erneut auf den hinzugefügten Ordner und erlauben Sie den Zugriff.',
+    notInTrash: 'Das Element ist nicht mehr bei den gelöschten Dateien und kann daher nicht wiederhergestellt werden.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',
     refusedName: (name: string) => `Der Browser erlaubt Websites nicht, „${name}“ zu erstellen. Machen Sie das in Ihrem Dateimanager.`,
@@ -209,6 +227,8 @@ export const de: Messages = {
     noSpace: 'Es ist nicht genügend Speicherplatz vorhanden.',
     badName: 'Der Browser lässt diesen Dateinamen oder Dateityp nicht zu.',
     unsafe: 'Der Browser hat diese Datei als unsicher blockiert.',
+    missingPart:
+      'Ein Teil von Web Files kann nicht geladen werden. Die Website wurde wahrscheinlich aktualisiert, oder es besteht keine Verbindung. Speichern oder laden Sie Ihre Arbeit herunter, und laden Sie dann diese Seite neu.',
   },
 
   // Changed by another program
