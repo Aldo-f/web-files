@@ -17,11 +17,13 @@ export const de: Messages = {
     'Ihre Dateien werden niemals an einen Server gesendet. Der Browser bezeichnet das Öffnen möglicherweise als „Hochladen“, doch die Dateien bleiben auf diesem PC.',
   language: 'Sprache',
   sourceCode: 'Quellcode auf GitHub',
+  copyAddress: 'Adresse kopieren',
+  addressCopied: 'Kopiert',
 
   // Welcome
   welcomeTitle: 'Öffnen Sie eine Datei, eine ZIP-Datei oder einen Ordner',
   openFilesHelp:
-    'Sie können Kopien von Dateien und ZIP-Dateien anzeigen oder bearbeiten. Die Originale bleiben dabei unverändert, auch wenn Sie hier etwas löschen. Laden Sie das Ergebnis herunter, um Ihre Änderungen zu behalten. Sie können Dateien auch hier ablegen.',
+    'Sie können Kopien von Dateien und ZIP-Dateien anzeigen oder bearbeiten. Die Originale bleiben dabei unverändert, auch wenn Sie hier etwas löschen, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie das Ergebnis herunter, um Ihre Änderungen zu behalten. Sie können Dateien auch hier ablegen.',
   checkDownloadsHelp:
     'Wählen Sie Ihren Ordner „Downloads“ aus, um eine Kopie davon anzusehen. Das Löschen oder Bearbeiten hier hat keine Auswirkungen auf den eigentlichen Ordner. Der Browser bezeichnet dies als „Hochladen“, aber Ihre Dateien bleiben auf diesem PC.',
   addFolderHelp:
@@ -37,7 +39,7 @@ export const de: Messages = {
   extractAll: 'Alles entpacken',
   saveZip: 'ZIP-Datei speichern',
   saveAndDownloadZip: 'ZIP-Datei speichern und herunterladen',
-  workingCopyHelp: 'Dies ist eine Arbeitskopie. Die Originale bleiben unverändert. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten.',
+  workingCopyHelp: 'Dies ist eine Arbeitskopie. Die Originale bleiben unverändert, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten.',
   onDiskHelp: (trash) =>
     `Das sind die echten Dateien auf diesem PC. Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
   selectedCount: (count) => `${count} ausgewählt`,
@@ -103,7 +105,7 @@ export const de: Messages = {
   // Questions
   cancel: 'Abbrechen',
   discardTitle: (names) => `Änderungen an ${names} verwerfen?`,
-  discardText: 'Der von Ihnen geänderte Text wurde nicht gespeichert.',
+  discardText: 'Ihre Änderungen an dieser Datei wurden nicht gespeichert.',
   discardZip: 'Ihre Änderungen wurden noch nicht in der ZIP-Datei gespeichert.',
   discard: 'Änderungen verwerfen',
   keepEditing: 'Weiter bearbeiten',
