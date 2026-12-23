@@ -201,6 +201,11 @@ dialog::backdrop {
   html:has(.with-pane .toast) {
     scroll-padding-block: 6rem 0;
   }
+
+  /* The message itself is always in view. */
+  .toast button {
+    scroll-margin-block: -6rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

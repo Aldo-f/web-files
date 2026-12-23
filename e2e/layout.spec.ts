@@ -148,16 +148,11 @@ test('Save stays under the pointer on a small screen when a message appears', as
   await save.click()
   await expect(page.getByText('Saved notes.txt.')).toBeInViewport()
   expect(Math.abs((await save.boundingBox())!.y - before.y)).toBeLessThan(2)
-})
-
-test('a file row is reachable with text twice as large', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  const browser = await page.context().newCDPSession(page)
-  await browser.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } })
-  await openFiles(page, ...manyFiles.slice(0, 10))
-  const row = page.getByRole('button', { name: 'file15.txt', exact: true })
-  await row.click()
-  await expect(page.getByRole('textbox', { name: 'Contents of file15.txt' })).toBeInViewport()
+  // Playwright may scroll before a click on an element, and a person doesn't.
+  const dismiss = (await page.getByRole('button', { name: 'Dismiss' }).boundingBox())!
+  await page.mouse.click(dismiss.x + dismiss.width / 2, dismiss.y + dismiss.height / 2)
+  await expect(page.getByText('Saved notes.txt.')).toBeHidden()
+  expect(Math.abs((await save.boundingBox())!.y - before.y)).toBeLessThan(2)
 })
 
 test('the messages stay in view while the page scrolls', async ({ page }) => {

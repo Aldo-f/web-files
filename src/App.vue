@@ -97,6 +97,15 @@ function choose(target: Folder, level: Level) {
 // On small screens the page scrolls, and an opened file takes the place of the list.
 const work = useTemplateRef('work')
 let listPosition = 0
+let bottom = 0
+
+/** Keeps Save under the pointer when a message comes in above it, or goes away. */
+const message = () => [job.value, notice.value, downloadsToCheck.value]
+watch(message, () => (bottom = work.value!.getBoundingClientRect().bottom))
+watch(message, () => {
+  const isUsingHeader = !!document.activeElement?.closest('header')
+  if (opened.value && !isUsingHeader) window.scrollBy(0, work.value!.getBoundingClientRect().bottom - bottom)
+}, { flush: 'post' })
 
 watch(opened, (file, before) => {
   if (file && !before) listPosition = window.scrollY
@@ -644,6 +653,8 @@ dd {
 
   .with-pane .work {
     min-height: 100dvh;
+    /* Not every browser does this well, so the script keeps the place. */
+    overflow-anchor: none;
   }
 
   main {
@@ -660,8 +671,6 @@ dd {
   .with-pane .status {
     top: 0;
     bottom: auto;
-    /* Keeps the contents in place when a message comes in above them. */
-    overflow-anchor: none;
   }
 
   .toast > div {
