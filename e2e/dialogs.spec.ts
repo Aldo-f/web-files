@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, makeTar, openFiles, test, testFile } from './fixtures'
+import { chooseAction, expect, makeTar, openFiles, test, testFile } from './fixtures'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./')
@@ -10,7 +10,7 @@ async function downloadSuspicious(page: Page, count: number) {
   await openFiles(page, testFile('box.tar', makeTar(programs)))
   await expect(page.getByRole('button', { name: 'photo1.jpg.exe', exact: true })).toBeVisible()
   await page.getByRole('checkbox', { name: 'Select all' }).check()
-  await page.getByRole('button', { name: 'Download as zip' }).click()
+  await chooseAction(page, 'Download as zip')
   return page.getByRole('alertdialog', { name: `${count} suspicious files` })
 }
 
@@ -28,11 +28,11 @@ test('a question with a long list reads only its text', async ({ page }) => {
 test('an ordinary dialog stays one, and combining files reads its help', async ({ page }) => {
   await openFiles(page, testFile('a.png', 'a'), testFile('b.png', 'b'))
   await page.getByRole('checkbox', { name: 'Select all' }).check()
-  await page.getByRole('button', { name: 'Create PDF' }).click()
+  await chooseAction(page, 'Create PDF')
   const combine = page.getByRole('dialog', { name: 'Create PDF' })
   await expect(combine).toHaveAccessibleDescription('The files are put after each other in this order. The originals stay.')
   await combine.getByRole('button', { name: 'Cancel' }).click()
 
-  await page.getByRole('button', { name: 'Create zip' }).click()
+  await chooseAction(page, 'Create zip')
   await expect(page.getByRole('dialog')).toHaveAccessibleDescription('')
 })
