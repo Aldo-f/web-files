@@ -1,7 +1,7 @@
 import type {
   PDFContext, PDFDocument, PDFFont, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
 } from 'pdf-lib'
-import { imageTurn, isPng } from './imageHead'
+import { imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf } from './names'
 import { removeFields, removeStructure, type Removed } from './pdfCleanup'
 import { moveLabels, removePlaces } from './pdfPlaces'
@@ -194,7 +194,7 @@ function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
 async function appendImage(lib: Library, target: PDFDocument, file: Blob) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   // The contents decide, because names are sometimes wrong.
-  const image = await (isPng(bytes) ? target.embedPng(bytes) : target.embedJpg(bytes)).catch(() => {
+  const image = await (isPng(bytes) ? target.embedPng(bytes) : target.embedJpg(withoutDetails(bytes))).catch(() => {
     throw new PdfError('image')
   })
   const scale = Math.min(POINTS_PER_PIXEL, MAX_PAGE_SIDE / Math.max(image.width, image.height))
