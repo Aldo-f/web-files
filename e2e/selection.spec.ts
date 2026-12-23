@@ -31,3 +31,41 @@ test('Delete on a ticked file handles all ticked files', async ({ page }) => {
   await expect(page.getByText('Deleted 2 items.')).toBeVisible()
   await expect(row(page, 'c.txt')).toBeVisible()
 })
+
+const ticked = (page: Page) =>
+  page.locator('[data-row]').evaluateAll((rows) =>
+    rows.filter((item) => item.querySelector('input')!.checked).map((item) => item.querySelector('.label')!.textContent),
+  )
+
+for (const view of ['List', 'Thumbnails']) {
+  test(`Shift makes a selection larger and smaller in ${view}`, async ({ page }) => {
+    await page.getByRole('button', { name: view, exact: true }).click()
+    const [more, less] = view === 'List' ? ['Shift+ArrowDown', 'Shift+ArrowUp'] : ['Shift+ArrowRight', 'Shift+ArrowLeft']
+    await page.locator('[data-entry]').filter({ hasText: 'b.txt' }).focus()
+    await page.keyboard.press(more!)
+    await page.keyboard.press(more!)
+    expect(await ticked(page)).toEqual(['b.txt', 'c.txt', 'd.txt'])
+    await page.keyboard.press(less!)
+    expect(await ticked(page)).toEqual(['b.txt', 'c.txt'])
+
+    // Back past the start, to the other side.
+    await page.keyboard.press('Shift+Home')
+    expect(await ticked(page)).toEqual(['a.txt', 'b.txt'])
+    await page.keyboard.press('Shift+End')
+    expect(await ticked(page)).toEqual(['b.txt', 'c.txt', 'd.txt'])
+  })
+}
+
+test('Shift keeps what was ticked before, and starts again after a move', async ({ page }) => {
+  await tick(page, 'a.txt').check()
+  await row(page, 'c.txt').focus()
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowUp')
+  expect(await ticked(page)).toEqual(['a.txt', 'c.txt'])
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowUp')
+  await page.keyboard.press('Shift+ArrowUp')
+  expect(await ticked(page)).toEqual(['a.txt', 'b.txt', 'c.txt'])
+})

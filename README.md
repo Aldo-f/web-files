@@ -55,7 +55,7 @@ The site also works offline after the first visit, and is available in English, 
 |---|---|
 | Arrow keys, Home, End | Move through the files |
 | Enter | Open |
-| Shift + arrow keys | Select more files |
+| Shift + arrow keys, Home, End | Select more or fewer files |
 | Ctrl + A | Select everything |
 | Esc | Clear the selection |
 | F2 | Rename |
