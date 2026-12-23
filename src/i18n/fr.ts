@@ -21,7 +21,7 @@ export const fr: Messages = {
   // Welcome
   welcomeTitle: 'Ouvrez un fichier, un fichier ZIP ou un dossier',
   openFilesHelp:
-    'Consultez ou modifiez des copies de fichiers et de fichiers ZIP. Les originaux ne sont jamais modifiés, même si vous supprimez un élément ici. Téléchargez le résultat pour conserver vos modifications. Vous pouvez également déposer des fichiers ici.',
+    'Consultez ou modifiez des copies de fichiers et de fichiers ZIP. Les originaux ne sont pas modifiés, même si vous supprimez un élément ici, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez le résultat pour conserver vos modifications. Vous pouvez également déposer des fichiers ici.',
   checkDownloadsHelp:
     'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
   addFolderHelp:
@@ -37,7 +37,7 @@ export const fr: Messages = {
   extractAll: 'Tout extraire',
   saveZip: 'Enregistrer le ZIP',
   saveAndDownloadZip: 'Enregistrer et télécharger le ZIP',
-  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés. Téléchargez les fichiers pour conserver vos modifications.',
+  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications.',
   onDiskHelp: (trash) =>
     `Ce sont les vrais fichiers de ce PC. Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
   selectedCount: (count) => `Sélection : ${count}`,
