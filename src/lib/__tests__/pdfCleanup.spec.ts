@@ -241,6 +241,44 @@ describe('a new PDF', () => {
   })
 })
 
+describe('attached files', () => {
+  const source = (file: File) => ({ name: file.name, read: async () => file })
+
+  async function makeInvoice(contents: string, ...names: string[]) {
+    const doc = await makePages(1)
+    for (const name of names) await doc.attach(Buffer.from(contents), name, { mimeType: 'text/xml' })
+    return saveAs(doc)
+  }
+
+  async function attachedTo(file: File) {
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const task = getDocument({ data: await file.arrayBuffer(), verbosity: 0 })
+    const attachments = await (await task.promise).getAttachments()
+    const entries = [...(attachments instanceof Map ? attachments : Object.entries(attachments ?? {}))]
+    await task.destroy()
+    return entries.map(([key]) => key as string)
+  }
+
+  it('are in the combined PDF, also with the same name', async () => {
+    const files = [await makeInvoice('<one/>', 'factur-x.xml'), await makeInvoice('<two/>', 'factur-x.xml', 'b.xml')]
+    const told: string[][] = []
+    const result = await combine(files.map(source), 'all.pdf', { onAttachments: (names) => told.push(names) })
+    expect(told).toEqual([['factur-x.xml', 'factur-x (2).xml', 'b.xml']])
+    expect((await attachedTo(result)).toSorted()).toEqual(told[0]!.toSorted())
+    expect(await found(result, ['<one/>', '<two/>'])).toEqual(['<one/>', '<two/>'])
+    const doc = await load(result)
+    expect(doc.catalog.lookup(PDFName.of('AF'), PDFArray).size()).toBe(3)
+  })
+
+  it('are not mentioned when there are none, and stay out of extracted pages', async () => {
+    const told: string[][] = []
+    const result = await combine([source(await makeInvoice(''))], 'all.pdf', { onAttachments: (names) => told.push(names) })
+    expect(told).toEqual([])
+    expect((await load(result)).catalog.has(PDFName.of('Names'))).toBe(false)
+    expect(await attachedTo(await extractPages(await makeInvoice('<one/>', 'a.xml'), 'a.pdf', keep(0)))).toEqual([])
+  })
+})
+
 describe('layers', () => {
   /** A page with two layers each, of which the one called hidden is off. */
   async function makeLayers(names: string[], settings: (hidden: PDFRef[], shown: PDFRef[]) => object) {

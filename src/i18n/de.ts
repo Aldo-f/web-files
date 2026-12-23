@@ -263,6 +263,8 @@ export const de: Messages = {
   combineHelp: 'Die Dateien werden in dieser Reihenfolge aneinandergefügt. Die Originale bleiben erhalten.',
   combineLoss: 'Lesezeichen sind nicht enthalten, und Formulare lassen sich möglicherweise nicht mehr ausfüllen.',
   combineLossSeveral: 'Lesezeichen und die Struktur für Screenreader sind nicht enthalten, und Formulare lassen sich möglicherweise nicht mehr ausfüllen.',
+  attachedNames: (names) => `Sie enthält auch Dateien, die an die Originale angehängt waren: ${names}.`,
+  attachedCount: (count) => `Sie enthält auch ${count} Dateien, die an die Originale angehängt waren.`,
   moveUp: (name) => `${name} nach oben verschieben`,
   moveDown: (name) => `${name} nach unten verschieben`,
   combinedName: 'Zusammengeführt',

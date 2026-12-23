@@ -261,6 +261,8 @@ export const en = {
   combineHelp: 'The files are put after each other in this order. The originals stay.',
   combineLoss: 'Bookmarks are not included, and forms may no longer be fillable.',
   combineLossSeveral: 'Bookmarks and the structure for screen readers are not included, and forms may no longer be fillable.',
+  attachedNames: (names: string) => `It also contains files that were attached to the originals: ${names}.`,
+  attachedCount: (count: number) => `It also contains ${count} files that were attached to the originals.`,
   moveUp: (name: string) => `Move ${name} up`,
   moveDown: (name: string) => `Move ${name} down`,
   combinedName: 'Combined',
