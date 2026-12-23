@@ -12,7 +12,12 @@ export const en = {
   checkDownloads: 'Check Downloads',
   addFolder: 'Add folder',
   privacy:
-    'Your files are never sent to a server. The browser may call opening them “upload”, but they stay on this PC.',
+    'Your files are never sent to a server. The browser may call opening them “upload”, but they stay on this PC. On a shared PC, close this tab when you’re done.',
+  continueTitle: 'Continue with the files that were open?',
+  continueBody:
+    'You were away for a while, and there are changes that aren’t downloaded. Closing everything loses them.',
+  continue: 'Continue',
+  closeEverything: 'Close everything',
   language: 'Language',
   sourceCode: 'Source code on GitHub',
   copyAddress: 'Copy address',
