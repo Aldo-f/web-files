@@ -21,7 +21,7 @@ export const nl: Messages = {
   // Welcome
   welcomeTitle: 'Open een bestand, een zip of een map',
   openFilesHelp:
-    'Bekijk of bewerk kopieën van bestanden en zips. De originelen veranderen nooit, ook niet als je hier iets verwijdert. Download het resultaat om je wijzigingen te bewaren. Je kunt bestanden ook hierheen slepen.',
+    'Bekijk of bewerk kopieën van bestanden en zips. De originelen veranderen niet, ook niet als je hier iets verwijdert, tenzij je er bij het opslaan zelf een vervangt. Download het resultaat om je wijzigingen te bewaren. Je kunt bestanden ook hierheen slepen.',
   checkDownloadsHelp:
     'Kies je map Downloads om een kopie ervan te bekijken. Als je hier iets verwijdert of bewerkt, verandert de echte map niet. De browser noemt dit ‘uploaden’, maar je bestanden blijven op deze pc.',
   addFolderHelp:
@@ -38,7 +38,7 @@ export const nl: Messages = {
   saveZip: 'Zip opslaan',
   saveAndDownloadZip: 'Zip opslaan en downloaden',
   workingCopyHelp:
-    'Dit is een werkkopie. De originelen veranderen niet. Download bestanden om je wijzigingen te bewaren.',
+    'Dit is een werkkopie. De originelen veranderen niet, tenzij je er bij het opslaan zelf een vervangt. Download bestanden om je wijzigingen te bewaren.',
   onDiskHelp: (trash) =>
     `Dit zijn de echte bestanden op deze pc. Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
   selectedCount: (count) => `${count} geselecteerd`,
