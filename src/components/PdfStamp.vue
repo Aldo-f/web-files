@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Check, PenLine, Trash2, Type, ZoomIn, ZoomOut } from '@lucide/vue'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { t } from '@/i18n'
+import { giveFocus } from '@/lib/focus'
 import { unsupportedCharacters, type Stamp } from '@/lib/pdf'
 import type { PdfPages } from '@/lib/pdfPages'
 import PdfPage from './PdfPage.vue'
@@ -22,7 +23,13 @@ const signing = ref(false)
 const wrong = ref('')
 const field = useTemplateRef('field')
 const layers = useTemplateRef('layers')
+const textButton = useTemplateRef('textButton')
+const signatureButton = useTemplateRef('signatureButton')
 const active = computed(() => stamps.value.find(({ id }) => id === activeId.value) ?? null)
+
+const activeLayer = () => layers.value?.[stamps.value.findIndex(({ id }) => id === activeId.value)]
+
+onMounted(() => giveFocus(() => textButton.value))
 
 const replace = (stamp: Stamp) =>
   (stamps.value = stamps.value.map((item) => (item.id === stamp.id ? stamp : item)))
@@ -51,6 +58,13 @@ async function addText() {
 function addSignature(image: string, ratio: number) {
   signing.value = false
   add({ ...place(0.55, 0.75), kind: 'signature', image, ratio, width: 0.3 })
+  // The arrow keys can then move it.
+  giveFocus(() => activeLayer()?.item)
+}
+
+function cancelSignature() {
+  signing.value = false
+  giveFocus(() => signatureButton.value)
 }
 
 function write(event: Event) {
@@ -66,10 +80,10 @@ function setSize(event: Event) {
 function remove(id: number) {
   stamps.value = stamps.value.filter((stamp) => stamp.id !== id)
   activeId.value = null
+  giveFocus(() => textButton.value)
 }
 
-const scale = (factor: number) =>
-  layers.value?.[stamps.value.findIndex(({ id }) => id === activeId.value)]?.scale(factor)
+const scale = (factor: number) => activeLayer()?.scale(factor)
 
 const labelOf = (stamp: Stamp) => (stamp.kind === 'text' ? `${t.value.text}: ${stamp.text}` : t.value.signature)
 
@@ -92,15 +106,15 @@ watch(
 <template>
   <div class="stamp-editor">
     <div class="bar">
-      <button type="button" class="button" @click="addText"><Type aria-hidden="true" />{{ t.addText }}</button>
-      <button type="button" class="button" :aria-pressed="signing" @click="signing = !signing">
+      <button ref="textButton" type="button" class="button" @click="addText"><Type aria-hidden="true" />{{ t.addText }}</button>
+      <button ref="signatureButton" type="button" class="button" :aria-pressed="signing" @click="signing = !signing">
         <PenLine aria-hidden="true" />{{ t.addSignature }}
       </button>
       <button type="button" class="button primary" @click="done"><Check aria-hidden="true" />{{ t.done }}</button>
     </div>
 
     <div class="tools">
-      <SignaturePad v-if="signing" @place="addSignature" @cancel="signing = false" />
+      <SignaturePad v-if="signing" @place="addSignature" @cancel="cancelSignature" />
       <template v-else-if="active">
         <div v-if="active.kind === 'text'" class="text">
           <label class="words">

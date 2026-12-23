@@ -56,18 +56,20 @@ onBeforeUnmount(() => controller.abort())
   <details>
     <summary>{{ t.checksum }}</summary>
     <div class="content">
-      <p v-if="result" class="result">
-        {{ algorithm }}
-        <code>{{ result }}</code>
-      </p>
-      <button v-else type="button" class="button" :disabled="busy" @click="calculate('SHA-256')">
-        {{ busy ? t.calculating : t.calculate }}
+      <!-- Not disabled, because it would lose keyboard focus. -->
+      <button type="button" class="button" :aria-disabled="busy" @click="busy || calculate('SHA-256')">
+        {{ t.calculate }}
       </button>
       <label>
         {{ t.expectedChecksum }}
         <input v-model="expected" class="field" autocomplete="off" spellcheck="false" />
       </label>
       <p role="status">
+        <template v-if="busy">{{ t.calculating }}</template>
+        <span v-if="result">
+          {{ algorithm }}
+          <code>{{ result }}</code>
+        </span>
         <template v-if="problem">{{ problem }}</template>
         <template v-else-if="expected.trim() && !wanted">{{ t.checksumUnknown }}</template>
         <strong v-else-if="wanted && result" :class="{ wrong: !matches }">
@@ -99,6 +101,11 @@ summary:hover {
   justify-items: start;
   gap: 0.625rem;
   padding-block: 0.625rem 0.25rem;
+}
+
+.button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.5;
 }
 
 label {

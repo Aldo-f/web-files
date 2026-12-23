@@ -13,16 +13,18 @@ import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import { useFiles, type Level } from '@/composables/useFiles'
+import { useFocus } from '@/composables/useFocus'
 import { t } from '@/i18n'
 import { isArchive } from '@/lib/archives'
 import { droppedEntries } from '@/lib/drop'
+import { isFocusLost } from '@/lib/focus'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, job, notice, unsaved, inTrash, archiveRisks, downloadsToCheck } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, downloadsToCheck } = files
 
 const search = ref('')
 const below = ref(false)
@@ -118,6 +120,24 @@ watch([opened, here], ([file, folder], [fileBefore, folderBefore]) => {
   else if (!file && !isOtherFolder) window.scrollTo(0, listPosition)
 }, { flush: 'post' })
 
+// --- Keyboard focus ------------------------------------------------------
+
+const main = useTemplateRef('main')
+const list = useTemplateRef('list')
+const pane = useTemplateRef('pane')
+
+useFocus(
+  computed(() => !!job.value || loading.value),
+  () => [opened.value, selection.value.length, notice.value, downloadsToCheck.value],
+  (surroundings) => {
+    const wasInFile = !!opened.value && surroundings.includes(pane.value?.$el)
+    if (!wasInFile) list.value?.focusRow()
+    // The list can be hidden or absent.
+    if (isFocusLost()) pane.value?.focusTitle()
+    if (isFocusLost()) main.value?.focus()
+  },
+)
+
 // --- Dropping files ------------------------------------------------------
 
 type DropState = 'ready' | 'job' | 'dialog'
@@ -193,7 +213,7 @@ onBeforeUnmount(() => {
     <LocationList :inert="!!job" />
 
     <div ref="work" class="work">
-      <main :inert="!!job">
+      <main ref="main" tabindex="-1" :inert="!!job">
         <template v-if="here">
           <nav class="path" :aria-label="t.path">
             <ol>
@@ -295,7 +315,7 @@ onBeforeUnmount(() => {
           </div>
 
           <SearchResults v-if="below && search.trim() && !selection.length" :search="search" />
-          <FileList v-else :search="search" :grid="grid" />
+          <FileList v-else ref="list" :search="search" :grid="grid" />
         </template>
 
         <div v-else class="welcome">
@@ -311,7 +331,7 @@ onBeforeUnmount(() => {
         </div>
       </main>
 
-      <FilePane v-if="opened" :inert="!!job" />
+      <FilePane v-if="opened" ref="pane" :inert="!!job" />
 
       <div class="status" aria-live="polite">
         <div v-if="job" class="toast">
@@ -403,6 +423,7 @@ main {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  outline: none;
   overflow-y: auto;
   container-type: inline-size;
 }

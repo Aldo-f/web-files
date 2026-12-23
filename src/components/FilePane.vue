@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, Download, FilePen, Pencil, X } from '@lucide/vue'
-import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
@@ -129,12 +129,15 @@ function failed() {
   clear()
   message.value = brokenMessage
 }
+
+const title = useTemplateRef('title')
+defineExpose({ focusTitle: () => title.value?.focus() })
 </script>
 
 <template>
   <section v-if="opened" aria-labelledby="pane-title">
     <header>
-      <h2 id="pane-title">
+      <h2 id="pane-title" ref="title" tabindex="-1">
         {{ opened.name }}
         <small v-if="opened.size !== null">{{ formatSize(opened.size) }}</small>
       </h2>
