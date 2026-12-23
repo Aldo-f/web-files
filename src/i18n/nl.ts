@@ -142,8 +142,8 @@ export const nl: Messages = {
       : `${count} bestanden hier zijn onvolledig, omdat het schrijven werd onderbroken:`,
   removeIncomplete: 'Onvolledige bestanden verwijderen',
   removeIncompleteTitle: 'Onvolledige bestanden verwijderen?',
-  removeIncompleteBody: (folder) =>
-    `Deze bestanden zijn leeg. De volledige versie staat misschien nog op de oude plek of in ‘${folder}’. Je kunt dit niet ongedaan maken.`,
+  removeIncompleteBody: (folders) =>
+    `Deze bestanden zijn leeg. De volledige versie staat misschien nog op de oude plek of in ${folders.map((folder) => `‘${folder}’`).join(' of ')}. Je kunt dit niet ongedaan maken.`,
   incompleteRemoved: 'De onvolledige bestanden zijn verwijderd.',
   emptyTrash: 'Alle bestanden die je eerder uit deze map hebt verwijderd, worden definitief verwijderd. Je kunt dit niet ongedaan maken.',
   deleteFromDisk: 'De selectie wordt definitief van deze pc verwijderd. In mappen geldt dat ook voor bestanden die de browser voor deze site verbergt. Je kunt dit niet ongedaan maken.',

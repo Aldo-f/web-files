@@ -139,8 +139,8 @@ export const de: Messages = {
       : `${count} Dateien sind hier unvollständig, weil das Schreiben unterbrochen wurde:`,
   removeIncomplete: 'Unvollständige Dateien löschen',
   removeIncompleteTitle: 'Unvollständige Dateien löschen?',
-  removeIncompleteBody: (folder) =>
-    `Diese Dateien sind leer. Die vollständige Version befindet sich vielleicht noch am alten Ort oder in „${folder}“. Dieser Vorgang kann nicht rückgängig gemacht werden.`,
+  removeIncompleteBody: (folders) =>
+    `Diese Dateien sind leer. Die vollständige Version befindet sich vielleicht noch am alten Ort oder in ${folders.map((folder) => `„${folder}“`).join(' oder ')}. Dieser Vorgang kann nicht rückgängig gemacht werden.`,
   incompleteRemoved: 'Die unvollständigen Dateien wurden gelöscht.',
   emptyTrash: 'Dadurch werden alle Dateien, die Sie zuvor aus diesem Ordner gelöscht haben, dauerhaft gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden.',
   deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft von diesem PC gelöscht. In Ordnern gilt das auch für Dateien, die der Browser vor dieser Website verbirgt. Dieser Vorgang kann nicht rückgängig gemacht werden.',

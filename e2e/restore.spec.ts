@@ -3,7 +3,8 @@ import { expect, test } from './fixtures'
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chrome and Edge can add a folder')
 
-const TRASH = 'Web Files - Deleted'
+const TRASH = 'Deleted files (Web Files)'
+const OLD_TRASH = 'Web Files - Deleted'
 
 /** The browser's private folder stands in for a picked one, because tests can't use the picker. */
 async function openDisk(page: Page) {
@@ -67,18 +68,18 @@ test('a deleted file goes back to its folder after a reload', async ({ page }) =
   await openItem(page, TRASH)
   await expect(page.getByText('These are deleted files. Restore them')).toBeVisible()
   await selectAll(page)
-  const buttons = page.getByRole('button', { name: 'Restore', exact: true })
-  await expect(buttons).toHaveClass(/primary/)
-  await buttons.click()
-  await expect(page.getByText('Restored', { exact: false })).toBeVisible()
+  const button = page.getByRole('button', { name: 'Restore', exact: true })
+  await expect(button).toHaveClass(/primary/)
+  await button.click()
+  await expect(page.getByText('Restored a.txt.', { exact: true })).toBeVisible()
   expect(await contentsOf(page)).toEqual({ 'USB/Work/a.txt': 'a', 'USB/other.txt': 'other' })
 })
 
 test('an older deletion is restored to a folder that the user picks', async ({ page }) => {
   await openDisk(page)
-  await writeFiles(page, { [`${TRASH}/2025-01-02 03.04.05/a.txt`]: 'old', 'Work/a.txt': 'new' })
+  await writeFiles(page, { [`${OLD_TRASH}/2025-01-02 03.04.05/a.txt`]: 'old', 'Work/a.txt': 'new' })
   await addFolder(page)
-  await openItem(page, TRASH)
+  await openItem(page, OLD_TRASH)
   await openItem(page, '2025-01-02 03.04.05')
   await selectAll(page)
   await page.getByRole('button', { name: 'Restore', exact: true }).click()
@@ -99,6 +100,6 @@ test('Empty in the banner deletes everything after a question', async ({ page })
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Permanently delete all deleted files?')
   await dialog.getByRole('button', { name: 'Delete permanently' }).click()
-  await expect(page.locator('[data-entry]')).toHaveCount(1)
+  await expect(page.getByText('All deleted files are permanently deleted.')).toBeVisible()
   expect(await contentsOf(page)).toEqual({ 'b.txt': 'b' })
 })

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDisk } from '@/lib/__tests__/fakeDisk'
 import { fakeLocks } from '@/lib/__tests__/fakeLocks'
-import { ORIGIN, TRASH } from '@/lib/trash'
+import { OLD_TRASH, ORIGIN, TRASH } from '@/lib/trash'
 
 vi.mock('@/lib/storage', () => ({
   loadFolders: async () => [],
@@ -37,7 +37,11 @@ async function openTab(root = disk.root) {
     await goTo(TRASH)
     return names()
   }
-  const asked = () => vi.waitFor(() => expect(question.value).toBeTruthy())
+  const asked = () =>
+    vi.waitFor(() => {
+      if (!question.value) throw new Error('No question')
+      return question.value
+    })
   const answer = async (value: string | null) => {
     if (!question.value) await asked()
     question.value!.answer(value)
@@ -319,6 +323,78 @@ describe('the file that tells the place', () => {
     expect(Object.values(disk.userContents())).toEqual(['a'])
     expect(disk.contents()).not.toHaveProperty(['a.txt'])
     expect(await tab.restore(...(await tab.openTrash()))).toHaveLength(1)
+  })
+})
+
+describe('the folder with the name of an older version', () => {
+  const OLD_FILE = `${OLD_TRASH}/${DATED}/old.txt`
+
+  beforeEach(() => {
+    disk.write(OLD_FILE, 'old')
+    disk.write(`${OLD_TRASH}/${DATED}/${ORIGIN}`, '{"from":["Work"]}')
+  })
+
+  it('is left alone by a new deletion and its Undo', async () => {
+    disk.write('a.txt', 'a')
+    const before = disk.contents()
+    const tab = await openTab()
+    await tab.remove('a.txt')
+    expect(tab.names()).toEqual([TRASH, OLD_TRASH])
+    expect(disk.contents()).toMatchObject({ [OLD_FILE]: 'old' })
+    tab.files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(disk.contents()).toEqual(before))
+  })
+
+  it('has the banner, hides the information file, and can be restored from', async () => {
+    const tab = await openTab()
+    await tab.goTo(OLD_TRASH, DATED)
+    expect(tab.files.inTrash.value).toBe(true)
+    expect(tab.names()).toEqual(['old.txt'])
+    await tab.goTo(OLD_TRASH)
+    expect(await tab.restore(DATED)).toEqual([])
+    expect(disk.contents()).toEqual({ 'Work/old.txt': 'old' })
+  })
+
+  it('is named as the place where the full version of an incomplete file can be', async () => {
+    disk.write('big.bin', '')
+    disk.write('big.bin.crswap', 'b')
+    const tab = await openTab()
+    const bodyOf = async () => {
+      const removing = tab.files.removeIncomplete()
+      const { body } = await tab.asked()
+      await tab.answer(null)
+      await removing
+      return body
+    }
+    expect(await bodyOf()).toContain(`in “${OLD_TRASH}”.`)
+    disk.write(`${TRASH}/${DATED}/a.txt`, 'a')
+    expect(await bodyOf()).toMatch(/in “.+” or “.+”\./)
+  })
+
+  it('stays when everything is deleted, next to the new one', async () => {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    const tab = await openTab()
+    await tab.remove('a.txt')
+    await tab.remove(...tab.names())
+    expect(tab.names()).toEqual([TRASH, OLD_TRASH])
+    expect(Object.values(disk.userContents()).sort()).toEqual(['a', 'b', 'old'])
+  })
+
+  it.each(['file', 'folder', 'both folders', 'Empty'])('deletes for good after a question: %s', async (what) => {
+    disk.write('a.txt', 'a')
+    disk.write('keep.txt', 'keep')
+    const tab = await openTab()
+    if (what === 'both folders') await tab.remove('a.txt')
+    if (what === 'file') await tab.goTo(OLD_TRASH, DATED)
+    if (what === 'Empty') await tab.goTo(OLD_TRASH)
+    const names = { file: ['old.txt'], folder: [OLD_TRASH], 'both folders': [OLD_TRASH, TRASH], Empty: [] }[what]!
+    const removing = names.length ? tab.remove(...names) : tab.files.emptyOpenTrash()
+    await tab.asked()
+    expect(disk.contents()).toHaveProperty([OLD_FILE])
+    await tab.answer('')
+    await removing
+    expect(disk.contents()).toEqual({ ...(what === 'both folders' ? {} : { 'a.txt': 'a' }), 'keep.txt': 'keep' })
   })
 })
 

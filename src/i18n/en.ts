@@ -137,8 +137,8 @@ export const en = {
       : `${count} files here are incomplete, because writing them was interrupted:`,
   removeIncomplete: 'Remove incomplete files',
   removeIncompleteTitle: 'Remove incomplete files?',
-  removeIncompleteBody: (folder: string) =>
-    `These files are empty. The full version may still be in its old place or in “${folder}”. You can’t undo this.`,
+  removeIncompleteBody: (folders: string[]) =>
+    `These files are empty. The full version may still be in its old place or in ${folders.map((folder) => `“${folder}”`).join(' or ')}. You can’t undo this.`,
   incompleteRemoved: 'The incomplete files are removed.',
   emptyTrash: 'This permanently deletes all files that you deleted earlier from this folder. You can’t undo it.',
   deleteFromDisk: 'This permanently deletes the selection from this PC. In folders, this includes files that the browser hides from this site. You can’t undo it.',

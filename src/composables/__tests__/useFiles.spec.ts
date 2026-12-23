@@ -365,7 +365,7 @@ describe('deleting', () => {
     disk.write('b.txt', 'b')
     await openDisk()
     await files.remove([entry('a.txt')])
-    expect(names()).toEqual(['Web Files - Deleted', 'b.txt'])
+    expect(names()).toEqual(['Deleted files (Web Files)', 'b.txt'])
     files.notice.value!.action!.run()
     await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt']))
     expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
@@ -377,7 +377,7 @@ describe('deleting', () => {
     disk.fail('getFile', 'b.txt', 'NotReadableError')
     await files.remove(files.entries.value.slice())
     const notice = files.notice.value!
-    expect(notice.text).toContain('What was deleted is in “Web Files - Deleted”.')
+    expect(notice.text).toContain('What was deleted is in “Deleted files (Web Files)”.')
     expect(notice.action?.label).toBe('Delete permanently')
     expect(notice.otherAction?.label).toBe('Undo')
     disk.repair()
@@ -425,7 +425,7 @@ describe('deleting', () => {
     await vi.waitFor(() => expect(files.notice.value?.kind).toBe('problem'))
     await vi.waitFor(() => expect(files.job.value).toBeNull())
     expect(files.notice.value).toMatchObject({ failures: [{ name: 'b.txt' }], otherAction: { label: 'Undo' } })
-    expect(files.notice.value!.text).toContain('Web Files - Deleted')
+    expect(files.notice.value!.text).toContain('Deleted files (Web Files)')
 
     disk.repair()
     files.notice.value!.otherAction!.run()
@@ -453,10 +453,10 @@ describe('deleting', () => {
     await files.remove([entry('a.txt')])
     const [earlier] = Object.keys(disk.contents()).filter((path) => path.endsWith('/a.txt'))
     await files.remove(files.entries.value.slice())
-    expect(names()).toEqual(['Web Files - Deleted'])
+    expect(names()).toEqual(['Deleted files (Web Files)'])
     expect(disk.contents()).toHaveProperty([earlier!], 'a')
     files.notice.value!.action!.run()
-    await vi.waitFor(() => expect(names()).toEqual(['Web Files - Deleted', 'b.txt']))
+    await vi.waitFor(() => expect(names()).toEqual(['Deleted files (Web Files)', 'b.txt']))
     expect(disk.userContents()).toEqual({ [earlier!]: 'a', 'b.txt': 'b' })
   })
 
@@ -464,7 +464,7 @@ describe('deleting', () => {
     disk.write('a.txt', 'a')
     await openDisk()
     await files.remove([entry('a.txt')])
-    const emptying = files.remove([entry('Web Files - Deleted')])
+    const emptying = files.remove([entry('Deleted files (Web Files)')])
     const { question } = await answer()
     await emptying
     expect(question.body).toContain('deleted earlier')
@@ -743,7 +743,7 @@ describe('a USB stick that is pulled out', () => {
     const removing = files.removeIncomplete()
     await answer()
     await removing
-    expect(names()).toEqual(['Web Files - Deleted'])
+    expect(names()).toEqual(['Deleted files (Web Files)'])
     expect(files.incomplete.value).toEqual([])
     // The full file is still there.
     expect(Object.values(disk.userContents())).toEqual(['big'])

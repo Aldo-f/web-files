@@ -934,9 +934,10 @@ async function removeIncomplete() {
   const folder = here.value
   const found = incomplete.value
   if (!(folder instanceof DiskFolder) || !found.length) return
+  const existing = (await new DiskFolder(folder.root).names().catch(() => [])).filter(isTrashName)
   const answer = await ask({
     title: t.value.removeIncompleteTitle,
-    body: t.value.removeIncompleteBody(TRASH),
+    body: t.value.removeIncompleteBody(existing.length ? existing : [TRASH]),
     list: found.slice(0, SHOWN_NAMES).map(({ name }) => ({ name, text: '' })),
     more: found.length - SHOWN_NAMES,
     confirm: t.value.removeIncomplete,
