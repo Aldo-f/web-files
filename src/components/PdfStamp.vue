@@ -152,10 +152,8 @@ watch(
 <style scoped>
 .stamp-editor {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
-  min-height: 0;
-  overflow: auto;
 }
 
 .bar,
@@ -220,9 +218,8 @@ textarea {
 
 .stage {
   display: grid;
-  flex: 1;
+  flex: 1 0 16rem;
   place-items: center;
-  min-height: 16rem;
   margin: 0.25rem 1rem 1rem;
   container-type: size;
 }

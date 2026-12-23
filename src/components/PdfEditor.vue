@@ -269,9 +269,8 @@ async function save() {
 <style scoped>
 .editor {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
-  min-height: 0;
 }
 
 .help,
@@ -289,11 +288,10 @@ async function save() {
 
 .pages {
   display: grid;
-  flex: 1;
+  flex: 1 0 12rem;
   grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
   align-content: start;
   gap: 0.5rem;
-  min-height: 8rem;
   padding: 0.25rem 1rem 1rem;
   overflow: auto;
 }
