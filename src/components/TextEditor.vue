@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
 import type { TextContent } from '@/lib/preview'
+import { TextHistory, type TextChange } from '@/lib/textHistory'
 
 const props = defineProps<{ name: string; content: TextContent; changed: boolean; saving: boolean }>()
 const emit = defineEmits<{ change: []; save: [file: File] }>()
@@ -13,11 +14,14 @@ const findField = useTemplateRef('findField')
 const findButton = useTemplateRef('findButton')
 // Text areas use \n for every line, and positions have to match that.
 const text = ref(props.content.text.replace(/\r\n?/g, '\n'))
+const history = new TextHistory(text.value)
 
 const finding = ref(false)
 const find = ref('')
 const replacement = ref('')
 const matchCase = ref(false)
+/** Going from match to match, so Enter in the text goes on instead of typing over the match. */
+let isStepping = false
 
 const matches = computed(() => {
   if (!find.value) return []
@@ -32,6 +36,7 @@ const isSelected = ({ start, end }: { start: number; end: number }) =>
 
 async function toggleFind() {
   finding.value = !finding.value
+  isStepping = false
   await nextTick()
   if (finding.value) findField.value?.focus()
   else area.value?.focus()
@@ -50,13 +55,68 @@ function select({ start, end }: { start: number; end: number }) {
 function findNext() {
   const from = area.value?.selectionEnd ?? 0
   const next = matches.value.find(({ start }) => start >= from) ?? matches.value[0]
-  if (next) select(next)
+  if (!next) return
+  select(next)
+  isStepping = true
 }
 
-/** Types the text like a person would, so Ctrl+Z keeps working. */
+/** Types the text like a person would. */
 function type(value: string) {
   if (value) document.execCommand('insertText', false, value)
   else document.execCommand('delete')
+}
+
+function apply(change: TextChange | null) {
+  const element = area.value
+  if (!element || !change) return
+  element.setRangeText(change.text, change.start, change.end)
+  text.value = element.value
+  select({ start: change.caret, end: change.caret })
+  emit('change')
+}
+
+function onInput(event: Event) {
+  // While a character is being composed, the text is not final yet.
+  if ((event as InputEvent).isComposing || !area.value) return
+  isStepping = false
+  history.typed(area.value.value, area.value.selectionEnd)
+  emit('change')
+}
+
+function undo() {
+  if (!props.saving) apply(history.undo())
+}
+
+function redo() {
+  if (!props.saving) apply(history.redo())
+}
+
+function stepWithEnter(event: KeyboardEvent) {
+  if (!isStepping || event.key === 'Shift') return
+  if (event.key !== 'Enter') {
+    isStepping = false
+    return
+  }
+  event.preventDefault()
+  findNext()
+}
+
+function onKeydown(event: KeyboardEvent) {
+  stepWithEnter(event)
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return
+  const key = event.key.toLowerCase()
+  if (key !== 'z' && key !== 'y') return
+  event.preventDefault()
+  if (key === 'z' && !event.shiftKey) undo()
+  else redo()
+}
+
+/** Undo and redo from the menu of the browser. */
+function onBeforeInput(event: InputEvent) {
+  if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') return
+  event.preventDefault()
+  if (event.inputType === 'historyUndo') undo()
+  else redo()
 }
 
 async function replaceOne() {
@@ -71,16 +131,17 @@ async function replaceOne() {
 
 function replaceAll() {
   if (!matches.value.length) return
+  const caret = area.value?.selectionStart ?? 0
+  let newCaret = caret
   let result = ''
   let position = 0
   for (const { start, end } of matches.value) {
     result += text.value.slice(position, start) + replacement.value
     position = end
+    if (start < caret) newCaret = result.length + Math.max(0, caret - end)
   }
   result += text.value.slice(position)
-  area.value?.focus()
-  area.value?.select()
-  type(result)
+  apply(history.replace(result, caret, newCaret))
 }
 
 function save() {
@@ -92,7 +153,13 @@ function save() {
 </script>
 
 <template>
-  <div class="editor" @keydown.ctrl.s.prevent="save" @keydown.ctrl.f.prevent="toggleFind">
+  <div
+    class="editor"
+    @keydown.ctrl.s.prevent="save"
+    @keydown.meta.s.prevent="save"
+    @keydown.ctrl.f.prevent="toggleFind"
+    @keydown.meta.f.prevent="toggleFind"
+  >
     <p v-if="content.viewOnly" class="note">{{ t.viewOnly[content.viewOnly] }}</p>
 
     <form v-if="finding" class="find" @submit.prevent="findNext" @keydown.esc="toggleFind">
@@ -127,7 +194,10 @@ function save() {
       :aria-label="t.contentsOf(name)"
       :readonly="!!content.viewOnly || saving"
       spellcheck="false"
-      @input="emit('change')"
+      @input="onInput"
+      @beforeinput="onBeforeInput"
+      @keydown="onKeydown"
+      @pointerdown="isStepping = false"
     ></textarea>
 
     <footer>

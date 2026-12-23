@@ -59,7 +59,7 @@ for (const [place, open] of Object.entries(PLACES)) {
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
         const before = await top()
         await row.click()
-        await expect(page.locator('section textarea')).toBeVisible()
+        await expect(page.locator('.editor textarea')).toBeVisible()
         expect(await top(), `${language} ${size.width} open`).toBeCloseTo(before, 0)
         await page.locator('section header button').last().click()
         await expect(page.locator('section')).toHaveCount(0)
