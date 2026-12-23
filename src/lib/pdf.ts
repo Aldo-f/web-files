@@ -3,6 +3,7 @@ import type {
 } from 'pdf-lib'
 import { imageTurn, isPng } from './imageHead'
 import { extensionOf } from './names'
+import { removeFields, removeStructure, type Removed } from './pdfCleanup'
 
 export type PdfProblem = 'password' | 'damaged' | 'characters' | 'image'
 
@@ -68,7 +69,7 @@ export const fitsInPdf = (name: string) => isPdf(name) || PICTURES.has(extension
 
 /** Loaded only when needed, because it is large. */
 const loadLibrary = () => import('pdf-lib')
-type Library = Awaited<ReturnType<typeof loadLibrary>>
+export type Library = Awaited<ReturnType<typeof loadLibrary>>
 
 const toFile = async (doc: PDFDocument, name: string) => {
   const bytes = (await doc.save({ updateFieldAppearances: false })) as Uint8Array<ArrayBuffer>
@@ -269,13 +270,18 @@ function keepInherited(lib: Library, node: PDFPageLeaf) {
 
 const notesOf = ({ node }: PDFPage) => node.Annots()?.asArray() ?? []
 
-/** Deletes the page itself and its notes and links, so nothing can lead to its contents. */
-function erasePage(lib: Library, page: PDFPage, staying: Set<PDFObject>) {
-  const { context } = page.doc
-  for (const note of notesOf(page)) {
-    if (note instanceof lib.PDFRef && !staying.has(note)) context.delete(note)
+/** Deletes the pages, and everything in the file that belongs to them, so nothing can lead to their contents. */
+function erasePages(lib: Library, doc: PDFDocument, pages: PDFPage[], staying: PDFPage[]) {
+  const stayingNotes = new Set(staying.flatMap(notesOf))
+  const removed: Removed = {
+    pages: new Set(pages.map(({ ref }) => ref)),
+    notes: new Set(pages.flatMap(notesOf).filter((note) => !stayingNotes.has(note))),
   }
-  context.delete(page.ref)
+  removeFields(lib, doc, removed, stayingNotes)
+  removeStructure(lib, doc, removed)
+  for (const object of [...removed.notes, ...removed.pages]) {
+    if (object instanceof lib.PDFRef) doc.context.delete(object)
+  }
 }
 
 /** Notes that were on several pages can name a page that is gone. */
@@ -300,8 +306,7 @@ function arrangePages(lib: Library, doc: PDFDocument, choices: PageChoice[]) {
   const removed = pages.filter((_, index) => !kept.has(index))
   if (!removed.length) return
   const staying = pages.filter((_, index) => kept.has(index))
-  const stayingNotes = new Set(staying.flatMap(notesOf))
-  for (const page of removed) erasePage(lib, page, stayingNotes)
+  erasePages(lib, doc, removed, staying)
   for (const page of staying) claimNotes(lib, page)
   dropUnused(lib, doc.context)
 }
