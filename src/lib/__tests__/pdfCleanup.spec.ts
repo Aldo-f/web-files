@@ -241,6 +241,55 @@ describe('a new PDF', () => {
   })
 })
 
+describe('layers', () => {
+  /** A page with two layers each, of which the one called hidden is off. */
+  async function makeLayers(names: string[], settings: (hidden: PDFRef[], shown: PDFRef[]) => object) {
+    const doc = await makePages(names.length)
+    const { context } = doc
+    const layer = (name: string) => context.register(context.obj({ Type: 'OCG', Name: PDFString.of(name) }))
+    const hidden = names.map((name) => layer(`${name} hidden`))
+    const shown = names.map((name) => layer(`${name} shown`))
+    for (const [index, { node }] of doc.getPages().entries()) {
+      node.Resources()!.set(PDFName.of('Properties'), context.obj({ H: hidden[index]!, S: shown[index]! }))
+    }
+    const order = [PDFString.of('Label'), ...hidden, shown]
+    const layers = { OCGs: [...hidden, ...shown], D: { Order: [order], ...settings(hidden, shown) } }
+    doc.catalog.set(PDFName.of('OCProperties'), context.obj(layers as never))
+    return saveAs(doc)
+  }
+
+  /** Which layers are shown, according to the other library. */
+  async function readLayers(file: File) {
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const task = getDocument({ data: await file.arrayBuffer(), verbosity: 0 })
+    const config = await (await task.promise).getOptionalContentConfig()
+    const layers = [...config].map(([, layer]) => layer as { name: string; visible: boolean })
+    await task.destroy()
+    return Object.fromEntries(layers.map(({ name, visible }) => [name, visible]))
+  }
+
+  const off = (hidden: PDFRef[]) => ({ OFF: hidden, AS: [{ Event: 'Print', Category: ['Print'], OCGs: hidden }] })
+  const allOffExcept = (_: PDFRef[], shown: PDFRef[]) => ({ BaseState: 'OFF', ON: shown })
+  const source = (file: File) => ({ name: file.name, read: async () => file })
+
+  it('that are hidden stay hidden after combining', async () => {
+    const files = [await makeLayers(['a'], off), await makeLayers(['b'], allOffExcept)]
+    const result = await combine(files.map(source), 'all.pdf')
+    const expected = { 'a hidden': false, 'a shown': true, 'b hidden': false, 'b shown': true }
+    expect(await readLayers(result)).toEqual(expected)
+    const doc = await load(result)
+    const properties = doc.getPage(1).node.Resources()!.lookup(PDFName.of('Properties'), PDFDict)
+    const hidden = doc.catalog.lookup(PDFName.of('OCProperties'), PDFDict).lookup(PDFName.of('D'), PDFDict)
+    expect(hidden.lookup(PDFName.of('OFF'), PDFArray).asArray()).toContain(properties.get(PDFName.of('H')))
+  })
+
+  it.each([['off', off], ['off as a rule', allOffExcept]])('that are %s stay hidden in extracted pages', async (_, settings) => {
+    const result = await extractPages(await makeLayers(['a', 'b'], settings), 'a.pdf', keep(0))
+    expect(await readLayers(result)).toEqual({ 'a hidden': false, 'a shown': true })
+    expect(await found(result, ['b hidden', 'b shown'])).toEqual([])
+  })
+})
+
 describe('bookmarks and names of deleted pages', () => {
   interface Bookmark {
     title: string
