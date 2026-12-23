@@ -19,6 +19,7 @@ export const nl: Messages = {
   sourceCode: 'Broncode op GitHub',
   copyAddress: 'Adres kopiëren',
   addressCopied: 'Gekopieerd',
+  licenses: 'Licenties',
 
   // Welcome
   welcomeTitle: 'Open een bestand, een zip of een map',
@@ -27,7 +28,7 @@ export const nl: Messages = {
   checkDownloadsHelp:
     'Kies je map Downloads om een kopie ervan te bekijken. Als je hier iets verwijdert of bewerkt, verandert de echte map niet. De browser noemt dit ‘uploaden’, maar je bestanden blijven op deze pc.',
   addFolderHelp:
-    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt op deze pc zelf. De browser onthoudt de map. Voor de map Downloads zelf staat de browser dit niet toe.',
+    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt op deze pc zelf. De browser onthoudt de map meestal. Voor de map Downloads zelf staat de browser dit niet toe.',
   addFolderUnsupported:
     'Deze browser kan niet rechtstreeks in een map werken. Gebruik daarvoor Edge of Chrome op een computer.',
 
@@ -146,7 +147,7 @@ export const nl: Messages = {
     `Deze bestanden zijn leeg. De volledige versie staat misschien nog op de oude plek of in ‘${folder}’. Je kunt dit niet ongedaan maken.`,
   incompleteRemoved: 'De onvolledige bestanden zijn verwijderd.',
   emptyTrash: 'Alle bestanden die je eerder uit deze map hebt verwijderd, worden definitief verwijderd. Je kunt dit niet ongedaan maken.',
-  deleteFromDisk: 'De selectie wordt definitief van deze pc verwijderd. Je kunt dit niet ongedaan maken.',
+  deleteFromDisk: 'De selectie wordt definitief van deze pc verwijderd. In mappen geldt dat ook voor bestanden die de browser voor deze site verbergt. Je kunt dit niet ongedaan maken.',
 
   // Jobs
   items: (count) => `${count} items`,
@@ -213,7 +214,7 @@ export const nl: Messages = {
   originalInPlace: 'Het blijft staan waar het staat.',
   originalStays: (reason) => `Gekopieerd, maar het origineel staat er nog. ${reason}`,
   hiddenFilesStay:
-    'Deze map bevat bestanden of koppelingen die de browser voor deze site verbergt, zoals .dll-, .ini- of .lnk-bestanden, of symbolische koppelingen. De rest is verplaatst, maar die zijn blijven staan. Verplaats of verwijder ze in je bestandsbeheer.',
+    'Deze map bevat bestanden of koppelingen die de browser voor deze site verbergt, zoals .lnk- of .url-bestanden, desktop.ini, Thumbs.db of symbolische koppelingen. De rest is verplaatst, maar die zijn blijven staan. Verplaats of verwijder ze in je bestandsbeheer.',
   hiddenFilesLeft:
     'Deze map bevat bestanden of koppelingen die de browser voor deze site verbergt, zoals symbolische koppelingen, en kan hier dus niet worden verwijderd. De andere bestanden erin zijn verwijderd. Verwijder de rest in je bestandsbeheer.',
   nameTaken: 'Deze naam bestaat hier al.',
@@ -224,7 +225,7 @@ export const nl: Messages = {
   nameTooLong: 'Deze naam is te lang.',
   errors: {
     unknown: 'Er ging iets mis.',
-    notAllowed: 'De browser heeft hier geen toestemming voor. Open de map opnieuw en geef toegang.',
+    notAllowed: 'De browser heeft hier geen toestemming voor. Klik opnieuw op de toegevoegde map in de lijst en geef toegang.',
     notInTrash: 'Het staat niet meer bij de verwijderde bestanden en kan dus niet worden teruggezet.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
     notReadable: 'Het kan niet worden gelezen. Misschien is het gewijzigd of gebruikt een ander programma het.',

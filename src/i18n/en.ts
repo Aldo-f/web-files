@@ -17,6 +17,7 @@ export const en = {
   sourceCode: 'Source code on GitHub',
   copyAddress: 'Copy address',
   addressCopied: 'Copied',
+  licenses: 'Licenses',
 
   // Welcome
   welcomeTitle: 'Open a file, a zip or a folder',
@@ -25,7 +26,7 @@ export const en = {
   checkDownloadsHelp:
     'Pick your Downloads folder to look through a copy of it. Deleting or editing here doesn’t change the real folder. The browser calls this “upload”, but your files stay on this PC.',
   addFolderHelp:
-    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser remembers the folder, and doesn’t allow this for Downloads itself.',
+    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser usually remembers the folder, and doesn’t allow this for Downloads itself.',
   addFolderUnsupported:
     'This browser can’t work directly in a folder. Use Edge or Chrome on a computer for that.',
 
@@ -141,7 +142,7 @@ export const en = {
     `These files are empty. The full version may still be in its old place or in “${folder}”. You can’t undo this.`,
   incompleteRemoved: 'The incomplete files are removed.',
   emptyTrash: 'This permanently deletes all files that you deleted earlier from this folder. You can’t undo it.',
-  deleteFromDisk: 'This permanently deletes the selection from this PC. You can\u2019t undo it.',
+  deleteFromDisk: 'This permanently deletes the selection from this PC. In folders, this includes files that the browser hides from this site. You can’t undo it.',
 
   // Jobs
   items: (count: number) => `${count} items`,
@@ -208,7 +209,7 @@ export const en = {
   originalInPlace: 'It stays where it is.',
   originalStays: (reason: string) => `Copied, but the original is still there. ${reason}`,
   hiddenFilesStay:
-    'This folder contains files or links that the browser hides from this site, such as .dll, .ini or .lnk files, or symbolic links. The rest was moved, and those stayed where they were. Move or delete them in your file manager.',
+    'This folder contains files or links that the browser hides from this site, such as .lnk or .url files, desktop.ini, Thumbs.db or symbolic links. The rest was moved, and those stayed where they were. Move or delete them in your file manager.',
   hiddenFilesLeft:
     'This folder contains files or links that the browser hides from this site, such as symbolic links, so it can’t be removed here. Its other files are deleted. Delete the rest in your file manager.',
   nameTaken: 'This name is already used here.',
@@ -219,7 +220,7 @@ export const en = {
   nameTooLong: 'This name is too long.',
   errors: {
     unknown: 'Something went wrong.',
-    notAllowed: 'The browser has no permission for this. Reconnect the folder and allow access.',
+    notAllowed: 'The browser has no permission for this. Click the added folder in the list again and allow access.',
     notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
