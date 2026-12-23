@@ -25,7 +25,7 @@ export const fr: Messages = {
   checkDownloadsHelp:
     'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
   addFolderHelp:
-    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise le dossier, mais n’autorise pas cela pour le dossier Téléchargements lui-même.',
+    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise généralement le dossier, mais n’autorise pas cela pour le dossier Téléchargements lui-même.',
   addFolderUnsupported:
     'Ce navigateur ne peut pas travailler directement dans un dossier. Pour cela, utilisez Edge ou Chrome sur un ordinateur.',
 
