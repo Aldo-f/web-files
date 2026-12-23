@@ -1,5 +1,6 @@
 import { t } from '@/i18n'
 import {
+  BadNameError,
   AccessLostError,
   ChangedError,
   DiskFolder,
@@ -7,6 +8,7 @@ import {
   NameTakenError,
   RefusedNameError,
   removeMade,
+  SourceError,
   UnfinishedFileError,
   type Entry,
   type FileEntry,
@@ -59,12 +61,15 @@ export class StoppedError extends Error {
 /** What an error leaves behind, to show below its message. */
 export function leftBehind(error: unknown): Failure[] | undefined {
   if (error instanceof StoppedError && error.failures.length) return error.failures
-  if (error instanceof UnfinishedFileError) return [{ name: error.file, reason: t.value.unfinishedStays }]
+  if (error instanceof SourceError) return [{ name: error.file, reason: explainError(error.cause) }]
+  if (error instanceof UnfinishedFileError) return [...(leftBehind(error.cause) ?? []), { name: error.file, reason: t.value.unfinishedStays }]
 }
 
 export function explainError(error: unknown): string {
   if (error instanceof UnfinishedFileError || error instanceof StoppedError) return explainError(error.cause)
   if (error instanceof AccessLostError) return t.value.errors.notAllowed
+  if (error instanceof SourceError) return t.value.unreadableFile
+  if (error instanceof BadNameError) return t.value.errors.badName
   if (!(error instanceof Error)) return t.value.errors.unknown
   if (error instanceof NameTakenError) return t.value.nameTaken
   if (error instanceof RefusedNameError) return t.value.errors.refusedName(error.message)
@@ -81,8 +86,6 @@ export function explainError(error: unknown): string {
       return t.value.errors.inUse
     case 'QuotaExceededError':
       return t.value.errors.noSpace
-    case 'TypeError':
-      return t.value.errors.badName
     case 'AbortError':
       return t.value.errors.unsafe
     default:

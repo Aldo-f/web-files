@@ -7,6 +7,7 @@ import {
   ChangedError,
   DiskFolder,
   fileEntry,
+  SourceError,
   folderFromFiles,
   MemoryFolder,
   type Entry,
@@ -34,7 +35,7 @@ import type { Level, SearchResult } from '@/lib/search'
 import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
 import { DiskTrash, MemoryTrash, TRASH } from '@/lib/trash'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
-import { type ZipArchive, zipFile } from '@/lib/zip'
+import { readable, type ZipArchive, zipFile } from '@/lib/zip'
 import { useDialogs } from './useDialogs'
 
 export interface Location {
@@ -73,7 +74,9 @@ interface Offer {
   undo?(): Action | undefined
   /** For what failed. */
   failed?(failures: Failure[]): Action | undefined
-  /** Added to the text when not everything is done. */
+  /** Replaces the text for when not everything is done. */
+  problem?(): string | undefined
+  /** Added to that text. */
   note?(): string | undefined
   undoes?: Undoes
 }
@@ -199,21 +202,26 @@ async function chooseFor(file: File, signal?: AbortSignal): Promise<{ file: File
   return { file: ready, place: await choosePlace(file.name) }
 }
 
-/** Saves the file in the chosen place, or else gives it to the browser as a download. */
+/**
+ * Saves the file in the chosen place, or else gives it to the browser as a download. Returns false
+ * when that failed, after showing why.
+ */
 async function deliver(file: File, place: Exclude<Place, 'cancelled'>, edits: Edit[], what: string, signal?: AbortSignal) {
   try {
     if (place && (await writeTo(place, file, signal))) {
       for (const edit of edits) edit.kept = true
       notice.value = { kind: 'done', text: t.value.saved(place.name) }
-      return
+      return true
     }
   } catch (error) {
     signal?.throwIfAborted()
-    return problem(t.value.cantSave(file.name, explainError(error)))
+    problem(t.value.cantSave(file.name, explainError(error)))
+    return false
   }
   download(file)
   if (edits.length) sent.value = [...sent.value, { name: file.name, edits }]
   else notice.value = { kind: 'done', text: t.value.downloading(what) }
+  return true
 }
 
 /** Only these versions are safe. What was changed after the download still counts. */
@@ -581,7 +589,7 @@ async function runJob(
       onDone: (item) => placed.push(item),
     })
     if (failures.length) {
-      const text = withNote(t.value.someFailed)
+      const text = withNote(offer.problem?.() ?? t.value.someFailed)
       const [action, otherAction] = [offer.failed?.(failures), offer.undo?.()]
       notice.value = { kind: 'problem', text, failures, action, otherAction }
     } else if (done) {
@@ -1110,17 +1118,38 @@ async function downloadEdited() {
   await sendItems(await folder.list(), current.value?.name ?? t.value.downloadName)
 }
 
-async function sendItems(items: Entry[], baseName: string) {
+/** `isRest`: leaves out the files that can't be read, and says which ones. */
+async function sendItems(items: Entry[], baseName: string, isRest = false) {
   const only = items.length === 1 ? items[0]! : null
-  const edits = current.value?.onDisk ? [] : await editsIn(items)
   const zipName = `${baseName}.zip`
-  await runJob(t.value.preparingDownload, null, async ({ signal }) => {
-    const entry = only?.kind === 'file' ? only : zipFile(zipName, items)
-    const contents = await entry.read(signal)
-    const prepared = new File([contents], entry.name, { type: 'application/octet-stream' })
+  const skipped: Failure[] = []
+  const onSkip = isRest ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
+  let isSent = false
+
+  const send = async ({ signal }: JobOptions) => {
+    const [name, contents] =
+      only?.kind === 'file'
+        ? [only.name, await readable(only, only.name, signal)]
+        : [zipName, await zipFile(zipName, items, undefined, onSkip).read(signal)]
+    const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
+    const included = (await filesIn(items)).filter((found) => !isSkipped(found))
+    if (skipped.length && !included.length) return skipped
+    const edits = current.value?.onDisk ? [] : included.flatMap(({ file }) => editsOf(file))
+    const prepared = new File([contents], name, { type: 'application/octet-stream' })
     const { file, place } = await chooseFor(prepared, signal)
-    if (place !== 'cancelled') await deliver(file, place, edits, count(items), signal)
-    return []
+    if (place === 'cancelled') return []
+    isSent = await deliver(file, place, edits, count(items), signal)
+    return isSent ? skipped : []
+  }
+  const action = (options: JobOptions) =>
+    send(options).catch((error: unknown) => {
+      if (error instanceof SourceError) return leftBehind(error)!
+      throw error
+    })
+  const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, true) }
+  await runJob(t.value.preparingDownload, null, action, {
+    problem: () => (isSent ? t.value.downloadedRest : undefined),
+    failed: () => (only?.kind === 'file' || isRest ? undefined : others),
   })
 }
 

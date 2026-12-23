@@ -35,7 +35,7 @@ export const en = {
   extractAll: 'Extract all',
   saveZip: 'Save zip',
   saveAndDownloadZip: 'Save and download zip',
-  workingCopyHelp: 'This is a working copy. The originals don’t change. Download files to keep your edits.',
+  workingCopyHelp: 'This is a working copy. The originals don’t change. Download files to keep your edits. Leave the originals in place while this tab is open.',
   onDiskHelp: (trash: string) =>
     `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
@@ -153,6 +153,9 @@ export const en = {
   saved: (name: string) => `Saved ${name}.`,
   preparingDownload: 'Preparing download',
   downloading: (what: string) => `Downloading ${what}.`,
+  downloadOthers: 'Download the others',
+  downloadedRest: 'The others are ready, without these files.',
+  unreadableFile: 'A file can’t be read, so nothing was made.',
   downloadName: 'Files',
   readyToSave: (name: string) => `${name} is ready`,
   chooseWhere: 'Choose where to save',
