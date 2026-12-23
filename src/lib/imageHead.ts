@@ -37,3 +37,50 @@ export function imageTurn(bytes: Uint8Array): number {
   }
   return 0
 }
+
+const START_OF_SCAN = 0xda
+const END_OF_PICTURE = 0xd9
+
+const isMarker = (bytes: Uint8Array, offset: number) => {
+  const next = bytes[offset + 1]!
+  // In the picture itself, 0 follows an ordinary 255, and D0 to D7 only divide it. More 255s are filling.
+  return bytes[offset] === 0xff && next !== 0 && next !== 0xff && !(next >= 0xd0 && next <= 0xd7)
+}
+
+/** Colours need the JFIF part, the colour profile and APP14. Other APP parts and comments are details. */
+function isDetail(bytes: Uint8Array, offset: number) {
+  const marker = bytes[offset + 1]!
+  const holds = (name: string) => [...name].every((letter, index) => bytes[offset + 4 + index] === letter.charCodeAt(0))
+  if (marker === 0xe0) return !holds('JFIF')
+  if (marker === 0xe2) return !holds('ICC_PROFILE')
+  return marker === 0xfe || (marker > 0xe0 && marker <= 0xef && marker !== 0xee)
+}
+
+/**
+ * Copies a JPG without details such as the location, and without what phones put after the
+ * picture. The picture is not compressed again. The orientation is lost too, so read it first.
+ */
+export function withoutDetails(bytes: Uint8Array): Uint8Array {
+  const kept = [bytes.subarray(0, 2)]
+  let offset = 2
+  while (offset + 1 < bytes.length) {
+    if (!isMarker(bytes, offset)) {
+      offset++
+      continue
+    }
+    if (bytes[offset + 1] === END_OF_PICTURE) break
+    const length = 2 + ((bytes[offset + 2] ?? 0) << 8) + (bytes[offset + 3] ?? 0)
+    let end = Math.min(offset + Math.max(length, 4), bytes.length)
+    if (bytes[offset + 1] === START_OF_SCAN) while (end < bytes.length && !isMarker(bytes, end)) end++
+    if (!isDetail(bytes, offset)) kept.push(bytes.subarray(offset, end))
+    offset = end
+  }
+  kept.push(Uint8Array.of(0xff, END_OF_PICTURE))
+  const result = new Uint8Array(kept.reduce((total, part) => total + part.length, 0))
+  let position = 0
+  for (const part of kept) {
+    result.set(part, position)
+    position += part.length
+  }
+  return result
+}

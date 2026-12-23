@@ -2,6 +2,7 @@
 import { Crop, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
+import { followDrag, type Drag } from '@/lib/drag'
 import { giveFocus } from '@/lib/focus'
 
 /** Formats the browser can write. Animated and vector images would lose what makes them special. */
@@ -130,8 +131,7 @@ function applyCrop() {
   )
 }
 
-function drag(event: PointerEvent) {
-  const target = event.currentTarget as HTMLElement
+function drag(event: PointerEvent): Drag {
   const bounds = stage.value!.getBoundingClientRect()
   const natural = naturalSize()
   const point = ({ clientX, clientY }: PointerEvent) => ({
@@ -146,12 +146,7 @@ function drag(event: PointerEvent) {
     area.width = Math.abs(start.x - end.x)
     area.height = Math.abs(start.y - end.y)
   }
-  target.setPointerCapture(event.pointerId)
-  target.addEventListener('pointermove', move)
-  target.addEventListener('lostpointercapture', () => {
-    target.removeEventListener('pointermove', move)
-    keepInside()
-  }, { once: true })
+  return { move, end: keepInside }
 }
 
 function startOver() {
@@ -201,7 +196,7 @@ onBeforeUnmount(() => observer.disconnect())
     <div ref="stage" class="stage">
       <img v-show="!edited" ref="image" :src="url" :alt="name" @load="ready" @error="emit('failed')" />
       <canvas v-show="edited" ref="canvas" role="img" :aria-label="name"></canvas>
-      <div v-if="tool === 'crop'" class="crop" @pointerdown.prevent="drag">
+      <div v-if="tool === 'crop'" class="crop" @pointerdown.prevent="followDrag($event, () => drag($event))">
         <div
           :style="{
             left: `${shown.left + Number(area.left) * shown.scale}px`,
