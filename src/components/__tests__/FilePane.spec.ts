@@ -62,8 +62,8 @@ it('only shows a text where the browser blocks changes', async () => {
   disk.permission = 'denied'
   await files.open(files.entries.value[0]!)
   const pane = mount(FilePane)
-  await vi.waitFor(() => expect(pane.find('textarea').exists()).toBe(true))
-  expect(pane.find('textarea').attributes('readonly')).toBeDefined()
+  await vi.waitFor(() => expect(pane.find('.editor textarea').exists()).toBe(true))
+  expect(pane.find('.editor textarea').attributes('readonly')).toBeDefined()
   expect(pane.text()).toContain('doesn’t allow changes in this folder')
   expect(pane.text()).not.toContain('Save')
 })
