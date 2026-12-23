@@ -30,6 +30,7 @@ export const en = {
   // Toolbar
   path: 'Path',
   refresh: 'Refresh',
+  reload: 'Reload',
   zipChanged: 'This zip has edits that are not saved yet.',
   insideZip: 'You are inside a zip. You can edit it like a folder.',
   extractAll: 'Extract all',
@@ -188,6 +189,8 @@ export const en = {
     noSpace: 'There is not enough free space.',
     badName: 'The browser doesn’t allow this file name or file type.',
     unsafe: 'The browser blocked this file as unsafe.',
+    missingPart:
+      'A part of Web Files can’t be loaded. The site was probably updated, or there is no connection. Save or download your work, then reload this page.',
   },
 
   // Suspicious files

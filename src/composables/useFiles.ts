@@ -23,6 +23,7 @@ import {
   type JobOptions,
   type Progress,
 } from '@/lib/operations'
+import { isMissingPart } from '@/lib/parts'
 import { combine, PdfError, type MissingPages } from '@/lib/pdf'
 import { findRisks, type Finding } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
@@ -112,6 +113,12 @@ const without = <T>(set: ReadonlySet<T>, ...items: T[]) =>
 
 function problem(text: string, failures?: Failure[]) {
   notice.value = { kind: 'problem', text, failures }
+}
+
+/** Reloading asks first when there is unsaved work. */
+function offerReload() {
+  problem(t.value.errors.missingPart)
+  notice.value = { ...notice.value!, action: { label: t.value.reload, run: () => location.reload() } }
 }
 
 const isWorkingCopy = () => !archive.value && !current.value?.onDisk
@@ -298,6 +305,10 @@ async function open(entry: Entry) {
 /** Opens an archive, asking for a password when its contents can't be listed without one. */
 async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
   const fail = (error: unknown) => {
+    if (isMissingPart(error)) {
+      offerReload()
+      return null
+    }
     const reason =
       error instanceof ArchiveError
         ? { damaged: t.value.zipDamaged, large: t.value.archiveLarge, password: t.value.wrongPassword }[error.problem]
@@ -510,6 +521,7 @@ async function runJob(
     } else if (done) notice.value = { kind: 'done', text: done, action: offer.done }
   } catch (error) {
     if (controller.signal.aborted) problem(t.value.stopped)
+    else if (isMissingPart(error)) offerReload()
     else problem(explainError(error))
   } finally {
     await findUndownloaded()
@@ -910,7 +922,7 @@ async function sendItems(items: Entry[], baseName: string) {
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, job, notice, editorChanged,
   here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, downloadsToCheck, editedIn, editedHere,
-  refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
+  offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, rename, remove, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

@@ -1,6 +1,7 @@
 import { t } from '@/i18n'
 import type { Entry, Folder } from './folders'
 import { NameSet, sameName } from './names'
+import { isMissingPart } from './parts'
 import { PdfError } from './pdf'
 
 export interface Progress {
@@ -20,6 +21,7 @@ export interface JobOptions {
 
 export function explainError(error: unknown): string {
   if (!(error instanceof Error)) return t.value.errors.unknown
+  if (isMissingPart(error)) return t.value.errors.missingPart
   if (error instanceof PdfError) return t.value.pdfProblems[error.problem]
   switch (error.name) {
     case 'NotAllowedError':

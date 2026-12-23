@@ -18,6 +18,7 @@ import { isArchive } from '@/lib/archives'
 import { droppedEntries } from '@/lib/drop'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
+import { onMissingPart } from '@/lib/parts'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { TRASH } from '@/lib/trash'
 
@@ -144,6 +145,7 @@ function warnBeforeClosing(event: BeforeUnloadEvent) {
   if (unsaved.value || job.value) event.preventDefault()
 }
 
+onBeforeUnmount(onMissingPart(files.offerReload))
 onMounted(() => {
   files.restoreLocations()
   // On the window, because dialogs are outside the app element.

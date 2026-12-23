@@ -32,6 +32,7 @@ export const fr: Messages = {
   // Toolbar
   path: 'Chemin d’accès',
   refresh: 'Actualiser',
+  reload: 'Recharger',
   zipChanged: 'Ce fichier ZIP contient des modifications qui n’ont pas encore été enregistrées.',
   insideZip: 'Vous êtes dans un fichier ZIP. Vous pouvez le modifier comme un dossier.',
   extractAll: 'Tout extraire',
@@ -190,6 +191,8 @@ export const fr: Messages = {
     noSpace: 'L’espace libre est insuffisant.',
     badName: 'Le navigateur n’autorise pas ce nom de fichier ou ce type de fichier.',
     unsafe: 'Le navigateur a bloqué ce fichier, le jugeant dangereux.',
+    missingPart:
+      'Une partie de Web Files ne peut pas être chargée. Le site a probablement été mis à jour, ou il n’y a pas de connexion. Enregistrez ou téléchargez votre travail, puis rechargez cette page.',
   },
 
   // Suspicious files
