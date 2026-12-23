@@ -14,6 +14,8 @@ const emit = defineEmits<{ change: [changed: boolean]; save: []; failed: [] }>()
 const image = useTemplateRef('image')
 const canvas = useTemplateRef('canvas')
 const stage = useTemplateRef('stage')
+/** The browser knows the size before it has read the whole picture. Drawing it then gives an empty one. */
+const isLoaded = ref(false)
 const edited = ref(false)
 const problem = ref(false)
 const tool = ref<'crop' | 'resize' | null>(null)
@@ -69,6 +71,11 @@ function measure() {
   shown.left = inner.left - outer.left
   shown.top = inner.top - outer.top
   shown.scale = inner.width / naturalSize().width || 1
+}
+
+function ready() {
+  isLoaded.value = true
+  measure()
 }
 
 function open(next: 'crop' | 'resize') {
@@ -167,7 +174,7 @@ onBeforeUnmount(() => observer.disconnect())
 <template>
   <div class="editor">
     <div ref="stage" class="stage">
-      <img v-show="!edited" ref="image" :src="url" :alt="name" @load="measure" @error="emit('failed')" />
+      <img v-show="!edited" ref="image" :src="url" :alt="name" @load="ready" @error="emit('failed')" />
       <canvas v-show="edited" ref="canvas" role="img" :aria-label="name"></canvas>
       <div v-if="tool === 'crop'" class="crop" @pointerdown.prevent="drag">
         <div
@@ -200,16 +207,16 @@ onBeforeUnmount(() => observer.disconnect())
       <p v-if="problem" class="problem" role="alert">{{ t.imageFailed }}</p>
 
       <footer>
-        <button type="button" class="icon-button" :title="t.rotateLeft" :aria-label="t.rotateLeft" @click="rotate(-1)">
+        <button type="button" class="icon-button" :title="t.rotateLeft" :aria-label="t.rotateLeft" :disabled="!isLoaded" @click="rotate(-1)">
           <RotateCcw aria-hidden="true" />
         </button>
-        <button type="button" class="icon-button" :title="t.rotateRight" :aria-label="t.rotateRight" @click="rotate(1)">
+        <button type="button" class="icon-button" :title="t.rotateRight" :aria-label="t.rotateRight" :disabled="!isLoaded" @click="rotate(1)">
           <RotateCw aria-hidden="true" />
         </button>
-        <button type="button" class="icon-button" :title="t.crop" :aria-label="t.crop" :aria-pressed="tool === 'crop'" @click="open('crop')">
+        <button type="button" class="icon-button" :title="t.crop" :aria-label="t.crop" :aria-pressed="tool === 'crop'" :disabled="!isLoaded" @click="open('crop')">
           <Crop aria-hidden="true" />
         </button>
-        <button type="button" class="icon-button" :title="t.resize" :aria-label="t.resize" :aria-pressed="tool === 'resize'" @click="open('resize')">
+        <button type="button" class="icon-button" :title="t.resize" :aria-label="t.resize" :aria-pressed="tool === 'resize'" :disabled="!isLoaded" @click="open('resize')">
           <Scaling aria-hidden="true" />
         </button>
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!edited" @click="startOver">
