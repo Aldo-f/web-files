@@ -142,7 +142,7 @@ function moveMiddleTo(clientX: number, clientY: number) {
   moveTo(right / layerSize.width + 0.5, down / layerSize.height + 0.5)
 }
 
-defineExpose({ scale: (factor: number) => resize(props.stamp, factor), moveMiddleTo })
+defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor), moveMiddleTo })
 </script>
 
 <template>

@@ -10,7 +10,7 @@ For a larger change, open an issue first so we can discuss it before you put tim
 
 ## Set up
 
-You need Node.js 22.18 or newer in the 22 series, or 24.12 or newer.
+You need Node.js 22 from 22.22.2, 24 from 24.15, or 26 and newer.
 
 ```sh
 npm install
