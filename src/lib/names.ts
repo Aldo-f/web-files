@@ -5,6 +5,13 @@ const WINDOWS_RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f]/
 
 /**
+ * For searching. An é can be one character or an e with a separate accent, as in names from a
+ * Mac. Without accents both are found, also by someone who types a plain e.
+ */
+export const searchable = (text: string) =>
+  text.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase()
+
+/**
  * Names with the same key can be one file. Windows ignores case, and macOS also sees an accented
  * letter and a letter with a separate accent as equal. Upper case first, because "σ" and "ς" share it.
  */
