@@ -84,7 +84,7 @@ function press(event: KeyboardEvent) {
   event.preventDefault()
 }
 
-defineExpose({ scale: (factor: number) => resize(props.stamp, factor) })
+defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor) })
 </script>
 
 <template>
