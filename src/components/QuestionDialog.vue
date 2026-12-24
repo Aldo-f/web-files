@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Eye, EyeOff } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
 import { locale, t } from '@/i18n'
@@ -31,12 +32,23 @@ const isPassword = computed(() => question.value?.input?.type === 'password')
  * person on a shared PC could read it. So use a normal field that shows dots, when that works.
  */
 const canMask = CSS.supports('-webkit-text-security', 'disc')
+const isShown = ref(false)
+const isHidden = computed(() => isPassword.value && !isShown.value)
+const hasCapsLock = ref(false)
+const hint = computed(() => [problem.value, hasCapsLock.value && t.value.capsLock].filter(Boolean).join(' '))
+
+function noticeCapsLock(event: KeyboardEvent) {
+  // A browser that fills in the field sends a key without this function.
+  hasCapsLock.value = isPassword.value && !!event.getModifierState?.('CapsLock')
+}
 
 watch(question, async (asked) => {
   check.abort()
   problem.value = null
   checking.value = false
   showsChecking.value = false
+  isShown.value = false
+  hasCapsLock.value = false
   if (!asked) {
     dialog.value?.close()
     return
@@ -67,8 +79,10 @@ async function submit() {
   checking.value = false
   showsChecking.value = false
   problem.value = found
-  if (problem.value) field.value?.focus()
-  else asked.answer(value.value)
+  if (!problem.value) return asked.answer(value.value)
+  field.value?.focus()
+  // Behind the dots nobody sees that typing would add to the wrong password.
+  if (isPassword.value) field.value?.select()
 }
 </script>
 
@@ -92,22 +106,39 @@ async function submit() {
       </ul>
       <div v-if="question.input" class="input">
         <label for="question-field">{{ question.input.label }}</label>
-        <input
-          id="question-field"
-          ref="field"
-          v-model="value"
-          class="field"
-          :class="{ masked: isPassword }"
-          :type="isPassword && !canMask ? 'password' : 'text'"
-          autocomplete="off"
-          autocapitalize="none"
-          autocorrect="off"
-          autofocus
-          spellcheck="false"
-          :aria-invalid="!!problem"
-          aria-describedby="question-problem"
-          @input="problem = null"
-        />
+        <div class="typing">
+          <input
+            id="question-field"
+            ref="field"
+            v-model="value"
+            class="field"
+            :class="{ password: isPassword, masked: isHidden }"
+            :type="isHidden && !canMask ? 'password' : 'text'"
+            autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            autofocus
+            spellcheck="false"
+            :aria-invalid="!!problem"
+            aria-describedby="question-problem"
+            @input="problem = null"
+            @keydown="noticeCapsLock"
+            @keyup="noticeCapsLock"
+          />
+          <!-- Pressing it leaves the cursor in the field. -->
+          <button
+            v-if="isPassword"
+            type="button"
+            class="icon-button"
+            :title="t.showPassword"
+            :aria-label="t.showPassword"
+            :aria-pressed="isShown"
+            @mousedown.prevent
+            @click="isShown = !isShown"
+          >
+            <component :is="isShown ? EyeOff : Eye" aria-hidden="true" />
+          </button>
+        </div>
         <p class="checking" role="status">
           <template v-if="showsChecking">
             {{ question.input.checking }}
@@ -116,7 +147,7 @@ async function submit() {
             </span>
           </template>
         </p>
-        <p v-show="!showsChecking" id="question-problem" class="problem" role="alert">{{ problem }}</p>
+        <p v-show="!showsChecking" id="question-problem" class="problem" role="alert">{{ hint }}</p>
       </div>
       <div class="dialog-actions">
         <button type="button" class="button" @click="question.answer(null)">
@@ -161,6 +192,20 @@ async function submit() {
 .body {
   margin-top: 0.5rem;
   color: var(--muted);
+}
+
+.typing {
+  position: relative;
+}
+
+.typing .icon-button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+}
+
+.password {
+  padding-inline-end: 2.5rem;
 }
 
 .masked {

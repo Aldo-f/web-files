@@ -509,7 +509,7 @@ export async function renameEntry(
 
 export async function deleteEntries(
   entries: Entry[],
-  folder: Folder,
+  folder: Pick<Folder, 'remove'>,
   { signal, onProgress }: JobOptions = {},
 ): Promise<Failure[]> {
   const failures: Failure[] = []

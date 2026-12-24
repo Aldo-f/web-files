@@ -569,6 +569,51 @@ test('opens a .tar.gz and its copies', async ({ page }) => {
   }
 })
 
+test('shows a password when asked, and helps after a wrong one', async ({ page }) => {
+  const writer = new ZipWriter(new BlobWriter(), { password: 'Code 1', encryptionStrength: 3 })
+  await writer.add('secret.txt', new TextReader('payslip'))
+  await openFiles(page, testFile('locked.zip', new Uint8Array(await (await writer.close()).arrayBuffer())))
+  const file = page.getByRole('button', { name: 'secret.txt' })
+  await file.click()
+  const field = page.getByRole('dialog').getByRole('textbox', { name: 'Password' })
+  const show = page.getByRole('button', { name: 'Show password' })
+  const isShown = async (shown: boolean) => {
+    await expect(field).toHaveCSS('-webkit-text-security', shown ? 'none' : 'disc')
+    await expect(field).toHaveAttribute('type', 'text')
+    await expect(show).toHaveAttribute('aria-pressed', String(shown))
+  }
+  await field.pressSequentially('nope')
+  await page.keyboard.press('ArrowLeft')
+  await isShown(false)
+  await show.click()
+  await isShown(true)
+  await expect(field).toBeFocused()
+  await page.keyboard.type('X')
+  await expect(field).toHaveValue('nopXe')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Space')
+  await isShown(false)
+  await expect(show).toBeFocused()
+
+  await field.press('Enter')
+  await expect(page.getByText('Check capital letters and spaces.')).toBeVisible()
+  await field.dispatchEvent('keydown', { key: 'A', modifierCapsLock: true })
+  await expect(page.getByText('Caps Lock is on.')).toBeVisible()
+  await field.dispatchEvent('keyup', { key: 'CapsLock' })
+  await expect(page.getByText('Caps Lock is on.')).toBeHidden()
+  await page.keyboard.type('new')
+  await expect(field).toHaveValue('new')
+
+  await show.click()
+  await isShown(true)
+  await page.keyboard.press('Escape')
+  await file.click()
+  await isShown(false)
+  await field.fill('Code 1')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Contents of secret.txt' })).toHaveValue('payslip')
+})
+
 test('hides a password without a field that the browser saves', async ({ page }) => {
   // A browser remembers that a field was once for a password, so look at every field.
   await page.addInitScript(() => {
@@ -700,7 +745,7 @@ test('does not ask a password for a damaged archive with that word in a name', a
   await openFiles(page, unreadable, testFile('holiday.7z', inside))
   for (const name of ['passwords.7z', 'holiday.7z']) {
     await page.getByRole('button', { name, exact: true }).click()
-    await expect(page.getByText(`Can’t open “${name}”. The archive may be damaged.`)).toBeVisible()
+    await expect(page.getByText(`Can’t open “${name}”. The archive may be damaged or not completely downloaded.`)).toBeVisible()
     await expect(page.getByRole('dialog')).toBeHidden()
   }
 })
