@@ -366,7 +366,7 @@ test.describe('coming back with the Back button', () => {
   test('asks before changes are lost', async ({ page }) => {
     await field(page).fill('typed')
     await goAwayFor(page, '01:30')
-    const dialog = page.getByRole('dialog', { name: 'Continue with the files that were open?' })
+    const dialog = page.getByRole('alertdialog', { name: 'Continue with the files that were open?' })
     await expect(dialog).toBeVisible()
     await expect(field(page)).toBeHidden()
     await page.keyboard.press('Escape')
