@@ -3,11 +3,20 @@ import type { Messages } from './en'
 export const de: Messages = {
   // Locations
   locations: 'Speicherorte',
-  onThisPc: 'Auf diesem PC',
+  realFiles: 'Echte Dateien',
+  workingCopy: 'Arbeitskopie',
+  deletedFiles: 'Gelöschte Dateien',
   workingCopyState: (count) => (count ? `Arbeitskopie, ${count} nicht heruntergeladen` : 'Arbeitskopie'),
   openedFiles: 'Geöffnete Dateien',
   drive: 'Laufwerk',
   removeFromList: 'Aus der Liste entfernen (die Dateien bleiben erhalten)',
+  labelLocation: (name) => `Namen von ${name} in dieser Liste ändern`,
+  labelInList: 'Namen in dieser Liste ändern',
+  labelTitle: (name) => `Name für ${name}`,
+  labelBody: (folder) => `Nur der Name in dieser Liste ändert sich. Der Ordner selbst behält den Namen „${folder}“.`,
+  labelName: 'Name in dieser Liste',
+  labelTaken: 'Ein anderer Eintrag in der Liste hat bereits diesen Namen.',
+  openNow: 'Jetzt geöffnet',
   closeWorkingCopy: 'Arbeitskopie schließen',
   removeLocation: (name) => `${name} aus dieser Liste entfernen`,
   openFiles: 'Dateien öffnen',
@@ -34,7 +43,7 @@ export const de: Messages = {
   checkDownloadsHelp:
     'Wählen Sie Ihren Ordner „Downloads“ aus, um eine Kopie davon anzusehen. Das Löschen oder Bearbeiten hier hat keine Auswirkungen auf den eigentlichen Ordner. Der Browser bezeichnet dies als „Hochladen“, aber Ihre Dateien bleiben auf diesem PC.',
   addFolderHelp:
-    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens. Den Ordner „Downloads“ selbst können Sie nicht hinzufügen. Verwenden Sie dafür „Downloads ansehen“.',
+    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Die Dateien selbst werden direkt bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens. Den Ordner „Downloads“ selbst können Sie nicht hinzufügen. Verwenden Sie dafür „Downloads ansehen“.',
   addFolderUnsupported:
     'Dieser Browser kann nicht direkt in einem Ordner arbeiten. Verwenden Sie dafür Edge oder Chrome auf einem Computer.',
 
@@ -48,9 +57,9 @@ export const de: Messages = {
   extractAll: 'Alles entpacken',
   saveZip: 'ZIP-Datei speichern',
   saveAndDownloadZip: 'ZIP-Datei speichern und herunterladen',
-  workingCopyHelp: 'Dies ist eine Arbeitskopie. Die Originale bleiben unverändert, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten. Lassen Sie die Originale an ihrem Ort, solange dieser Tab geöffnet ist.',
+  workingCopyHelp: 'Die Originale bleiben unverändert, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten. Lassen Sie die Originale an ihrem Ort, solange dieser Tab geöffnet ist.',
   onDiskHelp: (trash) =>
-    `Das sind die echten Dateien auf diesem PC. Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
+    `Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
   selectedCount: (count) => `${count} ausgewählt`,
   selected: 'Ausgewählt',
   filesShown: (shown, total) => `${shown} von ${total} angezeigt`,
@@ -124,7 +133,7 @@ export const de: Messages = {
   destination: 'Ziel',
   folders: 'Ordner',
   noSubfolders: 'In diesem Ordner befinden sich keine Unterordner.',
-  noDestinations: 'Fügen Sie einen Ordner auf diesem PC hinzu, in dem die Dateien abgelegt werden sollen.',
+  noDestinations: 'Fügen Sie einen Ordner hinzu, in dem die Dateien abgelegt werden sollen.',
   allowUse: (name) => `„${name}“ kann ohne die Erlaubnis für Änderungen nicht verwendet werden. Versuchen Sie es erneut, und stimmen Sie zu, wenn der Browser danach fragt.`,
 
   // Questions
@@ -171,7 +180,7 @@ export const de: Messages = {
     `Diese Dateien sind leer. Die vollständige Version befindet sich vielleicht noch am alten Ort oder in ${folders.map((folder) => `„${folder}“`).join(' oder ')}. Dieser Vorgang kann nicht rückgängig gemacht werden.`,
   incompleteRemoved: 'Die unvollständigen Dateien wurden gelöscht.',
   emptyTrash: 'Dadurch werden alle Dateien, die Sie zuvor aus diesem Ordner gelöscht haben, dauerhaft gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden.',
-  deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft von diesem PC gelöscht. In Ordnern gilt das auch für Dateien, die der Browser vor dieser Website verbirgt. Dieser Vorgang kann nicht rückgängig gemacht werden.',
+  deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft gelöscht. In Ordnern gilt das auch für Dateien, die der Browser vor dieser Website verbirgt. Dieser Vorgang kann nicht rückgängig gemacht werden.',
 
   // Jobs
   items: (count) => `${count} Elemente`,
@@ -263,9 +272,9 @@ export const de: Messages = {
     'Dieser Browser lässt Websites keine Ordner öffnen. Vielleicht hat der Administrator dieses PCs das so eingestellt. „Dateien öffnen“ und „Downloads ansehen“ funktionieren weiterhin.',
   zipDamaged: 'Das Archiv ist möglicherweise beschädigt oder nicht vollständig heruntergeladen. Laden Sie es erneut herunter, oder bitten Sie den Absender um eine neue Kopie.',
   zipSourceGone:
-    'Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Deshalb kann diese ZIP-Datei nicht erstellt werden. Die Dateien, die Sie darin bearbeitet haben, können Sie noch herunterladen.',
+    'Das Original wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Deshalb kann diese ZIP-Datei nicht erstellt werden. Die Dateien, die Sie darin bearbeitet haben, können Sie noch herunterladen.',
   pdfSourceGone:
-    'Speichern nicht möglich. Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Öffnen Sie die PDF erneut und wiederholen Sie Ihre Änderungen.',
+    'Speichern nicht möglich. Das Original wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Öffnen Sie die PDF erneut und wiederholen Sie Ihre Änderungen.',
   emptyPick: 'Dieser Ordner ist leer.',
   noFolderPick: 'Dieser Browser kann hier keinen ganzen Ordner öffnen, sondern nur einzelne Dateien.',
   insideItself: 'Ein Ordner kann nicht in sich selbst enthalten sein.',
@@ -365,7 +374,7 @@ export const de: Messages = {
     `Nach „${folder}“ verschoben: ${what}. Eine Website kann den Papierkorb dieses Computers nicht verwenden.`,
   restInTrash: (folder) => `Was gelöscht wurde, liegt in „${folder}“.`,
   deleteForGood: 'Endgültig löschen',
-  inTrash: 'Dies sind gelöschte Dateien. Stellen Sie sie wieder her, oder löschen Sie sie endgültig, um Speicherplatz freizugeben.',
+  inTrash: 'Stellen Sie sie wieder her, oder löschen Sie sie endgültig, um Speicherplatz freizugeben.',
   restore: 'Wiederherstellen',
   restoreTo: 'Wiederherstellen nach',
   restoreHere: 'Hier wiederherstellen',
@@ -409,6 +418,9 @@ export const de: Messages = {
   fileLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
   pictureLarge: 'Laden Sie sie herunter, um sie in einem anderen Programm zu öffnen.',
   sheetCut: (rows, columns) => `Es werden nur die ersten ${rows} Zeilen und ${columns} Spalten angezeigt.`,
+  tableView: 'Tabelle',
+  textView: 'Text',
+  rowCount: (rows) => `Zeilen: ${rows}`,
   emptySheet: 'Dieses Blatt ist leer.',
   hiddenSheet: (name: string) => `${name} (ausgeblendet)`,
   chartSheet: 'Dieses Blatt ist ein Diagramm, das hier nicht angezeigt werden kann.',
@@ -451,6 +463,9 @@ export const de: Messages = {
   combineHelp: 'Die Dateien werden in dieser Reihenfolge aneinandergefügt. Die Originale bleiben erhalten.',
   combineLoss: 'Lesezeichen sind nicht enthalten, und Formulare lassen sich möglicherweise nicht mehr ausfüllen.',
   combineLossSeveral: 'Lesezeichen und die Struktur für Screenreader sind nicht enthalten, und Formulare lassen sich möglicherweise nicht mehr ausfüllen.',
+  pictureSize: 'Seitengröße für Fotos und Bilder',
+  pictureSizeSame: 'Wie das Bild',
+  pictureSizeHelp: 'Ein Scan, der seine Größe auf Papier angibt, behält diese Größe.',
   attachedNames: (names) => `Sie enthält auch Dateien, die an die Originale angehängt waren: ${names}.`,
   attachedCount: (count) => `Sie enthält auch ${count} Dateien, die an die Originale angehängt waren.`,
   moveUp: (name) => `${name} nach oben verschieben`,
@@ -496,7 +511,7 @@ export const de: Messages = {
   extractRangeWrong: (count) => `Geben Sie Seiten von 1 bis ${count} ein, z. B. 1-3, 5.`,
   extractedPages: (pages) => `Seiten ${pages}`,
   extractedCount: (count) => `${count} Seiten`,
-  addToPage: 'Text oder Unterschrift hinzufügen',
+  addToPage: 'Text oder Unterschrift hinzufügen oder schwärzen',
   addText: 'Text hinzufügen',
   addSignature: 'Unterschrift hinzufügen',
   text: 'Text',
@@ -511,6 +526,28 @@ export const de: Messages = {
   larger: 'Größer',
   smaller: 'Kleiner',
   removeStamp: 'Von der Seite entfernen',
+  blackOut: 'Schwärzen',
+  addBox: 'Feld hinzufügen',
+  blackOutHelp: 'Ziehen Sie über das, was verschwinden soll, oder fügen Sie ein Feld hinzu. Beim Speichern wird diese Seite zu einem Bild: Ihr Text kann nicht mehr durchsucht oder von einem Screenreader vorgelesen werden, und Links und Formularfelder sind weg.',
+  boxHelp: 'Zum Verschieben ziehen oder die Pfeiltasten verwenden. Zum Ändern der Größe am Punkt ziehen oder die Umschalttaste halten und die Pfeiltasten verwenden.',
+  blackBox: 'Schwarzes Feld',
+  boxPlace: (left, top, width, height) =>
+    `${left} von links, ${top} von oben, ${width} breit und ${height} hoch.`,
+  blackingOut: 'Inhalt unter den Feldern wird entfernt',
+  blackedOut: 'Ergebnis prüfen',
+  blackedOutHelp: (pages) =>
+    `Alles unter den Feldern ist aus der neuen Datei verschwunden. Diese Seiten sind jetzt Bilder ohne Text, Links oder Formularfelder: ${pages}. Anhänge, Lesezeichen, Autor und andere Angaben der Datei wurden ebenfalls entfernt.`,
+  blackedOutIncomplete: (pages) =>
+    `Ein Teil dieser Seiten kann hier nicht angezeigt werden und fehlt daher im Bild: ${pages}.`,
+  blackedOutRepeated: (pages) =>
+    `Etwas, das Sie geschwärzt haben, steht möglicherweise auch auf diesen Seiten: ${pages}. Dort ist es noch vorhanden.`,
+  blackedOutPictures: (pages) =>
+    `Ein Bild oder eine Zeichnung, die Sie geschwärzt haben, ist möglicherweise auch auf diesen Seiten: ${pages}. Dort ist es noch vorhanden. Schwärzen Sie es auch dort.`,
+  blackedOutCopy: 'Das kann nicht rückgängig gemacht werden, speichern Sie daher eine neue Datei. Das Original bleibt unverändert, mit den privaten Angaben.',
+  backToEditing: 'Zurück zum Bearbeiten',
+  saveAsNewPdf: 'Als neue PDF-Datei speichern',
+  replaceOriginal: 'Original ersetzen',
+  blackedOutName: 'geschwärzt',
   backToPages: 'Zurück zu allen Seiten',
   unsupportedCharacters: (characters) => `Diese Zeichen können hier nicht in eine PDF-Datei eingefügt werden: ${characters}`,
   signedTitle: 'Diese PDF-Datei hat eine digitale Signatur',
@@ -526,6 +563,7 @@ export const de: Messages = {
     unreadable: 'Ein Teil dieser PDF-Datei kann hier nicht gelesen werden. Es wurde nichts geändert, weil Text verschwinden könnte.',
     characters: 'Der Text enthält Zeichen, die hier nicht in eine PDF-Datei eingefügt werden können.',
     image: 'Dieses Bild kann nicht in eine PDF-Datei eingefügt werden. Möglicherweise ist es beschädigt oder liegt in einem anderen Format vor.',
+    unsure: 'Wegen des Aufbaus dieser PDF-Datei ist nicht sicher, dass alles unter den Feldern weg ist. Es wurde nichts gespeichert.',
   },
 
   // Checksum

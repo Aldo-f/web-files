@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, Scale, X } from '@lucide/vue'
+import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, Pencil, Scale, X } from '@lucide/vue'
 import { nextTick, useTemplateRef } from 'vue'
 import { useFiles, type Location } from '@/composables/useFiles'
 import { currentLanguage, LANGUAGES, t } from '@/i18n'
@@ -9,7 +9,7 @@ import ClearEverything from './ClearEverything.vue'
 import FileName from './FileName'
 import FilePicker from './FilePicker.vue'
 
-const { locations, current, editedIn, supportsDisk, goTo, addDiskFolder, removeLocation, openUploads, openFolderCopy } =
+const { locations, current, editedIn, supportsDisk, goTo, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy } =
   useFiles()
 
 /** In full, because a kiosk shows it. */
@@ -50,8 +50,19 @@ async function remove(location: Location) {
             <component :is="location.onDisk ? HardDrive : Files" aria-hidden="true" />
             <span>
               <FileName :name="location.name" />
-              <small>{{ location.onDisk ? t.onThisPc : t.workingCopyState(editedIn(location).length) }}</small>
+              <small>{{ location.onDisk ? t.realFiles : t.workingCopyState(editedIn(location).length) }}</small>
             </span>
+          </button>
+          <button
+            v-if="location.onDisk"
+            type="button"
+            class="icon-button"
+            translate="no"
+            :aria-label="t.labelLocation(location.name)"
+            :title="t.labelInList"
+            @click="labelLocation(location)"
+          >
+            <Pencil aria-hidden="true" />
           </button>
           <button
             type="button"

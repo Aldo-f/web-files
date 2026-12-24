@@ -2,6 +2,8 @@
 export interface SavedFolder {
   id: string
   handle: FileSystemDirectoryHandle
+  /** The name in the list, when that isn't the name of the folder. */
+  label?: string
 }
 
 const STORE = 'folders'
