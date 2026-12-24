@@ -1,5 +1,6 @@
 import SevenZip from '7z-wasm'
 import wasmUrl from '7z-wasm/7zz.wasm?url&inline'
+import { blamesPassword } from './sevenZipLog'
 
 export interface UnpackRequest {
   file: File
@@ -43,7 +44,7 @@ async function unpack({ file, name, password, limit }: UnpackRequest): Promise<U
       // An uncaught error inside 7-Zip arrives as a number. That happens when file names are
       // encrypted and the password is missing or wrong.
       if (typeof error !== 'number') throw error
-      return { code: FATAL, text: 'Wrong password' }
+      return { code: FATAL, text: 'ERROR: Wrong password' }
     }
   }
   const { FS } = program
@@ -55,7 +56,7 @@ async function unpack({ file, name, password, limit }: UnpackRequest): Promise<U
   for (let layer = 0; ; layer++) {
     const output = `${OUTPUT}${layer}`
     const listing = run('l', input, '-slt')
-    if (/password/i.test(listing.text) && listing.code) return { status: 'password', hidesNames: true }
+    if (blamesPassword(listing.text, input) && listing.code) return { status: 'password', hidesNames: true }
     if (listing.code > 1) return { status: 'damaged' }
     const details = listing.text.split('\n----------\n')[1] ?? ''
     const size = [...details.matchAll(/^Size = (\d+)/gm)].reduce((sum, m) => sum + Number(m[1]), 0)
@@ -67,7 +68,7 @@ async function unpack({ file, name, password, limit }: UnpackRequest): Promise<U
     for (const path of sharedNames(paths)) makeFolders(program, output, path)
     // `-aou` numbers files with the same name. Otherwise the last one replaces the others.
     const result = run('x', input, `-o${output}`, '-aou')
-    if (/wrong password/i.test(result.text)) return { status: 'password' }
+    if (blamesPassword(result.text, input)) return { status: 'password' }
     if (result.code > 1) return { status: 'damaged' }
     FS.unlink(input)
 

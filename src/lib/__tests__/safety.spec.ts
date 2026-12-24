@@ -12,6 +12,7 @@ import { OfficeTooLargeError, readDocument } from '../office'
 import { readText, TEXT_LIMIT } from '../preview'
 import { contentRisk, nameRisk } from '../risk'
 import type { UnpackResult } from '../sevenZip.worker'
+import { blamesPassword } from '../sevenZipLog'
 import { forgetFolder, loadFolders, saveFolder } from '../storage'
 import { ZipArchive } from '../zip'
 
@@ -63,6 +64,30 @@ describe('Word preview', () => {
     open.mockResolvedValue(zip)
     await expect(readDocument(new File([], 'a.docx'))).rejects.toBeInstanceOf(OfficeTooLargeError)
     open.mockRestore()
+  })
+})
+
+describe('messages of 7-Zip', () => {
+  const NAME = '/wrong password.7z'
+
+  it.each([
+    'ERROR: Wrong password',
+    'ERROR: Wrong password : a.txt',
+    'ERROR: Data Error in encrypted file. Wrong password? : a.txt',
+    'ERROR: CRC Failed in encrypted file. Wrong password? : a.txt',
+    `ERROR: ${NAME} : Cannot open encrypted archive. Wrong password?`,
+    'Cannot open encrypted archive. Wrong password?',
+  ])('ask for a password: %s', (message) => {
+    expect(blamesPassword(`Extracting archive: ${NAME}\n--\n${message}\n`, NAME)).toBe(true)
+  })
+
+  it.each([
+    `ERROR: ${NAME} : ${NAME}\nOpen ERROR: Cannot open the file as [7z] archive`,
+    `ERROR: ${NAME}\n${NAME}\nOpen ERROR: Cannot open the file as [7z] archive`,
+    'ERROR: Data Error : Wrong password.txt',
+    'ERROR: CRC Failed : notes. Wrong password.txt',
+  ])('do not blame the password for a name: %s', (message) => {
+    expect(blamesPassword(`Extracting archive: ${NAME}\n--\n${message}\n`, NAME)).toBe(false)
   })
 })
 
