@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 async function downloadSuspicious(page: Page, count: number) {
   const programs = Array.from({ length: count }, (_, index): [string, string] => [`photo${index + 1}.jpg.exe`, 'x'])
   await openFiles(page, testFile('box.tar', makeTar(programs)))
-  await expect(page.locator('[data-entry]').first()).toBeVisible()
+  await expect(page.locator('[data-entry]').filter({ hasText: 'photo1.jpg.exe' })).toBeVisible()
   await page.getByRole('checkbox', { name: 'Select all' }).check()
   await chooseAction(page, 'Download as zip')
   return page.getByRole('alertdialog', { name: `${count} suspicious files` })
