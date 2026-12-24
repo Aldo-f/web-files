@@ -5,7 +5,7 @@ import { ZipArchive } from './zip'
 
 /** Besides zip. These are unpacked into memory as a whole. */
 const OTHERS = new Set('7z rar tar gz tgz bz2 tbz2 xz txz'.split(' '))
-const MEMORY_LIMIT = 500 * 1024 * 1024
+export const MEMORY_LIMIT = 500 * 1024 * 1024
 
 export const isArchive = (entry: Entry) =>
   entry.kind === 'file' &&

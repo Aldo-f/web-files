@@ -46,6 +46,19 @@ function endingOf(name: string, isFolder: boolean): string {
   return /.(\.tar\.(gz|bz2|xz))$/i.exec(name)?.[1] ?? splitName(name).extension
 }
 
+const ENDING = 12
+const MAX_ENDING = 20
+
+/** Splits off the last part of a long name, which often tells names apart. A short name has no ending. */
+export function cutEnding(name: string): { start: string; ending: string } {
+  const length = Math.min(MAX_ENDING, Math.max(ENDING, splitName(name).extension.length))
+  // An emoji can take several places, and a separate accent belongs to the letter before it.
+  const letters = name.match(/\P{M}\p{M}*(?:\u200d\P{M}\p{M}*)*/gu) ?? []
+  if (letters.length <= length) return { start: name, ending: '' }
+  const ending = letters.slice(-length).join('')
+  return { start: name.slice(0, -ending.length), ending }
+}
+
 export const extensionOf = (name: string) => splitName(name).extension.slice(1).toLowerCase()
 
 /** Returns why a name cannot be used, or null when it is fine. */
@@ -110,8 +123,8 @@ export class NameSet {
 }
 
 export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  const units = ['KB', 'MB', 'GB', 'TB']
+  const [smallest, ...units] = t.value.sizeUnits
+  if (bytes < 1024) return `${bytes} ${smallest}`
   let value = bytes
   let unit = -1
   do {
