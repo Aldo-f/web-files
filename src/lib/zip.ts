@@ -177,6 +177,8 @@ class ZipBytes extends BlobReader {
 export class ZipArchive {
   /** Reactive, so warnings appear once the contents can be read. */
   readonly encryption = shallowRef<Encryption>()
+  /** What was typed to open it, or '' without a password. */
+  password = ''
   /** True when some files can't be read here, because of the way they are compressed. */
   hasUnknownMethod = false
   private readonly encrypted: ZipFileEntry[] = []
@@ -206,6 +208,7 @@ export class ZipArchive {
     const archive = new ZipArchive(root, isZip, hidesNames, links, failed)
     const [rawPassword] = passwordForms(password)
     if (password && rawPassword) archive.encryption.value = { rawPassword, zipCrypto: false }
+    archive.password = password
     return archive
   }
 
@@ -244,6 +247,11 @@ export class ZipArchive {
     return this.encrypted.length > 0 && !this.encryption.value
   }
 
+  /** True when it has a password, also before someone typed it. */
+  get isProtected(): boolean {
+    return this.encrypted.length > 0 || this.hasPassword
+  }
+
   /** True when its password is known, so that a new zip can get the same one. */
   get hasPassword(): boolean {
     return !!this.encryption.value
@@ -259,7 +267,7 @@ export class ZipArchive {
     for (const rawPassword of passwordForms(password)) {
       const result = await this.check(rawPassword, options)
       if (result === 'open') {
-        this.encryption.value = { rawPassword, zipCrypto: this.encrypted.every((entry) => entry.zipCrypto) }
+        this.useKey(rawPassword, password)
         return 'open'
       }
       results.push(result)
@@ -267,10 +275,15 @@ export class ZipArchive {
     // Each file can have its own password, which can also look right for the first file.
     for (const rawPassword of passwordForms(password)) {
       if (!(await this.opensAnother(rawPassword, options.signal))) continue
-      this.encryption.value = { rawPassword, zipCrypto: this.encrypted.every((entry) => entry.zipCrypto) }
+      this.useKey(rawPassword, password)
       return 'open'
     }
     return results.includes('unsure') ? 'unsure' : 'wrong'
+  }
+
+  private useKey(rawPassword: Uint8Array, password: string) {
+    this.encryption.value = { rawPassword, zipCrypto: this.encrypted.every((entry) => entry.zipCrypto) }
+    this.password = password
   }
 
   /** Whether it is the password of another file than the one that was checked first. */
@@ -327,6 +340,7 @@ export class ZipArchive {
   /** Takes over the password of an earlier version of this zip, after saving it. */
   unlockLike(other: ZipArchive) {
     this.encryption.value = other.encryption.value
+    this.password = other.password
   }
 
   /**
