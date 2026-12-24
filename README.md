@@ -6,7 +6,7 @@
 [![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 [![TypeScript 6](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-Check, edit and organize files and zips in the browser, for PCs where the file explorer isn't available. It is a static Vue site: files are handled in the browser and never sent to a server.
+Check, edit and organize files and zips in the browser, for PCs where the file explorer isn't available. It is a static Vue site: files are handled in the browser and never sent to a server. See [what that covers](#what-stays-on-your-pc).
 
 **Use it at https://files.kbrandt.dev/**
 
@@ -20,11 +20,11 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Drop files and folders** on the page to open them, or to add them to the folder you're in.
 - **Search** in the current folder, or also in its subfolders and zips.
 - **Thumbnails:** switch between a list and a grid with small previews of your images.
-- **Undo delete:** the Undo button puts deleted files back. It shows for about 12 seconds, or until the next message. After that, files from an added folder are still in `Web Files - Deleted`, but files from a working copy or a zip can't be put back.
+- **Undo delete:** the Undo button puts deleted files back. It stays until you close the message or the next one comes. After that, files from an added folder are still in `Deleted files (Web Files)`, where **Restore** puts them back where they came from, but files from a working copy or a zip can't be put back.
 
 ### Zips and other archives
 
-- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password.
+- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password. A new zip or a download with several files from a protected archive gets the same password.
 - **Create a zip** from any selection.
 - **Other archives:** `.7z`, `.rar`, `.tar`, `.gz`, `.bz2` and `.xz`, including `.tar.gz`. Edits are saved as a new zip. If the archive had a password, you choose whether the zip gets it too. Windows File Explorer can't open a zip with that password, but 7-Zip and this app can. Unlike some `.7z` and `.rar` files, a zip can't hide the names of its files. The limit is 500 MB of unpacked files.
 
@@ -72,10 +72,13 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 | Tab | Leave the files, for example to the opened file |
 | F6 | Go from the opened file back to the files, but not from the preview of a PDF |
 | Shift + arrow keys, Home, End | Select more or fewer files |
+| Shift + click | Select or deselect everything from the file you ticked last to this one |
+| Ctrl + click | Select or deselect a file without opening it |
 | Ctrl + A | Select everything |
 | Esc | Clear the selection |
 | F2 | Rename |
 | Delete | Delete, with undo |
+| Ctrl + Z | Undo the last delete, while its message is shown |
 | Shift + Delete | Delete permanently from an added folder |
 | Backspace | Go up one folder |
 | Ctrl + F | Find and replace, in the text editor |
@@ -87,10 +90,10 @@ On a Mac, Cmd works in place of Ctrl.
 
 - **Add folder** needs Edge or Chrome, and an `https` address or `localhost`.
 - Browsers don't let a site change the Downloads folder itself. Subfolders and most other folders are fine.
-- Files you delete from an added folder move to `Web Files - Deleted` at the top of that folder. They take up space until you delete them there. When you select everything and delete it, that folder stays. When the browser can't move a file, it is copied first, so deleting or putting back large files then takes time and free space.
-- Deleting in `Web Files - Deleted`, or with Shift + Delete, is permanent and skips the recycle bin. In folders it also deletes the files that the browser hides from sites.
+- Files you delete from an added folder move to `Deleted files (Web Files)` at the top of that folder. They take up space until you delete them there, or use **Empty** to delete everything in it. A small file, `web-files-origin.json`, remembers for each deletion where the files came from. **Restore** asks where to put files that an older version deleted, because it didn't keep that. It never replaces a file: a name that is taken gets a number. When you select everything and delete it, that folder stays. When the browser can't move a file, it is copied first, so deleting or putting back large files then takes time and free space. Older versions called the folder `Web Files - Deleted`. If you have one, it keeps working and stays until it is empty.
+- Deleting in `Deleted files (Web Files)`, or with Shift + Delete, is permanent and skips the recycle bin. In folders it also deletes the files that the browser hides from sites.
 - The browser hides some files from sites: shortcuts (`.lnk` and `.url`), `desktop.ini`, `Thumbs.db` and symbolic links. It also hides files and folders with a name that starts or ends with a space, starts with `~`, or has an invisible character. Those are joined emoji (such as a family), the half-space of Persian, soft hyphens, marks for the writing direction and control characters. All of these are missing from copies, zips and lists. When you move, rename or delete a folder that has them, they stay where they are and you get a message. Only deleting permanently removes them too, but not a folder with symbolic links.
-- Browsers don't let a site make a `.git` folder. A project folder that has one can't be moved, renamed or put in `Web Files - Deleted`, and a copy of it misses that part.
+- Browsers don't let a site make a `.git` folder. A project folder that has one can't be moved, renamed or put in `Deleted files (Web Files)`, and a copy of it misses that part.
 - PDFs with a password can't be edited or combined. Editing a PDF with a digital signature makes that signature invalid.
 - Combined PDFs lose their bookmarks, and forms may no longer be fillable. With more than one PDF, the structure for screen readers (headings, reading order and descriptions of pictures) is lost too. Files that are attached to a PDF, such as the data of an electronic invoice, are in the combined PDF too, and the app tells you so. The mark for archiving (PDF/A) is lost.
 - Pages saved as a new PDF keep that structure, but not the bookmarks, attachments, scripts, author and digital signatures of the original.
@@ -103,6 +106,14 @@ On a Mac, Cmd works in place of Ctrl.
 - A file from a zip can have a name that the browser refuses in an added folder. It then gets a similar name, and the app says so. The zip keeps the original name.
 - Renaming, moving, deleting and restoring in an added folder keeps the date of a file, when the browser can move it. Copies and saved files get the current date. That also goes for programs and scripts, files that go to another disk, and browsers that can't move files.
 - Copying never replaces a file. A duplicate gets a number, like `photo (2).jpg`.
+
+### What stays on your PC
+
+The site itself never sends your files, their names or what you type to a server, and its security policy blocks requests to other sites. That promise is about the site, not about the browser around it:
+
+- The translation service of a browser sends the text of a page to its maker, such as Google or Microsoft. File names, documents and messages with a name in them are marked so they are not translated. A browser can still read them, and doesn't have to follow that mark.
+- Spelling checks and writing suggestions are turned off in the fields where you type. A browser extension or the PDF viewer of the browser has its own rules.
+- Extensions that may read every page can also read the files you open here. Use a browser profile without extensions for private files.
 
 ### Full access to downloads on a managed PC
 
@@ -124,7 +135,7 @@ Let Edge save downloads in a folder that sites may open, then add that folder in
 | `DownloadRestrictions` = 2 | Can block ordinary files too. In the test it blocked a `.txt` file while the check service of the browser could not be reached |
 | `AllowFileSelectionDialogs` off | Files and folders can't be chosen. The browser shows a message |
 | `AlwaysOpenPdfExternally` on | No preview of PDFs. "Edit pages" works |
-| `DefaultJavaScriptJitSetting` = 2 | No `.7z`, `.rar` and other archives besides zip, and no checksums |
+| `DefaultJavaScriptJitSetting` = 2 | No `.7z`, `.rar` and other archives besides zip, no MD5 checksums, and no checksums of files over 500 MB |
 | `DefaultCookiesSetting` = 2 | Works, but not without a connection |
 | `URLBlocklist` = `*`, with this site in `URLAllowlist` | Works |
 

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { pickLanguage } from '@/i18n'
 import { checksum, parseChecksums } from '../checksum'
 import { fileEntry, MemoryFolder, NameTakenError, type Entry, type FileEntry, type Folder } from '../folders'
-import { formatSize, nameProblem, NameSet, safeName, splitName, withEnding } from '../names'
+import { cutEnding, formatSize, nameProblem, NameSet, safeName, splitName, withEnding } from '../names'
 import { passwordForms } from '../passwords'
 import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
@@ -15,6 +15,8 @@ import { contentRisk, findRisks, nameRisk, riskOf } from '../risk'
 import { searchBelow } from '../search'
 import { MemoryTrash } from '../trash'
 import { ZipArchive, zipPath } from '../zip'
+import { OLD_ZIPS, oldZipFile } from './oldZips'
+import { cpuTime } from './cpuTime'
 
 const text = (name: string, content: string) => fileEntry(new File([content], name))
 
@@ -82,6 +84,21 @@ async function shuffleZip(seed: number) {
 }
 
 describe('names', () => {
+  it('splits off the ending of a long name', () => {
+    expect(cutEnding('Report 2026 final v2.docx')).toEqual({ start: 'Report 2026 f', ending: 'inal v2.docx' })
+    expect(cutEnding('short.txt')).toEqual({ start: 'short.txt', ending: '' })
+    expect(cutEnding('')).toEqual({ start: '', ending: '' })
+    expect(cutEnding('notes.long-extension').ending).toBe('.long-extension')
+    expect(cutEnding(`v1. ${'text '.repeat(20)}`).ending).toHaveLength(20)
+  })
+
+  it('never cuts a letter or emoji in two', () => {
+    const family = '\u{1f468}\u200d\u{1f469}\u200d\u{1f467}'
+    expect(cutEnding(`photo ${family}12345678.jpg`).ending).toBe('12345678.jpg')
+    expect(cutEnding(`photo ${family}1234567.jpg`).ending).toBe(`${family}1234567.jpg`)
+    expect(cutEnding('photo cafe\u03011234567.jpg').ending).toBe('e\u03011234567.jpg')
+  })
+
   it('stay short enough with an ending and a number', () => {
     expect(withEnding('scan', ' - pages 1-3, 5.pdf')).toBe('scan - pages 1-3, 5.pdf')
     for (const name of ['a'.repeat(251), `${'a'.repeat(236)}\u{1f600}\u{1f600}\u{1f600}`, `${'a'.repeat(230)} ${'b'.repeat(20)}`]) {
@@ -272,11 +289,13 @@ describe('zips', () => {
   })
 
   it('numbers many equal names without counting from 2 each time', async () => {
-    const root = new MemoryFolder('root')
+    let root = new MemoryFolder('root')
     const image = text('image.png', '')
-    const start = performance.now()
-    for (let count = 0; count < 10_000; count++) root.add([], image)
-    expect(performance.now() - start).toBeLessThan(1000)
+    const addAll = () => {
+      root = new MemoryFolder('root')
+      for (let count = 0; count < 10_000; count++) root.add([], image)
+    }
+    expect(cpuTime(addAll)).toBeLessThan(1000)
     const names = await root.names()
     expect(new Set(names).size).toBe(10_000)
     expect(names.slice(0, 3)).toEqual(['image.png', 'image (2).png', 'image (3).png'])
@@ -394,21 +413,10 @@ describe('zips', () => {
     ])
   })
 
-  /** A wrong password that the quick check of the older encryption accepts, as 1 in 256 does. */
-  async function passwordPastQuickCheck(file: File): Promise<string> {
-    const [entry] = await new ZipReader(new BlobReader(file)).getEntries()
-    if (!entry || entry.directory) throw new Error('No file')
-    for (let number = 0; ; number++) {
-      const password = `w${number}`
-      const options = { password, checkPasswordOnly: true }
-      if (await entry.getData(new BlobWriter(), options).then(() => true, () => false)) return password
-    }
-  }
-
-  it.each(['secret', 'long text '.repeat(1000)])('refuses a wrong password past the quick check', async (content) => {
-    const file = await makeZip({ 'a.txt': content }, { password: 'pass', zipCrypto: true })
-    const zip = await ZipArchive.open(file)
-    expect(await zip.unlock(await passwordPastQuickCheck(file))).toBe('unsure')
+  it.each(OLD_ZIPS)('refuses a wrong password past the quick check ($kind)', async (made) => {
+    const zip = await ZipArchive.open(oldZipFile(made))
+    expect(await zip.unlock('w0')).toBe('wrong')
+    expect(await zip.unlock(made.guess)).toBe('unsure')
     expect(zip.locked).toBe(true)
     expect(await zip.unlock('pass')).toBe('open')
   })
@@ -576,6 +584,17 @@ describe('suspicious files', () => {
     expect(nameRisk(name)).toEqual({ reason, level })
   })
 
+  it('checks a name with many spaces fast', () => {
+    const name = `a${' '.repeat(60_000)}b.exe`
+    const start = performance.now()
+    expect(nameRisk(name)).toEqual({ reason: 'program', level: 'caution' })
+    expect(performance.now() - start).toBeLessThan(50)
+  })
+
+  it('sees the real extension of a very long name', () => {
+    expect(nameRisk(`a${' '.repeat(300)}.exe`)).toEqual({ reason: 'doubleExtension', level: 'danger' })
+  })
+
   it('leaves normal names alone', () => {
     for (const name of ['report.v2.pdf', 'my.photo.jpg', 'notes', 'backup.tar.gz']) {
       expect(nameRisk(name), name).toBeNull()
@@ -599,7 +618,100 @@ describe('suspicious files', () => {
     expect((await readHead(entry, 10)).length).toBe(10)
     expect((await riskOf(entry))?.reason).toBe('hiddenProgram')
     expect(await contents(zip.root, 'b.txt')).toBe('b')
-    expect((await findRisks(await zip.root.list(), true)).map(({ path }) => path)).toEqual(['a.pdf'])
+    expect((await findRisks(await zip.root.list(), true)).findings.map(({ path }) => path)).toEqual(['a.pdf'])
+  })
+})
+
+describe('more kinds of suspicious files', () => {
+  const reasonOf = async (name: string, contents: string | Uint8Array<ArrayBuffer>) =>
+    riskOf(fileEntry(new File([contents], name)))
+  const EXE = 'MZ\x90\0\x03\0'
+
+  it.each([
+    ['program', 'xll wll msp mst msu appxbundle jnlp application diagcab pkg'],
+    ['script', 'vb chm hlp inf py pyw command'],
+    ['shortcut', 'rdp appref-ms website searchconnector-ms desktop'],
+    ['diskImage', 'iso img vhd vhdx dmg'],
+    ['loader', 'one iqy slk'],
+  ])('warns for a %s: %s', (reason, extensions) => {
+    for (const extension of extensions.split(' ')) {
+      expect(nameRisk(`file.${extension}`), extension).toEqual({ level: 'caution', reason })
+    }
+  })
+
+  it.each([
+    'report.xlsx.iso', 'invoice.pdf.xll', 'photo.heic.exe', 'scan.tiff.scr', 'drawing.svg.exe',
+    'book.epub.exe', 'mail.eml.js', 'song.wav.exe', 'invoice.pdf\u2800\u2800.exe', 'invoice.p\u200bdf\u3164.exe',
+    'invoice\u3164\u3164\u3164\u3164.exe', 'invoice     .exe',
+  ])('says that %s pretends to be something else', (name) => {
+    expect(nameRisk(name)).toEqual({ level: 'danger', reason: 'doubleExtension' })
+  })
+
+  it('leaves blank and special characters in normal names alone', () => {
+    expect(nameRisk('my \u3164 family \u{1f468}\u200d\u{1f469}.jpg')).toBeNull()
+    expect(nameRisk('set up.exe')?.reason).toBe('program')
+  })
+
+  it('finds programs under any other name', async () => {
+    for (const name of ['a.html', 'a.svg', 'a.heic', 'a.odt', 'a.epub', 'a.pdf']) {
+      expect(await reasonOf(name, EXE), name).toEqual({ level: 'danger', reason: 'hiddenProgram' })
+    }
+    for (const name of ['a.dat', 'a.bin', 'setup']) {
+      expect(await reasonOf(name, EXE), name).toEqual({ level: 'caution', reason: 'unnamedProgram' })
+    }
+    for (const name of ['a.drv', 'a.node']) expect(await reasonOf(name, EXE), name).toBeNull()
+    for (const name of ['a.dat', 'notes', 'a.md']) {
+      expect(await reasonOf(name, 'MZ is a country code'), name).toBeNull()
+    }
+  })
+
+  it('finds macros in old Office files', async () => {
+    const office = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
+    const part = [...'_VBA_PROJECT'].flatMap((letter) => [letter.charCodeAt(0), 0])
+    // From a real file, in "Extracting a PowerPoint VBA Macro" by Microsoft.
+    const record = '1f00ff0314000000020000040c000000030000000100000002000000'
+    const bytes = (hex: string) => hex.match(/../g)!.map((byte) => parseInt(byte, 16))
+    const file = (...parts: number[]) => new Uint8Array([...office, ...new Array(600).fill(0xff), ...parts])
+    const macros = { level: 'caution', reason: 'macros' }
+    expect(await reasonOf('a.doc', file(...part))).toEqual(macros)
+    expect(await reasonOf('a.xls', file(...part))).toEqual(macros)
+    expect(await reasonOf('a.ppt', file(...bytes(record)))).toEqual(macros)
+    expect(await reasonOf('a.ppt', file(...bytes(record.replace('0000000100', '0000000000'))))).toBeNull()
+    for (const name of ['a.doc', 'a.xls', 'a.ppt']) expect(await reasonOf(name, file())).toBeNull()
+  })
+
+  it('reads files with a known type first when there are too many', async () => {
+    const files = [text('a', 'a'), text('b.dat', 'b'), text('invoice.pdf', EXE)]
+    expect(await findRisks(files, true, 1)).toMatchObject({ findings: [{ path: 'invoice.pdf' }], checkedOnly: 1 })
+  })
+})
+
+it('reads the start of a file only once, but tries again after a failure', async () => {
+  const file = text('a.pdf', 'MZ\0')
+  const { writeTo } = file
+  file.writeTo = vi.fn(() => Promise.reject(new Error('Locked')))
+  expect(await riskOf(file)).toBeNull()
+  const reading = (file.writeTo = vi.fn(writeTo))
+  for (let time = 0; time < 2; time++) expect((await riskOf(file))?.reason).toBe('hiddenProgram')
+  expect(reading).toHaveBeenCalledOnce()
+})
+
+describe('the limit on checking contents', () => {
+  const program = (name: string) => text(name, 'MZ\0program')
+
+  it('is not used up by files without an expected type', async () => {
+    const others = Array.from({ length: 520 }, (_, index) => text(`m${index}.js`, 'x'))
+    const report = await findRisks([...others, program('invoice.pdf')], true, 1)
+    expect(report).toMatchObject({ checkedOnly: null })
+    expect(report.findings[0]!.path).toBe('invoice.pdf')
+  })
+
+  it('is reported when it is reached', async () => {
+    const files = [text('a.txt', 'a'), text('b.txt', 'b'), program('invoice.pdf'), text('run.exe', 'x')]
+    const report = await findRisks(files, true, 2)
+    expect(report).toMatchObject({ findings: [{ path: 'run.exe' }], checkedOnly: 2 })
+    expect((await findRisks(files, true, 3)).findings.map(({ path }) => path)).toEqual(['invoice.pdf', 'run.exe'])
+    expect((await findRisks(files, false, 2)).checkedOnly).toBeNull()
   })
 })
 
@@ -765,12 +877,13 @@ describe('Excel sizes', () => {
   })
 
   it('checks a hostile sheet quickly', () => {
-    const start = performance.now()
-    sheetIsTooLarge('<c '.repeat(40_000))
-    sheetIsTooLarge(`<c ${'a="'.repeat(40_000)}`)
-    sheetIsTooLarge(`<c${' r '.repeat(40_000)}>`)
-    trimSheet('<row r="501"><c>'.repeat(40_000))
-    trimSheet(`<c r="A501">${'<v '.repeat(40_000)}</c>`)
-    expect(performance.now() - start).toBeLessThan(1000)
+    const checkAll = () => {
+      sheetIsTooLarge('<c '.repeat(40_000))
+      sheetIsTooLarge(`<c ${'a="'.repeat(40_000)}`)
+      sheetIsTooLarge(`<c${' r '.repeat(40_000)}>`)
+      trimSheet('<row r="501"><c>'.repeat(40_000))
+      trimSheet(`<c r="A501">${'<v '.repeat(40_000)}</c>`)
+    }
+    expect(cpuTime(checkAll)).toBeLessThan(1000)
   })
 })

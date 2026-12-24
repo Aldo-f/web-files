@@ -6,7 +6,7 @@ import type { Risk } from '@/lib/risk'
 
 const props = defineProps<{ risk: Risk }>()
 const text = computed(
-  () => `${t.value.riskLevels[props.risk.level]}: ${t.value.risks[props.risk.reason](props.risk.actual)}`,
+  () => `${t.value.riskLevels[props.risk.level]}${t.value.colon}${t.value.risks[props.risk.reason](props.risk.actual)}`,
 )
 </script>
 

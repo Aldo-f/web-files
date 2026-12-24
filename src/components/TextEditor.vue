@@ -3,12 +3,13 @@ import { Save, Search } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
-import type { TextContent } from '@/lib/preview'
+import { formatSize } from '@/lib/names'
+import { TEXT_LIMIT, type TextContent } from '@/lib/preview'
 import { isShortcut } from '@/lib/shortcut'
 import { TextHistory, type TextChange } from '@/lib/textHistory'
 
 const props = defineProps<{ name: string; content: TextContent; changed: boolean; saving: boolean }>()
-const emit = defineEmits<{ change: []; save: [file: File] }>()
+const emit = defineEmits<{ change: []; save: [] }>()
 
 const area = useTemplateRef('area')
 const findField = useTemplateRef('findField')
@@ -146,7 +147,7 @@ function replaceAll() {
 
 function save() {
   if (!props.changed || props.saving) return
-  emit('save', props.content.encode(text.value, props.name))
+  emit('save')
   // Save can't have focus while it is disabled.
   giveFocus(() => findButton.value)
 }
@@ -157,20 +158,24 @@ function useShortcut(event: KeyboardEvent) {
   else return
   event.preventDefault()
 }
+
+defineExpose({ makeFile: async () => props.content.encode(text.value, props.name) })
 </script>
 
 <template>
   <div class="editor" @keydown="useShortcut">
-    <p v-if="content.viewOnly" class="note">{{ t.viewOnly[content.viewOnly] }}</p>
+    <p v-if="content.viewOnly" class="note">
+      {{ content.viewOnly === 'large' ? t.viewOnly.large(formatSize(TEXT_LIMIT)) : t.viewOnly[content.viewOnly] }}
+    </p>
 
     <form v-if="finding" class="find" @submit.prevent="findNext" @keydown.esc="toggleFind">
       <label>
         {{ t.find }}
-        <input ref="findField" v-model="find" class="field" autocomplete="off" spellcheck="false" />
+        <input ref="findField" v-model="find" class="field" autocomplete="off" spellcheck="false" writingsuggestions="false" />
       </label>
       <label v-if="!content.viewOnly">
         {{ t.replaceWith }}
-        <input v-model="replacement" class="field" autocomplete="off" spellcheck="false" />
+        <input v-model="replacement" class="field" autocomplete="off" spellcheck="false" writingsuggestions="false" />
       </label>
       <div class="options">
         <label class="case"><input v-model="matchCase" type="checkbox" />{{ t.matchCase }}</label>
@@ -194,7 +199,10 @@ function useShortcut(event: KeyboardEvent) {
       v-model="text"
       :aria-label="t.contentsOf(name)"
       :readonly="!!content.viewOnly || saving"
+      translate="no"
       spellcheck="false"
+      autocomplete="off"
+      writingsuggestions="false"
       @input="onInput"
       @beforeinput="onBeforeInput"
       @keydown="onKeydown"
