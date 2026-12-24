@@ -9,6 +9,7 @@ import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import { isShortcut } from '@/lib/shortcut'
 import EntryIcon from './EntryIcon.vue'
+import FileLabel from './FileLabel.vue'
 import FileThumbnail from './FileThumbnail.vue'
 import RiskIcon from './RiskIcon.vue'
 
@@ -22,6 +23,7 @@ const COLUMNS = [
 ] as const
 
 const props = defineProps<{ search: string; grid: boolean }>()
+const emit = defineEmits<{ searchBelow: [] }>()
 const { entries, editedHere, selected, selection, opened, loading, here, path, archive, open, goUp, rename, remove, undoDelete } =
   useFiles()
 const locked = computed(() => !!archive.value?.locked)
@@ -355,7 +357,7 @@ defineExpose({ focusRow, focusEntry })
               :entry="entry"
               :locked="locked"
             />
-            <span class="label">{{ entry.name }}</span>
+            <span class="label"><FileLabel :name="entry.name" :grid="grid" /></span>
             <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
           </button>
@@ -418,11 +420,12 @@ defineExpose({ focusRow, focusEntry })
                 type="button"
                 data-entry
                 :tabindex="entry.name === tabStop ? 0 : -1"
+                :title="entry.name"
                 :aria-describedby="risks.has(entry.name) ? `${riskId(index)} ${detailsId(index)}` : detailsId(index)"
                 @click="clicked($event, entry)"
               >
                 <EntryIcon :entry="entry" />
-                <span class="label">{{ entry.name }}</span>
+                <span class="label" :class="{ tight: editedHere.has(entry.name) }"><FileLabel :name="entry.name" :grid="grid" /></span>
                 <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
               </button>
               <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
@@ -437,8 +440,15 @@ defineExpose({ focusRow, focusEntry })
     </table>
 
     <p v-else-if="loading" class="state">{{ t.loadingFiles }}</p>
-    <p v-else-if="search" class="state">{{ t.noMatches(search) }}</p>
-    <p v-else class="state">{{ t.emptyFolder }}</p>
+    <div v-else-if="search.trim()" class="state">
+      <p>{{ t.noMatches(search) }}</p>
+      <button type="button" class="button" @click="emit('searchBelow')">{{ t.searchBelowToo }}</button>
+    </div>
+    <p v-else class="state">
+      {{ t.emptyFolder }}
+      <span class="drop">{{ t.dropHere }}</span>
+      <span class="touch">{{ t.useAddFiles }}</span>
+    </p>
 
     <button v-if="matches.length > limit" type="button" class="button more" @click="limit += PAGE">
       {{ t.showMore(matches.length - limit) }}
@@ -538,6 +548,12 @@ td.name button:focus-visible {
 }
 
 td.name .label {
+  flex-shrink: 1000;
+  min-width: 0;
+}
+
+td.name .edited {
+  flex-shrink: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -619,6 +635,7 @@ td.modified {
 .grid li {
   position: relative;
   border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .grid li:hover {
@@ -638,17 +655,16 @@ td.modified {
   padding: 0.5rem;
   border: 0;
   border-radius: var(--radius);
-  background: none;
+  background: inherit;
 }
 
 .grid .label {
-  display: -webkit-box;
   width: 100%;
+  /* Two lines. */
+  max-height: 2.9em;
   margin-top: 0.5rem;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  background: inherit;
   overflow-wrap: anywhere;
 }
 
@@ -694,12 +710,38 @@ td.modified {
   text-align: center;
 }
 
+.state .button {
+  color: var(--text);
+  margin-block-start: 1rem;
+  white-space: normal;
+}
+
+.touch {
+  display: none;
+}
+
+/* Nothing can be dropped with only a finger. */
+@media (any-pointer: coarse) and (not (any-pointer: fine)) {
+  .drop {
+    display: none;
+  }
+
+  .touch {
+    display: inline;
+  }
+}
+
 .more {
   display: flex;
   margin: 1rem auto;
 }
 
 @container (max-width: 34rem) {
+  /* Room for the ending of a long name. The mark explains itself in a tooltip. */
+  td.name .tight {
+    min-width: 6.5rem;
+  }
+
   .modified {
     display: none;
   }

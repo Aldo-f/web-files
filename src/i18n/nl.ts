@@ -20,6 +20,7 @@ export const nl: Messages = {
     'Je was een tijdje weg, en er zijn wijzigingen die nog niet zijn gedownload. Als je alles sluit, ben je die kwijt.',
   continue: 'Verdergaan',
   closeEverything: 'Alles sluiten',
+  colon: ': ',
   language: 'Taal',
   sourceCode: 'Broncode op GitHub',
   copyAddress: 'Adres kopiëren',
@@ -63,7 +64,8 @@ export const nl: Messages = {
   extractTo: 'Uitpakken naar',
   rename: 'Naam wijzigen',
   delete: 'Verwijderen',
-  clearSelection: 'Selectie wissen',
+  deleteKey: 'Delete',
+  clearSelection: 'Niets selecteren',
   search: 'Zoeken in deze map',
   addFiles: 'Bestanden toevoegen',
   newFolder: 'Nieuwe map',
@@ -79,13 +81,16 @@ export const nl: Messages = {
   name: 'Naam',
   changed: 'Gewijzigd',
   size: 'Grootte',
+  sizeUnits: ['B', 'KB', 'MB', 'GB', 'TB'],
   folder: 'Map',
   file: 'Bestand',
   selectAll: 'Alles selecteren',
   select: (name) => `${name} selecteren`,
   loadingFiles: 'Bestanden laden…',
   noMatches: (search) => `Geen namen met ‘${search}’ in deze map.`,
-  emptyFolder: 'Deze map is leeg. Sleep bestanden hierheen om ze toe te voegen.',
+  emptyFolder: 'Deze map is leeg.',
+  dropHere: 'Sleep bestanden hierheen om ze toe te voegen.',
+  useAddFiles: 'Gebruik ‘Bestanden toevoegen’ om er iets in te zetten.',
   showMore: (left) => `Meer tonen (nog ${left})`,
 
   // Open file
@@ -102,10 +107,9 @@ export const nl: Messages = {
   cantShow: (reason) => `Dit bestand kan niet worden getoond. ${reason}`,
   onlySound:
     'De browser kan alleen het geluid van deze video afspelen, of de video heeft alleen geluid. Open de video in een ander programma als er beeld bij hoort.',
-  previewFailed:
-    'De browser kan dit bestand niet tonen. Misschien is het beschadigd of heeft het een andere indeling.',
+  previewFailed: 'De browser kan dit bestand niet tonen. Misschien is het beschadigd, of is het een ander soort bestand dan de naam zegt. Download het om een ander programma te proberen.',
   viewOnly: {
-    large: 'Dit bestand is groot. Alleen de eerste 512 KB wordt getoond.',
+    large: (limit) => `Dit bestand is groot. Alleen de eerste ${limit} wordt getoond.`,
     encoding: 'Dit tekstbestand is opgeslagen in een oudere indeling (geen UTF-8). Je kunt het bekijken, maar niet bewerken.',
     blocked: 'Deze browser staat geen wijzigingen toe in deze map. Je kunt het bestand alleen bekijken.',
   },
@@ -118,7 +122,7 @@ export const nl: Messages = {
   folders: 'Mappen',
   noSubfolders: 'Er zitten geen mappen in deze map.',
   noDestinations: 'Voeg een map op deze pc toe waar de bestanden in komen.',
-  allowUse: (name) => `Sta wijzigingen in ‘${name}’ toe om deze map te gebruiken.`,
+  allowUse: (name) => `‘${name}’ kan niet worden gebruikt zonder toestemming om de map te wijzigen. Probeer het opnieuw en sta het toe als de browser het vraagt.`,
 
   // Questions
   cancel: 'Annuleren',
@@ -136,14 +140,16 @@ export const nl: Messages = {
   unlock: 'Ontgrendelen',
   enterPassword: 'Vul een wachtwoord in.',
   checkingPassword: 'Het wachtwoord wordt gecontroleerd…',
-  wrongPassword: 'Dit wachtwoord klopt niet.',
-  wrongPasswordOrDamaged: 'Dit wachtwoord klopt niet, of het archief is beschadigd.',
+  wrongPassword: 'Dit wachtwoord klopt niet. Controleer hoofdletters en spaties.',
+  showPassword: 'Wachtwoord tonen',
+  capsLock: 'Caps Lock staat aan.',
+  wrongPasswordOrDamaged: 'Dit wachtwoord klopt niet, of het archief is beschadigd. Controleer hoofdletters en spaties.',
   accentsCanFail: 'Wachtwoorden met accenten werken soms niet als de zip met een ouder programma is gemaakt.',
   closeTitle: (name) => `${name} sluiten?`,
   closeBody: 'Er zijn wijzigingen die je niet hebt gedownload. Die gaan verloren.',
   closeWhenDownloaded: (names) =>
     `Sluit alleen als ${names.join(', ')} in je map Downloads ${names.length === 1 ? 'staat' : 'staan'}.`,
-  closeConfirm: 'Sluiten zonder opslaan',
+  closeConfirm: 'Sluiten en wijzigingen verliezen',
   createFolder: 'Map maken',
   renameTitle: (name) => `Naam van ${name} wijzigen`,
   newName: 'Nieuwe naam',
@@ -154,33 +160,33 @@ export const nl: Messages = {
       : `${count} bestanden hier zijn onvolledig, omdat het schrijven werd onderbroken:`,
   removeIncomplete: 'Onvolledige bestanden verwijderen',
   removeIncompleteTitle: 'Onvolledige bestanden verwijderen?',
-  removeIncompleteBody: (folder) =>
-    `Deze bestanden zijn leeg. De volledige versie staat misschien nog op de oude plek of in ‘${folder}’. Je kunt dit niet ongedaan maken.`,
+  removeIncompleteBody: (folders) =>
+    `Deze bestanden zijn leeg. De volledige versie staat misschien nog op de oude plek of in ${folders.map((folder) => `‘${folder}’`).join(' of ')}. Je kunt dit niet ongedaan maken.`,
   incompleteRemoved: 'De onvolledige bestanden zijn verwijderd.',
   emptyTrash: 'Alle bestanden die je eerder uit deze map hebt verwijderd, worden definitief verwijderd. Je kunt dit niet ongedaan maken.',
   deleteFromDisk: 'De selectie wordt definitief van deze pc verwijderd. In mappen geldt dat ook voor bestanden die de browser voor deze site verbergt. Je kunt dit niet ongedaan maken.',
 
   // Jobs
   items: (count) => `${count} items`,
-  creatingFolder: 'Map maken',
+  creatingFolder: 'Bezig met map maken',
   created: (name) => `${name} is gemaakt.`,
-  addingFiles: 'Bestanden toevoegen',
+  addingFiles: 'Bezig met toevoegen',
   added: (what) => `Toegevoegd: ${what}.`,
-  renaming: 'Naam wijzigen',
+  renaming: 'Bezig met hernoemen',
   renamed: (name) => `De naam is nu ${name}.`,
-  deleting: 'Verwijderen',
+  deleting: 'Bezig met verwijderen',
   deleted: (what) => `Verwijderd: ${what}.`,
-  moving: 'Verplaatsen',
+  moving: 'Bezig met verplaatsen',
   moved: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
-  copying: 'Kopiëren',
+  copying: 'Bezig met kopiëren',
   copied: (what, folder) => `Gekopieerd naar ‘${folder}’: ${what}.`,
   gotName: (name) => `De nieuwe naam is ‘${name}’.`,
   namesChanged: (count, name) =>
     count === 1 ? `1 naam is aangepast: ‘${name}’.` : `${count} namen zijn aangepast, zoals ‘${name}’.`,
-  extracting: 'Uitpakken',
+  extracting: 'Bezig met uitpakken',
   extracted: (folder) => `Uitgepakt in ‘${folder}’.`,
   extractedFolder: 'Uitgepakt',
-  savingZip: 'Zip opslaan',
+  savingZip: 'Bezig met zip opslaan',
   saved: (name) => `${name} is opgeslagen.`,
   samePassword: (archive) => `De zip heeft hetzelfde wachtwoord als ${archive}.`,
   noPassword: 'De zip heeft geen wachtwoord.',
@@ -192,7 +198,7 @@ export const nl: Messages = {
   withoutPassword: 'Zonder het wachtwoord kan iedereen die de zip heeft de bestanden openen.',
   keepPassword: 'Wachtwoord behouden',
   saveWithoutPassword: 'Opslaan zonder wachtwoord',
-  preparingDownload: 'Download voorbereiden',
+  preparingDownload: 'Bezig met download voorbereiden',
   losesDot: (name) =>
     `De browser slaat dit op als ‘${name}’. Zet de punt terug, of download het als zip.`,
   downloading: (what) => `Downloaden: ${what}.`,
@@ -216,16 +222,16 @@ export const nl: Messages = {
     'Downloads zijn misschien geblokkeerd op deze pc. Vraag het aan de beheerder, of sla op in een map met ‘Map toevoegen’.',
 
   // Problems
-  someFailed: 'Niet alles is gelukt.',
-  opening: (name) => `${name} openen`,
-  reading: (name) => `${name} lezen`,
+  someFailed: 'Klaar, maar niet alles is gelukt. Bekijk de items hieronder.',
+  opening: (name) => `Bezig met openen van ${name}`,
+  reading: (name) => `Bezig met lezen van ${name}`,
   readingStopped: 'Gestopt. Er is niets veranderd.',
   stopped: 'Gestopt. Wat al klaar was, blijft zo.',
   cantOpen: (name, reason) => `‘${name}’ kan niet worden geopend. ${reason}`,
   cantAddFolder: (reason) => `Deze map kan niet worden toegevoegd. ${reason}`,
   cantSave: (name, reason) => `${name} kan niet worden opgeslagen. ${reason}`,
-  allowOpen: (name) => `Geef toegang om ‘${name}’ te openen.`,
-  allowChanges: (name) => `Sta hiervoor wijzigingen in ‘${name}’ toe.`,
+  allowOpen: (name) => `‘${name}’ kan niet zonder toegang worden geopend. Probeer het opnieuw en sta het toe als de browser het vraagt.`,
+  allowChanges: (name) => `Hiervoor is toestemming nodig om ‘${name}’ te wijzigen. Probeer het opnieuw en sta het toe als de browser het vraagt.`,
   archiveIncomplete: 'Niet alles in dit archief kan worden getoond.',
   linksLeftOut: (count) =>
     count === 1 ? '1 koppeling naar een ander bestand is weggelaten.' : `${count} koppelingen naar andere bestanden zijn weggelaten.`,
@@ -237,7 +243,7 @@ export const nl: Messages = {
     'Je kunt de bestanden in deze map bekijken, maar deze browser staat hier geen wijzigingen toe. Misschien heeft de beheerder van deze pc dat ingesteld.',
   foldersBlocked:
     'Deze browser laat sites geen mappen openen. Misschien heeft de beheerder van deze pc dat ingesteld. Bestanden openen en Downloads bekijken werken wel.',
-  zipDamaged: 'Misschien is het archief beschadigd.',
+  zipDamaged: 'Misschien is het archief beschadigd of niet volledig gedownload. Download het opnieuw, of vraag de afzender om een nieuwe kopie.',
   zipSourceGone:
     'Het origineel op deze pc is misschien gewijzigd, vervangen of verwijderd nadat je het opende, dus deze zip kan niet worden gemaakt. De bestanden die je erin hebt bewerkt, kun je nog wel downloaden.',
   pdfSourceGone:
@@ -262,7 +268,7 @@ export const nl: Messages = {
   nameReserved: 'Windows gebruikt deze naam zelf. Kies een andere.',
   nameTooLong: 'Deze naam is te lang.',
   errors: {
-    unknown: 'Er ging iets mis.',
+    unknown: 'Er ging iets mis. Probeer het opnieuw. Blijft het gebeuren, download dan je wijzigingen en laad de pagina opnieuw.',
     notAllowed: 'De browser heeft hier geen toestemming voor. Klik opnieuw op de toegevoegde map in de lijst en geef toegang.',
     notAsked: 'De browser kon niet op tijd om toegang vragen. Probeer het opnieuw en sta toegang toe.',
     noAnswer: 'De browser gaf geen antwoord. Probeer het opnieuw.',
@@ -272,7 +278,7 @@ export const nl: Messages = {
     refusedName: (name: string) => `De browser laat sites geen ‘${name}’ maken. Doe dit in je bestandsbeheer.`,
     changed: 'Een ander programma heeft het ondertussen gewijzigd.',
     inUse: 'Een ander programma gebruikt het. Sluit dat programma en probeer het opnieuw.',
-    noSpace: 'Er is niet genoeg vrije ruimte.',
+    noSpace: 'Er is niet genoeg vrije ruimte. Verwijder enkele bestanden, of kies een ander station.',
     badName: 'De browser staat deze bestandsnaam of dit bestandstype niet toe.',
     unsafe: 'De browser heeft dit bestand geblokkeerd omdat het onveilig kan zijn.',
     missingPart:
@@ -309,19 +315,28 @@ export const nl: Messages = {
 
   // Deleting with undo
   undo: 'Ongedaan maken',
-  restoring: 'Terugzetten',
+  restoring: 'Bezig met terugzetten',
   restored: (what) => `Teruggezet: ${what}.`,
-  movedToTrash: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
+  movedToTrash: (what, folder) =>
+    `Verplaatst naar ‘${folder}’: ${what}. Een website kan de prullenbak van deze computer niet gebruiken.`,
   restInTrash: (folder) => `Wat is verwijderd, staat in ‘${folder}’.`,
   deleteForGood: 'Definitief verwijderen',
-  inTrash: 'Dit zijn verwijderde bestanden. Als je ze hier verwijdert, is dat definitief.',
+  inTrash: 'Dit zijn verwijderde bestanden. Zet ze terug, of verwijder ze definitief om ruimte vrij te maken.',
+  restore: 'Terugzetten',
+  restoreTo: 'Terugzetten naar',
+  restoreHere: 'Hier terugzetten',
+  empty: 'Leegmaken',
+  emptyTrashTitle: 'Alle verwijderde bestanden definitief verwijderen?',
+  trashEmptied: 'Alle verwijderde bestanden zijn definitief verwijderd.',
 
   // Archives
-  archiveLarge: 'Het is te groot om hier te openen.',
+  archiveLarge: (limit) =>
+    `Het is te groot om hier te openen. De limiet is ${limit} na het uitpakken.`,
+  use7Zip: 'Gebruik hiervoor een programma zoals 7-Zip.',
   insideArchive: 'Je bent in een archief. Wijzigingen worden opgeslagen als nieuwe zip.',
   saveAsZip: 'Opslaan als zip',
   createZip: 'Zip maken',
-  creatingZip: 'Zip maken',
+  creatingZip: 'Bezig met zip maken',
 
   // Views and search
   listView: 'Lijst',
@@ -329,6 +344,7 @@ export const nl: Messages = {
   view: 'Weergave',
   sortBy: 'Sorteren op',
   searchBelow: 'Ook in submappen en zips',
+  searchBelowToo: 'Ook in submappen en zips zoeken',
   searching: 'Zoeken…',
   resultCount: (count) => (count === 1 ? '1 resultaat' : `${count} resultaten`),
   tooManyResults: (count) => `Dit zijn de eerste ${count} resultaten. Typ meer om gerichter te zoeken.`,
@@ -344,8 +360,10 @@ export const nl: Messages = {
   documentIncomplete:
     'Sommige onderdelen, zoals formules of grafieken, kunnen hier niet worden getoond. Open het bestand in Word om alles te zien.',
   formula: '[formule]',
-  officeLarge: 'Dit bestand is te groot om hier te tonen.',
-  sheetCut: 'Alleen de eerste 500 rijen en 50 kolommen worden getoond.',
+  officeLarge: 'Download het om het in Word of Excel te openen.',
+  fileLarge: 'Dit bestand is te groot om hier te tonen.',
+  pictureLarge: 'Download het om het in een ander programma te openen.',
+  sheetCut: (rows, columns) => `Alleen de eerste ${rows} rijen en ${columns} kolommen worden getoond.`,
   emptySheet: 'Dit werkblad is leeg.',
   hiddenSheet: (name: string) => `${name} (verborgen)`,
   chartSheet: 'Dit werkblad is een grafiek. Die kan hier niet worden getoond.',
@@ -376,7 +394,7 @@ export const nl: Messages = {
   top: 'Boven',
   width: 'Breedte',
   height: 'Hoogte',
-  imageFailed: 'Deze afbeelding kan niet worden gewijzigd. Misschien is het bestand te groot.',
+  imageFailed: 'Deze afbeelding is te groot om in de browser te wijzigen. Maak de afbeelding eerst kleiner, of gebruik een ander programma.',
   webpNotWritable:
     'Deze browser kan geen WebP-afbeeldingen opslaan. Daarom kun je deze hier niet aanpassen. In Chrome, Edge en Firefox op een computer werkt het wel.',
   animatedImage: 'Deze afbeelding is geanimeerd. Je kunt ze hier niet aanpassen, want dan blijft alleen het eerste beeld over.',
@@ -384,7 +402,7 @@ export const nl: Messages = {
   // Editing PDFs
   combinePdfs: 'Pdf’s samenvoegen',
   createPdf: 'Pdf maken',
-  creatingPdf: 'Pdf maken',
+  creatingPdf: 'Bezig met pdf maken',
   combineHelp: 'De bestanden komen in deze volgorde achter elkaar. De originelen blijven.',
   combineLoss: 'Bladwijzers gaan niet mee, en formulieren zijn misschien niet meer invulbaar.',
   combineLossSeveral: 'Bladwijzers en de structuur voor schermlezers gaan niet mee, en formulieren zijn misschien niet meer invulbaar.',
@@ -458,11 +476,11 @@ export const nl: Messages = {
     `Slechts ${readable} van de ${total} pagina’s kunnen worden gelezen. De andere zullen ontbreken.`,
   pdfProblems: {
     password: 'Deze pdf is beveiligd met een wachtwoord en kan hier niet worden gewijzigd.',
-    damaged: 'Deze pdf is misschien beschadigd.',
+    damaged: 'Deze pdf is misschien beschadigd en kan hier daarom niet worden gewijzigd. Open de pdf in een pdf-programma, sla hem opnieuw op en probeer die kopie.',
     browser: 'Deze pdf kan niet worden geopend in deze browser. Een update van de browser kan helpen.',
     unreadable: 'Deze pdf heeft een deel dat hier niet kan worden gelezen. Er is niets gewijzigd, omdat er tekst zou kunnen verdwijnen.',
     characters: 'De tekst heeft tekens die hier niet in een pdf kunnen.',
-    image: 'Deze afbeelding kan niet in een pdf. Misschien is het bestand beschadigd of heeft het een ander formaat.',
+    image: 'Deze afbeelding kan niet in een pdf. Misschien is het bestand beschadigd of heeft het een andere indeling.',
   },
 
   // Checksum

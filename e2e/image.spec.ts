@@ -223,6 +223,6 @@ test('puts focus back on Save when saving fails', async ({ page }) => {
   await page.evaluate(() => (HTMLCanvasElement.prototype.toBlob = (done) => setTimeout(done, 100, null)))
   const save = page.getByRole('button', { name: 'Save', exact: true })
   await save.press('Enter')
-  await expect(page.getByRole('alert').filter({ hasText: 'can’t be changed' })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'too large to change' })).toBeVisible()
   await expect(save).toBeFocused()
 })
