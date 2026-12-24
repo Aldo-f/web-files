@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download, Pencil, X } from '@lucide/vue'
+import { ArrowLeft, Download, Pencil, X } from '@lucide/vue'
 import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
@@ -173,6 +173,9 @@ defineExpose({ focusTitle: () => title.value?.focus() })
 <template>
   <section v-if="opened" aria-labelledby="pane-title">
     <header>
+      <button type="button" class="button back" :aria-label="t.backTo(location?.name ?? '')" @click="closeFile">
+        <ArrowLeft aria-hidden="true" /><FileName :name="location?.name ?? ''" />
+      </button>
       <h2 id="pane-title" ref="title" tabindex="-1">
         <FileName :name="opened.name" />
         <small v-if="opened.size !== null">{{ formatSize(opened.size) }}</small>
@@ -183,7 +186,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
       <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" @click="downloadItems([opened])">
         <Download aria-hidden="true" />
       </button>
-      <button type="button" class="icon-button" :title="t.close" :aria-label="t.closeFile" @click="closeFile">
+      <button type="button" class="icon-button close" :title="t.close" :aria-label="t.closeFile" @click="closeFile">
         <X aria-hidden="true" />
       </button>
     </header>
@@ -281,6 +284,11 @@ header,
   overflow-y: auto;
 }
 
+.back { display: none; }
+@media (max-width: 64rem) {
+  .back { display: inline-flex; align-items: center; gap: 0.375rem; margin-inline-end: 0.5rem; }
+  .close { display: none; }
+}
 header {
   display: flex;
   align-items: flex-start;
