@@ -197,5 +197,5 @@ test('another copy on the same address keeps working offline', async ({ page, co
   }
   site.close()
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
 })
