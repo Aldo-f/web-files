@@ -25,7 +25,7 @@ async function copy() {
 
 <template>
   <div v-if="isFullScreen" class="full-screen">
-    <p><span :id="`${id}-label`">{{ label }}</span>: <span class="address">{{ address }}</span></p>
+    <p><span :id="`${id}-label`">{{ label }}</span>{{ t.colon }}<span class="address">{{ address }}</span></p>
     <button type="button" class="button" :aria-labelledby="`${id}-copy ${id}-label`" @click="copy">
       <span :id="`${id}-copy`" aria-live="polite">{{ copied ? t.addressCopied : t.copyAddress }}</span>
     </button>

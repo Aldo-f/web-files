@@ -18,6 +18,8 @@ export const en = {
     'You were away for a while, and there are changes that aren’t downloaded. Closing everything loses them.',
   continue: 'Continue',
   closeEverything: 'Close everything',
+  /** Between a name and what it says. */
+  colon: ': ',
   language: 'Language',
   sourceCode: 'Source code on GitHub',
   copyAddress: 'Copy address',
@@ -60,6 +62,8 @@ export const en = {
   extractTo: 'Extract to',
   rename: 'Rename',
   delete: 'Delete',
+  /** As printed on the keyboard. */
+  deleteKey: 'Delete',
   clearSelection: 'Clear selection',
   search: 'Search in this folder',
   addFiles: 'Add files',
@@ -76,13 +80,16 @@ export const en = {
   name: 'Name',
   changed: 'Changed',
   size: 'Size',
+  sizeUnits: ['B', 'KB', 'MB', 'GB', 'TB'],
   folder: 'Folder',
   file: 'File',
   selectAll: 'Select all',
   select: (name: string) => `Select ${name}`,
   loadingFiles: 'Loading files…',
   noMatches: (search: string) => `No names here contain “${search}”.`,
-  emptyFolder: 'This folder is empty. Drop files here to add them.',
+  emptyFolder: 'This folder is empty.',
+  dropHere: 'Drop files here to add them.',
+  useAddFiles: 'Use “Add files” to put something in it.',
   showMore: (left: number) => `Show more (${left} left)`,
 
   // Open file
@@ -98,9 +105,9 @@ export const en = {
   cantShow: (reason: string) => `Can’t show this file. ${reason}`,
   onlySound:
     'The browser can only play the sound of this video, or the video has only sound. If there should be a picture, open it in another program.',
-  previewFailed: 'The browser can’t show this file. It may be damaged or in another format.',
+  previewFailed: 'The browser can’t show this file. It may be damaged, or not be the kind of file its name says. Download it to try another program.',
   viewOnly: {
-    large: 'This file is large, so only the first 512 KB is shown.',
+    large: (limit: string) => `This file is large, so only the first ${limit} is shown.`,
     encoding: 'This text file is saved in an older format (not UTF-8), so you can view it but not edit it.',
     blocked: 'This browser doesn’t allow changes in this folder, so the file can only be viewed.',
   },
@@ -113,7 +120,7 @@ export const en = {
   folders: 'Folders',
   noSubfolders: 'No folders inside this one.',
   noDestinations: 'Add a folder on this PC to put the files in.',
-  allowUse: (name: string) => `Allow changes to “${name}” to use it.`,
+  allowUse: (name: string) => `“${name}” can’t be used without permission to change it. Try again, and allow it when the browser asks.`,
 
   // Questions
   cancel: 'Cancel',
@@ -131,8 +138,10 @@ export const en = {
   unlock: 'Unlock',
   enterPassword: 'Enter a password.',
   checkingPassword: 'Checking the password…',
-  wrongPassword: 'This password is wrong.',
-  wrongPasswordOrDamaged: 'This password is wrong, or the archive is damaged.',
+  wrongPassword: 'This password is wrong. Check capital letters and spaces.',
+  showPassword: 'Show password',
+  capsLock: 'Caps Lock is on.',
+  wrongPasswordOrDamaged: 'This password is wrong, or the archive is damaged. Check capital letters and spaces.',
   accentsCanFail: 'Passwords with accents can fail when the zip was made by an older program.',
   closeTitle: (name: string) => `Close ${name}?`,
   closeBody: 'It has changes that you have not downloaded. Those changes will be lost.',
@@ -149,8 +158,8 @@ export const en = {
       : `${count} files here are incomplete, because writing them was interrupted:`,
   removeIncomplete: 'Remove incomplete files',
   removeIncompleteTitle: 'Remove incomplete files?',
-  removeIncompleteBody: (folder: string) =>
-    `These files are empty. The full version may still be in its old place or in “${folder}”. You can’t undo this.`,
+  removeIncompleteBody: (folders: string[]) =>
+    `These files are empty. The full version may still be in its old place or in ${folders.map((folder) => `“${folder}”`).join(' or ')}. You can’t undo this.`,
   incompleteRemoved: 'The incomplete files are removed.',
   emptyTrash: 'This permanently deletes all files that you deleted earlier from this folder. You can’t undo it.',
   deleteFromDisk: 'This permanently deletes the selection from this PC. In folders, this includes files that the browser hides from this site. You can’t undo it.',
@@ -211,7 +220,7 @@ export const en = {
     'Downloads may be blocked on this PC. Ask the administrator, or save in a folder with “Add folder”.',
 
   // Problems
-  someFailed: 'Some items could not be finished.',
+  someFailed: 'Finished, but not everything worked. Check the items below.',
   opening: (name: string) => `Opening ${name}`,
   reading: (name: string) => `Reading ${name}`,
   readingStopped: 'Stopped. Nothing has changed.',
@@ -219,8 +228,8 @@ export const en = {
   cantOpen: (name: string, reason: string) => `Can’t open “${name}”. ${reason}`,
   cantAddFolder: (reason: string) => `Can’t add this folder. ${reason}`,
   cantSave: (name: string, reason: string) => `Can’t save ${name}. ${reason}`,
-  allowOpen: (name: string) => `Allow access to open “${name}”.`,
-  allowChanges: (name: string) => `Allow changes to “${name}” to do this.`,
+  allowOpen: (name: string) => `“${name}” can’t be opened without access. Try again, and allow it when the browser asks.`,
+  allowChanges: (name: string) => `This needs permission to change “${name}”. Try again, and allow it when the browser asks.`,
   archiveIncomplete: 'Some items in this archive can’t be shown.',
   linksLeftOut: (count: number) =>
     count === 1 ? '1 link to another file is left out.' : `${count} links to other files are left out.`,
@@ -232,7 +241,7 @@ export const en = {
     'You can look at the files in this folder, but this browser doesn’t allow changes here. The administrator of this PC may have set that.',
   foldersBlocked:
     'This browser doesn’t let sites open folders. The administrator of this PC may have set that. You can still use Open files and Check Downloads.',
-  zipDamaged: 'The archive may be damaged.',
+  zipDamaged: 'The archive may be damaged or not completely downloaded. Download it again, or ask the sender for a new copy.',
   zipSourceGone:
     'The original on this PC may have been changed, replaced or deleted after you opened it, so this zip can’t be made. You can still download the files you edited in it.',
   pdfSourceGone:
@@ -257,7 +266,7 @@ export const en = {
   nameReserved: 'Windows reserves this name. Choose another one.',
   nameTooLong: 'This name is too long.',
   errors: {
-    unknown: 'Something went wrong.',
+    unknown: 'Something went wrong. Try again. If it keeps happening, download your edits and reload the page.',
     notAllowed: 'The browser has no permission for this. Click the added folder in the list again and allow access.',
     notAsked: 'The browser couldn’t ask for access in time. Try again, and allow access.',
     noAnswer: 'The browser didn’t answer. Try again.',
@@ -267,7 +276,7 @@ export const en = {
     refusedName: (name: string) => `The browser doesn’t let sites create “${name}”. Do this in your file manager.`,
     changed: 'Another program changed it in the meantime.',
     inUse: 'Another program is using it. Close that program and try again.',
-    noSpace: 'There is not enough free space.',
+    noSpace: 'There is not enough free space. Delete some files, or choose another drive.',
     badName: 'The browser doesn’t allow this file name or file type.',
     unsafe: 'The browser blocked this file as unsafe.',
     missingPart:
@@ -311,13 +320,22 @@ export const en = {
   undo: 'Undo',
   restoring: 'Restoring',
   restored: (what: string) => `Restored ${what}.`,
-  movedToTrash: (what: string, folder: string) => `Moved ${what} to “${folder}”.`,
+  movedToTrash: (what: string, folder: string) =>
+    `Moved ${what} to “${folder}”. A website can’t use this computer’s own trash.`,
   restInTrash: (folder: string) => `What was deleted is in “${folder}”.`,
   deleteForGood: 'Delete permanently',
-  inTrash: 'These are deleted files. Deleting them here is permanent.',
+  inTrash: 'These are deleted files. Restore them, or delete them permanently to free up space.',
+  restore: 'Restore',
+  restoreTo: 'Restore to',
+  restoreHere: 'Restore here',
+  empty: 'Empty',
+  emptyTrashTitle: 'Permanently delete all deleted files?',
+  trashEmptied: 'All deleted files are permanently deleted.',
 
   // Archives
-  archiveLarge: 'It is too large to open here.',
+  archiveLarge: (limit: string) =>
+    `It is too large to open here. The limit is ${limit} when unpacked.`,
+  use7Zip: 'Use a program such as 7-Zip for this one.',
   insideArchive: 'You are inside an archive. Edits are saved as a new zip.',
   saveAsZip: 'Save as zip',
   createZip: 'Create zip',
@@ -329,6 +347,7 @@ export const en = {
   view: 'View',
   sortBy: 'Sort by',
   searchBelow: 'Also in subfolders and zips',
+  searchBelowToo: 'Search subfolders and zips too',
   searching: 'Searching…',
   resultCount: (count: number) => (count === 1 ? '1 result' : `${count} results`),
   tooManyResults: (count: number) => `Showing the first ${count} results. Type more to narrow it down.`,
@@ -344,8 +363,10 @@ export const en = {
   documentIncomplete:
     'Some parts, such as formulas or charts, can’t be shown here. Open the file in Word to see everything.',
   formula: '[formula]',
-  officeLarge: 'This file is too large to show here.',
-  sheetCut: 'Only the first 500 rows and 50 columns are shown.',
+  officeLarge: 'Download it to open it in Word or Excel.',
+  fileLarge: 'This file is too large to show here.',
+  pictureLarge: 'Download it to open it in another program.',
+  sheetCut: (rows: number, columns: number) => `Only the first ${rows} rows and ${columns} columns are shown.`,
   emptySheet: 'This sheet is empty.',
   hiddenSheet: (name: string) => `${name} (hidden)`,
   chartSheet: 'This sheet is a chart, which can’t be shown here.',
@@ -376,7 +397,7 @@ export const en = {
   top: 'Top',
   width: 'Width',
   height: 'Height',
-  imageFailed: 'This image can’t be changed. It may be too large.',
+  imageFailed: 'This picture is too large to change in the browser. Make it smaller first, or use another program.',
   webpNotWritable: 'This browser can’t save WebP images, so you can’t change this one here. It works in Chrome, Edge and Firefox on a computer.',
   animatedImage: 'This image is animated. You can’t change it here, because only its first frame would be kept.',
 
@@ -412,6 +433,17 @@ export const en = {
   pagesDeleted: (count: number, left: number) => `Deleted ${count === 1 ? '1 page' : `${count} pages`}, ${left} left.`,
   pageIncomplete: 'Part of this page can’t be shown here.',
   pagesHelp: 'Select pages to change them. Drag to change the order.',
+  pdfDetails: (names: string) => `Details in this file: ${names}`,
+  pdfDetailKinds: {
+    author: 'author',
+    title: 'title',
+    path: 'a path on a PC',
+    program: 'data of the program that made it',
+    scripts: 'scripts',
+  },
+  attachedFiles: (count: number) => (count === 1 ? '1 attachment' : `${count} attachments`),
+  removePdfDetails: 'Remove details',
+  pdfDetailsRemoved: 'The details are removed when you save.',
   pagesSelected: (count: number) => (count === 1 ? '1 page selected' : `${count} pages selected`),
   moveEarlier: 'Move earlier',
   moveLater: 'Move later',
@@ -446,7 +478,7 @@ export const en = {
     `Only ${readable} of ${total} pages can be read. The others will be missing.`,
   pdfProblems: {
     password: 'This PDF is protected with a password, so it can’t be changed here.',
-    damaged: 'This PDF may be damaged.',
+    damaged: 'This PDF may be damaged, so it can’t be changed here. Open it in a PDF program and save it again, then try that copy.',
     browser: 'This PDF can’t be opened in this browser. Updating the browser may help.',
     unreadable: 'This PDF has a part that can’t be read here. Nothing was changed, because text could disappear.',
     characters: 'The text has characters that can’t be put in a PDF here.',

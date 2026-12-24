@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { t } from '@/i18n'
 import type { Sheet, WordPreview } from '@/lib/office'
-import { columnLetters } from '@/lib/sheetCells'
+import { columnLetters, MAX_COLUMNS, MAX_ROWS } from '@/lib/sheetCells'
 
 /** The html of `word` is already cleaned by `readDocument`. */
 const props = defineProps<{ word?: WordPreview; sheets?: Sheet[] }>()
@@ -25,7 +25,7 @@ const sheet = computed(() => props.sheets?.[index.value])
       {{ isHidden ? t.hiddenSheet(name) : name }}
     </button>
   </div>
-  <p v-if="sheet?.cut" class="note">{{ t.sheetCut }}</p>
+  <p v-if="sheet?.cut" class="note">{{ t.sheetCut(MAX_ROWS, MAX_COLUMNS) }}</p>
 
   <!-- Focusable, so it can be scrolled with the keyboard. -->
   <div class="page" tabindex="0">

@@ -1,6 +1,7 @@
 import { isArchive, openArchive } from './archives'
 import type { Entry, Folder } from './folders'
 import { extensionOf, searchable } from './names'
+import { withoutOrigin } from './trash'
 import type { ZipArchive } from './zip'
 
 export interface Level {
@@ -33,7 +34,10 @@ export async function* searchBelow(
     if (signal.aborted) return
     // A folder or zip that can't be read should not stop the search.
     const found = await next()
-      .then(async (inner) => ({ inner, entries: await inner.at(-1)!.folder.list() }))
+      .then(async (inner) => {
+        const folders = inner.map(({ folder }) => folder)
+        return { inner, entries: await withoutOrigin(folders, await folders.at(-1)!.list()) }
+      })
       .catch(() => null)
     if (!found) {
       if (!signal.aborted) onSkipped?.()
