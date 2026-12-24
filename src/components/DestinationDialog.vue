@@ -16,10 +16,11 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ choose: [target: Folder, level: Level]; close: [] }>()
 
-const { locations, container, outerContainer, supportsDisk, addDiskFolder, isBlocked } = useFiles()
+const { locations, current, path: openPath, container, outerContainer, supportsDisk, addDiskFolder, isBlocked } = useFiles()
 const dialog = useTemplateRef('dialog')
 
 interface Start {
+  id: string
   name: string
   level: Level
 }
@@ -34,9 +35,11 @@ const isWorkingCopy = computed(() => !!own.value && !(own.value.folder instanceo
 const starts = computed<Start[]>(() => {
   const disk = locations.value
     .filter((location) => location.onDisk)
-    .map((location) => ({ name: location.name, level: { folder: location.folder } }))
+    .map((location) => ({ id: location.id, name: location.name, level: { folder: location.folder } }))
   if (!own.value || !isWorkingCopy.value) return disk
-  const start = { name: own.value.folder.name, level: own.value }
+  const isLocation = own.value.folder === current.value?.folder
+  const name = isLocation ? current.value!.name : own.value.folder.name
+  const start = { id: 'own', name, level: own.value }
   return props.move ? [start] : [start, ...disk]
 })
 
@@ -45,6 +48,16 @@ const path = shallowRef<Folder[]>([])
 const folders = shallowRef<FolderEntry[]>([])
 const problem = ref<string | null>(null)
 const target = computed(() => path.value.at(-1) ?? null)
+/** The names from the chosen start to the folder that is open now, or null when it is somewhere else. */
+const openNames = computed(() => {
+  const from = openPath.value.findIndex(({ folder }) => folder === start.value?.level.folder)
+  return from < 0 ? null : openPath.value.slice(from + 1).map(({ folder }) => folder.name)
+})
+const isOpenNow = (name: string) => {
+  const names = [...path.value.slice(1).map((folder) => folder.name), name]
+  return names.length === openNames.value?.length && names.every((part, index) => part === openNames.value![index])
+}
+const holdsOpenFolder = ({ level }: Start) => openPath.value.some(({ folder }) => folder === level.folder)
 
 async function show(next: Folder[]) {
   problem.value = null
@@ -76,7 +89,7 @@ async function begin(choice: Start) {
 
 async function addFolder() {
   const location = await addDiskFolder()
-  if (location) await begin({ name: location.name, level: { folder: location.folder } })
+  if (location) await begin({ id: location.id, name: location.name, level: { folder: location.folder } })
 }
 
 function backToStart() {
@@ -103,26 +116,28 @@ onMounted(() => dialog.value?.showModal())
       <template v-for="(folder, index) in path" :key="index">
         <ChevronRight aria-hidden="true" />
         <button type="button" :aria-current="index === path.length - 1 || undefined" @click="show(path.slice(0, index + 1))">
-          <FileName :name="folder.name" />
+          <FileName :name="index ? folder.name : start.name" />
         </button>
       </template>
     </nav>
-    <p class="visually-hidden" role="status"><FileName v-if="target" :name="target.name" /></p>
+    <p class="visually-hidden" role="status"><FileName v-if="target" :name="path.length > 1 ? target.name : start!.name" /></p>
 
     <!-- The list changes after one click, so the second of a double-click would hit another folder. -->
     <ul ref="folderList" class="folders">
       <template v-if="start">
         <li v-for="folder in folders" :key="folder.name">
-          <button type="button" @click="$event.detail < 2 && enter(folder)">
+          <button type="button" :aria-current="isOpenNow(folder.name) || undefined" @click="$event.detail < 2 && enter(folder)">
             <FolderIcon aria-hidden="true" /><FileName :name="folder.name" />
+            <small v-if="isOpenNow(folder.name)" aria-hidden="true">{{ t.openNow }}</small>
           </button>
         </li>
         <li v-if="!folders.length" class="empty">{{ t.noSubfolders }}</li>
       </template>
       <template v-else>
-        <li v-for="choice in starts" :key="choice.name">
-          <button type="button" @click="$event.detail < 2 && begin(choice)">
+        <li v-for="choice in starts" :key="choice.id">
+          <button type="button" :aria-current="holdsOpenFolder(choice) || undefined" @click="$event.detail < 2 && begin(choice)">
             <FolderIcon aria-hidden="true" /><FileName :name="choice.name" />
+            <small v-if="holdsOpenFolder(choice)" aria-hidden="true">{{ t.openNow }}</small>
           </button>
         </li>
         <li v-if="!starts.length" class="empty">{{ t.noDestinations }}</li>
@@ -200,6 +215,11 @@ onMounted(() => dialog.value?.showModal())
   flex: none;
   width: 1.125rem;
   color: var(--accent);
+}
+
+.folders small {
+  margin-inline-start: auto;
+  color: var(--muted);
 }
 
 .empty {

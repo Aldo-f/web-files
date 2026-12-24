@@ -6,11 +6,11 @@ import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
 import { NameSet, splitName } from '@/lib/names'
-import { isPdf } from '@/lib/pdf'
+import { isPdf, type PageSize } from '@/lib/pdf'
 import FileName from './FileName'
 
 const props = defineProps<{ items: FileEntry[]; title: string }>()
-const emit = defineEmits<{ combine: [items: FileEntry[], name: string]; close: [] }>()
+const emit = defineEmits<{ combine: [items: FileEntry[], name: string, pageSize: PageSize]; close: [] }>()
 
 const { here, newPdfProblem } = useFiles()
 const { announcement, announce } = useAnnouncement()
@@ -20,6 +20,7 @@ const order = shallowRef(
   props.items.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
 )
 const pdfs = computed(() => props.items.filter(({ name }) => isPdf(name)).length)
+const pageSize = ref<PageSize>('a4')
 const name = ref('')
 const taken = shallowRef(new NameSet())
 const problem = ref<string | null>(null)
@@ -40,7 +41,7 @@ async function move(index: number, step: 1 | -1) {
 function submit() {
   problem.value = newPdfProblem(name.value, taken.value)
   if (problem.value) return
-  emit('combine', order.value, name.value)
+  emit('combine', order.value, name.value, pageSize.value)
   dialog.value?.close()
 }
 
@@ -77,6 +78,14 @@ onMounted(async () => {
         </li>
       </ol>
       <p class="visually-hidden" role="status">{{ announcement }}</p>
+      <template v-if="pdfs < items.length">
+        <label for="page-size">{{ t.pictureSize }}</label>
+        <select id="page-size" v-model="pageSize" class="field" aria-describedby="page-size-help">
+          <option value="a4">A4</option>
+          <option value="image">{{ t.pictureSizeSame }}</option>
+        </select>
+        <p id="page-size-help" class="help size-help">{{ t.pictureSizeHelp }}</p>
+      </template>
       <label for="combine-name">{{ t.name }}</label>
       <input
         id="combine-name"
@@ -102,6 +111,10 @@ onMounted(async () => {
 .help {
   margin-top: 0.5rem;
   color: var(--muted);
+}
+
+.size-help {
+  margin-block: 0.25rem 0.75rem;
 }
 
 ol {

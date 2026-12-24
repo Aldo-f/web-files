@@ -19,7 +19,7 @@ async function clickLikeSafari(selector: string, position: number) {
   return list
 }
 
-const nameAt = (position: number) => wrapper.findAll('[data-entry]')[position]!.text()
+const nameAt = (position: number) => wrapper.findAll('[data-entry] .label')[position]!.text()
 
 beforeEach(async () => {
   Element.prototype.checkVisibility ??= () => true

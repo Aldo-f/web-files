@@ -7,6 +7,7 @@ import { searchBelow, type SearchResult } from '@/lib/search'
 import EntryIcon from './EntryIcon.vue'
 import FileName from './FileName'
 import RiskIcon from './RiskIcon.vue'
+import TypeLabel from './TypeLabel.vue'
 
 const MAX_RESULTS = 300
 /** Waits for a pause in typing, because searching reads folders and zips. */
@@ -72,7 +73,8 @@ const placeOf = ({ levels }: SearchResult) =>
       <li v-for="(result, index) in results" :key="index">
         <button type="button" @click="openResult(result)">
           <EntryIcon :entry="result.entry" />
-          <span>
+          <TypeLabel class="type" :entry="result.entry" />
+          <span class="found">
             <FileName :name="result.entry.name" />
             <small><FileName :name="placeOf(result)" /></small>
           </span>
@@ -131,8 +133,11 @@ button:focus-visible {
   outline-offset: -2px;
 }
 
-button > span:not(:last-child),
-button > svg + span {
+button > .type {
+  margin-inline: -0.375rem;
+}
+
+button > .found {
   min-width: 0;
   overflow-wrap: anywhere;
 }
