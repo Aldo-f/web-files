@@ -1,20 +1,17 @@
 <script setup lang="ts">
 import { Save } from '@lucide/vue'
-import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { mayBreakSignature } from '@/composables/useSignatureQuestion'
 import { t } from '@/i18n'
-import { giveFocus } from '@/lib/focus'
 import { explainError, explainSaveError } from '@/lib/operations'
 import { openForm, type PdfForm } from '@/lib/pdfForm'
 import PdfFormPage from './PdfFormPage.vue'
 
 const props = defineProps<{ file: File; signed: boolean; saving: boolean }>()
-const emit = defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
+const emit = defineEmits<{ change: [changed: boolean]; save: [] }>()
 
 const form = shallowRef<PdfForm | null>(null)
 const changed = ref(false)
-const building = ref(false)
-const saveButton = useTemplateRef('saveButton')
 /** A function, so the message follows the language. */
 const problem = shallowRef<(() => string) | null>(null)
 let active = true
@@ -39,23 +36,22 @@ function markChanged() {
   emit('change', true)
 }
 
-async function save() {
-  if (props.signed && !(await mayBreakSignature())) return
-  building.value = true
+async function makeFile(): Promise<File | null> {
+  if (props.signed && !(await mayBreakSignature())) return null
   problem.value = null
   try {
-    emit('save', await form.value!.save(props.file.name))
+    return await form.value!.save(props.file.name)
   } catch (error) {
     problem.value = () => explainSaveError(error)
-    giveFocus(() => saveButton.value)
-  } finally {
-    building.value = false
+    return null
   }
 }
+
+defineExpose({ makeFile })
 </script>
 
 <template>
-  <div class="form" :inert="building">
+  <div class="form">
     <p v-if="problem" class="problem" role="alert">{{ problem() }}</p>
     <p v-else-if="!form" class="help" role="status">{{ t.loadingPreview }}</p>
     <template v-if="form">
@@ -64,8 +60,8 @@ async function save() {
         <PdfFormPage v-for="index in form.count" :key="index" :form="form" :index="index - 1" />
       </div>
       <footer>
-        <button ref="saveButton" type="button" class="button primary" :disabled="!changed || saving || building" @click="save">
-          <Save aria-hidden="true" />{{ t.save }}
+        <button type="button" class="button primary" :disabled="!changed || saving" @click="emit('save')">
+          <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
         </button>
       </footer>
     </template>
