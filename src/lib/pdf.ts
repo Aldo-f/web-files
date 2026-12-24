@@ -39,6 +39,9 @@ export interface StampPlace {
   y: number
 }
 
+/** In points. */
+export const TEXT_SIZES = { min: 4, max: 200 }
+
 export interface TextStamp extends StampPlace {
   kind: 'text'
   text: string

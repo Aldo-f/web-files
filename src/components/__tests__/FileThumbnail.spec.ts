@@ -80,3 +80,13 @@ it('does not draw a photo that is gone', async () => {
   await finishAll()
   expect(drawn).toHaveLength(4)
 })
+
+it.each([
+  { locked: true, times: 0 },
+  { locked: false, times: 1 },
+])('draws a photo $times times when locked is $locked', async ({ locked, times }) => {
+  mount(FileThumbnail, { props: { entry: fileEntry(new File(['a'], 'a.png')), locked } })
+  for (const tile of tiles) if (tile.isWatched) tile.move(true)
+  await finishAll()
+  expect(drawn).toHaveLength(times)
+})
