@@ -251,6 +251,7 @@ export const fr: Messages = {
   errors: {
     unknown: 'Une erreur s’est produite.',
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Cliquez à nouveau sur le dossier ajouté dans la liste et autorisez l’accès.',
+    notAsked: 'Le navigateur n’a pas pu demander l’accès à temps. Réessayez et autorisez l’accès.',
     noAnswer: 'Le navigateur n’a pas répondu. Réessayez.',
     notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
@@ -364,6 +365,9 @@ export const fr: Messages = {
   width: 'Largeur',
   height: 'Hauteur',
   imageFailed: 'Cette image ne peut pas être modifiée. Elle est peut-être trop volumineuse.',
+  webpNotWritable:
+    'Ce navigateur ne peut pas enregistrer d’images WebP, vous ne pouvez donc pas modifier celle-ci ici. Cela fonctionne dans Chrome, Edge et Firefox sur un ordinateur.',
+  animatedImage: 'Cette image est animée. Vous ne pouvez pas la modifier ici, car seule sa première image serait conservée.',
 
   // Editing PDFs
   combinePdfs: 'Fusionner les PDF',

@@ -428,6 +428,23 @@ describe('saving', () => {
     expect(disk.contents()).toEqual({ 'a.txt': 'new' })
   })
 
+  it('says what to do when the browser could not ask for access', async () => {
+    disk.write('a.txt', 'old')
+    await openDisk()
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+    disk.permission = 'prompt'
+    disk.isTooLate = true
+    const make = vi.fn(async () => new File(['new'], 'a.txt'))
+    expect(await files.saveFile(make)).toBe(false)
+    expect(make).not.toHaveBeenCalled()
+    expect(files.notice.value).toMatchObject({ kind: 'problem', text: expect.stringContaining('Try again, and allow access') })
+    expect(files.editorChanged.value).toBe(true)
+    disk.isTooLate = false
+    expect(await files.saveFile(make)).toBe(true)
+    expect(disk.contents()).toEqual({ 'a.txt': 'new' })
+  })
+
   it('writes nothing when the changes are discarded while the file is made', async () => {
     disk.write('a.txt', 'old')
     await openDisk()
