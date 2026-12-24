@@ -67,6 +67,8 @@ export const deletableIn = ({ inside }: TrashPlace, folder: Folder): Pick<Folder
     const isDone = await whenUnused(usingDeletion(inside[0]?.name ?? name), async () => {
       await folder.remove(name)
       return true
+    }).catch(async (error: unknown) => {
+      throw (folder instanceof DiskFolder && (await folder.whyLost())) || error
     })
     if (!isDone) throw new DOMException('Busy', 'NoModificationAllowedError')
   },
@@ -170,7 +172,7 @@ export class DiskTrash extends Moved implements Trash {
   }
 
   async take(items: Entry[], from: Folder, options: JobOptions) {
-    const folder = await withLock(TRASH, () => this.create(), options.signal)
+    const folder = await withLock(TRASH, () => this.create(), options.signal).catch((error: unknown) => this.explain(error))
     const move = async () => {
       await this.writeOrigin(from, folder, options.signal)
       return this.moveIn(items, from, folder, options)
@@ -183,13 +185,17 @@ export class DiskTrash extends Moved implements Trash {
   }
 
   async restore(to: Folder, options: JobOptions) {
-    const folder = await this.find()
+    const folder = await this.find().catch((error: unknown) => this.explain(error))
     try {
       const move = () => this.moveBack(folder, to, options)
       return await withLock(usingDeletion(this.name), move, options.signal)
     } finally {
       await this.tidy()
     }
+  }
+
+  private async explain(error: unknown): Promise<never> {
+    throw (await new DiskFolder(this.root).whyLost()) ?? error
   }
 
   private async create() {
@@ -218,9 +224,10 @@ export class DiskTrash extends Moved implements Trash {
     return (await trash?.findFolder(this.name)) ?? null
   }
 
+  /** The result of the job matters more than an empty folder that stays. */
   private async tidy() {
     const root = new DiskFolder(this.root)
-    const trash = await root.findFolder(TRASH)
-    if (trash) await tidyTrash(root, trash, this.name)
+    const trash = await root.findFolder(TRASH).catch(() => null)
+    if (trash) await tidyTrash(root, trash, this.name).catch(() => {})
   }
 }

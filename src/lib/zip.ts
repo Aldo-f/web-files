@@ -391,6 +391,8 @@ interface SaveOptions {
 interface ZipOptions extends SaveOptions {
   /** Called for each file that can't be read, which is then left out. Without it, the zip fails. */
   onSkip?: (error: SourceError) => void
+  /** Called for each folder with items whose names can't be read. */
+  onUnnamed?: (path: string, count: number) => void
   originals?: Originals
 }
 
@@ -435,14 +437,16 @@ interface Build extends ZipOptions {
 }
 
 async function addAll(build: Build, entries: Entry[], path: string) {
-  const { writer, signal, onSkip, originals } = build
+  const { writer, signal, onSkip, onUnnamed, originals } = build
   for (const entry of entries) {
     signal?.throwIfAborted()
     if (entry.kind === 'directory') {
       const folder = await entry.open()
       const original = originals?.folders.get(folder)
       await writer.add(`${path}${entry.name}/`, undefined, { directory: true, ...(original && { entry: original }) })
-      await addAll(build, await folder.list(), `${path}${entry.name}/`)
+      const inside = await folder.list()
+      if (folder.unnamed) onUnnamed?.(path + entry.name, folder.unnamed)
+      await addAll(build, inside, `${path}${entry.name}/`)
     } else {
       await build.tell({ name: path + entry.name, files: build.done++ })
       const original = originals?.files.get(entry.read)

@@ -6,7 +6,7 @@ import { useFiles } from '@/composables/useFiles'
 import { useLongPress } from '@/composables/useLongPress'
 import { t } from '@/i18n'
 import { successor } from '@/lib/focus'
-import type { Entry } from '@/lib/folders'
+import { DiskFolder, type Entry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import { isShortcut } from '@/lib/shortcut'
@@ -541,11 +541,14 @@ defineExpose({ focusRow, focusEntry })
       <p>{{ t.noMatches(search) }}</p>
       <button type="button" class="button" @click="emit('searchBelow')">{{ t.searchBelowToo }}</button>
     </div>
-    <p v-else class="state">
-      {{ t.emptyFolder }}
-      <span class="drop">{{ t.dropHere }}</span>
-      <span class="touch">{{ t.useAddFiles }}</span>
-    </p>
+    <div v-else class="state">
+      <p>
+        {{ t.emptyFolder }}
+        <span class="drop">{{ t.dropHere }}</span>
+        <span class="touch">{{ t.useAddFiles }}</span>
+      </p>
+      <p v-if="here instanceof DiskFolder">{{ t.hiddenHere }}</p>
+    </div>
 
     <button v-if="matches.length > limit" type="button" class="button more" @click="limit += PAGE">
       {{ t.showMore(matches.length - limit) }}

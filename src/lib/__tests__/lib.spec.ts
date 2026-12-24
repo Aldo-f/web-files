@@ -135,11 +135,44 @@ describe('names', () => {
     expect(taken.claim('app-1.2')).toBe('app-1 (2).2')
   })
 
+  it('shortens a long name for an added folder, and keeps its extension', () => {
+    const taken = new NameSet()
+    const names = ['1', '2', '3'].map((end) => taken.claim(`${'a'.repeat(250)}${end}.tar.gz`))
+    expect(names[0]).toBe(`${'a'.repeat(233)}.tar.gz`)
+    expect(names[1]).toBe(`${'a'.repeat(229)} (2).tar.gz`)
+    expect(names[2]).toBe(`${'a'.repeat(229)} (3).tar.gz`)
+    expect(new NameSet().claim('b'.repeat(250), true)).toHaveLength(240)
+    const noType = new NameSet()
+    for (const end of ['1', '2']) expect(noType.claim(`b.${'c'.repeat(250)}${end}`)).toHaveLength(240)
+    expect(new NameSet().claim('a'.repeat(236) + '.txt')).toHaveLength(240)
+    const zip = new MemoryFolder('zip')
+    expect(zip.nameSet().claim('a'.repeat(300))).toHaveLength(300)
+  })
+
+  it('counts characters on Windows, and bytes on Linux and macOS', () => {
+    const name = `${'日'.repeat(200)}.txt`
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })
+    expect(new NameSet().claim(name)).toBe(name)
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' })
+    expect(new NameSet().claim(name)).toBe(`${'日'.repeat(78)}.txt`)
+    expect(new NameSet().claim(`${'😀'.repeat(200)}.txt`)).toBe(`${'😀'.repeat(59)}.txt`)
+    vi.unstubAllGlobals()
+  })
+
   it('refuses names Windows can not store', () => {
     for (const name of ['', ' ', 'a/b', 'con', 'NUL.txt', 'end.', 'what?']) {
       expect(nameProblem(name), name).not.toBeNull()
     }
     expect(nameProblem('r\u00e9sum\u00e9 (final).pdf')).toBeNull()
+  })
+
+  it('refuses what Chromium refuses, only for an added folder', () => {
+    const refused = [' x.zip', '~x', 'x\u00a0', 'a\u00adb', '👨‍👩‍👧.txt', 'a\u007f']
+    for (const name of refused) {
+      expect(new NameSet().problem(name), name).not.toBeNull()
+      expect(new MemoryFolder('zip').nameSet().problem(name), name).toBeNull()
+    }
+    for (const name of ['x~.txt', '👨 👩.txt', 'میخواهم', 'a b']) expect(new NameSet().problem(name), name).toBeNull()
   })
 
   it('repairs names from archives', () => {
@@ -183,7 +216,7 @@ describe('operations', () => {
     const target = new MemoryFolder('target')
     await source.put('a.txt', text('a.txt', 'a'))
     target.createFile = async () => {
-      throw new DOMException('full', 'QuotaExceededError')
+      throw new DOMException('broken', 'InvalidStateError')
     }
     expect(await moveEntries(await source.list(), source, target)).toHaveLength(1)
     expect(await source.names()).toEqual(['a.txt'])
@@ -346,6 +379,13 @@ describe('zips', () => {
     const zip = await ZipArchive.open(new File([Buffer.from(bad, 'latin1')], 'bad.zip'))
     expect((await zip.root.names()).sort()).toEqual(['dir', 'evil.txt'])
     expect(await contents(zip.root, 'evil.txt')).toBe('e')
+  })
+
+  it('keeps names that only an added folder refuses', async () => {
+    const files = { ' 01 Track.mp3': 'a', '~$Report.docx': 'b', 'fam 👨‍👩‍👧.txt': 'c' }
+    const zip = await ZipArchive.open(await makeZip(files))
+    const saved = await ZipArchive.open(await (await zip.toFile()).read())
+    expect((await saved.root.names()).sort()).toEqual(Object.keys(files).sort())
   })
 
   it('saves edits and keeps the rest', async () => {
