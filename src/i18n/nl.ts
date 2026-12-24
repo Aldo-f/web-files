@@ -98,6 +98,8 @@ export const nl: Messages = {
     'Voor dit soort bestand is er geen voorbeeld. Je kunt het wel downloaden, kopiëren of verplaatsen.',
   tooLargeInZip: 'Dit bestand is te groot om in het archief te bekijken. Pak het eerst uit.',
   cantShow: (reason) => `Dit bestand kan niet worden getoond. ${reason}`,
+  onlySound:
+    'De browser kan alleen het geluid van deze video afspelen, of de video heeft alleen geluid. Open de video in een ander programma als er beeld bij hoort.',
   previewFailed:
     'De browser kan dit bestand niet tonen. Misschien is het beschadigd of heeft het een andere indeling.',
   viewOnly: {
@@ -345,6 +347,9 @@ export const nl: Messages = {
   apply: 'Toepassen',
   startOver: 'Alle wijzigingen ongedaan maken',
   cropHelp: 'Sleep over de afbeelding of vul de getallen in.',
+  imageTurned: (isRight) => `${isRight ? 'Rechtsom' : 'Linksom'} gedraaid.`,
+  imageCropped: (width, height) => `Bijgesneden tot ${width} bij ${height} pixels.`,
+  imageResized: (width, height) => `Formaat gewijzigd naar ${width} bij ${height} pixels.`,
   left: 'Links',
   top: 'Boven',
   width: 'Breedte',
@@ -362,6 +367,7 @@ export const nl: Messages = {
   attachedCount: (count) => `Ook ${count} bijlagen van de originelen zitten erin.`,
   moveUp: (name) => `${name} omhoog`,
   moveDown: (name) => `${name} omlaag`,
+  fileMoved: (name, place, total) => `${name} staat nu op plaats ${place} van ${total}.`,
   combinedName: 'Samengevoegd',
   editPages: 'Pagina’s bewerken',
   backToPreview: 'Terug naar voorbeeld',
@@ -373,6 +379,13 @@ export const nl: Messages = {
   formField: 'Veld',
   pages: 'Pagina’s',
   page: (number) => `Pagina ${number}`,
+  pageName: (place, before, isTurned) =>
+    `Pagina ${place}${before === place ? '' : `, was pagina ${before}`}${isTurned ? ', gedraaid' : ''}`,
+  pagesTurned: (pages, isRight) =>
+    `${pages.length === 1 ? `Pagina ${pages[0]}` : `${pages.length} pagina’s`} ${isRight ? 'rechtsom' : 'linksom'} gedraaid.`,
+  pagesMoved: (count, place, total) =>
+    count === 1 ? `Nu op plaats ${place} van ${total}.` : `De eerste van ${count} pagina’s staat nu op plaats ${place} van ${total}.`,
+  pagesDeleted: (count, left) => `${count === 1 ? '1 pagina' : `${count} pagina’s`} verwijderd, nog ${left} over.`,
   pageIncomplete: 'Een deel van deze pagina kan hier niet worden getoond.',
   pagesHelp: 'Selecteer pagina’s om ze te wijzigen. Sleep om de volgorde te veranderen.',
   pagesSelected: (count) => (count === 1 ? '1 pagina geselecteerd' : `${count} pagina’s geselecteerd`),
@@ -395,6 +408,7 @@ export const nl: Messages = {
   clear: 'Wissen',
   placeSignature: 'Op pagina zetten',
   stampHelp: 'Verplaats door te slepen, op een lege plek van de pagina te tikken of met de pijltjestoetsen. Sleep de stip om de grootte te wijzigen.',
+  stampPlace: (left, top) => `${left} van links, ${top} van boven.`,
   larger: 'Groter',
   smaller: 'Kleiner',
   removeStamp: 'Van pagina verwijderen',
@@ -425,5 +439,9 @@ export const nl: Messages = {
   checksumMatches: 'Ze komen overeen. De download is in orde.',
   checksumDiffers: 'Ze komen niet overeen. Het bestand is beschadigd of niet het verwachte bestand.',
   checksumSeveral: 'Deze lijst heeft meerdere controlesommen. Plak alleen die van dit bestand.',
+  checksumNotPossible: (algorithm) =>
+    `Deze browser kan ${algorithm} niet berekenen, omdat een nodig onderdeel (WebAssembly) uit staat. SHA-codes werken wel.`,
+  checksumTooLarge:
+    'Dit bestand is te groot om te controleren, omdat een onderdeel dat deze browser daarvoor nodig heeft (WebAssembly) uit staat. Bestanden tot 500 MB werken wel.',
   checksumUnknown: 'Dit is geen volledige controlesom van het type MD5, SHA-1, SHA-256, SHA-384 of SHA-512.',
 }

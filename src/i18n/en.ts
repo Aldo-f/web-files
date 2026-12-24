@@ -94,6 +94,8 @@ export const en = {
   noPreview: 'There is no preview for this kind of file. You can still download, copy or move it.',
   tooLargeInZip: 'This file is too large to view inside the archive. Extract it first.',
   cantShow: (reason: string) => `Can’t show this file. ${reason}`,
+  onlySound:
+    'The browser can only play the sound of this video, or the video has only sound. If there should be a picture, open it in another program.',
   previewFailed: 'The browser can’t show this file. It may be damaged or in another format.',
   viewOnly: {
     large: 'This file is large, so only the first 512 KB is shown.',
@@ -340,6 +342,9 @@ export const en = {
   apply: 'Apply',
   startOver: 'Undo all changes',
   cropHelp: 'Drag over the image, or fill in the numbers.',
+  imageTurned: (isRight: boolean) => `Turned ${isRight ? 'right' : 'left'}.`,
+  imageCropped: (width: number, height: number) => `Cropped to ${width} by ${height} pixels.`,
+  imageResized: (width: number, height: number) => `Resized to ${width} by ${height} pixels.`,
   left: 'Left',
   top: 'Top',
   width: 'Width',
@@ -357,6 +362,7 @@ export const en = {
   attachedCount: (count: number) => `It also contains ${count} files that were attached to the originals.`,
   moveUp: (name: string) => `Move ${name} up`,
   moveDown: (name: string) => `Move ${name} down`,
+  fileMoved: (name: string, place: number, total: number) => `${name} is now at place ${place} of ${total}.`,
   combinedName: 'Combined',
   editPages: 'Edit pages',
   backToPreview: 'Back to preview',
@@ -368,6 +374,13 @@ export const en = {
   formField: 'Field',
   pages: 'Pages',
   page: (number: number) => `Page ${number}`,
+  pageName: (place: number, before: number, isTurned: boolean) =>
+    `Page ${place}${before === place ? '' : `, was page ${before}`}${isTurned ? ', turned' : ''}`,
+  pagesTurned: (pages: number[], isRight: boolean) =>
+    `${pages.length === 1 ? `Page ${pages[0]}` : `${pages.length} pages`} turned ${isRight ? 'right' : 'left'}.`,
+  pagesMoved: (count: number, place: number, total: number) =>
+    count === 1 ? `Now at place ${place} of ${total}.` : `The first of ${count} pages is now at place ${place} of ${total}.`,
+  pagesDeleted: (count: number, left: number) => `Deleted ${count === 1 ? '1 page' : `${count} pages`}, ${left} left.`,
   pageIncomplete: 'Part of this page can’t be shown here.',
   pagesHelp: 'Select pages to change them. Drag to change the order.',
   pagesSelected: (count: number) => (count === 1 ? '1 page selected' : `${count} pages selected`),
@@ -390,6 +403,7 @@ export const en = {
   clear: 'Clear',
   placeSignature: 'Place on page',
   stampHelp: 'Drag to move, tap an empty spot on the page, or use the arrow keys. Drag the dot to resize.',
+  stampPlace: (left: string, top: string) => `${left} from the left, ${top} from the top.`,
   larger: 'Larger',
   smaller: 'Smaller',
   removeStamp: 'Remove from page',
@@ -420,6 +434,10 @@ export const en = {
   checksumMatches: 'They match. The download is intact.',
   checksumDiffers: 'They don’t match. The file is damaged or not the one you expected.',
   checksumSeveral: 'This list has several checksums. Paste only the one for this file.',
+  checksumNotPossible: (algorithm: string) =>
+    `This browser can’t calculate ${algorithm}, because a part it needs (WebAssembly) is turned off. SHA codes do work.`,
+  checksumTooLarge:
+    'This file is too large to check, because a part this browser needs for that (WebAssembly) is turned off. Files up to 500 MB do work.',
   checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256, SHA-384 or SHA-512 checksum.',
 }
 

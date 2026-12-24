@@ -83,6 +83,10 @@ const details = (entry: Entry) => {
   return extensionOf(entry.name).toUpperCase() || t.value.file
 }
 
+// The arrow keys go from name to name, so each name points to what else its row says.
+const riskId = (index: number) => `entry-risk-${index}`
+const detailsId = (index: number) => `entry-details-${index}`
+
 // --- Suspicious files ----------------------------------------------------
 
 const risks = shallowRef(new Map<string, Risk>())
@@ -293,14 +297,14 @@ defineExpose({ focusRow, focusEntry })
           </button>
         </span>
       </div>
-      <ul class="grid">
+      <ul class="grid" aria-labelledby="folder-title">
         <li
-          v-for="entry in visible"
+          v-for="(entry, index) in visible"
           :key="entry.name"
           data-row
-          :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
+          :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name }"
         >
-          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" @click="clicked($event, entry)">
+          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" :aria-describedby="risks.has(entry.name) ? riskId(index) : undefined" @click="clicked($event, entry)">
             <!-- A changed file gets a new thumbnail. -->
             <FileThumbnail :key="entry.kind === 'file' ? `${entry.modified}${entry.size}` : ''" :entry="entry" />
             <span class="label">{{ entry.name }}</span>
@@ -316,12 +320,12 @@ defineExpose({ focusRow, focusEntry })
               @change="toggle(entry.name)"
             />
           </label>
-          <RiskIcon v-if="risks.get(entry.name)" :risk="risks.get(entry.name)!" />
+          <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
         </li>
       </ul>
     </template>
 
-    <table v-else-if="matches.length">
+    <table v-else-if="matches.length" aria-labelledby="folder-title">
       <thead>
         <tr>
           <th class="check">
@@ -347,12 +351,12 @@ defineExpose({ focusRow, focusEntry })
       </thead>
       <tbody>
         <tr
-          v-for="entry in visible"
+          v-for="(entry, index) in visible"
           :key="entry.name"
           data-row
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
         >
-          <td class="check">
+          <td class="check" :class="{ 'marked row': opened?.name === entry.name }">
             <input
               type="checkbox"
               tabindex="-1"
@@ -363,18 +367,24 @@ defineExpose({ focusRow, focusEntry })
           </td>
           <td class="name">
             <div>
-              <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" @click="clicked($event, entry)">
+              <button
+                type="button"
+                data-entry
+                :tabindex="entry.name === tabStop ? 0 : -1"
+                :aria-describedby="risks.has(entry.name) ? `${riskId(index)} ${detailsId(index)}` : detailsId(index)"
+                @click="clicked($event, entry)"
+              >
                 <EntryIcon :entry="entry" />
                 <span class="label">{{ entry.name }}</span>
                 <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
               </button>
-              <RiskIcon v-if="risks.get(entry.name)" :risk="risks.get(entry.name)!" />
+              <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
             </div>
           </td>
           <td class="modified">
             {{ entry.kind === 'file' && entry.modified ? formatDate(entry.modified) : '' }}
           </td>
-          <td class="size">{{ details(entry) }}</td>
+          <td :id="detailsId(index)" class="size">{{ details(entry) }}</td>
         </tr>
       </tbody>
     </table>
