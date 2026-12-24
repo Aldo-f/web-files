@@ -20,7 +20,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Drop files and folders** on the page to open them, or to add them to the folder you're in.
 - **Search** in the current folder, or also in its subfolders and zips.
 - **Thumbnails:** switch between a list and a grid with small previews of your images.
-- **Undo delete:** the Undo button puts deleted files back. It shows for about 12 seconds, or until the next message. After that, files from an added folder are still in `Web Files - Deleted`, but files from a working copy or a zip can't be put back.
+- **Undo delete:** the Undo button puts deleted files back. It stays until you close the message or the next one comes. After that, files from an added folder are still in `Web Files - Deleted`, but files from a working copy or a zip can't be put back.
 
 ### Zips and other archives
 
@@ -76,6 +76,7 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 | Esc | Clear the selection |
 | F2 | Rename |
 | Delete | Delete, with undo |
+| Ctrl + Z | Undo the last delete, while its message is shown |
 | Shift + Delete | Delete permanently from an added folder |
 | Backspace | Go up one folder |
 | Ctrl + F | Find and replace, in the text editor |
@@ -123,7 +124,7 @@ Let Edge save downloads in a folder that sites may open, then add that folder in
 | `DownloadRestrictions` = 2 | Can block ordinary files too. In the test it blocked a `.txt` file while the check service of the browser could not be reached |
 | `AllowFileSelectionDialogs` off | Files and folders can't be chosen. The browser shows a message |
 | `AlwaysOpenPdfExternally` on | No preview of PDFs. "Edit pages" works |
-| `DefaultJavaScriptJitSetting` = 2 | No `.7z`, `.rar` and other archives besides zip, and no checksums |
+| `DefaultJavaScriptJitSetting` = 2 | No `.7z`, `.rar` and other archives besides zip, no MD5 checksums, and no checksums of files over 500 MB |
 | `DefaultCookiesSetting` = 2 | Works, but not without a connection |
 | `URLBlocklist` = `*`, with this site in `URLAllowlist` | Works |
 
