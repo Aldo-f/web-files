@@ -14,7 +14,7 @@ const PdfForm = part(() => import('./PdfForm.vue'))
 
 const props = defineProps<{ url: string; file: File; saving: boolean }>()
 defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
-const { mayCloseEditor } = useFiles()
+const { mayCloseEditor, editorChanged } = useFiles()
 
 const mode = ref<'view' | 'pages' | 'form'>('view')
 const form = shallowRef<FormInfo | null>(null)
@@ -35,6 +35,8 @@ onMounted(async () => {
 async function show(next: typeof mode.value) {
   if (!(await mayCloseEditor())) return
   mode.value = next
+  // The file stays open, but what was changed is gone.
+  editorChanged.value = false
   // The button that was used is gone.
   giveFocus(() => bar.value?.querySelector('button'))
 }

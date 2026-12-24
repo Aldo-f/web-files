@@ -152,6 +152,86 @@ describe('leaving with changes', () => {
   })
 })
 
+describe('text that is not saved', () => {
+  beforeEach(async () => {
+    await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b'), await makeZip('c.zip', { 'c.txt': 'c' })])
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+  })
+  const isKept = () => files.opened.value?.name === 'a.txt' && files.editorChanged.value
+  const noQuestion = () => dialogs.question.value === null
+
+  it('stays marked when the action is cancelled after discarding', async () => {
+    for (const start of [() => files.createZip([entry('a.txt')]), () => files.rename(entry('a.txt'))]) {
+      const action = start()
+      await answer()
+      expect(isKept()).toBe(true)
+      await answer(null)
+      await action
+      expect(isKept()).toBe(true)
+    }
+  })
+
+  it('is not touched by deleting, renaming, moving or zipping another file', async () => {
+    const renaming = files.rename(entry('b.txt'))
+    expect((await answer('d.txt')).question.title).toContain('b.txt')
+    await renaming
+    const zipping = files.createZip([entry('d.txt')])
+    expect((await answer('d.zip')).question.input).toBeDefined()
+    await zipping
+    const making = files.createFolder()
+    await answer('sub')
+    await making
+    const [level] = files.path.value
+    const target = entry('sub')
+    if (target.kind !== 'directory') throw new Error('Not a folder')
+    await files.transfer('copy', [entry('d.txt')], await target.open(), level!)
+    await files.remove([entry('d.txt')])
+    expect(names()).toEqual(['a.txt', 'c.zip', 'd.zip', 'sub'])
+    expect(noQuestion()).toBe(true)
+    expect(isKept()).toBe(true)
+  })
+
+  it('is no longer shown after it was really discarded', async () => {
+    const zipping = files.createZip([entry('a.txt')])
+    await answer()
+    await answer('a.zip')
+    await zipping
+    expect(files.opened.value).toBeNull()
+    expect(files.editorChanged.value).toBe(false)
+  })
+
+  it('is asked about once when a zip or another file opens', async () => {
+    const opening = files.open(entry('c.zip'))
+    await answer()
+    await opening
+    expect(files.archive.value?.name).toBe('c.zip')
+    expect(noQuestion()).toBe(true)
+
+    await files.open(entry('c.txt'))
+    files.editorChanged.value = true
+    const adding = files.openUploads([text('e.txt', 'e')])
+    await answer()
+    await adding
+    expect(files.opened.value?.name).toBe('e.txt')
+    expect(noQuestion()).toBe(true)
+  })
+})
+
+it('keeps the edits in a zip when a folder can not be opened after discarding them', async () => {
+  const location = (await files.addDiskFolder())!
+  await files.openUploads([await makeZip('a.zip', { 'a.txt': 'a' })])
+  await files.open(entry('a.txt'))
+  await files.saveFile(new File(['edited'], 'a.txt'))
+  disk.permission = 'prompt'
+  disk.answer = 'denied'
+  const leaving = files.goTo(location)
+  await answer()
+  await leaving
+  expect(files.archive.value?.name).toBe('a.zip')
+  expect(files.archiveChanged.value).toBe(true)
+})
+
 describe('saving', () => {
   it('writes to the real file, and says when that fails', async () => {
     disk.write('a.txt', 'old')
