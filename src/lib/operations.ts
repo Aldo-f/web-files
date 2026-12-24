@@ -85,6 +85,9 @@ export function explainError(error: unknown): string {
   switch (error.name) {
     case 'NotAllowedError':
       return t.value.errors.notAllowed
+    // The browser only asks for access shortly after a click.
+    case 'SecurityError':
+      return t.value.errors.notAsked
     case 'NotFoundError':
       return t.value.errors.notFound
     case 'NotReadableError':
