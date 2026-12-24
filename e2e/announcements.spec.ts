@@ -98,8 +98,11 @@ test('tells the new place of a file to combine', async ({ page }) => {
   await expect(page.getByRole('status').filter({ hasText: '2 selected' })).toBeAttached()
   await chooseAction(page, 'Create PDF')
   const { heard } = await listen(page)
-  await press(page, 'Move a.png down')
+  await page.getByRole('dialog').getByRole('listitem').first().getByRole('button').click()
+  await press(page, 'Move later')
   await heard('a.png is now at place 2 of 2.')
+  await press(page, 'Rotate right')
+  await heard('a.png turned right.')
 })
 
 test('tells once what is selected, shown and opened', async ({ page }) => {
