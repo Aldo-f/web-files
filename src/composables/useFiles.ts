@@ -16,7 +16,7 @@ import {
   versionOf,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
-import { nameProblem, type NameSet } from '@/lib/names'
+import { nameProblem, type NameSet, safeName } from '@/lib/names'
 import {
   copyEntries,
   deleteEntries,
@@ -924,7 +924,8 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   if (!(await unlocked(archive.value))) return
   const zip = entry ? await readArchive(entry) : archive.value
   if (!zip || !(await unlocked(zip)) || !(await acceptsRisks(await zip.root.list())) || !(await canChange(target))) return
-  const folderName = zip.baseName || t.value.extractedFolder
+  // Without ".zip", a name can end in a space, or be one that Windows keeps for itself.
+  const folderName = zip.baseName.trim() ? safeName(zip.baseName) : t.value.extractedFolder
   const extracted = ([folder]: Placed[], names: string[]) => {
     const name = folder?.to ?? folderName
     // The new name of the folder itself is in the text already.
