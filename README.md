@@ -78,7 +78,7 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 | Esc | Clear the selection |
 | Shift + F10, or the Menu key | Show the actions for the file, like a right click or a long press |
 | Shift + right click | Show the menu of the browser |
-| F2 | Rename |
+| F2 | Rename, also several files at once |
 | Delete | Delete, with undo |
 | Ctrl + Z | Undo the last delete, while its message is shown |
 | Shift + Delete | Delete permanently from an added folder |
