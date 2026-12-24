@@ -130,15 +130,23 @@ test('saves changed pages when the PDF is replaced', async ({ page }, info) => {
   pdf.addPage([200, 300]).drawText('Page one')
   await writeFile(path, await pdf.save())
   await openOriginal(page, path)
-  await page.getByRole('button', { name: 'Edit pages' }).click()
-  await page.getByRole('button', { name: 'Page 1' }).click()
-  await page.getByRole('button', { name: 'Rotate right' }).click()
-
-  await page.getByRole('checkbox', { name: 'Select doc.pdf' }).check()
-  await page.getByRole('button', { name: 'Download', exact: true }).first().click()
-  await expect(page.getByText('Saved doc.pdf.')).toBeVisible()
+  const rotate = async () => {
+    await page.getByRole('button', { name: 'Edit pages' }).click()
+    await page.getByRole('button', { name: 'Page 1' }).click()
+    await page.getByRole('button', { name: 'Rotate right' }).click()
+  }
+  await rotate()
+  // The app asks to save before it downloads, so only another program can replace it now.
+  await writeFile(path, 'replaced')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('button', { name: 'doc.pdf Not downloaded' })).toBeVisible()
+
+  await rotate()
+  await page.getByRole('checkbox', { name: 'Select doc.pdf' }).check()
+  await page.getByRole('button', { name: 'Download', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Save and download' }).click()
+  const savedAngle = async () => (await PDFDocument.load(await readFile(path))).getPage(0).getRotation().angle
+  await expect(async () => expect(await savedAngle()).toBe(180)).toPass()
 })
 
 test('saves a filled in form when the PDF is replaced', async ({ page }, info) => {
@@ -147,12 +155,18 @@ test('saves a filled in form when the PDF is replaced', async ({ page }, info) =
   pdf.getForm().createTextField('name').addToPage(pdf.addPage([200, 300]), { x: 20, y: 200, width: 100, height: 20 })
   await writeFile(path, await pdf.save())
   await openOriginal(page, path)
-  await page.getByRole('textbox', { name: 'name' }).fill('Jan')
-
-  await page.getByRole('checkbox', { name: 'Select form.pdf' }).check()
-  await page.getByRole('button', { name: 'Download', exact: true }).first().click()
-  await expect(page.getByText('Saved form.pdf.')).toBeVisible()
+  const field = page.getByRole('textbox', { name: 'name' })
+  await field.fill('Jan')
+  // The app asks to save before it downloads, so only another program can replace it now.
+  await writeFile(path, 'replaced')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('button', { name: 'form.pdf Not downloaded' })).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'name' })).toHaveValue('Jan')
+  await expect(field).toHaveValue('Jan')
+
+  await field.fill('Piet')
+  await page.getByRole('checkbox', { name: 'Select form.pdf' }).check()
+  await page.getByRole('button', { name: 'Download', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Save and download' }).click()
+  const savedName = async () => (await PDFDocument.load(await readFile(path))).getForm().getTextField('name').getText()
+  await expect(async () => expect(await savedName()).toBe('Piet')).toPass()
 })

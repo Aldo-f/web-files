@@ -43,6 +43,7 @@ export const fr: Messages = {
   reload: 'Recharger',
   zipChanged: 'Ce fichier ZIP contient des modifications qui n’ont pas encore été enregistrées.',
   insideZip: 'Vous êtes dans un fichier ZIP. Vous pouvez le modifier comme un dossier.',
+  zipBlocked: 'Ce navigateur n’autorise pas de modifications dans le dossier de ce fichier, il ne peut donc pas y être enregistré. Vous pouvez toujours télécharger son contenu.',
   extractAll: 'Tout extraire',
   saveZip: 'Enregistrer le ZIP',
   saveAndDownloadZip: 'Enregistrer et télécharger le ZIP',
@@ -90,6 +91,7 @@ export const fr: Messages = {
   close: 'Fermer',
   closeFile: 'Fermer le fichier',
   save: 'Enregistrer',
+  saving: 'Enregistrement…',
   notSaved: 'Pas encore enregistré',
   contentsOf: (name) => `Contenu de ${name}`,
   loadingPreview: 'Chargement de l’aperçu…',
@@ -102,6 +104,7 @@ export const fr: Messages = {
   viewOnly: {
     large: 'Ce fichier est volumineux, seuls les 512 premiers KB sont affichés.',
     encoding: 'Ce fichier texte est enregistré dans un ancien format (pas en UTF-8). Vous pouvez le consulter, mais pas le modifier.',
+    blocked: 'Ce navigateur n’autorise pas de modifications dans ce dossier, le fichier ne peut donc être que consulté.',
   },
 
   // Choosing a destination
@@ -121,6 +124,10 @@ export const fr: Messages = {
   discardZip: 'Vos modifications ne sont pas encore enregistrées dans le fichier ZIP.',
   discard: 'Abandonner les modifications',
   keepEditing: 'Continuer à modifier',
+  saveFirstTitle: (name) => `Enregistrer d’abord ${name} ?`,
+  saveFirstBody: 'Vos dernières modifications ne sont pas encore enregistrées. Sans elles, le résultat contient l’ancien contenu.',
+  saveAndDownload: 'Enregistrer et télécharger',
+  saveAndExtract: 'Enregistrer et extraire',
   hasPassword: (name) => `${name} est protégé par un mot de passe`,
   password: 'Mot de passe',
   unlock: 'Déverrouiller',
@@ -213,6 +220,10 @@ export const fr: Messages = {
   cantSave: (name, reason) => `Impossible d’enregistrer ${name}. ${reason}`,
   allowOpen: (name) => `Autorisez l’accès pour ouvrir « ${name} ».`,
   allowChanges: (name) => `Pour ce faire, autorisez les modifications dans « ${name} ».`,
+  changesBlocked:
+    'Vous pouvez consulter les fichiers de ce dossier, mais ce navigateur n’y autorise pas de modifications. L’administrateur de ce PC l’a peut-être configuré ainsi.',
+  foldersBlocked:
+    'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir Téléchargements.',
   zipDamaged: 'L’archive est peut-être endommagée.',
   zipSourceGone:
     'L’original sur ce PC a peut-être été modifié, remplacé ou supprimé après son ouverture. Ce fichier ZIP ne peut donc pas être créé. Vous pouvez toujours télécharger les fichiers que vous y avez modifiés.',
@@ -240,6 +251,7 @@ export const fr: Messages = {
   errors: {
     unknown: 'Une erreur s’est produite.',
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Cliquez à nouveau sur le dossier ajouté dans la liste et autorisez l’accès.',
+    notAsked: 'Le navigateur n’a pas pu demander l’accès à temps. Réessayez et autorisez l’accès.',
     noAnswer: 'Le navigateur n’a pas répondu. Réessayez.',
     notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
@@ -353,6 +365,9 @@ export const fr: Messages = {
   width: 'Largeur',
   height: 'Hauteur',
   imageFailed: 'Cette image ne peut pas être modifiée. Elle est peut-être trop volumineuse.',
+  webpNotWritable:
+    'Ce navigateur ne peut pas enregistrer d’images WebP, vous ne pouvez donc pas modifier celle-ci ici. Cela fonctionne dans Chrome, Edge et Firefox sur un ordinateur.',
+  animatedImage: 'Cette image est animée. Vous ne pouvez pas la modifier ici, car seule sa première image serait conservée.',
 
   // Editing PDFs
   combinePdfs: 'Fusionner les PDF',
@@ -399,7 +414,7 @@ export const fr: Messages = {
   addText: 'Ajouter du texte',
   addSignature: 'Ajouter une signature',
   text: 'Texte',
-  textSize: 'Taille du texte',
+  textSize: (min, max) => `Taille du texte (${min} à ${max})`,
   signature: 'Signature',
   signatureHelp: 'Dessinez votre signature ici.',
   signatureNote: 'Il s’agit d’un dessin, et non d’une signature numérique certifiée.',
