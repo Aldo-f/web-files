@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { pickLanguage } from '@/i18n'
 import { checksum, parseChecksums } from '../checksum'
 import { fileEntry, MemoryFolder, NameTakenError, type Entry, type FileEntry, type Folder } from '../folders'
-import { formatSize, nameProblem, NameSet, safeName, splitName } from '../names'
+import { formatSize, nameProblem, NameSet, safeName, splitName, withEnding } from '../names'
 import { passwordForms } from '../passwords'
 import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
@@ -15,6 +15,7 @@ import { contentRisk, findRisks, nameRisk, riskOf } from '../risk'
 import { searchBelow } from '../search'
 import { MemoryTrash } from '../trash'
 import { ZipArchive, zipPath } from '../zip'
+import { cpuTime } from './cpuTime'
 
 const text = (name: string, content: string) => fileEntry(new File([content], name))
 
@@ -82,6 +83,16 @@ async function shuffleZip(seed: number) {
 }
 
 describe('names', () => {
+  it('stay short enough with an ending and a number', () => {
+    expect(withEnding('scan', ' - pages 1-3, 5.pdf')).toBe('scan - pages 1-3, 5.pdf')
+    for (const name of ['a'.repeat(251), `${'a'.repeat(236)}\u{1f600}\u{1f600}\u{1f600}`, `${'a'.repeat(230)} ${'b'.repeat(20)}`]) {
+      const suggestion = withEnding(name, ' - 1.pdf')
+      expect(suggestion).toMatch(/\S - 1\.pdf$/)
+      expect(suggestion.isWellFormed()).toBe(true)
+      expect(nameProblem(new NameSet([suggestion]).claim(suggestion))).toBeNull()
+    }
+  })
+
   it('numbers duplicates and ignores case', () => {
     const taken = new NameSet(['Photo.JPG', 'photo (2).jpg'])
     expect(taken.claim('photo.jpg')).toBe('photo (3).jpg')
@@ -253,11 +264,13 @@ describe('zips', () => {
   })
 
   it('numbers many equal names without counting from 2 each time', async () => {
-    const root = new MemoryFolder('root')
+    let root = new MemoryFolder('root')
     const image = text('image.png', '')
-    const start = performance.now()
-    for (let count = 0; count < 10_000; count++) root.add([], image)
-    expect(performance.now() - start).toBeLessThan(1000)
+    const addAll = () => {
+      root = new MemoryFolder('root')
+      for (let count = 0; count < 10_000; count++) root.add([], image)
+    }
+    expect(cpuTime(addAll)).toBeLessThan(1000)
     const names = await root.names()
     expect(new Set(names).size).toBe(10_000)
     expect(names.slice(0, 3)).toEqual(['image.png', 'image (2).png', 'image (3).png'])
@@ -739,12 +752,13 @@ describe('Excel sizes', () => {
   })
 
   it('checks a hostile sheet quickly', () => {
-    const start = performance.now()
-    sheetIsTooLarge('<c '.repeat(40_000))
-    sheetIsTooLarge(`<c ${'a="'.repeat(40_000)}`)
-    sheetIsTooLarge(`<c${' r '.repeat(40_000)}>`)
-    trimSheet('<row r="501"><c>'.repeat(40_000))
-    trimSheet(`<c r="A501">${'<v '.repeat(40_000)}</c>`)
-    expect(performance.now() - start).toBeLessThan(1000)
+    const checkAll = () => {
+      sheetIsTooLarge('<c '.repeat(40_000))
+      sheetIsTooLarge(`<c ${'a="'.repeat(40_000)}`)
+      sheetIsTooLarge(`<c${' r '.repeat(40_000)}>`)
+      trimSheet('<row r="501"><c>'.repeat(40_000))
+      trimSheet(`<c r="A501">${'<v '.repeat(40_000)}</c>`)
+    }
+    expect(cpuTime(checkAll)).toBeLessThan(1000)
   })
 })

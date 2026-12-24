@@ -56,7 +56,10 @@ async function expectText(page: Page, row: string, name: string, text: string) {
 
 async function sendTo(page: Page, name: string, action: 'Extract' | 'Copy to', confirm: string) {
   await page.getByRole('checkbox', { name: `Select ${name}` }).check()
-  await page.getByRole('button', { name: action, exact: true }).click()
+  const button = page.getByRole('button', { name: action, exact: true })
+  // Next to an opened file there is not always room for every action.
+  if (!(await button.isVisible())) await page.getByRole('button', { name: 'More', exact: true }).click()
+  await button.click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Opened files' }).click()
   await dialog.getByRole('button', { name: confirm }).click()
@@ -136,4 +139,20 @@ test('saves changed pages when the PDF is replaced', async ({ page }, info) => {
   await expect(page.getByText('Saved doc.pdf.')).toBeVisible()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('button', { name: 'doc.pdf Not downloaded' })).toBeVisible()
+})
+
+test('saves a filled in form when the PDF is replaced', async ({ page }, info) => {
+  const path = info.outputPath('form.pdf')
+  const pdf = await PDFDocument.create()
+  pdf.getForm().createTextField('name').addToPage(pdf.addPage([200, 300]), { x: 20, y: 200, width: 100, height: 20 })
+  await writeFile(path, await pdf.save())
+  await openOriginal(page, path)
+  await page.getByRole('textbox', { name: 'name' }).fill('Jan')
+
+  await page.getByRole('checkbox', { name: 'Select form.pdf' }).check()
+  await page.getByRole('button', { name: 'Download', exact: true }).first().click()
+  await expect(page.getByText('Saved form.pdf.')).toBeVisible()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'form.pdf Not downloaded' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'name' })).toHaveValue('Jan')
 })
