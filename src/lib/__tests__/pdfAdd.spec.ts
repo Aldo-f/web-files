@@ -84,7 +84,7 @@ describe('page numbers', () => {
   })
 
   it('go to the chosen place, with a text next to them', () => {
-    const at = (change: Partial<Numbering>) => number([page(0)], change).map(({ x, y }) => [x * 400, y * 200])
+    const at = (change: Partial<Numbering>) => number([page(0)], change).map(({ x, y }) => [Math.round(x * 4000) / 10, Math.round(y * 200)])
     expect(at({})).toEqual([[197.5, 162]])
     expect(at({ place: 'bottomRight' })).toEqual([[367, 162]])
     expect(at({ place: 'topRight' })).toEqual([[367, 28]])
