@@ -52,6 +52,9 @@ function refresh() {
   files.refresh()
 }
 
+/** A screen reader reads them all, and the count says the rest. */
+const SHOWN_FAILURES = 50
+
 const GRID_KEY = 'web-files-grid'
 const grid = ref(readGrid())
 
@@ -430,8 +433,11 @@ onBeforeUnmount(() => {
           <div>
             <p translate="no">{{ notice.text }}</p>
             <ul v-if="notice.failures">
-              <li v-for="failure in notice.failures" :key="failure.name" translate="no">
+              <li v-for="failure in notice.failures.slice(0, SHOWN_FAILURES)" :key="failure.name" translate="no">
                 <strong><FileName :name="failure.name" /></strong>{{ t.colon }}{{ failure.reason }}
+              </li>
+              <li v-if="notice.failures.length > SHOWN_FAILURES">
+                {{ t.andMore(notice.failures.length - SHOWN_FAILURES) }}
               </li>
             </ul>
           </div>

@@ -48,6 +48,8 @@ export class FakeDisk {
   answer: PermissionState = 'granted'
   /** The browser refuses to ask when the last click is too long ago. */
   isTooLate = false
+  /** Pulled out, or its folder was removed. */
+  isGone = false
   private readonly failures = new Map<string, { error: string; times: number }>()
 
   /** Some browsers can move a file without copying it. */
@@ -127,6 +129,7 @@ export class FakeDisk {
     const action = this.events.get(event)
     this.events.delete(event)
     action?.()
+    if (this.isGone) throw missing()
     const failure = this.failures.get(`${step} ${this.key(name)}`)
     if (failure && failure.times-- > 0) throw new DOMException(`${step} failed`, failure.error)
   }
@@ -330,6 +333,7 @@ class FakeFolderHandle extends FakeHandle {
   }
 
   private async get(name: string, options: { create?: boolean } | undefined, make: () => DiskNode) {
+    if (this.disk.isGone) throw missing()
     if (REFUSED.test(name)) throw new TypeError('Name is not allowed')
     const wanted = make()
     let node = this.node.children.get(this.disk.key(name))

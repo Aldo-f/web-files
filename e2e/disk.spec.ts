@@ -217,6 +217,31 @@ for (const { name, contents, edit } of kinds) {
   })
 }
 
+test('stops at once when the disk is gone, and shows at most 50 names', async ({ page }) => {
+  await openDisk(page)
+  await writeFiles(page, Object.fromEntries(Array.from({ length: 60 }, (_, index) => [`stick/${index + 10}.txt`, 'x'])))
+  await page.evaluate(() => {
+    const disk = navigator.storage.getDirectory()
+    Object.assign(window, { showDirectoryPicker: async () => (await disk).getDirectoryHandle('stick') })
+    const removeEntry = FileSystemDirectoryHandle.prototype.removeEntry
+    let calls = 0
+    FileSystemDirectoryHandle.prototype.removeEntry = async function (name) {
+      if (++calls === 4) await removeEntry.call(await disk, 'stick', { recursive: true })
+      return removeEntry.call(this, name)
+    }
+  })
+  await page.getByRole('button', { name: 'Add folder' }).first().click()
+  await page.getByRole('checkbox', { name: 'Select all' }).check()
+  await page.keyboard.press('Shift+Delete')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete permanently' }).click()
+
+  const text = '“stick” is gone or can’t be reached. Check that the disk is connected. Items finished before that: 3.'
+  const message = page.locator('.toast').filter({ hasText: text })
+  await expect(message).toBeVisible()
+  await expect(message.getByRole('listitem')).toHaveCount(51)
+  await expect(message.getByRole('listitem').last()).toHaveText('And 7 more')
+})
+
 for (const reason of ['Stop', 'withdrawing access'] as const) {
   test(`${reason} ends a copy when the browser never answers a write`, async ({ page }) => {
     await openDisk(page)

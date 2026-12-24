@@ -1347,6 +1347,24 @@ describe('deleting', () => {
     expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
   })
 
+  it('lists what is left when the disk goes, and still offers Undo', async () => {
+    for (const name of ['a', 'b', 'c']) disk.write(`${name}.txt`, name)
+    await openDisk()
+    disk.when('write', 'b.txt', () => (disk.isGone = true))
+    await files.remove(files.entries.value.slice())
+    expect(files.notice.value).toMatchObject({
+      kind: 'problem',
+      failures: [{ name: 'b.txt' }, { name: 'c.txt' }],
+      action: undefined,
+      otherAction: { label: 'Undo' },
+    })
+    expect(files.notice.value!.text).toContain('is gone or can’t be reached')
+    expect(files.notice.value!.text).toContain('Files finished before that: 1.')
+
+    await files.refresh()
+    expect(files.notice.value!.text).toBe('Can’t open “disk”. It no longer exists. Refresh the list.')
+  })
+
   it('can be undone again after an Undo that failed', async () => {
     for (const name of ['a', 'b']) disk.write(`${name}.txt`, name)
     await openDisk()

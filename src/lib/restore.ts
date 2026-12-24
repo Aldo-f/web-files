@@ -41,19 +41,31 @@ export async function restoreItems(
   target?: Folder,
 ): Promise<Failure[]> {
   const failures: Failure[] = []
-  for (const group of await groupsOf(items, place)) {
+  const groups = await groupsOf(items, place)
+  for (const [index, group] of groups.entries()) {
     try {
       options.signal?.throwIfAborted()
       failures.push(...(await restoreGroup(group, place, options, target)))
     } catch (error) {
-      if (error instanceof StoppedError) throw new StoppedError([...failures, ...error.failures], error.cause)
-      if (options.signal?.aborted || error instanceof AccessLostError) throw new StoppedError(failures, error)
-      const name = error instanceof NameTakenError ? error.message : (group.inside[0]?.name ?? place.trash.name)
+      const isAborted = options.signal?.aborted
+      const later = isAborted ? [] : notDone(groups.slice(index + 1), place)
+      if (error instanceof StoppedError) {
+        // The number of finished files doesn't include those of earlier groups.
+        throw new StoppedError([...failures, ...error.failures, ...later], error.cause, index ? '' : error.finished)
+      }
+      const loss = isAborted || error instanceof AccessLostError ? error : await (place.base ?? place.trash).whyLost()
+      if (loss) throw new StoppedError([...failures, ...(isAborted ? [] : notDone([group], place)), ...later], loss)
+      const name = error instanceof NameTakenError ? error.message : nameOf(group, place)
       failures.push({ name, reason: explainError(error) })
     }
   }
   return failures
 }
+
+const nameOf = ({ inside, names }: Group, { trash }: TrashPlace) => inside[0]?.name ?? names?.[0] ?? trash.name
+
+const notDone = (groups: Group[], place: TrashPlace): Failure[] =>
+  groups.map((group) => ({ name: nameOf(group, place), reason: t.value.notDone }))
 
 async function groupsOf(items: Entry[], { inside }: TrashPlace): Promise<Group[]> {
   if (inside.length) return [{ inside, names: items.map(({ name }) => name) }]
