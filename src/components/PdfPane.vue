@@ -73,7 +73,8 @@ async function show(next: typeof mode.value) {
   <template v-else>
     <p class="help">{{ form?.kind === 'xfa' ? `${t.formXfa} ${help}` : help }}</p>
     <PdfViewer v-if="!hasViewer" :file="file" />
-    <iframe v-else ref="viewer" :src="`${url}#navpanes=0&view=FitH`" :title="file.name"></iframe>
+    <!-- A new one for another file, because changing the address adds a step for the Back button. -->
+    <iframe v-else ref="viewer" :key="url" :src="`${url}#navpanes=0&view=FitH`" :title="file.name"></iframe>
   </template>
 </template>
 

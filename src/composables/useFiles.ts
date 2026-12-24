@@ -393,6 +393,13 @@ async function goTo(location: Location) {
   await show([{ folder: location.folder }])
 }
 
+/** The start screen, without closing any location. */
+async function goToStart() {
+  if (!(await mayLeaveFor([]))) return
+  current.value = null
+  await show([])
+}
+
 async function goUp(index: number) {
   const levels = path.value.slice(0, index + 1)
   if (levels.length < path.value.length && (await mayLeaveFor(levels))) await show(levels)
@@ -1312,7 +1319,7 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
-  offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
+  offerReload, refresh, goTo, goToStart, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
