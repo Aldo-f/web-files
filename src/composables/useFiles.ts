@@ -2,6 +2,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { ArchiveError, isArchive, MEMORY_LIMIT, openArchive } from '@/lib/archives'
 import { canChoosePlace, choosePlace, download, downloadedName, type Place, writeTo } from '@/lib/download'
+import type { Dropped } from '@/lib/drop'
 import { asEdited, type Edit, editsOf, filesIn, type FoundFile, isEdited, markNew } from '@/lib/edits'
 import {
   ChangedError,
@@ -924,14 +925,31 @@ async function createFolder() {
   })
 }
 
-/** `unreadable` is what could not be read at all, and is told together with the result. */
-async function addEntries(added: Entry[], unreadable: Failure[] = []) {
-  const folder = here.value
-  if (!folder || !(added.length || unreadable.length) || !(await canChange(folder))) return
+async function addEntries(added: Entry[]) {
+  if (added.length) await addTo(here.value, async () => ({ entries: added, failures: [] }))
+}
+
+/** Adds what was dropped to the folder that is open now, also when reading it takes a while. */
+async function addDropped(read: (options: JobOptions) => Promise<Dropped>) {
+  if (here.value) return addTo(here.value, read)
+  let dropped: Dropped | undefined
+  await runJob(t.value.addingFiles, null, async (options) => {
+    dropped = await read(options)
+    return []
+  })
+  if (dropped) await openUploads(dropped.entries, dropped.failures)
+}
+
+async function addTo(folder: Folder | null, read: (options: JobOptions) => Promise<Dropped>) {
   const level = container.value
-  await runJob(t.value.addingFiles, withNewNames(t.value.added(count(added))), async (options) => {
+  if (!(await canChange(folder))) return
+  let added: Entry[] = []
+  const done = (...result: [Placed[], string[]]) => withNewNames(t.value.added(count(added)))(...result)
+  await runJob(t.value.addingFiles, done, async (options) => {
+    const { entries, failures } = await read(options)
+    added = entries
     if (added.length) markChanged(level)
-    return [...unreadable, ...(await copyEntries(added, folder, options))]
+    return [...failures, ...(await copyEntries(added, folder!, options))]
   })
 }
 
@@ -1651,5 +1669,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

@@ -1083,6 +1083,42 @@ describe('withdrawing access during a copy', () => {
   })
 })
 
+describe('dropped files that take a while to read', () => {
+  let finish: () => void
+  /** Reads like a drop does, but not before `finish` is called. */
+  const read = async ({ signal }: { signal?: AbortSignal }) => {
+    await new Promise<void>((resolve) => (finish = resolve))
+    signal?.throwIfAborted()
+    return { entries: [text('new.txt', 'new')], failures: [] }
+  }
+
+  it('go to the folder that was open when they were dropped', async () => {
+    disk.write('one/a.txt', 'a')
+    disk.write('two/b.txt', 'b')
+    await openDisk()
+    await files.open(entry('one'))
+    const adding = files.addDropped(read)
+    await vi.waitFor(() => expect(files.job.value?.label).toBe('Adding files'))
+    await files.goUp(0)
+    await files.open(entry('two'))
+    finish()
+    await adding
+    expect(disk.contents()).toEqual({ 'one/a.txt': 'a', 'one/new.txt': 'new', 'two/b.txt': 'b' })
+  })
+
+  it.each([
+    ['opens', false, ['new.txt']],
+    ['opens nothing after Stop', true, []],
+  ])('%s on the start screen', async (_, isStopped, expected) => {
+    const adding = files.addDropped(read)
+    await vi.waitFor(() => expect(files.job.value?.label).toBe('Adding files'))
+    if (isStopped) files.job.value!.cancel()
+    finish()
+    await adding
+    expect(names()).toEqual(expected)
+  })
+})
+
 describe('names that appear while a dialog is open', () => {
   /** Another program saves a file just before the question is answered. */
   async function answerAfter(name: string, typed: string) {

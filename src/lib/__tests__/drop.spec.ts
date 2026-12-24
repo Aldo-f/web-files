@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { droppedEntries } from '../drop'
+import { takeDropped } from '../drop'
 import type { Entry } from '../folders'
+import type { JobOptions } from '../operations'
 
 type Tree = { [name: string]: string | Error | Tree }
 
@@ -19,10 +20,10 @@ function dropEntry(name: string, content: string | Error | Tree): FileSystemEntr
   return { name, isDirectory: true, createReader } as unknown as FileSystemEntry
 }
 
-const drop = (tree: Tree) =>
-  droppedEntries({
+const drop = (tree: Tree, options?: JobOptions) =>
+  takeDropped({
     items: Object.entries(tree).map((item) => ({ webkitGetAsEntry: () => dropEntry(...item) })),
-  } as unknown as DataTransfer)
+  } as unknown as DataTransfer)(options)
 
 async function contents(entries: Entry[], path = ''): Promise<Record<string, string>> {
   const found: Record<string, string> = {}
@@ -46,5 +47,17 @@ describe('dropped files', () => {
     expect(await contents(entries)).toEqual({ 'bad/a.txt': 'a', 'bad/deep/c.txt': 'c' })
     expect(failures.map(({ name }) => name).sort()).toEqual(['bad/deep/b.txt', 'x.txt'])
     expect(failures[0]!.reason).toContain('another program is using it')
+  })
+
+  it('stop being read after Stop', async () => {
+    const controller = new AbortController()
+    const seen: string[] = []
+    const onProgress = ({ name }: { name: string }) => {
+      seen.push(name)
+      if (name === 'sub/b.txt') controller.abort()
+    }
+    const reading = drop({ sub: { 'a.txt': 'a', 'b.txt': 'b', 'c.txt': 'c' } }, { signal: controller.signal, onProgress })
+    await expect(reading).rejects.toThrow('aborted')
+    expect(seen).toEqual(['sub/a.txt', 'sub/b.txt'])
   })
 })
