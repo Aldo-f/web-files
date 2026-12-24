@@ -51,6 +51,9 @@ export const en = {
   onDiskHelp: (trash: string) =>
     `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
+  selected: 'Selected',
+  filesShown: (shown: number, total: number) => `${shown} of ${total} shown`,
+  fileOpened: (name: string) => `${name} opened`,
   selectionHelp: 'Tick files to copy, move, rename or delete them.',
   selectionActions: 'Actions for the selection',
   more: 'More',
