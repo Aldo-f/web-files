@@ -25,7 +25,7 @@ for (const place of ['on the start screen', 'in an open folder']) {
     if (place === 'in an open folder') await openFiles(page, testFile('one.txt', '1'), testFile('two.txt', '2'))
     if (place === 'in an open folder') await expect(page.getByRole('button', { name: 'one.txt', exact: true })).toBeVisible()
     await dropFolder(page)
-    await expect(page.getByText('Some items could not be finished.')).toBeVisible()
+    await expect(page.getByText('Finished, but not everything worked. Check the items below.')).toBeVisible()
     await expect(page.getByText('bad/b.txt: ')).toBeVisible()
     await page.getByRole('button', { name: 'bad', exact: true }).click()
     await expect(page.getByRole('button', { name: 'a.txt', exact: true })).toBeVisible()
