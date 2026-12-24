@@ -37,7 +37,7 @@ import {
 } from '@/lib/operations'
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
-import { combine, PdfError, type MissingPages, type PageSize } from '@/lib/pdf'
+import { combine, PdfError, type MissingPages, type PageSize, type Turned } from '@/lib/pdf'
 import { findRisks, leaveOut, type RiskReport } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
 import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
@@ -1488,7 +1488,7 @@ const newPdfProblem = (name: string, taken: NameSet) =>
 /** More attached files than this are counted instead of named. */
 const MAX_NAMED = 3
 
-/** Puts a new PDF in the open folder. */
+/** Puts a new PDF in the open folder. Returns its name, or null when that didn't work. */
 async function addPdf(
   typed: string,
   make: (name: string, options: JobOptions) => Promise<File>,
@@ -1496,7 +1496,8 @@ async function addPdf(
   more = () => '',
 ) {
   const folder = here.value
-  if (!folder || !(await canChange(folder))) return
+  if (!folder || !(await canChange(folder))) return null
+  let madeName: string | null = null
   let name = withPdfEnding(typed)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
@@ -1505,7 +1506,7 @@ async function addPdf(
       const made = fileEntry(await make(name, options))
       const pdf = inWorkingCopy ? asEdited(made) : made
       const taken = folder.nameSet(await folder.names())
-      name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
+      madeName = name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
     } catch (error) {
       if (error instanceof PdfError && error.file) return [{ name: error.file, reason: explainError(error) }]
       throw error
@@ -1513,6 +1514,7 @@ async function addPdf(
     markChanged(level)
     return []
   })
+  return madeName
 }
 
 /** Asks whether to go on without the pages of a damaged PDF that can't be read. */
@@ -1532,19 +1534,27 @@ function attachedText(names: string[]) {
   return names.length > MAX_NAMED ? t.value.attachedCount(names.length) : t.value.attachedNames(names.join(', '))
 }
 
-/** Makes one PDF from PDFs and images, in this order. */
-async function combinePdfs(items: FileEntry[], name: string, pageSize: PageSize) {
+/** Makes one PDF from PDFs and images, in this order, and opens it. */
+async function combinePdfs(files: Turned<FileEntry>[], name: string, pageSize: PageSize) {
+  const items = files.map(({ item }) => item)
   if (!(await mayUse(items)) || !(await unlocked(archive.value))) return
   let attached: string[] = []
+  const [folder, before] = [here.value, opened.value]
   const onAttachments = (names: string[]) => (attached = names)
-  await addPdf(
+  const made = await addPdf(
     name,
     (fullName, options) => {
       closeDiscarded(items)
-      return combine(items, fullName, { ...options, pageSize, acceptsMissing, onAttachments })
+      const sources = files.map(({ item, turn }) => ({ name: item.name, turn, read: (signal?: AbortSignal) => item.read(signal) }))
+      return combine(sources, fullName, { ...options, pageSize, acceptsMissing, onAttachments })
     },
     () => attachedText(attached),
   )
+  // Not when someone went on with something else meanwhile.
+  const isElsewhere = opened.value && opened.value.name !== before?.name
+  if (!made || here.value !== folder || isElsewhere || editorChanged.value) return
+  const entry = entries.value.find((item) => item.name === made)
+  if (entry) await open(entry)
 }
 
 /** Asks for a name, and saves a PDF made from the open file next to it. */
