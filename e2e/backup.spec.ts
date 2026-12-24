@@ -28,6 +28,16 @@ const stored = (page: Page) =>
     return [...found, ...(await indexedDB.databases()).map(({ name }) => name!)]
   })
 
+/** The contents are written first, and only count once the name is there too. */
+async function expectKept(page: Page, name: string, content: string) {
+  await expect
+    .poll(async () => {
+      const found = await stored(page)
+      return found.includes(content) && found.some((text) => text.startsWith(`{"name":"${name}"`))
+    })
+    .toBe(true)
+}
+
 test('edited files of every tab come back after a crash', async ({ context, browserName }) => {
   const first = await context.newPage()
   await first.goto('./')
@@ -35,11 +45,11 @@ test('edited files of every tab come back after a crash', async ({ context, brow
   await expect(question(first, 'Is this your own PC?')).toBeVisible()
   expect(await stored(first)).toEqual(['web-files'])
   await first.getByRole('button', { name: 'Yes, keep a backup in this browser' }).click()
-  await expect.poll(() => stored(first)).toContain('my answers')
+  await expectKept(first, 'answers.txt', 'my answers')
   const second = await context.newPage()
   await second.goto('./')
   await edit(second, 'notes.txt', 'my notes')
-  await expect.poll(() => stored(second)).toContain('my notes')
+  await expectKept(second, 'notes.txt', 'my notes')
 
   if (browserName === 'chromium') {
     // The address answers before the tab is really gone.
@@ -74,7 +84,7 @@ test('Delete leaves nothing of the file behind', async ({ page, context }) => {
   await tab.goto('./')
   await edit(tab, 'answers.txt', 'my answers')
   await tab.getByRole('button', { name: 'Yes, keep a backup in this browser' }).click()
-  await expect.poll(() => stored(tab)).toContain('my answers')
+  await expectKept(tab, 'answers.txt', 'my answers')
   await tab.close()
   await page.goto('./')
   await question(page, 'Bring back 1 edited file?').getByRole('button', { name: 'Delete' }).click()
@@ -88,7 +98,7 @@ test('what comes out of a zip with a password is not kept, and the app says so',
   await page.goto('./')
   await edit(page, 'answers.txt', 'my answers')
   await page.getByRole('button', { name: 'Yes, keep a backup in this browser' }).click()
-  await expect.poll(() => stored(page)).toContain('my answers')
+  await expectKept(page, 'answers.txt', 'my answers')
 
   await openFiles(page, testFile('locked.zip', zip))
   await page.getByRole('button', { name: 'Extract all' }).click()
@@ -134,7 +144,7 @@ test('"Clear everything" leaves no names or contents', async ({ page }) => {
   await page.getByRole('combobox').selectOption('en')
   await edit(page, 'answers.txt', 'my answers')
   await page.getByRole('button', { name: 'Yes, keep a backup in this browser' }).click()
-  await expect.poll(() => stored(page)).toContain('my answers')
+  await expectKept(page, 'answers.txt', 'my answers')
   await page.getByRole('button', { name: 'Clear everything' }).click()
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toContainText('answers.txt')
