@@ -496,6 +496,18 @@ export const nl: Messages = {
   extractRangeWrong: (count) => `Vul pagina’s van 1 tot en met ${count} in, zoals 1-3, 5.`,
   extractedPages: (pages) => `pagina’s ${pages}`,
   extractedCount: (count) => `${count} pagina’s`,
+  savePictures: 'Pagina’s opslaan als afbeeldingen',
+  savePicturesHelp: (count) =>
+    count === 1 ? 'De pagina wordt een afbeelding naast dit bestand.' : `De ${count} pagina’s worden afbeeldingen in een nieuwe map.`,
+  pictureType: 'Bestandstype',
+  pictureJpg: 'JPG, kleinere bestanden',
+  picturePng: 'PNG, scherpste tekst',
+  pictureQuality: 'Kwaliteit',
+  pictureScreen: 'Voor een scherm (150 dpi)',
+  picturePrint: 'Om af te drukken (300 dpi)',
+  savingPictures: 'Bezig met afbeeldingen opslaan',
+  picturesSaved: (count, name) =>
+    count === 1 ? `${name} is opgeslagen.` : `${count} afbeeldingen zijn opgeslagen in ${name}.`,
   addToPage: 'Tekst of handtekening toevoegen, of zwart maken',
   addText: 'Tekst toevoegen',
   addSignature: 'Handtekening toevoegen',

@@ -494,6 +494,18 @@ export const en = {
   extractRangeWrong: (count: number) => `Enter pages from 1 to ${count}, such as 1-3, 5.`,
   extractedPages: (pages: string) => `pages ${pages}`,
   extractedCount: (count: number) => `${count} pages`,
+  savePictures: 'Save pages as pictures',
+  savePicturesHelp: (count: number) =>
+    count === 1 ? 'The page becomes a picture next to this file.' : `The ${count} pages become pictures in a new folder.`,
+  pictureType: 'File type',
+  pictureJpg: 'JPG, smaller files',
+  picturePng: 'PNG, sharpest text',
+  pictureQuality: 'Quality',
+  pictureScreen: 'For a screen (150 dpi)',
+  picturePrint: 'For printing (300 dpi)',
+  savingPictures: 'Saving pictures',
+  picturesSaved: (count: number, name: string) =>
+    count === 1 ? `Saved ${name}.` : `Saved ${count} pictures in ${name}.`,
   addToPage: 'Add text or signature, or black out',
   addText: 'Add text',
   addSignature: 'Add signature',

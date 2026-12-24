@@ -6,6 +6,7 @@ import {
 import { itemsOf, reachable } from './pdfCleanup'
 import { removeUnusedLayers } from './pdfLayers'
 import { openPages, type PageText, type PdfPages } from './pdfPages'
+import { takePicture, type Area } from './pdfPictures'
 import { keepOnlyPages } from './pdfPrivate'
 import { pagesWithSamePicture, turnArea } from './pdfRepeats'
 import { pruneResources } from './pdfResources'
@@ -13,14 +14,6 @@ import { pruneResources } from './pdfResources'
 /** A JPG that takes the place of a page. The size is in points. */
 export interface PagePicture {
   image: Uint8Array
-  width: number
-  height: number
-}
-
-/** A part of a page as it is shown, in fractions. */
-export interface Area {
-  x: number
-  y: number
   width: number
   height: number
 }
@@ -153,34 +146,11 @@ export async function replaceByPictures(file: Blob, name: string, pictures: Map<
 
 // --- The pictures --------------------------------------------------------
 
-const DOTS_PER_POINT = 200 / 72
-/** Some browsers can't make a larger picture. */
-const MAX_PIXELS = 16_000_000
-const QUALITY = 0.9
+const DOTS_PER_INCH = 200
 
 /** Where a box is on the page as it is shown now. It turns along with the page. */
 export function shownArea({ x, y, width, height, turn }: BlackBox, pageTurn: number): Area {
   return turnArea({ x, y, width, height }, pageTurn - turn)
-}
-
-async function takePicture(pages: PdfPages, index: number, areas: Area[]) {
-  const { width, height } = await pages.size(index, 0)
-  const scale = Math.min(DOTS_PER_POINT, Math.sqrt(MAX_PIXELS / (width * height)))
-  const canvas = document.createElement('canvas')
-  const isComplete = await pages.draw(index, 0, canvas, Math.max(1, Math.floor(width * scale)), new AbortController().signal)
-  const context = canvas.getContext('2d')!
-  context.resetTransform()
-  context.fillStyle = '#000'
-  for (const area of areas) {
-    // Whole pixels, so nothing shines through at the edges.
-    const [left, top] = [Math.floor(area.x * canvas.width) - 1, Math.floor(area.y * canvas.height) - 1]
-    const [right, bottom] = [Math.ceil((area.x + area.width) * canvas.width) + 1, Math.ceil((area.y + area.height) * canvas.height) + 1]
-    context.fillRect(left, top, right - left, bottom - top)
-  }
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', QUALITY))
-  canvas.width = 0
-  if (blob?.type !== 'image/jpeg') throw new PdfError('browser')
-  return { image: new Uint8Array(await blob.arrayBuffer()), width, height, isComplete }
 }
 
 // --- The same text on other pages ----------------------------------------
@@ -278,8 +248,8 @@ export async function blackOut(
     const pictures = new Map<number, PagePicture>()
     const incomplete: number[] = []
     for (const [index, boxes] of areas) {
-      const { isComplete, ...picture } = await takePicture(before, index, boxes)
-      pictures.set(index, picture)
+      const { blob, isComplete, ...size } = await takePicture(before, index, { areas: boxes, dotsPerInch: DOTS_PER_INCH, type: 'image/jpeg' })
+      pictures.set(index, { image: new Uint8Array(await blob.arrayBuffer()), ...size })
       if (!isComplete) incomplete.push(index)
     }
     const result = await replaceByPictures(draft, name, pictures)

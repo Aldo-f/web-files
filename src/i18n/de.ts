@@ -496,6 +496,18 @@ export const de: Messages = {
   extractRangeWrong: (count) => `Geben Sie Seiten von 1 bis ${count} ein, z. B. 1-3, 5.`,
   extractedPages: (pages) => `Seiten ${pages}`,
   extractedCount: (count) => `${count} Seiten`,
+  savePictures: 'Seiten als Bilder speichern',
+  savePicturesHelp: (count) =>
+    count === 1 ? 'Die Seite wird ein Bild neben dieser Datei.' : `Die ${count} Seiten werden Bilder in einem neuen Ordner.`,
+  pictureType: 'Dateityp',
+  pictureJpg: 'JPG, kleinere Dateien',
+  picturePng: 'PNG, schärfster Text',
+  pictureQuality: 'Qualität',
+  pictureScreen: 'Für einen Bildschirm (150 dpi)',
+  picturePrint: 'Zum Drucken (300 dpi)',
+  savingPictures: 'Bilder werden gespeichert',
+  picturesSaved: (count, name) =>
+    count === 1 ? `${name} wurde gespeichert.` : `${count} Bilder wurden in ${name} gespeichert.`,
   addToPage: 'Text oder Unterschrift hinzufügen oder schwärzen',
   addText: 'Text hinzufügen',
   addSignature: 'Unterschrift hinzufügen',
