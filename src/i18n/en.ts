@@ -41,6 +41,7 @@ export const en = {
   reload: 'Reload',
   zipChanged: 'This zip has edits that are not saved yet.',
   insideZip: 'You are inside a zip. You can edit it like a folder.',
+  zipBlocked: 'This browser doesn’t allow changes in the folder that this file is in, so it can’t be saved there. You can still download what is inside.',
   extractAll: 'Extract all',
   saveZip: 'Save zip',
   saveAndDownloadZip: 'Save and download zip',
@@ -88,16 +89,20 @@ export const en = {
   close: 'Close',
   closeFile: 'Close file',
   save: 'Save',
+  saving: 'Saving…',
   notSaved: 'Not saved yet',
   contentsOf: (name: string) => `Contents of ${name}`,
   loadingPreview: 'Loading preview…',
   noPreview: 'There is no preview for this kind of file. You can still download, copy or move it.',
   tooLargeInZip: 'This file is too large to view inside the archive. Extract it first.',
   cantShow: (reason: string) => `Can’t show this file. ${reason}`,
+  onlySound:
+    'The browser can only play the sound of this video, or the video has only sound. If there should be a picture, open it in another program.',
   previewFailed: 'The browser can’t show this file. It may be damaged or in another format.',
   viewOnly: {
     large: 'This file is large, so only the first 512 KB is shown.',
     encoding: 'This text file is saved in an older format (not UTF-8), so you can view it but not edit it.',
+    blocked: 'This browser doesn’t allow changes in this folder, so the file can only be viewed.',
   },
 
   // Choosing a destination
@@ -117,6 +122,10 @@ export const en = {
   discardZip: 'Your edits are not saved in the zip yet.',
   discard: 'Discard changes',
   keepEditing: 'Keep editing',
+  saveFirstTitle: (name: string) => `Save ${name} first?`,
+  saveFirstBody: 'Your last changes are not saved yet. Without them, the result has the old contents.',
+  saveAndDownload: 'Save and download',
+  saveAndExtract: 'Save and extract',
   hasPassword: (name: string) => `${name} has a password`,
   password: 'Password',
   unlock: 'Unlock',
@@ -209,6 +218,10 @@ export const en = {
   cantSave: (name: string, reason: string) => `Can’t save ${name}. ${reason}`,
   allowOpen: (name: string) => `Allow access to open “${name}”.`,
   allowChanges: (name: string) => `Allow changes to “${name}” to do this.`,
+  changesBlocked:
+    'You can look at the files in this folder, but this browser doesn’t allow changes here. The administrator of this PC may have set that.',
+  foldersBlocked:
+    'This browser doesn’t let sites open folders. The administrator of this PC may have set that. You can still use Open files and Check Downloads.',
   zipDamaged: 'The archive may be damaged.',
   zipSourceGone:
     'The original on this PC may have been changed, replaced or deleted after you opened it, so this zip can’t be made. You can still download the files you edited in it.',
@@ -236,6 +249,7 @@ export const en = {
   errors: {
     unknown: 'Something went wrong.',
     notAllowed: 'The browser has no permission for this. Click the added folder in the list again and allow access.',
+    notAsked: 'The browser couldn’t ask for access in time. Try again, and allow access.',
     noAnswer: 'The browser didn’t answer. Try again.',
     notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',
@@ -340,11 +354,16 @@ export const en = {
   apply: 'Apply',
   startOver: 'Undo all changes',
   cropHelp: 'Drag over the image, or fill in the numbers.',
+  imageTurned: (isRight: boolean) => `Turned ${isRight ? 'right' : 'left'}.`,
+  imageCropped: (width: number, height: number) => `Cropped to ${width} by ${height} pixels.`,
+  imageResized: (width: number, height: number) => `Resized to ${width} by ${height} pixels.`,
   left: 'Left',
   top: 'Top',
   width: 'Width',
   height: 'Height',
   imageFailed: 'This image can’t be changed. It may be too large.',
+  webpNotWritable: 'This browser can’t save WebP images, so you can’t change this one here. It works in Chrome, Edge and Firefox on a computer.',
+  animatedImage: 'This image is animated. You can’t change it here, because only its first frame would be kept.',
 
   // Editing PDFs
   combinePdfs: 'Combine PDFs',
@@ -357,6 +376,7 @@ export const en = {
   attachedCount: (count: number) => `It also contains ${count} files that were attached to the originals.`,
   moveUp: (name: string) => `Move ${name} up`,
   moveDown: (name: string) => `Move ${name} down`,
+  fileMoved: (name: string, place: number, total: number) => `${name} is now at place ${place} of ${total}.`,
   combinedName: 'Combined',
   editPages: 'Edit pages',
   backToPreview: 'Back to preview',
@@ -368,6 +388,13 @@ export const en = {
   formField: 'Field',
   pages: 'Pages',
   page: (number: number) => `Page ${number}`,
+  pageName: (place: number, before: number, isTurned: boolean) =>
+    `Page ${place}${before === place ? '' : `, was page ${before}`}${isTurned ? ', turned' : ''}`,
+  pagesTurned: (pages: number[], isRight: boolean) =>
+    `${pages.length === 1 ? `Page ${pages[0]}` : `${pages.length} pages`} turned ${isRight ? 'right' : 'left'}.`,
+  pagesMoved: (count: number, place: number, total: number) =>
+    count === 1 ? `Now at place ${place} of ${total}.` : `The first of ${count} pages is now at place ${place} of ${total}.`,
+  pagesDeleted: (count: number, left: number) => `Deleted ${count === 1 ? '1 page' : `${count} pages`}, ${left} left.`,
   pageIncomplete: 'Part of this page can’t be shown here.',
   pagesHelp: 'Select pages to change them. Drag to change the order.',
   pdfDetails: (names: string) => `Details in this file: ${names}`,
@@ -394,13 +421,14 @@ export const en = {
   addText: 'Add text',
   addSignature: 'Add signature',
   text: 'Text',
-  textSize: 'Text size',
+  textSize: (min: number, max: number) => `Text size (${min} to ${max})`,
   signature: 'Signature',
   signatureHelp: 'Draw your signature here.',
   signatureNote: 'This is a drawing, not a certified digital signature.',
   clear: 'Clear',
   placeSignature: 'Place on page',
   stampHelp: 'Drag to move, tap an empty spot on the page, or use the arrow keys. Drag the dot to resize.',
+  stampPlace: (left: string, top: string) => `${left} from the left, ${top} from the top.`,
   larger: 'Larger',
   smaller: 'Smaller',
   removeStamp: 'Remove from page',
@@ -431,6 +459,10 @@ export const en = {
   checksumMatches: 'They match. The download is intact.',
   checksumDiffers: 'They don’t match. The file is damaged or not the one you expected.',
   checksumSeveral: 'This list has several checksums. Paste only the one for this file.',
+  checksumNotPossible: (algorithm: string) =>
+    `This browser can’t calculate ${algorithm}, because a part it needs (WebAssembly) is turned off. SHA codes do work.`,
+  checksumTooLarge:
+    'This file is too large to check, because a part this browser needs for that (WebAssembly) is turned off. Files up to 500 MB do work.',
   checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256, SHA-384 or SHA-512 checksum.',
 }
 

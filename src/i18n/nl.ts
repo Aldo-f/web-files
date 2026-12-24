@@ -43,6 +43,7 @@ export const nl: Messages = {
   reload: 'Herladen',
   zipChanged: 'Deze zip heeft wijzigingen die nog niet zijn opgeslagen.',
   insideZip: 'Je bent in een zip. Je kunt hem bewerken zoals een map.',
+  zipBlocked: 'Deze browser staat geen wijzigingen toe in de map van dit bestand. Je kunt het daar dus niet opslaan. Downloaden wat erin zit, kan wel.',
   extractAll: 'Alles uitpakken',
   saveZip: 'Zip opslaan',
   saveAndDownloadZip: 'Zip opslaan en downloaden',
@@ -91,6 +92,7 @@ export const nl: Messages = {
   close: 'Sluiten',
   closeFile: 'Bestand sluiten',
   save: 'Opslaan',
+  saving: 'Bezig met opslaan…',
   notSaved: 'Nog niet opgeslagen',
   contentsOf: (name) => `Inhoud van ${name}`,
   loadingPreview: 'Voorbeeld laden…',
@@ -98,11 +100,14 @@ export const nl: Messages = {
     'Voor dit soort bestand is er geen voorbeeld. Je kunt het wel downloaden, kopiëren of verplaatsen.',
   tooLargeInZip: 'Dit bestand is te groot om in het archief te bekijken. Pak het eerst uit.',
   cantShow: (reason) => `Dit bestand kan niet worden getoond. ${reason}`,
+  onlySound:
+    'De browser kan alleen het geluid van deze video afspelen, of de video heeft alleen geluid. Open de video in een ander programma als er beeld bij hoort.',
   previewFailed:
     'De browser kan dit bestand niet tonen. Misschien is het beschadigd of heeft het een andere indeling.',
   viewOnly: {
     large: 'Dit bestand is groot. Alleen de eerste 512 KB wordt getoond.',
     encoding: 'Dit tekstbestand is opgeslagen in een oudere indeling (geen UTF-8). Je kunt het bekijken, maar niet bewerken.',
+    blocked: 'Deze browser staat geen wijzigingen toe in deze map. Je kunt het bestand alleen bekijken.',
   },
 
   // Choosing a destination
@@ -122,6 +127,10 @@ export const nl: Messages = {
   discardZip: 'Je wijzigingen zijn nog niet opgeslagen in de zip.',
   discard: 'Wijzigingen weggooien',
   keepEditing: 'Verder bewerken',
+  saveFirstTitle: (name) => `${name} eerst opslaan?`,
+  saveFirstBody: 'Je laatste wijzigingen zijn nog niet opgeslagen. Zonder die wijzigingen krijg je de oude inhoud.',
+  saveAndDownload: 'Opslaan en downloaden',
+  saveAndExtract: 'Opslaan en uitpakken',
   hasPassword: (name) => `${name} heeft een wachtwoord`,
   password: 'Wachtwoord',
   unlock: 'Ontgrendelen',
@@ -214,6 +223,10 @@ export const nl: Messages = {
   cantSave: (name, reason) => `${name} kan niet worden opgeslagen. ${reason}`,
   allowOpen: (name) => `Geef toegang om ‘${name}’ te openen.`,
   allowChanges: (name) => `Sta hiervoor wijzigingen in ‘${name}’ toe.`,
+  changesBlocked:
+    'Je kunt de bestanden in deze map bekijken, maar deze browser staat hier geen wijzigingen toe. Misschien heeft de beheerder van deze pc dat ingesteld.',
+  foldersBlocked:
+    'Deze browser laat sites geen mappen openen. Misschien heeft de beheerder van deze pc dat ingesteld. Bestanden openen en Downloads bekijken werken wel.',
   zipDamaged: 'Misschien is het archief beschadigd.',
   zipSourceGone:
     'Het origineel op deze pc is misschien gewijzigd, vervangen of verwijderd nadat je het opende, dus deze zip kan niet worden gemaakt. De bestanden die je erin hebt bewerkt, kun je nog wel downloaden.',
@@ -241,6 +254,7 @@ export const nl: Messages = {
   errors: {
     unknown: 'Er ging iets mis.',
     notAllowed: 'De browser heeft hier geen toestemming voor. Klik opnieuw op de toegevoegde map in de lijst en geef toegang.',
+    notAsked: 'De browser kon niet op tijd om toegang vragen. Probeer het opnieuw en sta toegang toe.',
     noAnswer: 'De browser gaf geen antwoord. Probeer het opnieuw.',
     notInTrash: 'Het staat niet meer bij de verwijderde bestanden en kan dus niet worden teruggezet.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
@@ -345,11 +359,17 @@ export const nl: Messages = {
   apply: 'Toepassen',
   startOver: 'Alle wijzigingen ongedaan maken',
   cropHelp: 'Sleep over de afbeelding of vul de getallen in.',
+  imageTurned: (isRight) => `${isRight ? 'Rechtsom' : 'Linksom'} gedraaid.`,
+  imageCropped: (width, height) => `Bijgesneden tot ${width} bij ${height} pixels.`,
+  imageResized: (width, height) => `Formaat gewijzigd naar ${width} bij ${height} pixels.`,
   left: 'Links',
   top: 'Boven',
   width: 'Breedte',
   height: 'Hoogte',
   imageFailed: 'Deze afbeelding kan niet worden gewijzigd. Misschien is het bestand te groot.',
+  webpNotWritable:
+    'Deze browser kan geen WebP-afbeeldingen opslaan. Daarom kun je deze hier niet aanpassen. In Chrome, Edge en Firefox op een computer werkt het wel.',
+  animatedImage: 'Deze afbeelding is geanimeerd. Je kunt ze hier niet aanpassen, want dan blijft alleen het eerste beeld over.',
 
   // Editing PDFs
   combinePdfs: 'Pdf’s samenvoegen',
@@ -362,6 +382,7 @@ export const nl: Messages = {
   attachedCount: (count) => `Ook ${count} bijlagen van de originelen zitten erin.`,
   moveUp: (name) => `${name} omhoog`,
   moveDown: (name) => `${name} omlaag`,
+  fileMoved: (name, place, total) => `${name} staat nu op plaats ${place} van ${total}.`,
   combinedName: 'Samengevoegd',
   editPages: 'Pagina’s bewerken',
   backToPreview: 'Terug naar voorbeeld',
@@ -373,6 +394,13 @@ export const nl: Messages = {
   formField: 'Veld',
   pages: 'Pagina’s',
   page: (number) => `Pagina ${number}`,
+  pageName: (place, before, isTurned) =>
+    `Pagina ${place}${before === place ? '' : `, was pagina ${before}`}${isTurned ? ', gedraaid' : ''}`,
+  pagesTurned: (pages, isRight) =>
+    `${pages.length === 1 ? `Pagina ${pages[0]}` : `${pages.length} pagina’s`} ${isRight ? 'rechtsom' : 'linksom'} gedraaid.`,
+  pagesMoved: (count, place, total) =>
+    count === 1 ? `Nu op plaats ${place} van ${total}.` : `De eerste van ${count} pagina’s staat nu op plaats ${place} van ${total}.`,
+  pagesDeleted: (count, left) => `${count === 1 ? '1 pagina' : `${count} pagina’s`} verwijderd, nog ${left} over.`,
   pageIncomplete: 'Een deel van deze pagina kan hier niet worden getoond.',
   pagesHelp: 'Selecteer pagina’s om ze te wijzigen. Sleep om de volgorde te veranderen.',
   pdfDetails: (names: string) => `Gegevens in dit bestand: ${names}`,
@@ -399,13 +427,14 @@ export const nl: Messages = {
   addText: 'Tekst toevoegen',
   addSignature: 'Handtekening toevoegen',
   text: 'Tekst',
-  textSize: 'Tekstgrootte',
+  textSize: (min, max) => `Tekstgrootte (${min} tot ${max})`,
   signature: 'Handtekening',
   signatureHelp: 'Teken hier je handtekening.',
   signatureNote: 'Dit is een tekening, geen gecertificeerde digitale handtekening.',
   clear: 'Wissen',
   placeSignature: 'Op pagina zetten',
   stampHelp: 'Verplaats door te slepen, op een lege plek van de pagina te tikken of met de pijltjestoetsen. Sleep de stip om de grootte te wijzigen.',
+  stampPlace: (left, top) => `${left} van links, ${top} van boven.`,
   larger: 'Groter',
   smaller: 'Kleiner',
   removeStamp: 'Van pagina verwijderen',
@@ -436,5 +465,9 @@ export const nl: Messages = {
   checksumMatches: 'Ze komen overeen. De download is in orde.',
   checksumDiffers: 'Ze komen niet overeen. Het bestand is beschadigd of niet het verwachte bestand.',
   checksumSeveral: 'Deze lijst heeft meerdere controlesommen. Plak alleen die van dit bestand.',
+  checksumNotPossible: (algorithm) =>
+    `Deze browser kan ${algorithm} niet berekenen, omdat een nodig onderdeel (WebAssembly) uit staat. SHA-codes werken wel.`,
+  checksumTooLarge:
+    'Dit bestand is te groot om te controleren, omdat een onderdeel dat deze browser daarvoor nodig heeft (WebAssembly) uit staat. Bestanden tot 500 MB werken wel.',
   checksumUnknown: 'Dit is geen volledige controlesom van het type MD5, SHA-1, SHA-256, SHA-384 of SHA-512.',
 }

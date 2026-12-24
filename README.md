@@ -123,7 +123,7 @@ Let Edge save downloads in a folder that sites may open, then add that folder in
 | `DownloadRestrictions` = 2 | Can block ordinary files too. In the test it blocked a `.txt` file while the check service of the browser could not be reached |
 | `AllowFileSelectionDialogs` off | Files and folders can't be chosen. The browser shows a message |
 | `AlwaysOpenPdfExternally` on | No preview of PDFs. "Edit pages" works |
-| `DefaultJavaScriptJitSetting` = 2 | No `.7z`, `.rar` and other archives besides zip, and no checksums |
+| `DefaultJavaScriptJitSetting` = 2 | No `.7z`, `.rar` and other archives besides zip, no MD5 checksums, and no checksums of files over 500 MB |
 | `DefaultCookiesSetting` = 2 | Works, but not without a connection |
 | `URLBlocklist` = `*`, with this site in `URLAllowlist` | Works |
 
