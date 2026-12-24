@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { t } from '@/i18n'
-import type { Stamp } from '@/lib/pdf'
+import type { Placed } from '@/lib/pdf'
 import type { PdfPages } from '@/lib/pdfPages'
 import PdfStampLayer from './PdfStampLayer.vue'
 
@@ -9,7 +9,7 @@ import PdfStampLayer from './PdfStampLayer.vue'
  * `width` is the width of the drawing in pixels. It is shown as wide as there is room for. A `large`
  * drawing takes a lot of memory, so it is only kept while it is in view.
  */
-const props = defineProps<{ pages: PdfPages; index: number; turn: number; width: number; stamps: Stamp[]; label: string; large?: boolean }>()
+const props = defineProps<{ pages: PdfPages; index: number; turn: number; width: number; stamps: Placed[]; label: string; large?: boolean }>()
 
 const box = useTemplateRef('box')
 const canvas = useTemplateRef('canvas')

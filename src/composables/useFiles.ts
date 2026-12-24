@@ -19,7 +19,7 @@ import {
   versionOf,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
-import { formatSize, nameProblem, type NameSet, safeName } from '@/lib/names'
+import { formatSize, nameProblem, NameSet, safeName } from '@/lib/names'
 import {
   copyEntries,
   deleteEntries,
@@ -37,7 +37,7 @@ import {
 } from '@/lib/operations'
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
-import { combine, PdfError, type MissingPages } from '@/lib/pdf'
+import { combine, PdfError, type MissingPages, type PageSize } from '@/lib/pdf'
 import { findRisks, leaveOut, type RiskReport } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
 import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
@@ -52,6 +52,7 @@ import { type CheckOptions, useDialogs } from './useDialogs'
 
 export interface Location {
   id: string
+  /** Different for each location. A folder on disk can have another name itself. */
   name: string
   folder: Folder
   onDisk: boolean
@@ -778,19 +779,67 @@ const unlocked = async (zip: ZipArchive | null) =>
 async function restoreLocations() {
   try {
     const saved = await loadFolders()
-    const folders = saved.map(({ id, handle }) => diskLocation(id, handle))
-    locations.value = [...folders, ...locations.value]
+    // First those with a label, because a folder that was saved without one gives way to them.
+    const labelled = new NameSet(saved.flatMap(({ label }) => label ?? []))
+    const folders = saved.map(({ id, handle, label }) => {
+      const name = label ?? labelled.claim(folderName(handle), true)
+      return { location: diskLocation(id, handle, name), isNew: !label }
+    })
+    locations.value = [...folders.map(({ location }) => location), ...locations.value]
+    for (const { location, isNew } of folders) if (isNew) await rememberLocation(location)
   } catch {
     // Private windows may block storage. The app works, but forgets its folders.
   }
 }
 
-const diskLocation = (id: string, handle: FileSystemDirectoryHandle): Location => ({
-  id,
-  name: handle.name || t.value.drive,
-  folder: new DiskFolder(handle),
-  onDisk: true,
-})
+const folderName = (handle: FileSystemDirectoryHandle) => handle.name || t.value.drive
+
+const diskLocation = (id: string, handle: FileSystemDirectoryHandle, name: string): Location => {
+  const shown = ref(name)
+  return {
+    id,
+    get name() {
+      return shown.value
+    },
+    set name(next) {
+      shown.value = next
+    },
+    folder: new DiskFolder(handle),
+    onDisk: true,
+  }
+}
+
+const locationNames = (others = locations.value) => new NameSet(others.map(({ name }) => name))
+
+/** Stores the name too. The order of saved folders is random, so a number could move to another folder. */
+async function rememberLocation({ id, name, folder }: Location) {
+  if (!(folder instanceof DiskFolder)) return
+  const { handle } = folder
+  await saveFolder(name === handle.name ? { id, handle } : { id, handle, label: name }).catch(() => {})
+}
+
+/** Changes the name in the list, and never that of the folder. */
+async function labelLocation(location: Location) {
+  if (!(location.folder instanceof DiskFolder)) return
+  const others = locationNames(locations.value.filter((item) => item !== location))
+  const ownName = folderName(location.folder.handle)
+  const label = await ask({
+    title: t.value.labelTitle(location.name),
+    body: t.value.labelBody(ownName),
+    confirm: t.value.rename,
+    input: {
+      label: t.value.labelName,
+      value: location.name,
+      check: (text) => {
+        if (!text.trim()) return t.value.nameMissing
+        return others.has(text.trim()) ? t.value.labelTaken : null
+      },
+    },
+  })
+  if (label === null) return
+  location.name = label.trim()
+  await rememberLocation(location)
+}
 
 async function pickDiskFolder(): Promise<FileSystemDirectoryHandle | null> {
   try {
@@ -811,6 +860,14 @@ async function findLocation(handle: FileSystemDirectoryHandle): Promise<Location
   return null
 }
 
+/** A name that someone typed stays. A name with a number belongs to the folder that is gone. */
+function nameAfter(old: Location, handle: FileSystemDirectoryHandle): string {
+  const oldName = old.folder.name || t.value.drive
+  const isTyped = old.name !== oldName && !old.name.startsWith(`${oldName} (`)
+  if (isTyped) return old.name
+  return locationNames(locations.value.filter((item) => item !== old)).claim(folderName(handle), true)
+}
+
 /** Puts another folder in the place of the open one, such as after it was moved or renamed. */
 async function chooseAgain() {
   const old = current.value
@@ -819,10 +876,10 @@ async function chooseAgain() {
   const known = await findLocation(handle)
   if (known) return goTo(known)
   if (!(await mayLeaveFor([]))) return
-  const location = diskLocation(old.id, handle)
+  const location = diskLocation(old.id, handle, nameAfter(old, handle))
   locations.value = locations.value.map((item) => (item === old ? location : item))
   forgetUndo(old)
-  await saveFolder({ id: location.id, handle }).catch(() => {})
+  await rememberLocation(location)
   await goTo(location)
 }
 
@@ -831,9 +888,10 @@ async function addDiskFolder(): Promise<Location | null> {
   if (!handle) return null
   const known = await findLocation(handle)
   if (known) return known
-  const location = diskLocation(crypto.randomUUID(), handle)
+  const name = locationNames().claim(folderName(handle), true)
+  const location = diskLocation(crypto.randomUUID(), handle, name)
   locations.value = [...locations.value, location]
-  await saveFolder({ id: location.id, handle }).catch(() => {})
+  await rememberLocation(location)
   return location
 }
 
@@ -908,7 +966,7 @@ async function openFolderCopy(files: File[]) {
     return problem(t.value.noFolderPick)
   }
   const folder = folderFromFiles(name, files)
-  const location = { id: crypto.randomUUID(), name, folder, onDisk: false }
+  const location = { id: crypto.randomUUID(), name: locationNames().claim(name, true), folder, onDisk: false }
   locations.value = [...locations.value, location]
   await goTo(location)
 }
@@ -1488,7 +1546,7 @@ const newPdfProblem = (name: string, taken: NameSet) =>
 /** More attached files than this are counted instead of named. */
 const MAX_NAMED = 3
 
-/** Puts a new PDF in the open folder. */
+/** Puts a new PDF in the open folder. Returns whether that worked. */
 async function addPdf(
   typed: string,
   make: (name: string, options: JobOptions) => Promise<File>,
@@ -1496,7 +1554,8 @@ async function addPdf(
   more = () => '',
 ) {
   const folder = here.value
-  if (!folder || !(await canChange(folder))) return
+  if (!folder || !(await canChange(folder))) return false
+  let isMade = false
   let name = withPdfEnding(typed)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
@@ -1506,6 +1565,7 @@ async function addPdf(
       const pdf = inWorkingCopy ? asEdited(made) : made
       const taken = folder.nameSet(await folder.names())
       name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
+      isMade = true
     } catch (error) {
       if (error instanceof PdfError && error.file) return [{ name: error.file, reason: explainError(error) }]
       throw error
@@ -1513,6 +1573,7 @@ async function addPdf(
     markChanged(level)
     return []
   })
+  return isMade
 }
 
 /** Asks whether to go on without the pages of a damaged PDF that can't be read. */
@@ -1533,7 +1594,7 @@ function attachedText(names: string[]) {
 }
 
 /** Makes one PDF from PDFs and images, in this order. */
-async function combinePdfs(items: FileEntry[], name: string) {
+async function combinePdfs(items: FileEntry[], name: string, pageSize: PageSize) {
   if (!(await mayUse(items)) || !(await unlocked(archive.value))) return
   let attached: string[] = []
   const onAttachments = (names: string[]) => (attached = names)
@@ -1541,18 +1602,18 @@ async function combinePdfs(items: FileEntry[], name: string) {
     name,
     (fullName, options) => {
       closeDiscarded(items)
-      return combine(items, fullName, { ...options, acceptsMissing, onAttachments })
+      return combine(items, fullName, { ...options, pageSize, acceptsMissing, onAttachments })
     },
     () => attachedText(attached),
   )
 }
 
-/** Asks for a name, and saves a PDF made from the open file next to it. */
-async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>) {
+/** Asks for a name, and saves a PDF made from the open file next to it. Returns whether it was saved. */
+async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>): Promise<boolean> {
   const folder = here.value
-  if (!folder || (await explainsBlocked(folder))) return
+  if (!folder || (await explainsBlocked(folder))) return false
   const names = await namesOf(folder)
-  if (!names) return
+  if (!names) return false
   const taken = folder.nameSet(names)
   const name = await ask({
     title: t.value.extractPages,
@@ -1563,7 +1624,7 @@ async function savePdfCopy(suggestion: string, make: (name: string) => Promise<F
       check: (value) => newPdfProblem(value, taken),
     },
   })
-  if (name !== null) await addPdf(name, make)
+  return name !== null && addPdf(name, make)
 }
 
 /** Saved versions that the editor already shows. */
@@ -1860,6 +1921,6 @@ export const useFiles = () => ({
   locations, current, path, entries, listProblem, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
-  restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
+  restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

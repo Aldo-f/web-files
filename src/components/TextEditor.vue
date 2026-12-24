@@ -159,7 +159,7 @@ function useShortcut(event: KeyboardEvent) {
   event.preventDefault()
 }
 
-defineExpose({ makeFile: async () => props.content.encode(text.value, props.name) })
+defineExpose({ text, makeFile: async () => props.content.encode(text.value, props.name) })
 </script>
 
 <template>

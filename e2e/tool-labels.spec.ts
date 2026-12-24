@@ -72,6 +72,7 @@ for (const language of ['en', 'nl', 'fr', 'de']) {
     const stampTools = page.locator('.stamp-editor .row button')
     await expect(stampTools).toHaveCount(3)
     await check(stampTools)
+    await check(page.locator('.stamp-editor .bar button'))
     expect(faults).toEqual([])
   })
 }
@@ -85,6 +86,19 @@ test('opens the only page to sign with one click', async ({ page }) => {
   await expect(page.getByRole('img', { name: /signature/i })).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await page.getByRole('button', { name: 'Back to all pages' }).click()
+  await expect(page.getByRole('button', { name: 'Add text or signature' })).toBeFocused()
+})
+
+test('goes back to the tool after looking at what is blacked out', async ({ page }) => {
+  await page.goto('./')
+  await openFiles(page, await makePdf('one.pdf', 1))
+  await page.getByRole('button', { name: 'one.pdf', exact: true }).click()
+  await page.getByRole('button', { name: 'Add text or signature' }).click()
+  await page.getByRole('button', { name: 'Black out', exact: true }).click()
+  await page.getByRole('button', { name: 'Add a box' }).click()
+  await page.getByRole('button', { name: 'Back to all pages' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Back to editing' }).click()
   await expect(page.getByRole('button', { name: 'Add text or signature' })).toBeFocused()
 })
 
