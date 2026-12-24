@@ -53,6 +53,9 @@ export const nl: Messages = {
   onDiskHelp: (trash) =>
     `Dit zijn de echte bestanden op deze pc. Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
   selectedCount: (count) => `${count} geselecteerd`,
+  selected: 'Geselecteerd',
+  filesShown: (shown, total) => `${shown} van ${total} getoond`,
+  fileOpened: (name) => `${name} geopend`,
   selectionHelp: 'Vink bestanden aan om ze te kopiëren, verplaatsen, hernoemen of verwijderen.',
   selectionActions: 'Acties voor de selectie',
   more: 'Meer',
@@ -91,6 +94,7 @@ export const nl: Messages = {
   emptyFolder: 'Deze map is leeg.',
   dropHere: 'Sleep bestanden hierheen om ze toe te voegen.',
   useAddFiles: 'Gebruik ‘Bestanden toevoegen’ om er iets in te zetten.',
+  hiddenHere: 'De browser kan hier bestanden verbergen, zoals snelkoppelingen en namen die met een spatie beginnen.',
   showMore: (left) => `Meer tonen (nog ${left})`,
 
   // Open file
@@ -154,6 +158,10 @@ export const nl: Messages = {
   renameTitle: (name) => `Naam van ${name} wijzigen`,
   newName: 'Nieuwe naam',
   deleteTitle: (what) => `${what} verwijderen?`,
+  unnamedItems: (count) =>
+    count === 1
+      ? '1 item heeft een naam die de browser niet kan lezen. Hernoem het in je bestandsbeheer.'
+      : `${count} items hebben een naam die de browser niet kan lezen. Hernoem ze in je bestandsbeheer.`,
   incompleteFiles: (count) =>
     count === 1
       ? '1 bestand hier is onvolledig, omdat het schrijven werd onderbroken:'
@@ -223,6 +231,10 @@ export const nl: Messages = {
 
   // Problems
   someFailed: 'Klaar, maar niet alles is gelukt. Bekijk de items hieronder.',
+  notDone: 'Niet gedaan.',
+  partCopied: 'Er is maar een deel gekopieerd.',
+  filesFinished: (count) => `Bestanden die daarvoor klaar waren: ${count}.`,
+  itemsFinished: (count) => `Items die daarvoor klaar waren: ${count}.`,
   opening: (name) => `Bezig met openen van ${name}`,
   reading: (name) => `Bezig met lezen van ${name}`,
   readingStopped: 'Gestopt. Er is niets veranderd.',
@@ -230,6 +242,13 @@ export const nl: Messages = {
   cantOpen: (name, reason) => `‘${name}’ kan niet worden geopend. ${reason}`,
   cantAddFolder: (reason) => `Deze map kan niet worden toegevoegd. ${reason}`,
   cantSave: (name, reason) => `${name} kan niet worden opgeslagen. ${reason}`,
+  needsPermission: (name) => `De browser heeft je toestemming nodig om ‘${name}’ te openen.`,
+  cantFind: (name) => `Kan ‘${name}’ niet vinden`,
+  cantFindHelp: 'Sluit de schijf opnieuw aan, of kijk of de map is verplaatst of hernoemd. Deze app heeft je bestanden niet gewijzigd.',
+  allowAccess: 'Toegang geven',
+  tryAgain: 'Opnieuw proberen',
+  chooseFolderAgain: 'Map opnieuw kiezen',
+  removeFromListShort: 'Uit de lijst halen',
   allowOpen: (name) => `‘${name}’ kan niet zonder toegang worden geopend. Probeer het opnieuw en sta het toe als de browser het vraagt.`,
   allowChanges: (name) => `Hiervoor is toestemming nodig om ‘${name}’ te wijzigen. Probeer het opnieuw en sta het toe als de browser het vraagt.`,
   archiveIncomplete: 'Niet alles in dit archief kan worden getoond.',
@@ -265,6 +284,8 @@ export const nl: Messages = {
   nameMissing: 'Vul een naam in.',
   nameCharacters: 'Deze tekens mogen niet in een naam: < > : " / \\ | ? *',
   nameEnd: 'Een naam mag niet eindigen op een punt of een spatie.',
+  nameStart: 'Een naam mag niet beginnen met een spatie of ~.',
+  nameInvisible: 'In deze naam staat een teken dat de browser niet toestaat, zoals een samengestelde emoji of een onzichtbaar teken.',
   nameReserved: 'Windows gebruikt deze naam zelf. Kies een andere.',
   nameTooLong: 'Deze naam is te lang.',
   errors: {
@@ -277,9 +298,14 @@ export const nl: Messages = {
     notReadable: 'Het kan niet worden gelezen. Misschien is het gewijzigd of gebruikt een ander programma het.',
     refusedName: (name: string) => `De browser laat sites geen ‘${name}’ maken. Doe dit in je bestandsbeheer.`,
     changed: 'Een ander programma heeft het ondertussen gewijzigd.',
-    inUse: 'Een ander programma gebruikt het. Sluit dat programma en probeer het opnieuw.',
+    inUse: 'Het kan niet worden gewijzigd. Gebruikt een ander programma het, sluit dat dan en probeer het opnieuw. Anders is het bestand, de map of de schijf misschien alleen-lezen of beveiligd tegen schrijven.',
+    noReadAccess: 'Deze map kan niet worden gelezen. Misschien heb je er op deze pc geen toegang toe. Controleer dat in je bestandsbeheer.',
+    diskGone: (folder) => `‘${folder}’ is weg of niet bereikbaar. Controleer of de schijf is aangesloten.`,
     noSpace: 'Er is niet genoeg vrije ruimte. Verwijder enkele bestanden, of kies een ander station.',
+    disk: 'De schijf gaf een fout. Probeer het opnieuw of gebruik een andere schijf.',
+    largeFile: 'Deze schijf kan misschien geen bestanden van meer dan 4 GB aan (FAT32). Gebruik een andere schijf of formatteer deze als exFAT. Formatteren wist alles wat erop staat.',
     badName: 'De browser staat deze bestandsnaam of dit bestandstype niet toe.',
+    longName: 'Deze naam is te lang. De browser kan hem niet wegschrijven.',
     unsafe: 'De browser heeft dit bestand geblokkeerd omdat het onveilig kan zijn.',
     otherPassword: 'Het heeft een ander wachtwoord dan je hebt ingevuld. Open het archief opnieuw met dat wachtwoord.',
     missingPart:
@@ -507,7 +533,7 @@ export const nl: Messages = {
   saveAsNewPdf: 'Opslaan als nieuwe pdf',
   replaceOriginal: 'Origineel vervangen',
   blackedOutName: 'zwart gemaakt',
-  done: 'Klaar',
+  backToPages: 'Terug naar alle pagina’s',
   unsupportedCharacters: (characters) => `Deze tekens kunnen hier niet in een pdf: ${characters}`,
   signedTitle: 'Deze pdf heeft een digitale handtekening',
   signedBody: 'Als je wijzigingen opslaat, is die handtekening niet meer geldig.',

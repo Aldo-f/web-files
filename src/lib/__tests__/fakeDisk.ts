@@ -1,6 +1,6 @@
 import { ORIGIN } from '../trash'
 
-type Step = 'getFile' | 'create' | 'write' | 'close' | 'remove' | 'move'
+type Step = 'list' | 'getFile' | 'create' | 'write' | 'late' | 'close' | 'remove' | 'move'
 
 interface FileNode {
   kind: 'file'
@@ -21,6 +21,9 @@ type DiskNode = FileNode | FolderNode
 
 /** Chromium leaves these out when it lists a folder, but they are on the disk. */
 const HIDDEN = /\.(dll|ini|lnk)$/i
+
+/** Chromium also leaves out these names, and refuses to make them. */
+const REFUSED = /^$|[:/\\]|^[\s~]|[\s.]$|[\p{Cf}\u007f-\u009f]/u
 
 const missing = () => new DOMException('Not found', 'NotFoundError')
 const wrongKind = () => new DOMException('Wrong kind', 'TypeMismatchError')
@@ -45,6 +48,8 @@ export class FakeDisk {
   answer: PermissionState = 'granted'
   /** The browser refuses to ask when the last click is too long ago. */
   isTooLate = false
+  /** Pulled out, or its folder was removed. */
+  isGone = false
   private readonly failures = new Map<string, { error: string; times: number }>()
 
   /** Some browsers can move a file without copying it. */
@@ -124,6 +129,7 @@ export class FakeDisk {
     const action = this.events.get(event)
     this.events.delete(event)
     action?.()
+    if (this.isGone) throw missing()
     const failure = this.failures.get(`${step} ${this.key(name)}`)
     if (failure && failure.times-- > 0) throw new DOMException(`${step} failed`, failure.error)
   }
@@ -238,8 +244,11 @@ class FakeFileHandle extends FakeHandle {
   /** Like the browser, this fills a temporary file that replaces the real one on close. */
   async createWritable() {
     this.disk.check('create', this.name)
+    if (this.name.length + '.crswap'.length > 255) throw new DOMException('Too long', 'InvalidStateError')
     const parts: Uint8Array<ArrayBuffer>[] = []
-    return new WritableStream<Uint8Array<ArrayBuffer>>({
+    let stream!: WritableStreamDefaultController
+    const writable = new WritableStream<Uint8Array<ArrayBuffer>>({
+      start: (controller) => void (stream = controller),
       write: async (part) => {
         this.disk.check('write', this.name)
         await this.disk.answered(this.name)
@@ -251,6 +260,15 @@ class FakeFileHandle extends FakeHandle {
         this.node.modified = Date.now()
       },
     })
+    const close = () => {
+      try {
+        this.disk.check('late', this.name)
+      } catch (error) {
+        stream.error(error)
+      }
+      return WritableStream.prototype.close.call(writable)
+    }
+    return Object.assign(writable, { close })
   }
 }
 
@@ -259,8 +277,9 @@ class FakeFolderHandle extends FakeHandle {
 
   async *values() {
     if (this.disk.permission !== 'granted') throw new DOMException('No access', 'NotAllowedError')
+    this.disk.check('list', this.name)
     for (const child of [...this.node.children.values()]) {
-      const isHidden = HIDDEN.test(child.name) || (child.kind === 'file' && child.link)
+      const isHidden = HIDDEN.test(child.name) || (child.name && REFUSED.test(child.name)) || (child.kind === 'file' && child.link)
       if (!isHidden) yield this.handleOf(child)
     }
   }
@@ -314,7 +333,8 @@ class FakeFolderHandle extends FakeHandle {
   }
 
   private async get(name: string, options: { create?: boolean } | undefined, make: () => DiskNode) {
-    if (/[:/\\]|^\.\.?$/.test(name)) throw new TypeError('Name is not allowed')
+    if (this.disk.isGone) throw missing()
+    if (REFUSED.test(name)) throw new TypeError('Name is not allowed')
     const wanted = make()
     let node = this.node.children.get(this.disk.key(name))
     if (!node) {

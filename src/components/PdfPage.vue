@@ -89,7 +89,8 @@ onBeforeUnmount(() => {
   aspect-ratio: var(--ratio);
   overflow: hidden;
   background: #fff;
-  box-shadow: 0 0 0 1px var(--line);
+  /* A contrast theme removes shadows, but not this. */
+  outline: 1px solid var(--line);
 }
 
 canvas {

@@ -65,7 +65,7 @@ async function openPage(page: Page, repeats = false) {
 }
 
 async function showResult(page: Page) {
-  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Back to all pages' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   // Opens the file three times, and draws the page.
   await expect(page.getByRole('heading', { name: 'Check the result' })).toBeFocused({ timeout: 20_000 })

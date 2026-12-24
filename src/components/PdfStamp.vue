@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, PenLine, Plus, Square, Trash2, Type, ZoomIn, ZoomOut } from '@lucide/vue'
+import { ArrowLeft, PenLine, Plus, Square, Trash2, Type, ZoomIn, ZoomOut } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { locale, t } from '@/i18n'
@@ -229,7 +229,7 @@ watch(
       <button type="button" class="button" :aria-pressed="boxing" @click="toggleBoxing">
         <Square aria-hidden="true" fill="currentColor" />{{ t.blackOut }}
       </button>
-      <button type="button" class="button primary" @click="done"><Check aria-hidden="true" />{{ t.done }}</button>
+      <button type="button" class="button back" @click="done"><ArrowLeft aria-hidden="true" />{{ t.backToPages }}</button>
     </div>
 
     <div class="tools">
@@ -306,7 +306,7 @@ watch(
   padding: 0 1rem 0.75rem;
 }
 
-.bar .primary {
+.bar .back {
   margin-inline-start: auto;
 }
 

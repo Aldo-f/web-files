@@ -161,5 +161,6 @@ const sheet = computed(() => props.sheets?.[index.value])
 .document :deep(img) {
   max-width: 100%;
   height: auto;
+  background: var(--transparent);
 }
 </style>
