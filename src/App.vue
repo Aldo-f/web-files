@@ -79,6 +79,18 @@ const saveLabel = computed(() => {
 
 watch(here, () => (search.value = ''))
 
+/** The browser refuses changes in this folder, or in the folder that this zip is saved in. */
+const isBlocked = ref(false)
+const isFolderBlocked = computed(() => isBlocked.value && !archive.value)
+
+// The person can take access away at any time, and a refresh or a refused change shows that.
+watch([path, files.entries, notice], async () => {
+  const levels = path.value
+  const zip = levels.findLastIndex((level) => level.archive)
+  const blocked = await files.isBlocked((zip < 0 ? here.value : levels[zip - 1]?.folder) ?? null)
+  if (levels === path.value) isBlocked.value = blocked
+}, { immediate: true })
+
 /** The list makes place for results from subfolders, which can't be ticked. */
 const searchesBelow = computed(() => below.value && !!search.value.trim())
 watch(searchesBelow, (is) => {
@@ -291,11 +303,11 @@ onBeforeUnmount(() => {
             </nav>
 
             <div v-if="archive" class="zip">
-              <span>{{ archiveChanged ? t.zipChanged : archive.isZip ? t.insideZip : t.insideArchive }}</span>
+              <span>{{ isBlocked ? t.zipBlocked : archiveChanged ? t.zipChanged : archive.isZip ? t.insideZip : t.insideArchive }}</span>
               <button type="button" class="button" @click="destination = { action: 'extract', zip: null }">
                 <Archive aria-hidden="true" />{{ t.extractAll }}
               </button>
-              <button type="button" class="button primary" :disabled="!archiveChanged && archive.isZip" @click="files.saveZip">
+              <button type="button" class="button primary" :disabled="isBlocked || (!archiveChanged && archive.isZip)" @click="files.saveZip">
                 <Save aria-hidden="true" />{{ saveLabel }}
               </button>
             </div>
@@ -308,6 +320,7 @@ onBeforeUnmount(() => {
             <p v-else-if="!current?.onDisk" class="zip">
               {{ t.workingCopyHelp }}
             </p>
+            <p v-else-if="isFolderBlocked" class="zip">{{ t.changesBlocked }}</p>
             <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
             <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
 
@@ -327,13 +340,13 @@ onBeforeUnmount(() => {
                 <strong>{{ incomplete.slice(0, 3).map(({ name }) => name).join(', ') }}</strong>
                 <template v-if="incomplete.length > 3">&hellip;</template>
               </p>
-              <button type="button" class="button" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
+              <button type="button" class="button" :disabled="isFolderBlocked" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
             </div>
 
             <div class="tools">
               <input v-model="search" class="field" type="search" :placeholder="t.search" :aria-label="t.search" />
-              <FilePicker @pick="(picked) => files.addEntries(picked.map((file) => fileEntry(file)))"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
-              <button type="button" class="button" @click="files.createFolder">
+              <FilePicker :disabled="isFolderBlocked" @pick="(picked) => files.addEntries(picked.map((file) => fileEntry(file)))"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
+              <button type="button" class="button" :disabled="isFolderBlocked" @click="files.createFolder">
                 <FolderPlus aria-hidden="true" />{{ t.newFolder }}
               </button>
               <span class="view" role="group" :aria-label="t.view">
@@ -370,6 +383,7 @@ onBeforeUnmount(() => {
       <SelectionBar
         v-if="here"
         :inert="!!job"
+        :blocked="isFolderBlocked"
         :can-tick="!searchesBelow && files.entries.value.length > 0"
         @extract="(zip) => (destination = { action: 'extract', zip })"
         @combine="(items, title) => (combining = { items, title })"
@@ -377,7 +391,7 @@ onBeforeUnmount(() => {
         @move="(items) => (destination = { action: 'move', items })"
       />
 
-      <FilePane v-if="opened" ref="pane" :inert="!!job" @keydown.f6="goToRow" />
+      <FilePane v-if="opened" ref="pane" :blocked="isFolderBlocked" :inert="!!job" @keydown.f6="goToRow" />
 
       <div class="status" aria-live="polite">
         <div v-if="job" class="toast">
@@ -425,6 +439,7 @@ onBeforeUnmount(() => {
     <div v-if="dropping" ref="dropMessage" class="drop" popover="manual">
       <template v-if="dropping === 'job'">{{ t.dropDuringJob }}</template>
       <template v-else-if="dropping === 'dialog'">{{ t.dropDuringDialog }}</template>
+      <template v-else-if="isFolderBlocked">{{ t.changesBlocked }}</template>
       <template v-else>{{ here ? t.dropToAdd(here.name) : t.dropToOpen }}</template>
     </div>
   </div>
