@@ -11,7 +11,7 @@ import { addLayers } from './pdfLayers'
 import { linkDirectly, moveLabels, removePlaces } from './pdfPlaces'
 import { keepOnlyPages } from './pdfPrivate'
 
-export type PdfProblem = 'password' | 'damaged' | 'browser' | 'unreadable' | 'characters' | 'image'
+export type PdfProblem = 'password' | 'damaged' | 'browser' | 'unreadable' | 'characters' | 'image' | 'unsure'
 
 export class PdfError extends Error {
   constructor(
@@ -62,6 +62,17 @@ export interface SignatureStamp extends StampPlace {
 
 export type Stamp = TextStamp | SignatureStamp
 
+/** Covers a part of a page that has to disappear. The size is a fraction of the page. */
+export interface BlackBox extends StampPlace {
+  kind: 'box'
+  width: number
+  height: number
+}
+
+/** Saving a stamp and a box are different things, so what saves stamps doesn't accept a box. */
+export type Placed = Stamp | BlackBox
+export const isBox = (placed: Placed): placed is BlackBox => placed.kind === 'box'
+
 /** Shared with the preview of a stamp, so the saved text ends up in the same place. */
 export const LINE_HEIGHT = 1.2
 /** Where letters stand in a line of Helvetica or Arial, from the top, in font sizes. */
@@ -70,17 +81,17 @@ const BASELINE = 0.9465
 const PDF_TYPE = 'application/pdf'
 /** Images are shown at 96 pixels per inch, and a PDF has 72 points per inch. */
 const POINTS_PER_PIXEL = 72 / 96
-const MAX_PAGE_SIDE = 14_400
+export const MAX_PAGE_SIDE = 14_400
 
 const PICTURES = new Set(['jpg', 'jpeg', 'png'])
 export const isPdf = (name: string) => extensionOf(name) === 'pdf'
 export const fitsInPdf = (name: string) => isPdf(name) || PICTURES.has(extensionOf(name))
 
 /** Loaded only when needed, because it is large. */
-const loadLibrary = () => import('pdf-lib')
+export const loadLibrary = () => import('pdf-lib')
 export type Library = Awaited<ReturnType<typeof loadLibrary>>
 
-const toFile = async (doc: PDFDocument, name: string) => {
+export const toFile = async (doc: PDFDocument, name: string) => {
   const bytes = (await doc.save({ updateFieldAppearances: false })) as Uint8Array<ArrayBuffer>
   return new File([bytes], name, { type: PDF_TYPE })
 }
@@ -137,7 +148,7 @@ function separatePages(lib: Library, { context, catalog }: PDFDocument) {
   visit(catalog.Pages(), root, [root])
 }
 
-async function openPdf(lib: Library, file: Blob): Promise<PDFDocument> {
+export async function openPdf(lib: Library, file: Blob): Promise<PDFDocument> {
   // Outside the try, because failing to read a file is another problem than a damaged one.
   const bytes = await file.arrayBuffer()
   let doc: PDFDocument
@@ -326,14 +337,14 @@ export async function combine(
 // --- Changing pages ------------------------------------------------------
 
 /** Removes everything that nothing refers to any more, so deleted pages are really gone. */
-function dropUnused(lib: Library, context: PDFContext, mustBeSure = true) {
+export function dropUnused(lib: Library, context: PDFContext, mustBeSure = true) {
   const used = reachable(lib, context, Object.values(context.trailerInfo))
   if (mustBeSure) assertReadable(lib, [...used].map((ref) => context.lookup(ref)))
   for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref)
 }
 
 /** Pages can inherit their size and fonts from a group, which they lose when they move. */
-function keepInherited(lib: Library, node: PDFPageLeaf) {
+export function keepInherited(lib: Library, node: PDFPageLeaf) {
   for (const entry of lib.PDFPageLeaf.InheritableEntries) {
     const key = lib.PDFName.of(entry)
     const value = node.getInheritableAttribute(key)
@@ -344,7 +355,7 @@ function keepInherited(lib: Library, node: PDFPageLeaf) {
 const notesOf = ({ node }: PDFPage) => node.Annots()?.asArray() ?? []
 
 /** Deletes the pages, and everything in the file that belongs to them, so nothing can lead to their contents. */
-function erasePages(lib: Library, doc: PDFDocument, all: PDFPage[], kept: Set<number>) {
+export function erasePages(lib: Library, doc: PDFDocument, all: PDFPage[], kept: Set<number>) {
   const pages = all.filter((_, index) => !kept.has(index))
   const staying = all.filter((_, index) => kept.has(index))
   const stayingNotes = new Set(staying.flatMap(notesOf))
@@ -416,7 +427,7 @@ const edgesOf = ({ x, y, width, height }: ReturnType<PDFPage['getCropBox']>) => 
 })
 
 /** The part of the page that is shown. A crop box can be larger than the page itself. */
-function shownBox(page: PDFPage) {
+export function shownBox(page: PDFPage) {
   const [crop, media] = [edgesOf(page.getCropBox()), edgesOf(page.getMediaBox())]
   const left = Math.max(crop.left, media.left)
   const bottom = Math.max(crop.bottom, media.bottom)

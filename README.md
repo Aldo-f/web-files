@@ -42,6 +42,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Save pages as a new PDF**, such as `1-3, 5`.
 - **Fill in forms** and save them. Calculations and checks in the form don't run.
 - **Add text or a drawn signature** to a page. The signature is a drawing, not a certified digital signature.
+- **Black out** private parts of a page. What is under a box is really removed from the new file, not only covered. That page becomes a picture, so its text can no longer be searched or read by a screen reader, and its links and form fields are gone. Attachments, bookmarks, the author and other details are removed from the whole file. You see the result before you save it.
 
 ### Check downloads
 
