@@ -167,6 +167,7 @@ small {
 .add :deep(.button) {
   justify-content: flex-start;
   text-align: start;
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 
