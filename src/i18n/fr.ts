@@ -3,11 +3,20 @@ import type { Messages } from './en'
 export const fr: Messages = {
   // Locations
   locations: 'Emplacements',
-  onThisPc: 'Sur ce PC',
+  realFiles: 'Vrais fichiers',
+  workingCopy: 'Copie de travail',
+  deletedFiles: 'Fichiers supprimés',
   workingCopyState: (count) => (count ? `Copie de travail, ${count} non téléchargé${count === 1 ? '' : 's'}` : 'Copie de travail'),
   openedFiles: 'Fichiers ouverts',
   drive: 'Lecteur',
   removeFromList: 'Retirer de la liste (les fichiers sont conservés)',
+  labelLocation: (name) => `Modifier le nom de ${name} dans cette liste`,
+  labelInList: 'Modifier le nom dans cette liste',
+  labelTitle: (name) => `Nom pour ${name}`,
+  labelBody: (folder) => `Seul le nom dans cette liste change. Le dossier lui-même garde le nom « ${folder} ».`,
+  labelName: 'Nom dans cette liste',
+  labelTaken: 'Un autre élément de la liste porte déjà ce nom.',
+  openNow: 'Ouvert actuellement',
   closeWorkingCopy: 'Fermer la copie de travail',
   removeLocation: (name) => `Retirer ${name} de cette liste`,
   openFiles: 'Ouvrir des fichiers',
@@ -34,7 +43,7 @@ export const fr: Messages = {
   checkDownloadsHelp:
     'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
   addFolderHelp:
-    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise généralement le dossier. Il ne permet pas d’ajouter le dossier Téléchargements lui-même. Pour cela, utilisez « Voir les téléchargements ».',
+    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ces fichiers. Le navigateur mémorise généralement le dossier. Il ne permet pas d’ajouter le dossier Téléchargements lui-même. Pour cela, utilisez « Voir les téléchargements ».',
   addFolderUnsupported:
     'Ce navigateur ne peut pas travailler directement dans un dossier. Pour cela, utilisez Edge ou Chrome sur un ordinateur.',
 
@@ -48,9 +57,9 @@ export const fr: Messages = {
   extractAll: 'Tout extraire',
   saveZip: 'Enregistrer le ZIP',
   saveAndDownloadZip: 'Enregistrer et télécharger le ZIP',
-  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications. Laissez les originaux à leur place tant que cet onglet est ouvert.',
+  workingCopyHelp: 'Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications. Laissez les originaux à leur place tant que cet onglet est ouvert.',
   onDiskHelp: (trash) =>
-    `Ce sont les vrais fichiers de ce PC. Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
+    `Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
   selectedCount: (count) => `Sélection : ${count}`,
   selected: 'Sélectionné',
   filesShown: (shown, total) => `Affichés : ${shown} sur ${total}`,
@@ -124,7 +133,7 @@ export const fr: Messages = {
   destination: 'Destination',
   folders: 'Dossiers',
   noSubfolders: 'Il n’y a pas de dossiers à l’intérieur de celui-ci.',
-  noDestinations: 'Ajoutez un dossier de ce PC pour y placer les fichiers.',
+  noDestinations: 'Ajoutez un dossier pour y placer les fichiers.',
   allowUse: (name) => `Impossible d’utiliser « ${name} » sans l’autorisation de le modifier. Réessayez, et autorisez les modifications lorsque le navigateur le demande.`,
 
   // Questions
@@ -171,7 +180,7 @@ export const fr: Messages = {
     `Ces fichiers sont vides. La version complète se trouve peut-être encore à son ancien emplacement ou dans ${folders.map((folder) => `« ${folder} »`).join(' ou ')}. Vous ne pourrez pas revenir en arrière.`,
   incompleteRemoved: 'Les fichiers incomplets ont été supprimés.',
   emptyTrash: 'Cette opération supprime définitivement tous les fichiers que vous avez déjà supprimés de ce dossier. Vous ne pourrez pas revenir en arrière.',
-  deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Dans les dossiers, cela comprend les fichiers que le navigateur cache à ce site. Vous ne pourrez pas revenir en arrière.',
+  deleteFromDisk: 'Cette opération supprime définitivement la sélection. Dans les dossiers, cela comprend les fichiers que le navigateur cache à ce site. Vous ne pourrez pas revenir en arrière.',
 
   // Jobs
   items: (count) => `${count} éléments`,
@@ -263,9 +272,9 @@ export const fr: Messages = {
     'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir les téléchargements.',
   zipDamaged: 'L’archive est peut-être endommagée ou son téléchargement est incomplet. Téléchargez-la à nouveau, ou demandez une nouvelle copie à l’expéditeur.',
   zipSourceGone:
-    'L’original sur ce PC a peut-être été modifié, remplacé ou supprimé après son ouverture. Ce fichier ZIP ne peut donc pas être créé. Vous pouvez toujours télécharger les fichiers que vous y avez modifiés.',
+    'L’original a peut-être été modifié, remplacé ou supprimé après son ouverture. Ce fichier ZIP ne peut donc pas être créé. Vous pouvez toujours télécharger les fichiers que vous y avez modifiés.',
   pdfSourceGone:
-    'Enregistrement impossible. L’original sur ce PC a peut-être été modifié, remplacé ou supprimé après son ouverture. Rouvrez le PDF et refaites vos modifications.',
+    'Enregistrement impossible. L’original a peut-être été modifié, remplacé ou supprimé après son ouverture. Rouvrez le PDF et refaites vos modifications.',
   emptyPick: 'Ce dossier est vide.',
   noFolderPick: 'Ce navigateur ne peut pas ouvrir un dossier entier ici, mais uniquement des fichiers individuels.',
   insideItself: 'Un dossier ne peut pas se trouver à l’intérieur de lui-même.',
@@ -365,7 +374,7 @@ export const fr: Messages = {
     `Déplacé vers « ${folder} » : ${what}. Un site web ne peut pas utiliser la corbeille de cet ordinateur.`,
   restInTrash: (folder) => `Ce qui a été supprimé se trouve dans « ${folder} ».`,
   deleteForGood: 'Supprimer définitivement',
-  inTrash: 'Il s’agit de fichiers supprimés. Restaurez-les, ou supprimez-les définitivement pour libérer de l’espace.',
+  inTrash: 'Restaurez-les, ou supprimez-les définitivement pour libérer de l’espace.',
   restore: 'Restaurer',
   restoreTo: 'Restaurer vers',
   restoreHere: 'Restaurer ici',
@@ -409,6 +418,9 @@ export const fr: Messages = {
   fileLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
   pictureLarge: 'Téléchargez-le pour l’ouvrir dans un autre programme.',
   sheetCut: (rows, columns) => `Seules les ${rows} premières lignes et les ${columns} premières colonnes sont affichées.`,
+  tableView: 'Tableau',
+  textView: 'Texte',
+  rowCount: (rows) => `Lignes : ${rows}`,
   emptySheet: 'Cette feuille est vide.',
   hiddenSheet: (name: string) => `${name} (masquée)`,
   chartSheet: 'Cette feuille est un graphique, qui ne peut pas être affiché ici.',
@@ -455,6 +467,9 @@ export const fr: Messages = {
   combineHelp: 'Les fichiers sont placés les uns à la suite des autres dans cet ordre. Les originaux sont conservés.',
   combineLoss: 'Les signets ne sont pas inclus, et il se peut que les formulaires ne puissent plus être remplis.',
   combineLossSeveral: 'Les signets et la structure pour les lecteurs d’écran ne sont pas inclus, et il se peut que les formulaires ne puissent plus être remplis.',
+  pictureSize: 'Taille de page pour les photos et images',
+  pictureSizeSame: 'Identique à l’image',
+  pictureSizeHelp: 'Une numérisation qui indique sa taille sur papier garde cette taille.',
   attachedNames: (names) => `Il contient aussi des fichiers joints aux originaux : ${names}.`,
   attachedCount: (count) => `Il contient aussi ${count} fichiers joints aux originaux.`,
   moveUp: (name) => `Déplacer ${name} vers le haut`,
@@ -500,7 +515,7 @@ export const fr: Messages = {
   extractRangeWrong: (count) => `Saisissez des pages comprises entre 1 et ${count}, par exemple 1-3, 5.`,
   extractedPages: (pages) => `pages ${pages}`,
   extractedCount: (count) => `${count} pages`,
-  addToPage: 'Ajouter du texte ou une signature',
+  addToPage: 'Ajouter du texte ou une signature, ou noircir',
   addText: 'Ajouter du texte',
   addSignature: 'Ajouter une signature',
   text: 'Texte',
@@ -515,6 +530,28 @@ export const fr: Messages = {
   larger: 'Agrandir',
   smaller: 'Réduire',
   removeStamp: 'Retirer de la page',
+  blackOut: 'Noircir',
+  addBox: 'Ajouter un cadre',
+  blackOutHelp: 'Faites glisser sur ce qui doit disparaître, ou ajoutez un cadre. À l’enregistrement, cette page devient une image : son texte ne peut plus être recherché ni lu par un lecteur d’écran, et ses liens et champs de formulaire disparaissent.',
+  boxHelp: 'Pour déplacer, faites glisser ou utilisez les touches fléchées. Pour redimensionner, faites glisser le point, ou maintenez Maj et utilisez les touches fléchées.',
+  blackBox: 'Cadre noir',
+  boxPlace: (left, top, width, height) =>
+    `À ${left} du bord gauche, à ${top} du haut, largeur ${width}, hauteur ${height}.`,
+  blackingOut: 'Suppression de ce qui est sous les cadres',
+  blackedOut: 'Vérifiez le résultat',
+  blackedOutHelp: (pages) =>
+    `Tout ce qui était sous les cadres a disparu du nouveau fichier. Ces pages sont maintenant des images sans texte, liens ni champs de formulaire : ${pages}. Les pièces jointes, les signets, l’auteur et les autres informations du fichier sont aussi supprimés.`,
+  blackedOutIncomplete: (pages) =>
+    `Une partie de ces pages ne peut pas être affichée ici et manque donc dans l’image : ${pages}.`,
+  blackedOutRepeated: (pages) =>
+    `Un élément que vous avez noirci se trouve peut-être aussi sur ces pages : ${pages}. Il y est toujours.`,
+  blackedOutPictures: (pages) =>
+    `Une image ou un dessin que vous avez noirci se trouve peut-être aussi sur ces pages : ${pages}. Il y est toujours. Noircissez-le là aussi.`,
+  blackedOutCopy: 'Cette action est irréversible, enregistrez donc un nouveau fichier. L’original reste tel quel, avec les informations privées.',
+  backToEditing: 'Revenir aux modifications',
+  saveAsNewPdf: 'Enregistrer dans un nouveau PDF',
+  replaceOriginal: 'Remplacer l’original',
+  blackedOutName: 'noirci',
   backToPages: 'Retour à toutes les pages',
   unsupportedCharacters: (characters) => `Ces caractères ne peuvent pas être insérés dans un PDF ici : ${characters}`,
   signedTitle: 'Ce PDF comporte une signature numérique',
@@ -530,6 +567,7 @@ export const fr: Messages = {
     unreadable: 'Une partie de ce PDF ne peut pas être lue ici. Rien n’a été modifié, car du texte pourrait disparaître.',
     characters: 'Le texte contient des caractères qui ne peuvent pas être insérés dans un PDF ici.',
     image: 'Cette image ne peut pas être insérée dans un PDF. Elle est peut-être endommagée ou dans un autre format.',
+    unsure: 'La structure de ce PDF ne permet pas d’être sûr que tout ce qui est sous les cadres a disparu. Rien n’a été enregistré.',
   },
 
   // Checksum

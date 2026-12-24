@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, openFiles, test, testFile } from './fixtures'
+import { chooseAction, expect, openFiles, test, testFile } from './fixtures'
 import { HEIC, HEIC_TURNED, HEIC_WIDE } from './heicFiles'
 
 /** The size of a picture on screen, with the color near its first and its last corner. */
@@ -18,8 +18,8 @@ const look = (picture: Locator) =>
 
 const programs = (page: Page) => {
   const loaded: string[] = []
-  page.on('request', ({ url }) => {
-    if (url().includes('heic')) loaded.push(url())
+  page.on('request', (request) => {
+    if (request.url().includes('heic')) loaded.push(request.url())
   })
   return loaded
 }
@@ -29,21 +29,21 @@ test('shows a photo of an iPhone upright, and saves it as a JPG', async ({ page 
   await page.goto('./')
   await openFiles(page, testFile('photo.heic', HEIC_TURNED), testFile('wide.HEIC', HEIC_WIDE), testFile('broken.heic', HEIC.subarray(0, 300)))
   await page.getByRole('button', { name: 'Thumbnails' }).click()
-  await expect(page.getByRole('button', { name: 'photo.heic', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^photo\.heic/ })).toBeVisible()
   expect(loaded).toEqual([])
 
-  await page.getByRole('button', { name: 'photo.heic', exact: true }).click()
+  await page.getByRole('button', { name: /^photo\.heic/ }).click()
   await expect.poll(() => look(page.getByRole('img', { name: 'photo.heic' }))).toEqual([32, 64, 'red', 'blue'])
-  await expect.poll(() => look(page.locator('.thumbnail canvas').first())).toEqual([32, 64, 'red', 'blue'])
+  await expect.poll(() => look(page.getByRole('listitem').filter({ hasText: 'photo.heic' }).locator('canvas'))).toEqual([32, 64, 'red', 'blue'])
 
   await page.getByRole('button', { name: 'Save as JPG' }).click()
-  await page.getByRole('button', { name: 'photo.jpg', exact: true }).click()
+  await page.getByRole('button', { name: /^photo\.jpg/ }).click()
   await expect.poll(() => look(page.getByRole('img', { name: 'photo.jpg' }))).toEqual([32, 64, 'red', 'blue'])
-  await expect(page.getByRole('button', { name: 'photo.heic', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^photo\.heic/ })).toBeVisible()
 
-  await page.getByRole('button', { name: 'wide.HEIC', exact: true }).click()
+  await page.getByRole('button', { name: /^wide\.HEIC/ }).click()
   await expect.poll(() => look(page.getByRole('img', { name: 'wide.HEIC' }))).toEqual([64, 32, 'red', 'blue'])
-  await page.getByRole('button', { name: 'broken.heic', exact: true }).click()
+  await page.getByRole('button', { name: /^broken\.heic/ }).click()
   await expect(page.getByText('The browser can’t show this file.')).toBeVisible()
   // Everything uses the same program.
   expect(loaded).toHaveLength(1)
@@ -53,9 +53,9 @@ test('puts a photo of an iPhone in a PDF', async ({ page }) => {
   await page.goto('./')
   await openFiles(page, testFile('photo.heic', HEIC))
   await page.getByRole('checkbox', { name: 'photo.heic' }).check()
-  await page.getByRole('button', { name: 'Create PDF' }).click()
+  await chooseAction(page, 'Create PDF')
   await page.getByRole('dialog').getByRole('button', { name: 'Create PDF' }).click()
-  await expect(page.getByRole('button', { name: /\.pdf$/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'photo.pdf', exact: true })).toBeVisible()
 })
 
 test('works without a connection after the first photo', async ({ page, context }) => {

@@ -54,6 +54,9 @@ export function previewType(name: string): { kind: PreviewKind; mime: string } |
   return null
 }
 
+/** Text with rows and columns. */
+export const isTable = (name: string) => ['csv', 'tsv'].includes(extensionOf(name))
+
 export const SVG_LIMIT = 5 * 1024 * 1024
 
 /** Types a browser can show as a page that runs scripts. */
@@ -76,6 +79,8 @@ export async function previewUrl(file: File): Promise<string> {
 
 export interface TextContent {
   text: string
+  /** The name of the encoding, as for a `TextDecoder`. */
+  encoding: string
   /** Why the text can be viewed but not edited, or null when it can be edited. */
   viewOnly: 'large' | 'encoding' | 'blocked' | null
   /** Turns edited text back into a file with the same line endings and byte order mark. */
@@ -95,23 +100,20 @@ function wideEncoding(bytes: Uint8Array): string | null {
   return isMost(second) ? 'utf-16le' : 'utf-16be'
 }
 
-function decode(bytes: Uint8Array, cut: boolean): { text: string; utf8: boolean } {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) {
-    return { text: new TextDecoder('utf-16le').decode(bytes), utf8: false }
-  }
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-    return { text: new TextDecoder('utf-16be').decode(bytes), utf8: false }
-  }
+function decode(bytes: Uint8Array, cut: boolean): { text: string; encoding: string; utf8: boolean } {
+  const as = (encoding: string) => ({ text: new TextDecoder(encoding).decode(bytes), encoding, utf8: false })
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return as('utf-16le')
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return as('utf-16be')
   // Text never has zeros, so writing this back as text would break it for its own program.
   const hasZeros = bytes.includes(0)
   const wide = hasZeros && wideEncoding(bytes)
-  if (wide) return { text: new TextDecoder(wide).decode(bytes), utf8: false }
+  if (wide) return as(wide)
   try {
     // When streaming, a character cut in half at the end is not an error.
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: cut })
-    return { text, utf8: !hasZeros }
+    return { text, encoding: 'utf-8', utf8: !hasZeros }
   } catch {
-    return { text: new TextDecoder('windows-1252').decode(bytes), utf8: false }
+    return as('windows-1252')
   }
 }
 
@@ -170,7 +172,7 @@ function restoreLineEndings(original: string, edited: string): string {
 export async function readText(file: File): Promise<TextContent> {
   const bytes = new Uint8Array(await file.slice(0, TEXT_LIMIT).arrayBuffer())
   const cut = file.size > TEXT_LIMIT
-  const { text, utf8 } = decode(bytes, cut)
+  const { text, encoding, utf8 } = decode(bytes, cut)
   const mark = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? '\ufeff' : ''
 
   let viewOnly: TextContent['viewOnly'] = null
@@ -179,6 +181,7 @@ export async function readText(file: File): Promise<TextContent> {
 
   return {
     text,
+    encoding,
     viewOnly,
     encode: (edited, name) => new File([mark + restoreLineEndings(text, edited)], name),
   }

@@ -3,11 +3,20 @@ import type { Messages } from './en'
 export const nl: Messages = {
   // Locations
   locations: 'Locaties',
-  onThisPc: 'Op deze pc',
+  realFiles: 'Echte bestanden',
+  workingCopy: 'Werkkopie',
+  deletedFiles: 'Verwijderde bestanden',
   workingCopyState: (count) => (count ? `Werkkopie, ${count} niet gedownload` : 'Werkkopie'),
   openedFiles: 'Geopende bestanden',
   drive: 'Schijf',
   removeFromList: 'Uit de lijst halen (de bestanden blijven)',
+  labelLocation: (name) => `Naam van ${name} in deze lijst wijzigen`,
+  labelInList: 'Naam in deze lijst wijzigen',
+  labelTitle: (name) => `Naam voor ${name}`,
+  labelBody: (folder) => `Alleen de naam in deze lijst verandert. De map zelf blijft “${folder}” heten.`,
+  labelName: 'Naam in deze lijst',
+  labelTaken: 'Iets anders in de lijst heeft deze naam al.',
+  openNow: 'Nu open',
   closeWorkingCopy: 'Werkkopie sluiten',
   removeLocation: (name) => `${name} uit deze lijst halen`,
   openFiles: 'Bestanden openen',
@@ -34,7 +43,7 @@ export const nl: Messages = {
   checkDownloadsHelp:
     'Kies je map Downloads om een kopie ervan te bekijken. Als je hier iets verwijdert of bewerkt, verandert de echte map niet. De browser noemt dit ‘uploaden’, maar je bestanden blijven op deze pc.',
   addFolderHelp:
-    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt op deze pc zelf. De browser onthoudt de map meestal. De map Downloads zelf kun je niet toevoegen. Gebruik daarvoor ‘Downloads bekijken’.',
+    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt met de bestanden zelf. De browser onthoudt de map meestal. De map Downloads zelf kun je niet toevoegen. Gebruik daarvoor ‘Downloads bekijken’.',
   addFolderUnsupported:
     'Deze browser kan niet rechtstreeks in een map werken. Gebruik daarvoor Edge of Chrome op een computer.',
 
@@ -49,9 +58,9 @@ export const nl: Messages = {
   saveZip: 'Zip opslaan',
   saveAndDownloadZip: 'Zip opslaan en downloaden',
   workingCopyHelp:
-    'Dit is een werkkopie. De originelen veranderen niet, tenzij je er bij het opslaan zelf een vervangt. Download bestanden om je wijzigingen te bewaren. Laat de originelen staan zolang dit tabblad open is.',
+    'De originelen veranderen niet, tenzij je er bij het opslaan zelf een vervangt. Download bestanden om je wijzigingen te bewaren. Laat de originelen staan zolang dit tabblad open is.',
   onDiskHelp: (trash) =>
-    `Dit zijn de echte bestanden op deze pc. Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
+    `Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
   selectedCount: (count) => `${count} geselecteerd`,
   selected: 'Geselecteerd',
   filesShown: (shown, total) => `${shown} van ${total} getoond`,
@@ -125,7 +134,7 @@ export const nl: Messages = {
   destination: 'Bestemming',
   folders: 'Mappen',
   noSubfolders: 'Er zitten geen mappen in deze map.',
-  noDestinations: 'Voeg een map op deze pc toe waar de bestanden in komen.',
+  noDestinations: 'Voeg een map toe waar de bestanden in komen.',
   allowUse: (name) => `‘${name}’ kan niet worden gebruikt zonder toestemming om de map te wijzigen. Probeer het opnieuw en sta het toe als de browser het vraagt.`,
 
   // Questions
@@ -172,7 +181,7 @@ export const nl: Messages = {
     `Deze bestanden zijn leeg. De volledige versie staat misschien nog op de oude plek of in ${folders.map((folder) => `‘${folder}’`).join(' of ')}. Je kunt dit niet ongedaan maken.`,
   incompleteRemoved: 'De onvolledige bestanden zijn verwijderd.',
   emptyTrash: 'Alle bestanden die je eerder uit deze map hebt verwijderd, worden definitief verwijderd. Je kunt dit niet ongedaan maken.',
-  deleteFromDisk: 'De selectie wordt definitief van deze pc verwijderd. In mappen geldt dat ook voor bestanden die de browser voor deze site verbergt. Je kunt dit niet ongedaan maken.',
+  deleteFromDisk: 'De selectie wordt definitief verwijderd. In mappen geldt dat ook voor bestanden die de browser voor deze site verbergt. Je kunt dit niet ongedaan maken.',
 
   // Jobs
   items: (count) => `${count} items`,
@@ -264,9 +273,9 @@ export const nl: Messages = {
     'Deze browser laat sites geen mappen openen. Misschien heeft de beheerder van deze pc dat ingesteld. Bestanden openen en Downloads bekijken werken wel.',
   zipDamaged: 'Misschien is het archief beschadigd of niet volledig gedownload. Download het opnieuw, of vraag de afzender om een nieuwe kopie.',
   zipSourceGone:
-    'Het origineel op deze pc is misschien gewijzigd, vervangen of verwijderd nadat je het opende, dus deze zip kan niet worden gemaakt. De bestanden die je erin hebt bewerkt, kun je nog wel downloaden.',
+    'Het origineel is misschien gewijzigd, vervangen of verwijderd nadat je het opende, dus deze zip kan niet worden gemaakt. De bestanden die je erin hebt bewerkt, kun je nog wel downloaden.',
   pdfSourceGone:
-    'Dit kan niet worden opgeslagen. Het origineel op deze pc is misschien gewijzigd, vervangen of verwijderd nadat je het opende. Open de pdf opnieuw en doe je wijzigingen nog eens.',
+    'Dit kan niet worden opgeslagen. Het origineel is misschien gewijzigd, vervangen of verwijderd nadat je het opende. Open de pdf opnieuw en doe je wijzigingen nog eens.',
   emptyPick: 'Die map is leeg.',
   noFolderPick: 'Deze browser kan hier geen hele map openen, alleen losse bestanden.',
   insideItself: 'Een map kan niet in zichzelf staan.',
@@ -366,7 +375,7 @@ export const nl: Messages = {
     `Verplaatst naar ‘${folder}’: ${what}. Een website kan de prullenbak van deze computer niet gebruiken.`,
   restInTrash: (folder) => `Wat is verwijderd, staat in ‘${folder}’.`,
   deleteForGood: 'Definitief verwijderen',
-  inTrash: 'Dit zijn verwijderde bestanden. Zet ze terug, of verwijder ze definitief om ruimte vrij te maken.',
+  inTrash: 'Zet ze terug, of verwijder ze definitief om ruimte vrij te maken.',
   restore: 'Terugzetten',
   restoreTo: 'Terugzetten naar',
   restoreHere: 'Hier terugzetten',
@@ -409,6 +418,9 @@ export const nl: Messages = {
   fileLarge: 'Dit bestand is te groot om hier te tonen.',
   pictureLarge: 'Download het om het in een ander programma te openen.',
   sheetCut: (rows, columns) => `Alleen de eerste ${rows} rijen en ${columns} kolommen worden getoond.`,
+  tableView: 'Tabel',
+  textView: 'Tekst',
+  rowCount: (rows) => `Rijen: ${rows}`,
   emptySheet: 'Dit werkblad is leeg.',
   hiddenSheet: (name: string) => `${name} (verborgen)`,
   chartSheet: 'Dit werkblad is een grafiek. Die kan hier niet worden getoond.',
@@ -455,6 +467,9 @@ export const nl: Messages = {
   combineHelp: 'De bestanden komen in deze volgorde achter elkaar. De originelen blijven.',
   combineLoss: 'Bladwijzers gaan niet mee, en formulieren zijn misschien niet meer invulbaar.',
   combineLossSeveral: 'Bladwijzers en de structuur voor schermlezers gaan niet mee, en formulieren zijn misschien niet meer invulbaar.',
+  pictureSize: 'Paginagrootte voor foto’s en afbeeldingen',
+  pictureSizeSame: 'Zelfde als de afbeelding',
+  pictureSizeHelp: 'Een scan die aangeeft hoe groot hij op papier is, houdt die grootte.',
   attachedNames: (names) => `Ook deze bestanden uit de bijlagen van de originelen zitten erin: ${names}.`,
   attachedCount: (count) => `Ook ${count} bijlagen van de originelen zitten erin.`,
   moveUp: (name) => `${name} omhoog`,
@@ -500,7 +515,7 @@ export const nl: Messages = {
   extractRangeWrong: (count) => `Vul pagina’s van 1 tot en met ${count} in, zoals 1-3, 5.`,
   extractedPages: (pages) => `pagina’s ${pages}`,
   extractedCount: (count) => `${count} pagina’s`,
-  addToPage: 'Tekst of handtekening toevoegen',
+  addToPage: 'Tekst of handtekening toevoegen, of zwart maken',
   addText: 'Tekst toevoegen',
   addSignature: 'Handtekening toevoegen',
   text: 'Tekst',
@@ -515,6 +530,28 @@ export const nl: Messages = {
   larger: 'Groter',
   smaller: 'Kleiner',
   removeStamp: 'Van pagina verwijderen',
+  blackOut: 'Zwart maken',
+  addBox: 'Vak toevoegen',
+  blackOutHelp: 'Sleep over wat moet verdwijnen, of voeg een vak toe. Bij het opslaan wordt deze pagina een afbeelding: je kunt de tekst niet meer doorzoeken, een schermlezer kan hem niet meer voorlezen, en links en formuliervelden zijn weg.',
+  boxHelp: 'Verplaats door te slepen of met de pijltjestoetsen. Sleep de stip om de grootte te wijzigen, of houd Shift ingedrukt en gebruik de pijltjestoetsen.',
+  blackBox: 'Zwart vak',
+  boxPlace: (left, top, width, height) =>
+    `${left} van links, ${top} van boven, ${width} breed en ${height} hoog.`,
+  blackingOut: 'Verwijderen wat onder de vakken staat',
+  blackedOut: 'Controleer het resultaat',
+  blackedOutHelp: (pages) =>
+    `Alles onder de vakken is weg uit het nieuwe bestand. Deze pagina’s zijn nu afbeeldingen zonder tekst, links of formuliervelden: ${pages}. Bijlagen, bladwijzers, de auteur en andere gegevens van het bestand zijn ook verwijderd.`,
+  blackedOutIncomplete: (pages) =>
+    `Een deel van deze pagina’s kan hier niet worden getoond en ontbreekt dus in de afbeelding: ${pages}.`,
+  blackedOutRepeated: (pages) =>
+    `Iets dat je zwart hebt gemaakt, staat misschien ook op deze pagina’s: ${pages}. Daar staat het nog.`,
+  blackedOutPictures: (pages) =>
+    `Een afbeelding of tekening die je zwart hebt gemaakt, staat misschien ook op deze pagina’s: ${pages}. Daar staat ze nog. Maak ze ook daar zwart.`,
+  blackedOutCopy: 'Dit kan niet ongedaan worden gemaakt, dus sla het op als nieuw bestand. Het origineel blijft zoals het is, met de privégegevens.',
+  backToEditing: 'Terug naar bewerken',
+  saveAsNewPdf: 'Opslaan als nieuwe pdf',
+  replaceOriginal: 'Origineel vervangen',
+  blackedOutName: 'zwart gemaakt',
   backToPages: 'Terug naar alle pagina’s',
   unsupportedCharacters: (characters) => `Deze tekens kunnen hier niet in een pdf: ${characters}`,
   signedTitle: 'Deze pdf heeft een digitale handtekening',
@@ -530,6 +567,7 @@ export const nl: Messages = {
     unreadable: 'Deze pdf heeft een deel dat hier niet kan worden gelezen. Er is niets gewijzigd, omdat er tekst zou kunnen verdwijnen.',
     characters: 'De tekst heeft tekens die hier niet in een pdf kunnen.',
     image: 'Deze afbeelding kan niet in een pdf. Misschien is het bestand beschadigd of heeft het een andere indeling.',
+    unsure: 'Door de opbouw van deze pdf is niet zeker dat alles onder de vakken weg is. Er is niets opgeslagen.',
   },
 
   // Checksum

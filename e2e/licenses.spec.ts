@@ -13,7 +13,7 @@ test('opens the licenses of the software in the site, also without a connection'
   await page.getByRole('link', { name: 'Licenses' }).click()
   const text = await (await opening).locator('body').innerText()
   // From the page itself, the worker for archives, the worker for PDFs, and inside packages.
-  const names = ['@vue/shared', '7z-wasm', 'pdfjs-dist', 'mammoth', 'dompurify', '@zip.js/zip.js', 'read-excel-file', 'hash-wasm']
+  const names = ['@vue/shared', '7z-wasm', 'pdfjs-dist', 'mammoth', 'dompurify', '@zip.js/zip.js', 'read-excel-file', 'hash-wasm', 'libheif-js']
   for (const name of names) expect(text).toContain(`https://www.npmjs.com/package/${name}/v/`)
   for (const part of ['GNU LESSER GENERAL PUBLIC LICENSE', 'unRAR', 'Jean-loup Gailly', 'Nico Rehwaldt']) {
     expect(text).toContain(part)

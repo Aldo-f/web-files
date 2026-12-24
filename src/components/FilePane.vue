@@ -12,7 +12,7 @@ import { formatSize } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
 import { explainError } from '@/lib/operations'
 import { isMissingPart } from '@/lib/parts'
-import { previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
+import { isTable, previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
 import { riskOf, type Risk } from '@/lib/risk'
 import ChecksumBox from './ChecksumBox.vue'
 import FileName from './FileName'
@@ -20,6 +20,7 @@ import { part } from './part'
 import PdfPane from './PdfPane.vue'
 import RiskIcon from './RiskIcon.vue'
 
+const CsvEditor = part(() => import('./CsvEditor.vue'))
 const ImageEditor = part(() => import('./ImageEditor.vue'))
 const OfficePreview = part(() => import('./OfficePreview.vue'))
 const TextEditor = part(() => import('./TextEditor.vue'))
@@ -31,7 +32,7 @@ type Preview =
   | { kind: 'image'; url: string; file: File; mime: string; isAnimated: boolean }
   | { kind: 'video' | 'audio'; url: string; mime: string }
   | { kind: 'pdf'; url: string; file: File }
-  | { kind: 'text'; content: TextContent }
+  | { kind: 'text'; content: TextContent; file: File; isTable: boolean }
   | { kind: 'document'; word: WordPreview }
   | { kind: 'sheet'; sheets: Sheet[] }
 
@@ -82,7 +83,7 @@ async function read(entry: FileEntry): Promise<Preview> {
   if (kind === 'text') {
     const content = await readText(file)
     if (await isBlocked(here.value)) content.viewOnly ??= 'blocked'
-    return { kind, content }
+    return { kind, content, file, isTable: isTable(entry.name) }
   }
   if (kind === 'document') return { kind, word: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
@@ -246,6 +247,18 @@ defineExpose({ focusTitle: () => title.value?.focus() })
           :file="preview.file"
           :saving="saving"
           @change="editorChanged = $event"
+          @save="save"
+        />
+        <CsvEditor
+          v-else-if="preview.kind === 'text' && preview.isTable"
+          ref="editor"
+          :key="request"
+          :name="opened.name"
+          :file="preview.file"
+          :content="preview.content"
+          :changed="editorChanged"
+          :saving="saving"
+          @change="editorChanged = true"
           @save="save"
         />
         <TextEditor
