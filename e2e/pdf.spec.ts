@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
 test('does not edit a damaged PDF that would lose pages', async ({ page }) => {
   await openFiles(page, await pdfWithDamagedPage())
   await page.getByRole('button', { name: 'Edit pages' }).click()
-  await expect(page.getByText('This PDF may be damaged.')).toBeVisible()
+  await expect(page.getByText('This PDF may be damaged, so it can’t be changed here.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
 })
 
@@ -45,7 +45,7 @@ test('asks before it combines a damaged PDF', async ({ page }) => {
   }
   await combine()
   await page.getByRole('button', { name: 'Cancel' }).click()
-  await expect(page.getByText('This PDF may be damaged.')).toBeVisible()
+  await expect(page.getByText('This PDF may be damaged, so it can’t be changed here.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Combined.pdf', exact: true })).toHaveCount(0)
   await combine()
   await page.getByRole('button', { name: 'Continue anyway' }).click()
@@ -81,6 +81,31 @@ test('says which attached files come along when combining', async ({ page }) => 
   await expect(page.locator('.toast')).toContainText('It also contains 4 files that were attached to the originals.')
   await combine('plain.pdf', 'plain2.pdf')
   await expect(page.locator('.toast')).toHaveText('Created Combined (3).pdf.')
+})
+
+test('shows hidden details of a PDF, and removes them when saving', async ({ page }) => {
+  const document = await makePdf(2)
+  document.setAuthor('Somebody')
+  await document.attach(Buffer.from('invoice'), 'invoice.xml')
+  await openFiles(page, testFile('report.pdf', Buffer.from(await document.save())))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  const details = page.getByText(/^Details in this file: author, .*1 attachment$/)
+  const remove = page.getByRole('button', { name: 'Remove details' })
+  const save = page.locator('section').getByRole('button', { name: 'Save', exact: true })
+  await expect(details).toBeVisible()
+  await remove.click()
+  await expect(page.getByText('The details are removed when you save.')).toBeVisible()
+  await page.getByRole('button', { name: 'Undo all changes' }).click()
+  await expect(details).toBeVisible()
+  await expect(save).toBeDisabled()
+  await remove.press('Enter')
+  await expect(remove).toBeFocused()
+  await save.click()
+  await expect(page.getByRole('button', { name: 'Edit pages' })).toBeVisible()
+  const saved = await PDFDocument.load(await downloadOpened(page), { updateMetadata: false })
+  expect(saved.getPageCount()).toBe(2)
+  expect(saved.getAuthor()).toBeUndefined()
+  expect(String(saved.catalog.lookup(PDFName.of('Names')))).not.toContain('EmbeddedFiles')
 })
 
 test('edits a PDF with a wrong list of positions', async ({ page }) => {

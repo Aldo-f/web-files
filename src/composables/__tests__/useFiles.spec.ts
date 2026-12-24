@@ -683,8 +683,8 @@ describe('unlocking', () => {
   it.each(OLD_ZIPS)('always blames the password when it is wrong ($kind)', async (made) => {
     await files.openUploads([fileEntry(oldZipFile(made))])
     const opening = files.open(entry('a.txt'))
-    expect((await answer('w0')).problem).toBe('This password is wrong.')
-    expect((await answer(made.guess)).problem).toBe('This password is wrong, or the archive is damaged.')
+    expect((await answer('w0')).problem).toBe('This password is wrong. Check capital letters and spaces.')
+    expect((await answer(made.guess)).problem).toBe('This password is wrong, or the archive is damaged. Check capital letters and spaces.')
     await answer('pass')
     await opening
     expect(files.opened.value?.name).toBe('a.txt')
@@ -1134,7 +1134,7 @@ describe('deleting', () => {
     disk.write('b.txt', 'b')
     await openDisk()
     await files.remove([entry('a.txt')])
-    expect(names()).toEqual(['Web Files - Deleted', 'b.txt'])
+    expect(names()).toEqual(['Deleted files (Web Files)', 'b.txt'])
     files.notice.value!.action!.run()
     await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt']))
     expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
@@ -1146,11 +1146,11 @@ describe('deleting', () => {
     disk.fail('getFile', 'b.txt', 'NotReadableError')
     await files.remove(files.entries.value.slice())
     const notice = files.notice.value!
-    expect(notice.text).toContain('What was deleted is in “Web Files - Deleted”.')
+    expect(notice.text).toContain('What was deleted is in “Deleted files (Web Files)”.')
     expect(notice.action?.label).toBe('Delete permanently')
     expect(notice.otherAction?.label).toBe('Undo')
     disk.repair()
-    expect(Object.keys(disk.contents())).toHaveLength(3)
+    expect(Object.keys(disk.userContents())).toHaveLength(3)
     expect(disk.contents()).toMatchObject({ 'b.txt': 'b' })
     notice.otherAction!.run()
     await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt', 'c.txt']))
@@ -1163,7 +1163,7 @@ describe('deleting', () => {
     disk.fail('getFile', 'a.txt', 'NotReadableError')
     await files.remove([entry('a.txt')])
     expect(files.notice.value).toMatchObject({ kind: 'problem', otherAction: undefined })
-    expect(files.notice.value?.text).toBe('Some items could not be finished.')
+    expect(files.notice.value?.text).toBe('Finished, but not everything worked. Check the items below.')
 
     // A complete copy that is still at its old place too has nothing to undo.
     disk.repair()
@@ -1194,7 +1194,7 @@ describe('deleting', () => {
     await vi.waitFor(() => expect(files.notice.value?.kind).toBe('problem'))
     await vi.waitFor(() => expect(files.job.value).toBeNull())
     expect(files.notice.value).toMatchObject({ failures: [{ name: 'b.txt' }], otherAction: { label: 'Undo' } })
-    expect(files.notice.value!.text).toContain('Web Files - Deleted')
+    expect(files.notice.value!.text).toContain('Deleted files (Web Files)')
 
     disk.repair()
     files.notice.value!.otherAction!.run()
@@ -1222,18 +1222,18 @@ describe('deleting', () => {
     await files.remove([entry('a.txt')])
     const [earlier] = Object.keys(disk.contents()).filter((path) => path.endsWith('/a.txt'))
     await files.remove(files.entries.value.slice())
-    expect(names()).toEqual(['Web Files - Deleted'])
+    expect(names()).toEqual(['Deleted files (Web Files)'])
     expect(disk.contents()).toHaveProperty([earlier!], 'a')
     files.notice.value!.action!.run()
-    await vi.waitFor(() => expect(names()).toEqual(['Web Files - Deleted', 'b.txt']))
-    expect(disk.contents()).toEqual({ [earlier!]: 'a', 'b.txt': 'b' })
+    await vi.waitFor(() => expect(names()).toEqual(['Deleted files (Web Files)', 'b.txt']))
+    expect(disk.userContents()).toEqual({ [earlier!]: 'a', 'b.txt': 'b' })
   })
 
   it('of only the deleted files is permanent, and says what that means', async () => {
     disk.write('a.txt', 'a')
     await openDisk()
     await files.remove([entry('a.txt')])
-    const emptying = files.remove([entry('Web Files - Deleted')])
+    const emptying = files.remove([entry('Deleted files (Web Files)')])
     const { question } = await answer()
     await emptying
     expect(question.body).toContain('deleted earlier')
@@ -1318,7 +1318,7 @@ describe('deleting', () => {
     files.notice.value!.action!.run()
     expect((await answer()).question.title).toContain('b.txt')
     await vi.waitFor(() => expect(disk.contents()).not.toHaveProperty('b.txt'))
-    expect(Object.values(disk.contents())).toEqual(['a'])
+    expect(Object.values(disk.userContents())).toEqual(['a'])
   })
 })
 
@@ -1512,10 +1512,10 @@ describe('a USB stick that is pulled out', () => {
     const removing = files.removeIncomplete()
     await answer()
     await removing
-    expect(names()).toEqual(['Web Files - Deleted'])
+    expect(names()).toEqual(['Deleted files (Web Files)'])
     expect(files.incomplete.value).toEqual([])
     // The full file is still there.
-    expect(Object.values(disk.contents())).toEqual(['big'])
+    expect(Object.values(disk.userContents())).toEqual(['big'])
   })
 
   it('shows nothing about it in another folder', async () => {
@@ -1556,6 +1556,15 @@ describe('Undo for something that is closed', () => {
     await answer()
     await leaving
     expect(files.notice.value).toBeNull()
+  })
+
+  it('does nothing without a message', async () => {
+    await files.openUploads([text('a.txt', 'a')])
+    expect(files.undoDelete()).toBe(false)
+    await files.remove([entry('a.txt')])
+    files.notice.value = null
+    expect(files.undoDelete()).toBe(false)
+    expect(files.entries.value).toEqual([])
   })
 
   it('still works from another folder', async () => {
@@ -2325,7 +2334,7 @@ describe('an archive that can only be shown in part', () => {
 
     const [level] = files.path.value
     await files.extract(entry('box.tar') as FileEntry, level!.folder, level!)
-    expect(files.notice.value).toMatchObject({ kind: 'problem', text: 'Some items could not be finished.', failures })
+    expect(files.notice.value).toMatchObject({ kind: 'problem', text: 'Finished, but not everything worked. Check the items below.', failures })
     expect(files.entries.value.map(({ name }) => name)).toContain('box')
 
     await files.open(entry('box.tar'))

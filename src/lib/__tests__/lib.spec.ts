@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { pickLanguage } from '@/i18n'
 import { checksum, parseChecksums } from '../checksum'
 import { fileEntry, MemoryFolder, NameTakenError, type Entry, type FileEntry, type Folder } from '../folders'
-import { formatSize, nameProblem, NameSet, safeName, splitName, withEnding } from '../names'
+import { cutEnding, formatSize, nameProblem, NameSet, safeName, splitName, withEnding } from '../names'
 import { passwordForms } from '../passwords'
 import { copyEntries, explainError, moveEntries, renameEntry } from '../operations'
 import { sheetIsTooLarge } from '../office'
@@ -84,6 +84,21 @@ async function shuffleZip(seed: number) {
 }
 
 describe('names', () => {
+  it('splits off the ending of a long name', () => {
+    expect(cutEnding('Report 2026 final v2.docx')).toEqual({ start: 'Report 2026 f', ending: 'inal v2.docx' })
+    expect(cutEnding('short.txt')).toEqual({ start: 'short.txt', ending: '' })
+    expect(cutEnding('')).toEqual({ start: '', ending: '' })
+    expect(cutEnding('notes.long-extension').ending).toBe('.long-extension')
+    expect(cutEnding(`v1. ${'text '.repeat(20)}`).ending).toHaveLength(20)
+  })
+
+  it('never cuts a letter or emoji in two', () => {
+    const family = '\u{1f468}\u200d\u{1f469}\u200d\u{1f467}'
+    expect(cutEnding(`photo ${family}12345678.jpg`).ending).toBe('12345678.jpg')
+    expect(cutEnding(`photo ${family}1234567.jpg`).ending).toBe(`${family}1234567.jpg`)
+    expect(cutEnding('photo cafe\u03011234567.jpg').ending).toBe('e\u03011234567.jpg')
+  })
+
   it('stay short enough with an ending and a number', () => {
     expect(withEnding('scan', ' - pages 1-3, 5.pdf')).toBe('scan - pages 1-3, 5.pdf')
     for (const name of ['a'.repeat(251), `${'a'.repeat(236)}\u{1f600}\u{1f600}\u{1f600}`, `${'a'.repeat(230)} ${'b'.repeat(20)}`]) {
