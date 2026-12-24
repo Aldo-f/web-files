@@ -4,6 +4,7 @@ import {
   PdfError, quarterTurns, toFile, type BlackBox, type Library, type PageChoice, type Placed, type Stamp,
 } from './pdf'
 import { itemsOf, reachable } from './pdfCleanup'
+import { removeUnusedLayers } from './pdfLayers'
 import { openPages, type PageText, type PdfPages } from './pdfPages'
 import { keepOnlyPages } from './pdfPrivate'
 import { pruneResources } from './pdfResources'
@@ -73,7 +74,7 @@ async function pictureNode(lib: Library, doc: PDFDocument, ref: PDFRef, parent: 
   return node
 }
 
-/** Texts for screen readers that don't tell which page they belong to. */
+/** Titles of parts, which can be about several pages, and texts that don't tell which page they belong to. */
 function removeUnplacedTexts(lib: Library, { catalog, context }: PDFDocument) {
   const seen = new Set<PDFObject>()
   const visit = (part: PDFObject, isPlaced: boolean): boolean => {
@@ -81,10 +82,11 @@ function removeUnplacedTexts(lib: Library, { catalog, context }: PDFDocument) {
     if (!(dict instanceof lib.PDFDict)) return isPlaced
     if (seen.has(dict)) return isPlaced
     seen.add(dict)
+    for (const key of ['T', 'ID']) dict.delete(lib.PDFName.of(key))
     const isHere = isPlaced || dict.has(lib.PDFName.of('Pg'))
     const isInside = itemsOf(lib, dict, 'K').map((child) => visit(child, isHere)).some(Boolean)
     if (isHere || isInside) return true
-    for (const key of ['ActualText', 'Alt', 'E', 'T', 'A', 'ID']) dict.delete(lib.PDFName.of(key))
+    for (const key of ['ActualText', 'Alt', 'E', 'A']) dict.delete(lib.PDFName.of(key))
     return false
   }
   const root = catalog.lookup(lib.PDFName.of('StructTreeRoot'))
@@ -100,6 +102,9 @@ function removeDescriptions(lib: Library, doc: PDFDocument) {
   // Articles, with their titles.
   for (const { node } of doc.getPages()) node.delete(lib.PDFName.of('B'))
   removeUnplacedTexts(lib, doc)
+  const layers = catalog.lookup(lib.PDFName.of('OCProperties'))
+  const settings = layers instanceof lib.PDFDict && layers.lookup(lib.PDFName.of('D'))
+  if (settings instanceof lib.PDFDict) for (const key of ['Name', 'Creator']) settings.delete(lib.PDFName.of(key))
   const form = catalog.AcroForm()
   if (!form) return
   if (!itemsOf(lib, form, 'Fields').length) return catalog.delete(lib.PDFName.of('AcroForm'))
@@ -138,6 +143,8 @@ export async function replaceByPictures(file: Blob, name: string, pictures: Map<
   if (clean.getPageCount() !== pages.length) throw new PdfError('damaged')
   removeDescriptions(lib, clean)
   pruneResources(lib, clean)
+  // Only now it is known which layers are left.
+  removeUnusedLayers(lib, clean)
   dropUnused(lib, clean.context)
   assertAllReadable(lib, clean)
   return toFile(clean, name)

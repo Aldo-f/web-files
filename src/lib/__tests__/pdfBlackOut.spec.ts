@@ -51,6 +51,7 @@ const addNote = (page: PDFPage, note: object) =>
 const secrets = [
   'Words 2', 'PICTURE', 'UNUSED', 'NOTE', 'LOOK', 'FIELDNAME', 'ANSWER', 'XFAFORM', 'ATTACHED', 'PINNED', 'AUTHOR', 'XMPDATA',
   'BOOKMARK', 'PLACENAME', 'SPOKEN', 'LOOSE', 'SCRIPT', 'THUMBNAIL', 'WORKDATA', 'LINKED', 'LABEL', 'ARTICLE', 'ORPHAN',
+  'SPANNING', 'SECTION', 'LAYER', 'REPLY', 'PROPERTY', 'SETTINGS',
 ]
 
 /** The second page has something private in every place that a PDF has for it. */
@@ -83,6 +84,15 @@ async function makePrivate() {
   last.node.addAnnot(stays)
   setIn(catalog, 'AcroForm', { Fields: [field, stays], XFA: stream(doc, 'XFAFORM') })
 
+  // The window of a note, and an answer to it, are on the next page.
+  const note = second.node.Annots()!.get(0)
+  addNote(last, { Subtype: 'Popup', Parent: note })
+  addNote(last, { Subtype: 'Text', IRT: note, Contents: text('Answer to a note') })
+  addNote(second, { Subtype: 'Text', IRT: note, Contents: text('REPLY') })
+  const layer = context.register(context.obj({ Type: 'OCG', Name: text('LAYER') } as never))
+  setIn(catalog, 'OCProperties', { OCGs: [layer], D: { Name: text('SETTINGS'), Order: [layer], ON: [layer] } })
+  shared.set(PDFName.of('Properties'), context.obj({ Layer: layer, Spoken: { ActualText: text('PROPERTY') } } as never))
+  draw(second, '/OC /Layer BDC /Span /Spoken BDC EMC EMC')
   setIn(second.node, 'Thumb', imageOf(doc, 'THUMBNAIL'))
   setIn(second.node, 'PieceInfo', { Program: { Private: text('WORKDATA') } })
   setIn(second.node, 'AA', { O: { S: 'JavaScript', JS: text('SCRIPT') } })
@@ -90,7 +100,10 @@ async function makePrivate() {
   setIn(catalog, 'PageLabels', { Nums: [0, { P: text('LABEL') }] })
   setIn(catalog, 'Metadata', stream(doc, 'XMPDATA'))
   setIn(catalog, 'Dests', { PLACENAME: [second.ref, 'Fit'] })
-  setIn(catalog, 'StructTreeRoot', { Type: 'StructTreeRoot', K: [{ S: 'P', Pg: second.ref, ActualText: text('SPOKEN') }, { S: 'P', ActualText: text('LOOSE') }, { S: 'P', Pg: last.ref, Alt: text('HEARD') }] })
+  // A paragraph that starts on the second page and ends on the third.
+  const parts = [{ Type: 'MCR', Pg: second.ref, MCID: 5 }, { Type: 'MCR', Pg: last.ref, MCID: 5 }]
+  const spanning = { S: 'Sect', T: text('SECTION'), K: [{ S: 'P', Pg: last.ref, ActualText: text('SPANNING'), K: parts }] }
+  setIn(catalog, 'StructTreeRoot', { Type: 'StructTreeRoot', K: [{ S: 'P', Pg: second.ref, ActualText: text('SPOKEN') }, { S: 'P', ActualText: text('LOOSE') }, { S: 'P', Pg: last.ref, Alt: text('HEARD') }, spanning] })
   const outlines = context.nextRef()
   const item = context.register(context.obj({ Title: text('BOOKMARK'), Parent: outlines, Dest: [second.ref, 'Fit'] } as never))
   context.assign(outlines, context.obj({ First: item, Last: item, Count: 1 }))
