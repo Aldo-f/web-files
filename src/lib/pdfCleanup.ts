@@ -1,4 +1,4 @@
-import type { PDFArray, PDFContext, PDFDict, PDFDocument, PDFName, PDFObject, PDFRef } from 'pdf-lib'
+import type { PDFArray, PDFContext, PDFDict, PDFDocument, PDFName, PDFInvalidObject, PDFObject, PDFRef } from 'pdf-lib'
 import type { Library } from './pdf'
 
 /** The pages that are deleted, and the notes, links and form fields that were only on those pages. */
@@ -17,6 +17,14 @@ export function itemsOf(lib: Library, dict: PDFDict, key: string): PDFObject[] {
   return value ? [dict.get(name)!] : []
 }
 
+/** What an object that can't be read seems to refer to. */
+export function namedIn(lib: Library, object: PDFInvalidObject): PDFRef[] {
+  const bytes = new Uint8Array(object.sizeInBytes())
+  object.copyBytesInto(bytes, 0)
+  const found = new TextDecoder('latin1').decode(bytes).matchAll(/(\d+)\s+(\d+)\s+R\b/g)
+  return [...found].map(([, number, generation]) => lib.PDFRef.of(Number(number), Number(generation)))
+}
+
 /** Everything that these objects lead to. */
 export function reachable(lib: Library, context: PDFContext, from: (PDFObject | undefined)[]): Set<PDFRef> {
   const found = new Set<PDFRef>()
@@ -30,6 +38,7 @@ export function reachable(lib: Library, context: PDFContext, from: (PDFObject | 
     } else if (object instanceof lib.PDFDict) waiting.push(...object.values())
     else if (object instanceof lib.PDFArray) waiting.push(...object.asArray())
     else if (object instanceof lib.PDFStream) waiting.push(object.dict)
+    else if (object instanceof lib.PDFInvalidObject) waiting.push(...namedIn(lib, object))
   }
   return found
 }
