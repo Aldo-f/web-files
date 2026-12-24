@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { OfficeTooLargeError, readSheets } from '../office'
 import { formatNumber } from '../numberFormats'
 import { trimSheet } from '../sheetCells'
+import { cpuTime } from './cpuTime'
 
 const { DOMParser, XMLSerializer, Element } = new JSDOM('').window
 Object.assign(globalThis, { DOMParser, XMLSerializer, Element })
@@ -157,10 +158,11 @@ it.each([
 })
 
 it('reads a hostile number format quickly', () => {
-  const start = performance.now()
-  for (const part of ['"', '\\', '[$', '[', '0,', ';', '_']) {
-    formatNumber(1, part.repeat(20_000), 'en')
-    formatNumber(1, part.repeat(255 / part.length), 'en')
+  const formatAll = () => {
+    for (const part of ['"', '\\', '[$', '[', '0,', ';', '_']) {
+      formatNumber(1, part.repeat(20_000), 'en')
+      formatNumber(1, part.repeat(255 / part.length), 'en')
+    }
   }
-  expect(performance.now() - start).toBeLessThan(1000)
+  expect(cpuTime(formatAll)).toBeLessThan(1000)
 })
