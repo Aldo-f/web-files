@@ -96,6 +96,8 @@ export const fr: Messages = {
   noPreview: 'Il n’y a pas d’aperçu pour ce type de fichier. Vous pouvez néanmoins le télécharger, le copier ou le déplacer.',
   tooLargeInZip: 'Ce fichier est trop volumineux pour être consulté dans l’archive. Veuillez d’abord l’extraire.',
   cantShow: (reason) => `Impossible d’afficher ce fichier. ${reason}`,
+  onlySound:
+    'Le navigateur ne peut lire que le son de cette vidéo, ou la vidéo ne contient que du son. S’il devrait y avoir une image, ouvrez-la dans un autre programme.',
   previewFailed: 'Le navigateur ne peut pas afficher ce fichier. Il est peut-être endommagé ou dans un autre format.',
   viewOnly: {
     large: 'Ce fichier est volumineux, seuls les 512 premiers KB sont affichés.',
@@ -343,6 +345,9 @@ export const fr: Messages = {
   apply: 'Appliquer',
   startOver: 'Annuler toutes les modifications',
   cropHelp: 'Faites glisser le curseur sur l’image ou saisissez les valeurs.',
+  imageTurned: (isRight) => `Pivoté vers la ${isRight ? 'droite' : 'gauche'}.`,
+  imageCropped: (width, height) => `Recadré à ${width} sur ${height} pixels.`,
+  imageResized: (width, height) => `Redimensionné à ${width} sur ${height} pixels.`,
   left: 'Gauche',
   top: 'Haut',
   width: 'Largeur',
@@ -360,6 +365,7 @@ export const fr: Messages = {
   attachedCount: (count) => `Il contient aussi ${count} fichiers joints aux originaux.`,
   moveUp: (name) => `Déplacer ${name} vers le haut`,
   moveDown: (name) => `Déplacer ${name} vers le bas`,
+  fileMoved: (name, place, total) => `${name} est maintenant à la place ${place} sur ${total}.`,
   combinedName: 'Fusionné',
   editPages: 'Modifier les pages',
   backToPreview: 'Retour à l’aperçu',
@@ -371,6 +377,13 @@ export const fr: Messages = {
   formField: 'Champ',
   pages: 'Pages',
   page: (number) => `Page ${number}`,
+  pageName: (place, before, isTurned) =>
+    `Page ${place}${before === place ? '' : `, auparavant page ${before}`}${isTurned ? ', pivotée' : ''}`,
+  pagesTurned: (pages, isRight) =>
+    `${pages.length === 1 ? `Page ${pages[0]} pivotée` : `${pages.length} pages pivotées`} vers la ${isRight ? 'droite' : 'gauche'}.`,
+  pagesMoved: (count, place, total) =>
+    count === 1 ? `Maintenant à la place ${place} sur ${total}.` : `La première des ${count} pages est maintenant à la place ${place} sur ${total}.`,
+  pagesDeleted: (count, left) => `${count === 1 ? '1 page supprimée' : `${count} pages supprimées`}, reste ${left}.`,
   pageIncomplete: 'Une partie de cette page ne peut pas être affichée ici.',
   pagesHelp: 'Sélectionnez des pages pour les modifier. Faites-les glisser pour changer l’ordre.',
   pagesSelected: (count) => (count === 1 ? '1 page sélectionnée' : `${count} pages sélectionnées`),
@@ -393,6 +406,7 @@ export const fr: Messages = {
   clear: 'Effacer',
   placeSignature: 'Placer sur la page',
   stampHelp: 'Pour déplacer, faites glisser, touchez un endroit vide de la page ou utilisez les touches fléchées. Faites glisser le point pour redimensionner.',
+  stampPlace: (left, top) => `À ${left} du bord gauche, à ${top} du haut.`,
   larger: 'Agrandir',
   smaller: 'Réduire',
   removeStamp: 'Retirer de la page',
