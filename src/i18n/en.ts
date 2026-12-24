@@ -41,6 +41,7 @@ export const en = {
   reload: 'Reload',
   zipChanged: 'This zip has edits that are not saved yet.',
   insideZip: 'You are inside a zip. You can edit it like a folder.',
+  zipBlocked: 'This browser doesn’t allow changes in the folder that this file is in, so it can’t be saved there. You can still download what is inside.',
   extractAll: 'Extract all',
   saveZip: 'Save zip',
   saveAndDownloadZip: 'Save and download zip',

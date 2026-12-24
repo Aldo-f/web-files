@@ -31,6 +31,7 @@ type Preview =
   | { kind: 'document'; word: WordPreview }
   | { kind: 'sheet'; sheets: Sheet[] }
 
+defineProps<{ blocked?: boolean }>()
 const { opened, here, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
@@ -166,7 +167,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         {{ opened.name }}
         <small v-if="opened.size !== null">{{ formatSize(opened.size) }}</small>
       </h2>
-      <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" @click="rename(opened)">
+      <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" :disabled="blocked" @click="rename(opened)">
         <Pencil aria-hidden="true" />
       </button>
       <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" @click="downloadItems([opened])">
