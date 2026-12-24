@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDisk, goneFile } from '@/lib/__tests__/fakeDisk'
+import { OLD_ZIPS, oldZipFile } from '@/lib/__tests__/oldZips'
 import { fileEntry, type FileEntry } from '@/lib/folders'
 
 const downloads = vi.hoisted(() => [] as File[])
@@ -20,27 +21,34 @@ interface FakeArchive {
   password: string
   hidesNames?: boolean
   files: Record<string, string>
+  links?: number
+  failed?: { path: string; problem: string }[]
 }
 
-const unpacked = vi.hoisted(() => ({ archive: null as unknown }))
+const unpacked = vi.hoisted(() => ({ archive: null as unknown, ready: Promise.resolve(), started: 0, ended: 0 }))
 
 /** Answers like 7-Zip, for the archive in `unpacked`. */
 vi.mock('@/lib/sevenZip.worker?worker&inline', () => ({
   default: class {
     onmessage?: (event: { data: unknown }) => void
+    constructor() {
+      unpacked.started++
+    }
     postMessage(request: { password: string }) {
-      const { password, hidesNames, files } = unpacked.archive as FakeArchive
+      const { password, hidesNames, files, links = 0, failed = [] } = unpacked.archive as FakeArchive
       const contents = Object.entries(files).map(([name, content]) => ({
         path: [name],
         file: new File([content], name),
       }))
       const data =
         request.password === password
-          ? { status: 'done', files: contents, folders: [] }
+          ? { status: 'done', files: contents, folders: [], links, failed }
           : { status: 'password', hidesNames }
-      queueMicrotask(() => this.onmessage?.({ data }))
+      unpacked.ready.then(() => this.onmessage?.({ data }))
     }
-    terminate() {}
+    terminate() {
+      unpacked.ended++
+    }
   },
 }))
 
@@ -91,6 +99,16 @@ async function makeZip(name: string, contents: Record<string, string>, options =
   const writer = new ZipWriter(new BlobWriter(), options)
   for (const [path, content] of Object.entries(contents)) await writer.add(path, new TextReader(content))
   return fileEntry(new File([await writer.close()], name))
+}
+
+const readZip = async (file: File, password?: string) => {
+  const found: Record<string, string> = {}
+  for (const item of await new ZipReader(new BlobReader(file), { password }).getEntries()) {
+    if (item.directory) continue
+    expect(item).toMatchObject({ encrypted: !!password, zipCrypto: false })
+    found[item.filename] = await (await item.getData(new BlobWriter())).text()
+  }
+  return found
 }
 
 /** Lets the dialog pick a file on the disk, or fail. Like the browser, it empties that file. */
@@ -497,6 +515,134 @@ describe('saving', () => {
 })
 
 describe('unlocking', () => {
+  describe('an archive that takes a while to read', () => {
+    let finishReading: () => void
+
+    beforeEach(async () => {
+      unpacked.archive = { password: 'pass', files: { 'a.txt': 'a' } }
+      unpacked.ready = new Promise((resolve) => (finishReading = resolve))
+      await files.openUploads([text('box.7z', '7z'), text('mid.zip', 'zip')])
+    })
+    afterEach(() => {
+      unpacked.ready = Promise.resolve()
+    })
+
+    it('does not replace the question you are answering', async () => {
+      const opening = files.open(entry('box.7z'))
+      const renaming = files.rename(entry('mid.zip'))
+      const title = await vi.waitFor(() => dialogs.question.value!.title)
+      expect(title).toBe('Rename mid.zip')
+      finishReading()
+      await opening
+      expect(dialogs.question.value?.title).toBe(title)
+      await answer('new.zip')
+      await renaming
+      expect(names()).toEqual(['box.7z', 'new.zip'])
+      expect(dialogs.question.value).toBeNull()
+    })
+
+    it('asks nothing after you left the folder', async () => {
+      const reading = files.open(entry('box.7z'))
+      await openDisk()
+      finishReading()
+      await reading
+      expect(dialogs.question.value).toBeNull()
+      expect(files.current.value?.onDisk).toBe(true)
+      expect(files.loading.value).toBe(false)
+    })
+
+    it('still extracts after you left the folder, because you asked for it', async () => {
+      const [level] = files.path.value
+      const extracting = files.extract(entry('box.7z') as FileEntry, level!.folder, level!)
+      await openDisk()
+      finishReading()
+      await answer('pass')
+      await extracting
+      expect(await level!.folder.names()).toContain('box')
+    })
+
+    it('shows that it is being read, and can stop', async () => {
+      files.selected.value = new Set(['mid.zip'])
+      const { started, ended } = unpacked
+      const opening = files.open(entry('box.7z'))
+      expect(files.job.value).toBeNull()
+      await vi.waitFor(() => expect(files.job.value?.label).toBe('Opening box.7z'))
+      expect(unpacked).toMatchObject({ started: started + 1, ended })
+      files.job.value!.cancel()
+      await opening
+      expect(unpacked.ended).toBe(ended + 1)
+      expect(files.job.value).toBeNull()
+      expect(files.loading.value).toBe(false)
+      expect(files.notice.value?.text).toBe('Stopped. Nothing has changed.')
+      expect(names()).toEqual(['box.7z', 'mid.zip'])
+      expect(files.selection.value.map(({ name }) => name)).toEqual(['mid.zip'])
+    })
+
+    it('writes nothing when extracting is stopped while reading', async () => {
+      const [level] = files.path.value
+      const extracting = files.extract(entry('box.7z') as FileEntry, level!.folder, level!)
+      await vi.waitFor(() => expect(files.job.value?.label).toBe('Reading box.7z'))
+      files.job.value!.cancel()
+      await extracting
+      expect(files.job.value).toBeNull()
+      expect(names()).toEqual(['box.7z', 'mid.zip'])
+    })
+
+    it('is read only once when you click again', async () => {
+      const { started } = unpacked
+      const clicks = [1, 2, 3].map(() => files.open(entry('box.7z')))
+      await vi.waitFor(() => expect(unpacked.started).toBe(started + 1))
+      finishReading()
+      await answer('pass')
+      await Promise.all(clicks)
+      expect(names()).toEqual(['a.txt'])
+      // Once to read it, and once with the password.
+      expect(unpacked.started).toBe(started + 2)
+    })
+
+    it.each([
+      ['archive', 'real.zip'],
+      ['file', 'note.txt'],
+    ])('is no longer read when you open another %s', async (_, other) => {
+      await files.addEntries([await makeZip('real.zip', { 'b.txt': 'b' }), text('note.txt', 'note')])
+      const { started, ended } = unpacked
+      const opening = files.open(entry('box.7z'))
+      await vi.waitFor(() => expect(unpacked.started).toBe(started + 1))
+      await files.open(entry(other))
+      await opening
+      expect(unpacked.ended).toBe(ended + 1)
+      expect(files.loading.value).toBe(false)
+      expect(files.path.value.at(-1)!.folder.name).toBe(other === 'real.zip' ? 'real.zip' : 'Opened files')
+      expect(files.opened.value?.name).toBe(other === 'real.zip' ? undefined : 'note.txt')
+      expect(files.notice.value?.kind).not.toBe('problem')
+    })
+
+    it('does not keep another archive from being extracted', async () => {
+      unpacked.archive = { password: '', files: { 'a.txt': 'a' } }
+      await files.addEntries([await makeZip('real.zip', { 'b.txt': 'b' })])
+      const [level] = files.path.value
+      const extract = (name: string) => files.extract(entry(name) as FileEntry, level!.folder, level!)
+      const first = extract('box.7z')
+      const second = extract('real.zip')
+      await second
+      expect(names()).toContain('real')
+      finishReading()
+      await first
+      expect(names()).toContain('box')
+    })
+  })
+
+  it('asks questions one after another', async () => {
+    const first = dialogs.ask({ title: 'first', confirm: 'OK' })
+    const second = dialogs.ask({ title: 'second', confirm: 'OK' })
+    const third = dialogs.ask({ title: 'third', confirm: 'OK' })
+    for (const title of ['first', 'second', 'third']) {
+      await vi.waitFor(() => expect(dialogs.question.value?.title).toBe(title))
+      dialogs.question.value!.answer(title)
+    }
+    expect(await Promise.all([first, second, third])).toEqual(['first', 'second', 'third'])
+  })
+
   it('asks for a password when the field is empty', async () => {
     await files.openUploads([await makeZip('a.zip', { 'a.txt': 'a' }, { password: 'pass' })])
     const opening = files.open(entry('a.txt'))
@@ -520,17 +666,11 @@ describe('unlocking', () => {
     expect(files.opened.value?.name).toBe('a.txt')
   })
 
-  it('always blames the password when it is wrong', async () => {
-    const contents = { 'a.txt': 'secret' }
-    await files.openUploads([await makeZip('a.zip', contents, { password: 'pass', zipCrypto: true })])
+  it.each(OLD_ZIPS)('always blames the password when it is wrong ($kind)', async (made) => {
+    await files.openUploads([fileEntry(oldZipFile(made))])
     const opening = files.open(entry('a.txt'))
-    const { check } = (await vi.waitFor(() => dialogs.question.value!.input))!
-    // Until one gets past the quick check, as 1 in 256 does.
-    let problem: string | null = ''
-    for (let number = 0; !problem?.includes('damaged'); number++) {
-      problem = await check!(`w${number}`)
-      expect(problem).toMatch(/^This password is wrong/)
-    }
+    expect((await answer('w0')).problem).toBe('This password is wrong.')
+    expect((await answer(made.guess)).problem).toBe('This password is wrong, or the archive is damaged.')
     await answer('pass')
     await opening
     expect(files.opened.value?.name).toBe('a.txt')
@@ -540,16 +680,6 @@ describe('unlocking', () => {
 describe('saving another archive as a zip', () => {
   const NOTE =
     'The zip has the same password as box.7z. Windows File Explorer can’t open it. Use 7-Zip or this app.'
-
-  const readZip = async (file: File, password?: string) => {
-    const found: Record<string, string> = {}
-    for (const item of await new ZipReader(new BlobReader(file), { password }).getEntries()) {
-      if (item.directory) continue
-      expect(item).toMatchObject({ encrypted: !!password, zipCrypto: false })
-      found[item.filename] = await (await item.getData(new BlobWriter())).text()
-    }
-    return found
-  }
 
   async function openAndEdit(archive: FakeArchive) {
     unpacked.archive = archive
@@ -670,6 +800,114 @@ describe('saving another archive as a zip', () => {
   })
 })
 
+describe('a new zip of files in an archive', () => {
+  const CONTENTS = { 'a.txt': 'a', 'dir/b.txt': 'b', 'dir/c.txt': 'c' }
+
+  async function openZip(name: string, contents: Record<string, string>, password?: string) {
+    await files.openUploads([await makeZip(name, contents, { password })])
+  }
+
+  it('keeps the password in a download, and says so', async () => {
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const downloading = files.downloadItems([entry('dir')])
+    await answer('pass')
+    await downloading
+    expect(downloads[0]!.name).toBe('dir.zip')
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'dir/b.txt': 'b', 'dir/c.txt': 'c' })
+    expect(files.notice.value?.text).toBe('Downloading dir. The zip has the same password as prot.zip. Windows File Explorer can’t open it. Use 7-Zip or this app.')
+
+    await files.downloadItems([entry('a.txt')])
+    expect(await downloads[1]!.text()).toBe('a')
+    expect(files.notice.value?.text).toBe('Downloading a.txt.')
+  })
+
+  it('keeps the password when the save dialog is used, and says so', async () => {
+    offerDialog()
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const saving = files.downloadItems([entry('dir')])
+    await answer('pass')
+    await saving
+    const made = await (await disk.root.getFileHandle('dir.zip')).getFile()
+    expect(await readZip(made, 'pass')).toEqual({ 'dir/b.txt': 'b', 'dir/c.txt': 'c' })
+    expect(files.notice.value?.text).toBe('Saved dir.zip. The zip has the same password as prot.zip. Windows File Explorer can’t open it. Use 7-Zip or this app.')
+
+    await files.downloadItems([entry('a.txt')])
+    expect(files.notice.value?.text).toBe('Saved a.txt.')
+  })
+
+  it('keeps the password when a file is downloaded as a zip after all', async () => {
+    await openZip('prot.zip', { '.env': 'secret', 'a.txt': 'a' }, 'pass')
+    const downloading = files.downloadItems([entry('.env')])
+    await answer('pass')
+    await downloading
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(downloads).toHaveLength(2))
+    expect(await readZip(downloads[1]!, 'pass')).toEqual({ '.env': 'secret' })
+    expect(files.notice.value?.text).toContain('the same password as prot.zip. Windows File Explorer can’t open it. Use 7-Zip or this app.')
+  })
+
+  it('keeps the password when unreadable files are left out, and says so', async () => {
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const items = [entry('a.txt'), fileEntry(goneFile('gone.txt'))]
+    const downloading = files.downloadItems(items)
+    await answer('pass')
+    await downloading
+    expect(downloads).toEqual([])
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(downloads).toHaveLength(1))
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'a.txt': 'a' })
+    expect(files.notice.value!.text).toContain('without these files. The zip has the same password as prot.zip.')
+  })
+
+  it('gives edited uploads no password when a protected zip is open', async () => {
+    await files.openUploads([text('one.txt', '1'), text('two.txt', '2'), await makeZip('prot.zip', CONTENTS, { password: 'pass' })])
+    for (const name of ['one.txt', 'two.txt']) {
+      await files.open(entry(name))
+      await files.saveFile(new File(['edited'], name))
+    }
+    await files.open(entry('prot.zip'))
+    const opening = files.open(entry('a.txt'))
+    await answer('pass')
+    await opening
+    await files.downloadEdited()
+    expect(await readZip(downloads[0]!)).toEqual({ 'one.txt': 'edited', 'two.txt': 'edited' })
+    expect(files.downloadNotes.value).toEqual([])
+  })
+
+  it('keeps the password in a created zip, and says so', async () => {
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const zipping = files.createZip([entry('a.txt'), entry('dir')])
+    await answer('pass')
+    await vi.waitFor(() => expect(dialogs.question.value?.title).toBe('Create zip'))
+    await answer('made.zip')
+    await zipping
+    expect(files.notice.value?.text).toBe('Created made.zip. The zip has the same password as prot.zip. Windows File Explorer can’t open it. Use 7-Zip or this app.')
+    await files.downloadItems([entry('made.zip')])
+    expect(await readZip(downloads[0]!, 'pass')).toEqual(CONTENTS)
+  })
+
+  it('uses the password of the archive around a zip without one', async () => {
+    const inner = await (await makeZip('inner.zip', CONTENTS)).read()
+    const writer = new ZipWriter(new BlobWriter(), { password: 'pass' })
+    await writer.add('inner.zip', new BlobReader(inner))
+    await files.openUploads([fileEntry(new File([await writer.close()], 'outer.zip'))])
+    const opening = files.open(entry('inner.zip'))
+    await answer('pass')
+    await opening
+    await files.downloadItems([entry('dir')])
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'dir/b.txt': 'b', 'dir/c.txt': 'c' })
+    expect(files.notice.value?.text).toContain('the same password as outer.zip.')
+  })
+
+  it('has no password when the archive has none', async () => {
+    await openZip('open.zip', CONTENTS)
+    await files.downloadItems([entry('dir')])
+    expect(await readZip(downloads[0]!)).toEqual({ 'dir/b.txt': 'b', 'dir/c.txt': 'c' })
+    expect(files.notice.value?.text).toBe('Downloading dir.')
+  })
+})
+
 describe('saving a file that another program changed', () => {
   const save = (content: string) => files.saveFile(new File([content], 'a.txt'))
   const change = (content: string, month = 5) => disk.write('a.txt', content, Date.UTC(2026, month, 1))
@@ -781,6 +1019,42 @@ describe('saving a zip that another program changed', () => {
     expect(files.notice.value?.failures?.[0]?.reason).toContain('download the files you edited')
     expect(disk.contents()).toEqual({ 'a.zip': 'other' })
     expect(files.archiveChanged.value).toBe(true)
+  })
+})
+
+describe('a job that is asked for while another one is running', () => {
+  /** Can't be written before `finish` is called. */
+  let slow: FileEntry
+  let finish: (error?: Error) => void
+
+  beforeEach(async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    const file = text('slow.txt', 'slow') as FileEntry
+    const ready = new Promise<void>((resolve, reject) => (finish = (error) => (error ? reject(error) : resolve())))
+    slow = { ...file, writeTo: (...options) => ready.then(() => file.writeTo(...options)) }
+  })
+
+  it('runs after it', async () => {
+    const first = files.addEntries([slow])
+    await vi.waitFor(() => expect(files.job.value).not.toBeNull())
+    const second = files.addEntries([text('c.txt', 'c')])
+    finish()
+    await Promise.all([first, second])
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'slow.txt': 'slow', 'c.txt': 'c' })
+    expect(files.notice.value).toMatchObject({ kind: 'done' })
+    expect(files.job.value).toBeNull()
+  })
+
+  it('does not hide what went wrong before it', async () => {
+    const first = files.addEntries([slow])
+    await vi.waitFor(() => expect(files.job.value).not.toBeNull())
+    const second = files.addEntries([text('c.txt', 'c')])
+    finish(new DOMException('', 'QuotaExceededError') as Error)
+    await Promise.all([first, second])
+    expect(disk.contents()).toEqual({ 'a.txt': 'a', 'c.txt': 'c' })
+    expect(files.notice.value).toMatchObject({ kind: 'problem', failures: [{ name: 'slow.txt' }] })
+    expect(files.notice.value?.text).toContain('Added')
   })
 })
 
@@ -1268,6 +1542,15 @@ describe('Undo for something that is closed', () => {
     await answer()
     await leaving
     expect(files.notice.value).toBeNull()
+  })
+
+  it('does nothing without a message', async () => {
+    await files.openUploads([text('a.txt', 'a')])
+    expect(files.undoDelete()).toBe(false)
+    await files.remove([entry('a.txt')])
+    files.notice.value = null
+    expect(files.undoDelete()).toBe(false)
+    expect(files.entries.value).toEqual([])
   })
 
   it('still works from another folder', async () => {
@@ -2014,6 +2297,39 @@ describe('showing what is not downloaded', () => {
     await saveIn('a.txt')
     expect(files.editedHere.value.size).toBe(0)
     expect(files.editedIn(files.current.value)).toEqual([])
+  })
+})
+
+describe('an archive that can only be shown in part', () => {
+  it('says so when it is opened and when it is extracted', async () => {
+    unpacked.archive = {
+      password: '',
+      files: { 'a.txt': 'a' },
+      links: 2,
+      failed: [
+        { path: 'dir/b.txt', problem: 'damaged' },
+        { path: 'c.txt', problem: 'unsupported' },
+      ],
+    }
+    await files.openUploads([text('box.tar', 'tar'), text('b.txt', 'b')])
+    const failures = [
+      { name: 'dir/b.txt', reason: 'It is damaged.' },
+      { name: 'c.txt', reason: 'It is compressed in a way that isn’t supported here.' },
+      { name: 'box.tar', reason: '2 links to other files are left out.' },
+    ]
+
+    const [level] = files.path.value
+    await files.extract(entry('box.tar') as FileEntry, level!.folder, level!)
+    expect(files.notice.value).toMatchObject({ kind: 'problem', text: 'Some items could not be finished.', failures })
+    expect(files.entries.value.map(({ name }) => name)).toContain('box')
+
+    await files.open(entry('box.tar'))
+    expect(files.entries.value.map(({ name }) => name)).toEqual(['a.txt'])
+    expect(files.notice.value).toEqual({
+      kind: 'problem',
+      text: 'Some items in this archive can’t be shown.',
+      failures,
+    })
   })
 })
 

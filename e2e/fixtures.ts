@@ -1,8 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test'
 
-/** zip.js tries this first, is stopped by the security policy, and continues without it. */
-const EXPECTED_MESSAGE = /data:application\/wasm/
-
 /** Every test also fails on an error in the page, or a request to another site. */
 export const test = base.extend<{ problems: string[] }>({
   problems: [
@@ -12,7 +9,7 @@ export const test = base.extend<{ problems: string[] }>({
       await page.addInitScript(() => Object.assign(window, { showSaveFilePicker: undefined }))
       page.on('pageerror', (error) => problems.push(error.message))
       page.on('console', (message) => {
-        if (message.type() === 'error' && !EXPECTED_MESSAGE.test(message.text())) {
+        if (message.type() === 'error') {
           problems.push(message.text())
         }
       })

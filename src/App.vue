@@ -98,9 +98,9 @@ watch(searchesBelow, (is) => {
 })
 
 watch(notice, (shown, _, onCleanup) => {
-  // Problems stay until they are dismissed.
-  if (shown?.kind !== 'done') return
-  const timer = setTimeout(() => (notice.value = null), shown.action ? 12_000 : 5000)
+  // Problems and messages with a button stay until they are dismissed, because not everyone can reach a button in time.
+  if (shown?.kind !== 'done' || shown.action) return
+  const timer = setTimeout(() => (notice.value = null), 5000)
   onCleanup(() => clearTimeout(timer))
 })
 
@@ -451,6 +451,7 @@ onBeforeUnmount(() => {
     :title="t[TITLES[destination.action]]"
     :confirm="t[LABELS[destination.action]]"
     :move="destination.action === 'move'"
+    :outside="destination.action === 'extract' && !destination.zip"
     @choose="choose"
     @close="destination = null"
   />

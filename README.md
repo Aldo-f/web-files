@@ -20,11 +20,11 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Drop files and folders** on the page to open them, or to add them to the folder you're in.
 - **Search** in the current folder, or also in its subfolders and zips.
 - **Thumbnails:** switch between a list and a grid with small previews of your images.
-- **Undo delete:** the Undo button puts deleted files back. It shows for about 12 seconds, or until the next message. After that, files from an added folder are still in `Web Files - Deleted`, but files from a working copy or a zip can't be put back.
+- **Undo delete:** the Undo button puts deleted files back. It stays until you close the message or the next one comes. After that, files from an added folder are still in `Web Files - Deleted`, but files from a working copy or a zip can't be put back.
 
 ### Zips and other archives
 
-- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password.
+- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password. A new zip or a download with several files from a protected archive gets the same password.
 - **Create a zip** from any selection.
 - **Other archives:** `.7z`, `.rar`, `.tar`, `.gz`, `.bz2` and `.xz`, including `.tar.gz`. Edits are saved as a new zip. If the archive had a password, you choose whether the zip gets it too. Windows File Explorer can't open a zip with that password, but 7-Zip and this app can. Unlike some `.7z` and `.rar` files, a zip can't hide the names of its files. The limit is 500 MB of unpacked files.
 
@@ -72,10 +72,13 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 | Tab | Leave the files, for example to the opened file |
 | F6 | Go from the opened file back to the files, but not from the preview of a PDF |
 | Shift + arrow keys, Home, End | Select more or fewer files |
+| Shift + click | Select or deselect everything from the file you ticked last to this one |
+| Ctrl + click | Select or deselect a file without opening it |
 | Ctrl + A | Select everything |
 | Esc | Clear the selection |
 | F2 | Rename |
 | Delete | Delete, with undo |
+| Ctrl + Z | Undo the last delete, while its message is shown |
 | Shift + Delete | Delete permanently from an added folder |
 | Backspace | Go up one folder |
 | Ctrl + F | Find and replace, in the text editor |
