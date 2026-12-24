@@ -86,7 +86,7 @@ interface Offer {
 
 const UPLOADS = 'uploads'
 
-const { ask } = useDialogs()
+const { ask, question } = useDialogs()
 
 const locations = shallowRef<Location[]>([])
 const current = shallowRef<Location | null>(null)
@@ -95,7 +95,17 @@ const entries = shallowRef<Entry[]>([])
 const loading = ref(false)
 const selected = ref(new Set<string>())
 const opened = shallowRef<FileEntry | null>(null)
-const job = shallowRef<{ label: string; progress: Progress; cancel(): void } | null>(null)
+interface Job {
+  label: string
+  progress: Progress
+  cancel(): void
+}
+
+/** The job that changes something. The others wait for it. */
+const running = shallowRef<Job | null>(null)
+/** Archives that are being read, once that takes a while. */
+const readings = shallowRef<Job[]>([])
+const job = computed(() => running.value ?? readings.value[0] ?? null)
 const notice = shallowRef<Notice | null>(null)
 /** Text typed in the editor that has not been saved yet. */
 const editorChanged = ref(false)
@@ -164,8 +174,12 @@ const openedIsOutdated = computed(() => {
 const supportsDisk = 'showDirectoryPicker' in window
 
 /** The part of the path that belongs to one zip, upload or disk folder. */
-const container = computed<Level | null>(
-  () => path.value.findLast((level) => level.archive) ?? path.value[0] ?? null,
+const containerOf = (levels: Level[]): Level | null =>
+  levels.findLast((level) => level.archive) ?? levels[0] ?? null
+const container = computed(() => containerOf(path.value))
+/** The archive or location that the open archive is in. */
+const outerContainer = computed(() =>
+  containerOf(path.value.slice(0, Math.max(0, path.value.findLastIndex((level) => level.archive)))),
 )
 
 const listedVersion = ({ size, modified }: FileEntry) =>
@@ -338,6 +352,7 @@ function forgetUndo(place: ZipArchive | Location) {
 }
 
 async function show(levels: Level[]) {
+  opening?.stop()
   const left = changedZipsLeftBy(levels)
   changedZips.value = without(changedZips.value, ...left)
   left.forEach(forgetUndo)
@@ -442,41 +457,105 @@ async function open(entry: Entry) {
   } else if (isArchive(entry)) {
     await openZip(entry, isAgreed)
   } else if (await unlocked(archive.value)) {
+    opening?.stop()
     opened.value = entry
   }
 }
 
-/** Opens an archive, asking for a password when its contents can't be listed without one. */
-async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
-  const fail = (error: unknown) => {
+/** Milliseconds. Most archives open faster, and then a message would only flash. */
+const READING_SHOWN_AFTER = 400
+
+class StoppedByPersonError extends Error {}
+
+/**
+ * Shows that something is being read when that takes a while, with a button to stop. `unwanted`
+ * ends it without a message.
+ */
+async function whileReading<T>(
+  label: string,
+  read: (signal: AbortSignal) => Promise<T>,
+  unwanted?: AbortSignal,
+): Promise<T> {
+  const controller = new AbortController()
+  const { signal } = controller
+  const cancel = () => controller.abort(new StoppedByPersonError())
+  unwanted?.addEventListener('abort', () => controller.abort(unwanted.reason))
+  const shown = { label, progress: { name: '', files: 0 }, cancel }
+  const timer = setTimeout(() => (readings.value = [...readings.value, shown]), READING_SHOWN_AFTER)
+  // Not every step can be stopped, but waiting for it can.
+  const stopped = new Promise<never>((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason))
+  })
+  try {
+    return await Promise.race([read(signal), stopped])
+  } finally {
+    clearTimeout(timer)
+    readings.value = readings.value.filter((item) => item !== shown)
+  }
+}
+
+interface ReadOptions {
+  label: string
+  /** Checked before asking for the password. */
+  isWanted?(): boolean
+  /** Ends it without a message. */
+  unwanted?: AbortSignal
+}
+
+/**
+ * Opens an archive, asking for a password when its contents can't be listed without one. That
+ * takes a moment, so it only asks when the archive is still wanted by then.
+ */
+async function readArchive(
+  entry: FileEntry,
+  { label, isWanted, unwanted }: ReadOptions,
+): Promise<ZipArchive | null> {
+  const fail = async (error: unknown) => {
+    if (unwanted?.aborted) return null
+    // The message of a job that is still running would take the place of this one.
+    await lastJob
+    if (error instanceof StoppedByPersonError) {
+      problem(t.value.readingStopped)
+      return null
+    }
     if (isMissingPart(error)) {
       offerReload()
       return null
     }
     const reason =
       error instanceof ArchiveError
-        ? { damaged: t.value.zipDamaged, large: t.value.archiveLarge(formatSize(MEMORY_LIMIT)), password: t.value.wrongPassword }[error.problem]
+        ? {
+            damaged: t.value.zipDamaged,
+            large: `${t.value.archiveLarge(formatSize(MEMORY_LIMIT))} ${t.value.use7Zip}`,
+            password: t.value.wrongPassword,
+            unsupported: `${t.value.methodUnsupported} ${t.value.use7Zip}`,
+            unavailable: `${t.value.noWebAssembly} ${t.value.use7Zip}`,
+          }[error.problem]
         : explainError(error)
     problem(t.value.cantOpen(entry.name, reason))
     return null
   }
-  try {
-    const found = await entry.read()
+  const read = async (signal: AbortSignal) => {
+    const found = await entry.read(signal)
     const isHeld = !current.value?.onDisk && fitsInMemory(found.size)
     const file = isHeld ? await holdFile(found) : found
     const remember = (zip: ZipArchive) => {
       if (entry.version) zipVersions.set(zip, versionOf(found))
       return zip
     }
-    let hidesNames = false
     try {
-      const zip = await openArchive(file, entry.name)
+      const zip = await openArchive(file, entry.name, { signal })
       if (isHeld) markHeld((await filesIn(await zip.root.list())).map((item) => item.file))
-      return remember(zip)
+      return { zip: remember(zip) }
     } catch (error) {
       if (!(error instanceof ArchiveError && error.problem === 'password')) throw error
-      hidesNames = error.hidesNames
+      return { file, remember, hidesNames: error.hidesNames }
     }
+  }
+  try {
+    const { zip, file, remember, hidesNames } = await whileReading(label, read, unwanted)
+    if (zip) return zip
+    if (isWanted?.() === false) return null
     let opened: ZipArchive | null = null
     let failure: unknown
     const answered = await askPassword(entry.name, async (password, options) => {
@@ -489,23 +568,56 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
       return null
     })
     if (!answered) return null
-    return failure ? fail(failure) : opened
+    return failure ? await fail(failure) : opened
   } catch (error) {
     return fail(error)
   }
 }
 
+/** What is in the original archive, but can't be shown here. */
+const missingFrom = (zip: ZipArchive): Failure[] => [
+  ...zip.failed.map(({ path, problem }) => ({
+    name: path,
+    reason: problem === 'damaged' ? t.value.fileDamaged : t.value.methodUnsupported,
+  })),
+  ...(zip.links ? [{ name: zip.name, reason: t.value.linksLeftOut(zip.links) }] : []),
+]
+
+/** The archive that is being opened. */
+let opening: { name: string; levels: Level[]; done: Promise<void>; stop(): void } | null = null
+
+/** A second click waits for the same archive. Opening another one ends the first. */
 /** `isAgreed` when the person already chose to lose the typed text. */
 async function openZip(entry: FileEntry, isAgreed: boolean) {
   if (!(await unlocked(archive.value))) return
   const levels = path.value
+  if (opening?.name === entry.name && opening.levels === levels) return opening.done
+  opening?.stop()
+  const unwanted = new AbortController()
+  const mine = { name: entry.name, levels, done: readAndShow(entry, isAgreed, unwanted.signal), stop: () => unwanted.abort() }
+  opening = mine
+  await mine.done.finally(() => {
+    if (opening !== mine) return
+    opening = null
+    loading.value = false
+  })
+}
+
+async function readAndShow(entry: FileEntry, isAgreed: boolean, unwanted: AbortSignal) {
+  const levels = path.value
   const openedBefore = opened.value
-  loading.value = true
-  const zip = await readArchive(entry)
-  loading.value = false
   // Opening can take a while. Don't pull away what was opened or typed in the meantime.
-  const isStillWanted = () => path.value === levels && opened.value === openedBefore
-  if (zip && isStillWanted() && (isAgreed || (await mayCloseEditor())) && isStillWanted()) await show([...levels, { folder: zip.root, archive: zip }])
+  const isStillWanted = () => path.value === levels && opened.value === openedBefore && !question.value
+  loading.value = true
+  const zip = await readArchive(entry, { label: t.value.opening(entry.name), isWanted: isStillWanted, unwanted })
+  // Something else is being opened by now.
+  if (unwanted.aborted) return
+  loading.value = false
+  if (zip && isStillWanted() && (isAgreed || (await mayCloseEditor())) && isStillWanted()) {
+    await show([...levels, { folder: zip.root, archive: zip }])
+    const missing = missingFrom(zip)
+    if (missing.length) problem(t.value.archiveIncomplete, missing)
+  }
 }
 
 /** Goes to where a search result is, and opens it. */
@@ -674,25 +786,47 @@ function markChanged(level: Level | null) {
   if (level?.archive) changedZips.value = new Set([...changedZips.value, level.archive])
 }
 
-async function runJob(
+let lastJob: Promise<void> = Promise.resolve()
+let unfinishedJobs = 0
+
+/** Runs after the job that is still running, because what someone asked for may not be skipped. */
+function runJob(...options: Parameters<typeof startJob>): Promise<void> {
+  const mustWait = unfinishedJobs++ > 0
+  const run = lastJob.then(async () => {
+    const earlier = mustWait ? notice.value : null
+    await startJob(...options)
+    // This message takes the place of the one before it, but a problem has to stay.
+    if (earlier?.kind === 'problem') notice.value = joined(earlier, notice.value)
+  })
+  lastJob = run.catch(() => {}).finally(() => unfinishedJobs--)
+  return run
+}
+
+const joined = (earlier: Notice, later: Notice | null): Notice => ({
+  ...later,
+  kind: 'problem',
+  text: [earlier.text, later?.text].filter(Boolean).join(' '),
+  failures: [...(earlier.failures ?? []), ...(later?.failures ?? [])],
+})
+
+async function startJob(
   label: string,
   /** A function when the name is only known afterwards, and null when something else tells the result. */
   done: string | ((placed: Placed[], newNames: string[]) => string) | null,
   action: (options: JobOptions) => Promise<Failure[]>,
   offer: Offer = {},
 ) {
-  if (job.value) return
   const controller = new AbortController()
   const cancel = () => controller.abort()
   const placed: Placed[] = []
   const newNames: string[] = []
   const withNote = (text: string) => [text, namesNote(newNames), offer.note?.()].filter(Boolean).join(' ')
-  job.value = { label, progress: { name: '', files: 0 }, cancel }
+  running.value = { label, progress: { name: '', files: 0 }, cancel }
   notice.value = null
   try {
     const failures = await action({
       signal: controller.signal,
-      onProgress: (progress) => (job.value = { label, progress, cancel }),
+      onProgress: (progress) => (running.value = { label, progress, cancel }),
       onDone: (item) => placed.push(item),
       onNewName: (path) => newNames.push(path),
     })
@@ -710,7 +844,7 @@ async function runJob(
     notice.value = { kind: 'problem', text, failures: leftBehind(error), action, otherAction: offer.undo?.() }
   } finally {
     await findUndownloaded()
-    job.value = null
+    running.value = null
     if (offer.undo?.()) notice.value = { ...notice.value!, undoes: offer.undoes }
     const result = notice.value
     await refresh()
@@ -986,7 +1120,7 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   if (!(await unlocked(archive.value))) return
   // The open file is in this archive when all of it is extracted.
   if (!entry && !(await savedFirst(t.value.saveAndExtract))) return
-  const zip = entry ? await readArchive(entry) : archive.value
+  const zip = entry ? await readArchive(entry, { label: t.value.reading(entry.name) }) : archive.value
   if (!zip || !(await unlocked(zip)) || !(await acceptsRisks(await zip.root.list())) || !(await canChange(target))) return
   // Without ".zip", a name can end in a space, or be one that Windows keeps for itself.
   const folderName = zip.baseName.trim() ? safeName(zip.baseName) : t.value.extractedFolder
@@ -995,10 +1129,11 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
     // The new name of the folder itself is in the text already.
     return [t.value.extracted(name), namesNote(names.filter((path) => path !== name))].filter(Boolean).join(' ')
   }
-  await runJob(t.value.extracting, extracted, (options) => {
+  await runJob(t.value.extracting, extracted, async (options) => {
     markChanged(level)
     const folder: Entry = { kind: 'directory', name: folderName, open: async () => zip.root }
-    return track(target, level, 'edited', () => copyEntries([folder], target, options))
+    const failures = await track(target, level, 'edited', () => copyEntries([folder], target, options))
+    return [...missingFrom(zip), ...failures]
   })
 }
 
@@ -1032,9 +1167,10 @@ async function createZip(items: Entry[]) {
   closeDiscarded(items)
   let name = withEnding(answer)
   const level = container.value
-  await runJob(t.value.creatingZip, () => t.value.created(name), async ({ signal, onProgress }) => {
+  const source = passwordSource.value
+  await runJob(t.value.creatingZip, () => withNote(t.value.created(name), passwordNote(source)), async ({ signal, onProgress }) => {
     onProgress?.({ name, files: 0 })
-    const zip = zipFile(name, items)
+    const zip = zipFile(name, items, source)
     const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
@@ -1243,8 +1379,8 @@ async function choosePassword(zip: ZipArchive, source: ZipArchive): Promise<{ ke
   return answer === null ? null : { keep: answer !== 'without' }
 }
 
-const passwordNote = (source: ZipArchive) =>
-  withNote(t.value.samePassword(source.name), source.opensInExplorer ? '' : t.value.explorerCantOpen)
+const passwordNote = (source: ZipArchive | null) =>
+  source ? withNote(t.value.samePassword(source.name), source.opensInExplorer ? '' : t.value.explorerCantOpen) : ''
 
 /** The zip on this PC, that the other files in it are read from, is not the one that was opened. */
 const isSourceGone = (error: unknown) =>
@@ -1348,7 +1484,7 @@ async function downloadItems(items: Entry[]) {
   const latest = await withTypedText(items)
   if (!latest || (archive.value && !(await acceptsRisks(latest)))) return
   const zipName = latest.length === 1 ? latest[0]!.name : here.value?.name.replace(/\.zip$/i, '')
-  await sendItems(latest, zipName ?? t.value.downloadName)
+  await sendItems(latest, zipName ?? t.value.downloadName, passwordSource.value)
 }
 
 /** Downloads every edited file in this working copy, and nothing else. */
@@ -1369,10 +1505,17 @@ async function downloadEdited() {
  */
 type Sending = 'normal' | 'zip' | 'rest'
 
-async function sendItems(items: Entry[], baseName: string, sending: Sending = 'normal') {
+/** `source` is the archive that the items come from, if a new zip of them gets its password. */
+async function sendItems(
+  items: Entry[],
+  baseName: string,
+  source: ZipArchive | null = null,
+  sending: Sending = 'normal',
+) {
   const [first] = items
   const only = items.length === 1 && first?.kind === 'file' && sending !== 'zip' ? first : null
   const zipName = `${downloadedName(baseName) || t.value.downloadName}.zip`
+  const note = only ? '' : passwordNote(source)
   const skipped: Failure[] = []
   const onSkip = sending === 'rest' ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
   let isSent = false
@@ -1380,7 +1523,7 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
   const send = async ({ signal }: JobOptions) => {
     const [name, contents] = only
       ? [only.name, await readable(only, only.name, signal)]
-      : [zipName, await zipFile(zipName, items, undefined, onSkip).read(signal)]
+      : [zipName, await zipFile(zipName, items, source, onSkip).read(signal)]
     const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
     const included = (await filesIn(items)).filter((found) => !isSkipped(found))
     if (skipped.length && !included.length) return skipped
@@ -1388,8 +1531,8 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
     const prepared = new File([contents], name, { type: 'application/octet-stream' })
     const { file, place } = await chooseFor(prepared, signal)
     if (place === 'cancelled') return []
-    const downloadAsZip = () => sendItems(items, baseName, 'zip')
-    isSent = await deliver(file, place, edits, { what: count(items), downloadAsZip }, signal)
+    const downloadAsZip = () => sendItems(items, baseName, source, 'zip')
+    isSent = await deliver(file, place, edits, { what: count(items), note, downloadAsZip }, signal)
     return isSent ? skipped : []
   }
   const action = (options: JobOptions) =>
@@ -1397,16 +1540,16 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
       if (error instanceof SourceError) return leftBehind(error)!
       throw error
     })
-  const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, 'rest') }
+  const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, source, 'rest') }
   await runJob(t.value.preparingDownload, null, action, {
-    problem: () => (isSent ? t.value.downloadedRest : undefined),
+    problem: () => (isSent ? withNote(t.value.downloadedRest, note) : undefined),
     failed: () => (only || sending === 'rest' ? undefined : others),
   })
 }
 
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
+  here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, rename, remove, undoDelete, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,

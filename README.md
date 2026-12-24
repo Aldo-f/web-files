@@ -24,7 +24,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 ### Zips and other archives
 
-- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password.
+- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password. A new zip or a download with several files from a protected archive gets the same password.
 - **Create a zip** from any selection.
 - **Other archives:** `.7z`, `.rar`, `.tar`, `.gz`, `.bz2` and `.xz`, including `.tar.gz`. Edits are saved as a new zip. If the archive had a password, you choose whether the zip gets it too. Windows File Explorer can't open a zip with that password, but 7-Zip and this app can. Unlike some `.7z` and `.rar` files, a zip can't hide the names of its files. The limit is 500 MB of unpacked files.
 
@@ -72,6 +72,8 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 | Tab | Leave the files, for example to the opened file |
 | F6 | Go from the opened file back to the files, but not from the preview of a PDF |
 | Shift + arrow keys, Home, End | Select more or fewer files |
+| Shift + click | Select or deselect everything from the file you ticked last to this one |
+| Ctrl + click | Select or deselect a file without opening it |
 | Ctrl + A | Select everything |
 | Esc | Clear the selection |
 | F2 | Rename |

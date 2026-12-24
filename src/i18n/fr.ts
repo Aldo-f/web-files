@@ -219,12 +219,22 @@ export const fr: Messages = {
 
   // Problems
   someFailed: 'Terminé, mais tout n’a pas fonctionné. Vérifiez les éléments ci-dessous.',
+  opening: (name) => `Ouverture de ${name}`,
+  reading: (name) => `Lecture de ${name}`,
+  readingStopped: 'Arrêté. Rien n’a changé.',
   stopped: 'Arrêté. Les éléments déjà terminés restent tels quels.',
   cantOpen: (name, reason) => `Impossible d’ouvrir « ${name} ». ${reason}`,
   cantAddFolder: (reason) => `Impossible d’ajouter ce dossier. ${reason}`,
   cantSave: (name, reason) => `Impossible d’enregistrer ${name}. ${reason}`,
   allowOpen: (name) => `Impossible d’ouvrir « ${name} » sans autorisation. Réessayez, et autorisez l’accès lorsque le navigateur le demande.`,
   allowChanges: (name) => `Cette action nécessite l’autorisation de modifier « ${name} ». Réessayez, et autorisez-la lorsque le navigateur le demande.`,
+  archiveIncomplete: 'Certains éléments de cette archive ne peuvent pas être affichés.',
+  linksLeftOut: (count) =>
+    count === 1 ? '1 lien vers un autre fichier a été omis.' : `${count} liens vers d’autres fichiers ont été omis.`,
+  fileDamaged: 'Il est endommagé.',
+  methodUnsupported: 'La méthode de compression utilisée n’est pas prise en charge ici.',
+  noWebAssembly:
+    'Ce navigateur ne peut ouvrir que les fichiers zip, car un composant nécessaire pour les autres archives (WebAssembly) est désactivé.',
   changesBlocked:
     'Vous pouvez consulter les fichiers de ce dossier, mais ce navigateur n’y autorise pas de modifications. L’administrateur de ce PC l’a peut-être configuré ainsi.',
   foldersBlocked:
@@ -310,7 +320,8 @@ export const fr: Messages = {
 
   // Archives
   archiveLarge: (limit) =>
-    `Le fichier est trop volumineux pour être ouvert ici. La limite est de ${limit} une fois extrait. Utilisez un programme comme 7-Zip pour celui-ci.`,
+    `Le fichier est trop volumineux pour être ouvert ici. La limite est de ${limit} une fois extrait.`,
+  use7Zip: 'Utilisez un programme comme 7-Zip pour celui-ci.',
   insideArchive: 'Vous êtes dans une archive. Les modifications sont enregistrées dans un nouveau fichier ZIP.',
   saveAsZip: 'Enregistrer en ZIP',
   createZip: 'Créer un ZIP',
@@ -410,6 +421,17 @@ export const fr: Messages = {
   pagesDeleted: (count, left) => `${count === 1 ? '1 page supprimée' : `${count} pages supprimées`}, reste ${left}.`,
   pageIncomplete: 'Une partie de cette page ne peut pas être affichée ici.',
   pagesHelp: 'Sélectionnez des pages pour les modifier. Faites-les glisser pour changer l’ordre.',
+  pdfDetails: (names: string) => `Informations dans ce fichier : ${names}`,
+  pdfDetailKinds: {
+    author: 'auteur',
+    title: 'titre',
+    path: 'un chemin sur un PC',
+    program: 'données du programme qui l’a créé',
+    scripts: 'scripts',
+  },
+  attachedFiles: (count: number) => (count === 1 ? '1 pièce jointe' : `${count} pièces jointes`),
+  removePdfDetails: 'Supprimer les informations',
+  pdfDetailsRemoved: 'Les informations seront supprimées à l’enregistrement.',
   pagesSelected: (count) => (count === 1 ? '1 page sélectionnée' : `${count} pages sélectionnées`),
   moveEarlier: 'Déplacer vers le début',
   moveLater: 'Déplacer vers la fin',

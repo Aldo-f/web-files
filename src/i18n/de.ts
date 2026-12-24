@@ -219,12 +219,22 @@ export const de: Messages = {
 
   // Problems
   someFailed: 'Fertig, aber nicht alles hat geklappt. Prüfen Sie die Elemente unten.',
+  opening: (name) => `${name} wird geöffnet`,
+  reading: (name) => `${name} wird gelesen`,
+  readingStopped: 'Abgebrochen. Es hat sich nichts geändert.',
   stopped: 'Abgebrochen. Was bereits erledigt ist, bleibt so.',
   cantOpen: (name, reason) => `„${name}“ kann nicht geöffnet werden. ${reason}`,
   cantAddFolder: (reason) => `Dieser Ordner kann nicht hinzugefügt werden. ${reason}`,
   cantSave: (name, reason) => `${name} kann nicht gespeichert werden. ${reason}`,
   allowOpen: (name) => `„${name}“ kann ohne Zugriff nicht geöffnet werden. Versuchen Sie es erneut, und erlauben Sie den Zugriff, wenn der Browser danach fragt.`,
   allowChanges: (name) => `Dafür ist die Erlaubnis nötig, „${name}“ zu ändern. Versuchen Sie es erneut, und stimmen Sie zu, wenn der Browser danach fragt.`,
+  archiveIncomplete: 'Einige Elemente in diesem Archiv können nicht angezeigt werden.',
+  linksLeftOut: (count) =>
+    count === 1 ? '1 Link auf eine andere Datei wurde ausgelassen.' : `${count} Links auf andere Dateien wurden ausgelassen.`,
+  fileDamaged: 'Sie ist beschädigt.',
+  methodUnsupported: 'Die verwendete Komprimierung wird hier nicht unterstützt.',
+  noWebAssembly:
+    'Dieser Browser kann nur Zip-Dateien öffnen, weil eine für andere Archive benötigte Komponente (WebAssembly) deaktiviert ist.',
   changesBlocked:
     'Sie können die Dateien in diesem Ordner ansehen, aber dieser Browser erlaubt hier keine Änderungen. Vielleicht hat der Administrator dieses PCs das so eingestellt.',
   foldersBlocked:
@@ -310,7 +320,8 @@ export const de: Messages = {
 
   // Archives
   archiveLarge: (limit) =>
-    `Die Datei ist zu groß, um sie hier zu öffnen. Die Grenze liegt entpackt bei ${limit}. Verwenden Sie dafür ein Programm wie 7-Zip.`,
+    `Die Datei ist zu groß, um sie hier zu öffnen. Die Grenze liegt entpackt bei ${limit}.`,
+  use7Zip: 'Verwenden Sie dafür ein Programm wie 7-Zip.',
   insideArchive: 'Sie befinden sich in einem Archiv. Änderungen werden als neue ZIP-Datei gespeichert.',
   saveAsZip: 'Als ZIP-Datei speichern',
   createZip: 'ZIP-Datei erstellen',
@@ -410,6 +421,17 @@ export const de: Messages = {
   pagesDeleted: (count, left) => `${count === 1 ? '1 Seite' : `${count} Seiten`} gelöscht, ${left} übrig.`,
   pageIncomplete: 'Ein Teil dieser Seite kann hier nicht angezeigt werden.',
   pagesHelp: 'Wählen Sie Seiten aus, um sie zu bearbeiten. Ziehen Sie sie, um die Reihenfolge zu ändern.',
+  pdfDetails: (names: string) => `Angaben in dieser Datei: ${names}`,
+  pdfDetailKinds: {
+    author: 'Autor',
+    title: 'Titel',
+    path: 'ein Pfad auf einem PC',
+    program: 'Daten des Programms, mit dem sie erstellt wurde',
+    scripts: 'Skripte',
+  },
+  attachedFiles: (count: number) => (count === 1 ? '1 Anhang' : `${count} Anhänge`),
+  removePdfDetails: 'Angaben entfernen',
+  pdfDetailsRemoved: 'Die Angaben werden beim Speichern entfernt.',
   pagesSelected: (count) => (count === 1 ? '1 Seite ausgewählt' : `${count} Seiten ausgewählt`),
   moveEarlier: 'Nach vorne verschieben',
   moveLater: 'Nach hinten verschieben',
