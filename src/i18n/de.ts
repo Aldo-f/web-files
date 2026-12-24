@@ -495,7 +495,7 @@ export const de: Messages = {
   blackingOut: 'Inhalt unter den Feldern wird entfernt',
   blackedOut: 'Ergebnis prüfen',
   blackedOutHelp: (pages) =>
-    `Alles unter den Feldern ist aus der neuen Datei verschwunden. Diese Seiten sind jetzt Bilder ohne Text, Links oder Formularfelder: ${pages}. Anhänge, Autor und andere Angaben der Datei wurden ebenfalls entfernt.`,
+    `Alles unter den Feldern ist aus der neuen Datei verschwunden. Diese Seiten sind jetzt Bilder ohne Text, Links oder Formularfelder: ${pages}. Anhänge, Lesezeichen, Autor und andere Angaben der Datei wurden ebenfalls entfernt.`,
   blackedOutIncomplete: (pages) =>
     `Ein Teil dieser Seiten kann hier nicht angezeigt werden und fehlt daher im Bild: ${pages}.`,
   blackedOutRepeated: (pages) =>

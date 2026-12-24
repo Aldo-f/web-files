@@ -493,7 +493,7 @@ export const en = {
   blackingOut: 'Removing what is under the boxes',
   blackedOut: 'Check the result',
   blackedOutHelp: (pages: string) =>
-    `Everything under the boxes is gone from the new file. These pages are now pictures without text, links or form fields: ${pages}. Attachments, the author and other details of the file are removed too.`,
+    `Everything under the boxes is gone from the new file. These pages are now pictures without text, links or form fields: ${pages}. Attachments, bookmarks, the author and other details of the file are removed too.`,
   blackedOutIncomplete: (pages: string) =>
     `Part of these pages can’t be shown here, so it is missing in the picture: ${pages}.`,
   blackedOutRepeated: (pages: string) =>

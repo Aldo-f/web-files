@@ -60,6 +60,10 @@ onBeforeUnmount(() => {
   padding: 0 1rem 1rem;
 }
 
+h3 {
+  margin: 0;
+}
+
 .problem {
   color: var(--danger);
 }

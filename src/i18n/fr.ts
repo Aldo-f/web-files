@@ -495,7 +495,7 @@ export const fr: Messages = {
   blackingOut: 'Suppression de ce qui est sous les cadres',
   blackedOut: 'Vérifiez le résultat',
   blackedOutHelp: (pages) =>
-    `Tout ce qui était sous les cadres a disparu du nouveau fichier. Ces pages sont maintenant des images sans texte, liens ni champs de formulaire : ${pages}. Les pièces jointes, l’auteur et les autres informations du fichier sont aussi supprimés.`,
+    `Tout ce qui était sous les cadres a disparu du nouveau fichier. Ces pages sont maintenant des images sans texte, liens ni champs de formulaire : ${pages}. Les pièces jointes, les signets, l’auteur et les autres informations du fichier sont aussi supprimés.`,
   blackedOutIncomplete: (pages) =>
     `Une partie de ces pages ne peut pas être affichée ici et manque donc dans l’image : ${pages}.`,
   blackedOutRepeated: (pages) =>

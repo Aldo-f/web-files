@@ -495,7 +495,7 @@ export const nl: Messages = {
   blackingOut: 'Verwijderen wat onder de vakken staat',
   blackedOut: 'Controleer het resultaat',
   blackedOutHelp: (pages) =>
-    `Alles onder de vakken is weg uit het nieuwe bestand. Deze pagina’s zijn nu afbeeldingen zonder tekst, links of formuliervelden: ${pages}. Bijlagen, de auteur en andere gegevens van het bestand zijn ook verwijderd.`,
+    `Alles onder de vakken is weg uit het nieuwe bestand. Deze pagina’s zijn nu afbeeldingen zonder tekst, links of formuliervelden: ${pages}. Bijlagen, bladwijzers, de auteur en andere gegevens van het bestand zijn ook verwijderd.`,
   blackedOutIncomplete: (pages) =>
     `Een deel van deze pagina’s kan hier niet worden getoond en ontbreekt dus in de afbeelding: ${pages}.`,
   blackedOutRepeated: (pages) =>
