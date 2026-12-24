@@ -356,6 +356,7 @@ export const nl: Messages = {
   width: 'Breedte',
   height: 'Hoogte',
   imageFailed: 'Deze afbeelding kan niet worden gewijzigd. Misschien is het bestand te groot.',
+  animatedImage: 'Deze afbeelding is geanimeerd. Je kunt ze hier niet aanpassen, want dan blijft alleen het eerste beeld over.',
 
   // Editing PDFs
   combinePdfs: 'Pdf’s samenvoegen',

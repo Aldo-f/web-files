@@ -354,6 +354,7 @@ export const fr: Messages = {
   width: 'Largeur',
   height: 'Hauteur',
   imageFailed: 'Cette image ne peut pas être modifiée. Elle est peut-être trop volumineuse.',
+  animatedImage: 'Cette image est animée. Vous ne pouvez pas la modifier ici, car seule sa première image serait conservée.',
 
   // Editing PDFs
   combinePdfs: 'Fusionner les PDF',

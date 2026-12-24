@@ -6,12 +6,12 @@ import { t } from '@/i18n'
 import { followDrag, type Drag } from '@/lib/drag'
 import { giveFocus } from '@/lib/focus'
 
-/** Formats the browser can write. Animated and vector images would lose what makes them special. */
+/** Formats the browser can write. GIF and vector images would lose what makes them special. */
 const EDITABLE = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const QUALITY = 0.92
 const MAX_SIDE = 16_384
 
-const props = defineProps<{ name: string; url: string; mime: string; changed: boolean; saving: boolean }>()
+const props = defineProps<{ name: string; url: string; mime: string; animated?: boolean; changed: boolean; saving: boolean }>()
 const emit = defineEmits<{ change: [changed: boolean]; save: []; failed: [] }>()
 
 const { announcement, announce } = useAnnouncement()
@@ -212,7 +212,8 @@ onBeforeUnmount(() => observer.disconnect())
       </div>
     </div>
 
-    <template v-if="EDITABLE.has(mime)">
+    <p v-if="animated" class="note">{{ t.animatedImage }}</p>
+    <template v-else-if="EDITABLE.has(mime)">
       <form v-if="tool === 'crop'" class="numbers" @submit.prevent="applyCrop">
         <p>{{ t.cropHelp }}</p>
         <label v-for="side in ['left', 'top', 'width', 'height'] as const" :key="side">
@@ -306,6 +307,11 @@ canvas {
 
 .numbers label {
   flex: 1 1 4.5rem;
+}
+
+.note {
+  padding: 0 1rem 0.75rem;
+  color: var(--muted);
 }
 
 .problem {
