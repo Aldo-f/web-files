@@ -16,6 +16,7 @@ import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
+import SystemFiles from '@/components/SystemFiles.vue'
 import { useBackButton } from '@/composables/useBackButton'
 import { useDialogs } from '@/composables/useDialogs'
 import { useFiles, type Level } from '@/composables/useFiles'
@@ -373,6 +374,7 @@ onBeforeUnmount(() => {
             </p>
 
             <ArchiveRisks v-if="archive" :key="archive.name" @vue:updated="reserveRoom" />
+            <SystemFiles v-if="archive" :key="`system ${archive.name}`" @vue:updated="reserveRoom" />
 
             <div v-if="incomplete.length" class="risks incomplete">
               <TriangleAlert aria-hidden="true" />

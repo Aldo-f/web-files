@@ -102,6 +102,43 @@ async function makeZip(name: string, contents: Record<string, string>, options =
   return fileEntry(new File([await writer.close()], name))
 }
 
+describe('system files of other computers', () => {
+  const MAC = { 'work/a.jpg': 'a', 'work/.DS_Store': 'x', '__MACOSX/work/._a.jpg': 'x' }
+  const pathsIn = async (folder: Folder) =>
+    (await filesIn(await folder.list())).map(({ file, path }) => [...path, file.name].join('/')).sort()
+
+  it('are left out when extracting, and shown in the archive', async () => {
+    await files.openUploads([await makeZip('mac.zip', MAC)])
+    await vi.waitFor(() => expect(files.systemFiles.value).toHaveLength(2))
+    const target = new MemoryFolder('target')
+    await files.extract(null, target, files.path.value[0]!)
+    expect(await pathsIn(target)).toEqual(['mac/work/a.jpg'])
+    expect(await target.descend(['mac']).names()).toEqual(['work'])
+    expect(files.notice.value?.text).toBe('Extracted to “mac”. Left out 2 system files.')
+  })
+
+  it('are left out of a new zip and a download, but not of a move', async () => {
+    disk.write('work/a.jpg', 'a')
+    disk.write('work/Thumbs.db', 'x')
+    disk.write('sub/b.txt', 'b')
+    await openDisk()
+    const zipping = files.createZip([entry('work')])
+    await answer('new.zip')
+    await zipping
+    expect(files.notice.value?.text).toBe('Created new.zip. Left out 1 system file.')
+    await files.downloadItems([entry('work')])
+    expect(files.notice.value?.text).toBe('Downloading work. Left out 1 system file.')
+    await files.open(entry('new.zip'))
+    expect(await pathsIn(files.here.value!)).toEqual(['work/a.jpg'])
+
+    await files.goUp(0)
+    const sub = entry('sub')
+    if (sub.kind !== 'directory') throw new Error('Not a folder')
+    await files.transfer('move', [entry('work')], await sub.open(), files.path.value[0]!)
+    expect(disk.contents()).toMatchObject({ sub: { work: { 'a.jpg': 'a', 'Thumbs.db': 'x' } } })
+  })
+})
+
 describe('leaving out suspicious files', () => {
   const openRisky = async () =>
     files.openUploads([

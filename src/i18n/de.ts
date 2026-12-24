@@ -364,6 +364,10 @@ export const de: Messages = {
   copyEverything: 'Alles kopieren',
   moveEverything: 'Alles verschieben',
   downloadEverything: 'Alles herunterladen',
+  systemFiles: (count) =>
+    `${count === 1 ? '1 Systemdatei von einem anderen Computer wird' : `${count} Systemdateien von einem anderen Computer werden`} beim Entpacken weggelassen.`,
+  systemFilesLeftOut: (count) => (count === 1 ? '1 Systemdatei wurde weggelassen.' : `${count} Systemdateien wurden weggelassen.`),
+  show: 'Anzeigen',
   leftOut: (count) =>
     count === 1 ? '1 verdächtige Datei wurde weggelassen.' : `${count} verdächtige Dateien wurden weggelassen.`,
   showAllRisks: 'Alle anzeigen',

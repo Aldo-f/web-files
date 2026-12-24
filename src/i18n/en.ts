@@ -364,6 +364,10 @@ export const en = {
   copyEverything: 'Copy everything',
   moveEverything: 'Move everything',
   downloadEverything: 'Download everything',
+  systemFiles: (count: number) =>
+    `${count === 1 ? '1 system file from another computer is' : `${count} system files from another computer are`} left out when extracting.`,
+  systemFilesLeftOut: (count: number) => `Left out ${count === 1 ? '1 system file' : `${count} system files`}.`,
+  show: 'Show',
   leftOut: (count: number) =>
     count === 1 ? 'Left out 1 suspicious file.' : `Left out ${count} suspicious files.`,
   showAllRisks: 'Show all',

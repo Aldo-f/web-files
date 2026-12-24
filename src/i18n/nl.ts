@@ -365,6 +365,10 @@ export const nl: Messages = {
   copyEverything: 'Alles kopiëren',
   moveEverything: 'Alles verplaatsen',
   downloadEverything: 'Alles downloaden',
+  systemFiles: (count) =>
+    `${count === 1 ? '1 systeembestand van een andere computer wordt' : `${count} systeembestanden van een andere computer worden`} bij het uitpakken weggelaten.`,
+  systemFilesLeftOut: (count) => (count === 1 ? '1 systeembestand is weggelaten.' : `${count} systeembestanden zijn weggelaten.`),
+  show: 'Tonen',
   leftOut: (count) =>
     count === 1 ? '1 verdacht bestand is weggelaten.' : `${count} verdachte bestanden zijn weggelaten.`,
   showAllRisks: 'Alles tonen',

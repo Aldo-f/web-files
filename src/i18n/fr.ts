@@ -364,6 +364,10 @@ export const fr: Messages = {
   copyEverything: 'Tout copier',
   moveEverything: 'Tout déplacer',
   downloadEverything: 'Tout télécharger',
+  systemFiles: (count) =>
+    `${count === 1 ? '1 fichier système d’un autre ordinateur est ignoré' : `${count} fichiers système d’un autre ordinateur sont ignorés`} lors de l’extraction.`,
+  systemFilesLeftOut: (count) => (count === 1 ? '1 fichier système a été ignoré.' : `${count} fichiers système ont été ignorés.`),
+  show: 'Afficher',
   leftOut: (count) =>
     count === 1 ? '1 fichier suspect a été exclu.' : `${count} fichiers suspects ont été exclus.`,
   showAllRisks: 'Tout afficher',
