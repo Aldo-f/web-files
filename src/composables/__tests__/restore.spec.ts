@@ -495,3 +495,38 @@ describe('two tabs that restore', () => {
     expect(Object.values(disk.userContents()).sort()).toEqual(all)
   })
 })
+
+describe('a disk that is gone', () => {
+  const reason = '“disk” is gone or can’t be reached. Check that the disk is connected.'
+  const notDone = (...names: string[]) => names.map((name) => expect.objectContaining({ name, reason: 'Not done.' }))
+
+  async function openTwoDeletions() {
+    disk.write('a.txt', 'a')
+    disk.write('b.txt', 'b')
+    const tab = await openTab()
+    await tab.remove('a.txt')
+    await tab.remove('b.txt')
+    return { ...tab, deletions: await tab.openTrash() }
+  }
+
+  it('stops Restore, and lists what did not come back', async () => {
+    const { files, restore, deletions } = await openTwoDeletions()
+    for (const step of STEPS) disk.when(step, 'a.txt', () => (disk.isGone = true))
+    await restore(...deletions)
+    expect(files.notice.value!.text).toContain(reason)
+    expect(files.notice.value!.failures).toEqual(notDone('a.txt', deletions[1]!))
+    disk.isGone = false
+    expect(Object.values(disk.userContents())).toEqual(expect.arrayContaining(['a', 'b']))
+  })
+
+  it('stops Empty, and lists what is still there', async () => {
+    const { files, answer, deletions } = await openTwoDeletions()
+    disk.when('remove', deletions[0]!, () => (disk.isGone = true))
+    const emptied = files.emptyOpenTrash()
+    await answer('')
+    await emptied
+    expect(files.notice.value!.text).toContain(reason)
+    expect(files.notice.value!.failures!.map((failure) => failure.reason)).toContain('Not done.')
+    expect(files.notice.value!.failures!.at(-1)!.name).toBe(deletions[1])
+  })
+})

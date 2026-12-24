@@ -1347,6 +1347,24 @@ describe('deleting', () => {
     expect(disk.contents()).toEqual({ 'a.txt': 'a', 'b.txt': 'b' })
   })
 
+  it('lists what is left when the disk goes, and still offers Undo', async () => {
+    for (const name of ['a', 'b', 'c']) disk.write(`${name}.txt`, name)
+    await openDisk()
+    disk.when('write', 'b.txt', () => (disk.isGone = true))
+    await files.remove(files.entries.value.slice())
+    expect(files.notice.value).toMatchObject({
+      kind: 'problem',
+      failures: [{ name: 'b.txt' }, { name: 'c.txt' }],
+      action: undefined,
+      otherAction: { label: 'Undo' },
+    })
+    expect(files.notice.value!.text).toContain('is gone or can’t be reached')
+    expect(files.notice.value!.text).toContain('Files finished before that: 1.')
+
+    await files.retry()
+    expect(files.notice.value!.text).toBe('Can’t open “disk”. “disk” is gone or can’t be reached. Check that the disk is connected.')
+  })
+
   it('can be undone again after an Undo that failed', async () => {
     for (const name of ['a', 'b']) disk.write(`${name}.txt`, name)
     await openDisk()
@@ -1481,6 +1499,89 @@ describe('deleting', () => {
     expect((await answer()).question.title).toContain('b.txt')
     await vi.waitFor(() => expect(disk.contents()).not.toHaveProperty('b.txt'))
     expect(Object.values(disk.userContents())).toEqual(['a'])
+  })
+})
+
+describe('a folder that can not be read', () => {
+  it('is not shown as empty, and comes back with Try again', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    disk.isGone = true
+    await files.refresh()
+    const shown = files.listProblem.value
+    expect(shown).toMatchObject({ kind: 'missing', name: 'disk', isWholeLocation: true })
+    expect(files.notice.value).toBeNull()
+    await files.refresh()
+    expect(files.listProblem.value).toBe(shown)
+
+    await files.retry()
+    expect(files.notice.value?.text).toContain('Can’t open “disk”.')
+    disk.isGone = false
+    await files.retry()
+    expect(files.listProblem.value).toBeNull()
+    expect(files.notice.value).toBeNull()
+    expect(names()).toEqual(['a.txt'])
+  })
+
+  it('gives a message for every action on what is still listed', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    const old = entry('a.txt')
+    const actions = {
+      createFolder: () => files.createFolder(),
+      rename: () => files.rename(old),
+      createZip: () => files.createZip([old]),
+      savePdfCopy: () => files.savePdfCopy('a.pdf', async () => new File([], 'a.pdf')),
+      remove: () => files.remove([old]),
+      addEntries: () => files.addEntries([text('b.txt', 'b')]),
+      downloadItems: () => files.downloadItems([old]),
+    }
+    for (const [name, act] of Object.entries(actions)) {
+      disk.isGone = false
+      await files.refresh()
+      disk.isGone = true
+      files.notice.value = null
+      await act()
+      expect(files.notice.value, name).toMatchObject({ kind: 'problem' })
+      expect(files.listProblem.value, name).toMatchObject({ kind: 'missing' })
+    }
+  })
+
+  it('asks for permission with a button, also right after a reload', async () => {
+    disk.write('a.txt', 'a')
+    disk.permission = 'prompt'
+    disk.answer = 'denied'
+    await openDisk()
+    expect(files.listProblem.value).toMatchObject({ kind: 'permission', name: 'disk' })
+    await files.allowAccess()
+    expect(files.notice.value?.text).toContain('“disk” can’t be opened without access.')
+    disk.answer = 'granted'
+    await files.allowAccess()
+    expect(files.listProblem.value).toBeNull()
+    expect(names()).toEqual(['a.txt'])
+  })
+
+  it('can be replaced by the folder in its new place', async () => {
+    await openDisk()
+    const { id } = files.current.value!
+    disk.isGone = true
+    await files.refresh()
+    const moved = new FakeDisk()
+    moved.write('b.txt', 'b')
+    vi.stubGlobal('window', { showDirectoryPicker: async () => moved.root })
+    await files.chooseAgain()
+    expect(files.locations.value.map((location) => location.id)).toEqual([id])
+    expect(files.listProblem.value).toBeNull()
+    expect(names()).toEqual(['b.txt'])
+  })
+
+  it('names a folder in it when only that one is gone', async () => {
+    disk.write('sub/a.txt', 'a')
+    await openDisk()
+    await files.open(entry('sub'))
+    disk.fail('list', 'sub', 'NotFoundError')
+    await files.refresh()
+    expect(files.listProblem.value).toMatchObject({ kind: 'missing', name: 'sub', isWholeLocation: false })
   })
 })
 
@@ -1792,6 +1893,43 @@ describe('moving, renaming and extracting', () => {
     const zip = await makeZip('b.zip', { 'x/README': '1', 'x/readme': '2', 'x/ReadMe': '3' })
     await files.extract(zip, top.folder, top)
     expect(files.notice.value?.text).toBe('Extracted to “b”. 2 names were changed, such as “b/x/readme (2)”.')
+  })
+
+  it('refuses a space at the start of a name in an added folder', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    const renaming = files.rename(entry('a.txt'))
+    expect((await answer(' b.txt')).problem).toBe('A name can’t start with a space or ~.')
+    await answer(null)
+    await renaming
+    const making = files.createFolder()
+    expect((await answer(' sub')).problem).toBe('A name can’t start with a space or ~.')
+    await answer(null)
+    await making
+    expect(disk.contents()).toEqual({ 'a.txt': 'a' })
+  })
+
+  it('counts items without a readable name, and leaves them out of a zip', async () => {
+    disk.write('docs/a.txt', 'a')
+    disk.write('docs/', 'one')
+    disk.write('', 'another')
+    await openDisk()
+    expect(names()).toEqual(['docs'])
+    expect(files.unnamed.value).toBe(1)
+    const making = files.createZip([entry('docs')])
+    await answer('docs')
+    await making
+    expect(names()).toEqual(['docs', 'docs.zip'])
+    expect(files.notice.value).toMatchObject({ kind: 'problem', text: 'Created docs.zip.' })
+    expect(files.notice.value?.failures).toMatchObject([{ name: 'docs' }])
+    await files.downloadItems([entry('docs')])
+    expect(downloads).toHaveLength(1)
+    expect(files.notice.value?.failures).toMatchObject([{ name: 'docs' }])
+    expect(files.notice.value?.action).toBeUndefined()
+    await files.open(entry('docs.zip'))
+    await files.open(entry('docs'))
+    expect(names()).toEqual(['a.txt'])
+    expect(files.unnamed.value).toBe(0)
   })
 
   it('allows names that only differ in case inside a zip', async () => {
@@ -2525,5 +2663,35 @@ describe('the selection after copying', () => {
     files.selected.value = new Set(['a.txt'])
     await files.transfer('copy', [entry('a.txt')], target, files.container.value!)
     expect(files.selection.value).toHaveLength(1)
+  })
+})
+
+describe('an old error', () => {
+  const damaged = 'Can’t open “bad.zip”.'
+  beforeEach(async () => {
+    await files.openUploads([text('bad.zip', 'x'), text('a.txt', 'a'), await makeZip('good.zip', { 'b.txt': 'b' })])
+    await files.open(entry('bad.zip'))
+    expect(files.notice.value?.text).toContain(damaged)
+  })
+
+  it.each(['a.txt', 'good.zip'])('goes away when %s opens', async (name) => {
+    await files.open(entry(name))
+    expect(files.notice.value).toBeNull()
+  })
+
+  it('goes away in another place', async () => {
+    await files.goTo(files.locations.value[0]!)
+    expect(files.notice.value).toBeNull()
+  })
+
+  it.each([
+    { failures: [{ name: 'c.txt', reason: 'full' }] },
+    { action: { label: 'Undo', run() {} } },
+  ])('stays with names or a button', async (extra) => {
+    const notice = { kind: 'problem' as const, text: 'Failed', ...extra }
+    files.notice.value = notice
+    await files.open(entry('good.zip'))
+    await files.open(entry('b.txt'))
+    expect(files.notice.value).toBe(notice)
   })
 })

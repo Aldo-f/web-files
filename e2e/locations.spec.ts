@@ -73,3 +73,28 @@ test('the dialog marks the folder that is open', async ({ page }) => {
   await folders.filter({ hasText: 'disk (2)' }).click()
   await expect(folders).toHaveText(['inside2Open now', 'other'])
 })
+
+test('a folder that is chosen again keeps a typed name, but not a number', async ({ page }) => {
+  await addTwoDisks(page)
+  const removeFolder = (place: number) =>
+    page.evaluate(async (number) => {
+      const root = await navigator.storage.getDirectory()
+      await (await root.getDirectoryHandle(`place${number}`)).removeEntry('disk', { recursive: true })
+      const work = await root.getDirectoryHandle(`work${number}`, { create: true })
+      Object.assign(window, { showDirectoryPicker: async () => work })
+      window.dispatchEvent(new Event('focus'))
+    }, place)
+  const chooseAgain = () => page.getByRole('button', { name: 'Choose the folder again' }).click()
+
+  await removeFolder(2)
+  await chooseAgain()
+  await expect(names(page)).toHaveText(['disk', 'work2'])
+
+  await page.getByRole('button', { name: 'Change the name of disk in this list' }).click()
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Name in this list' }).fill('USB stick')
+  await page.keyboard.press('Enter')
+  await page.locator('.location').first().click()
+  await removeFolder(1)
+  await chooseAgain()
+  await expect(names(page)).toHaveText(['USB stick', 'work2'])
+})
