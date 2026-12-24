@@ -153,6 +153,39 @@ button:disabled {
   color: var(--text);
 }
 
+:is(.button, .icon-button)[aria-pressed='true'],
+.marked {
+  position: relative;
+}
+
+/*
+ * What is active or open. The background alone is too faint, and Windows contrast themes remove it.
+ * Not an outline, because that shows the focus.
+ */
+:is(.button, .icon-button)[aria-pressed='true']::after,
+.marked::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  pointer-events: none;
+  content: '';
+}
+
+/* Over the border that the button already has. */
+.button[aria-pressed='true']::after {
+  inset: -1px;
+}
+
+/* A bar at the start of a row. */
+.marked.row::after {
+  inset-block: 0;
+  inset-inline: 0 auto;
+  border-width: 0;
+  border-inline-start-width: 4px;
+  border-radius: 0;
+}
+
 .field {
   width: 100%;
   min-height: 2.25rem;
