@@ -350,8 +350,12 @@ defineExpose({ focusRow, focusEntry })
           @click="pick($event, entry)"
         >
           <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" :aria-describedby="risks.has(entry.name) ? riskId(index) : undefined" @click="clicked($event, entry)">
-            <!-- A changed file gets a new thumbnail. -->
-            <FileThumbnail :key="entry.kind === 'file' ? `${entry.modified}${entry.size}` : ''" :entry="entry" />
+            <!-- A changed or unlocked file gets a new thumbnail. -->
+            <FileThumbnail
+              :key="entry.kind === 'file' ? `${entry.modified}${entry.size}${locked}` : ''"
+              :entry="entry"
+              :locked="locked"
+            />
             <span class="label"><FileLabel :name="entry.name" :grid="grid" /></span>
             <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
