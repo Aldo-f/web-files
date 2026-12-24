@@ -437,5 +437,9 @@ export const fr: Messages = {
   checksumMatches: 'Elles correspondent. Le fichier téléchargé est intact.',
   checksumDiffers: 'Elles ne correspondent pas. Le fichier est endommagé ou ce n’est pas celui que vous attendiez.',
   checksumSeveral: 'Cette liste contient plusieurs sommes de contrôle. Collez uniquement celle de ce fichier.',
+  checksumNotPossible: (algorithm) =>
+    `Ce navigateur ne peut pas calculer ${algorithm}, car un composant nécessaire (WebAssembly) est désactivé. Les codes SHA fonctionnent.`,
+  checksumTooLarge:
+    'Ce fichier est trop volumineux pour être vérifié, car un composant nécessaire (WebAssembly) est désactivé dans ce navigateur. Les fichiers jusqu’à 500 Mo fonctionnent.',
   checksumUnknown: 'Il ne s’agit pas d’une somme de contrôle MD5, SHA-1, SHA-256, SHA-384 ou SHA-512 complète.',
 }

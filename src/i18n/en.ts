@@ -434,6 +434,10 @@ export const en = {
   checksumMatches: 'They match. The download is intact.',
   checksumDiffers: 'They don’t match. The file is damaged or not the one you expected.',
   checksumSeveral: 'This list has several checksums. Paste only the one for this file.',
+  checksumNotPossible: (algorithm: string) =>
+    `This browser can’t calculate ${algorithm}, because a part it needs (WebAssembly) is turned off. SHA codes do work.`,
+  checksumTooLarge:
+    'This file is too large to check, because a part this browser needs for that (WebAssembly) is turned off. Files up to 500 MB do work.',
   checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256, SHA-384 or SHA-512 checksum.',
 }
 

@@ -43,6 +43,19 @@ test.beforeEach(async ({ page }) => {
   await page.goto('./')
 })
 
+test('checks SHA-256 without WebAssembly, and explains why MD5 is not possible', async ({ page }) => {
+  await page.addInitScript('delete window.WebAssembly')
+  await page.goto('./')
+  await openFiles(page, testFile('a.txt', 'abc'))
+  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveValue('abc')
+  await page.getByText('Check that a download is intact').click()
+  const field = page.getByRole('textbox', { name: 'Code from the website' })
+  await field.fill('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+  await expect(page.getByText('They match. The download is intact.')).toBeVisible()
+  await field.fill('900150983cd24fb0d6963f7d28e17f72')
+  await expect(page.getByText('This browser can’t calculate MD5')).toBeVisible()
+})
+
 test('finds the file in a pasted list of checksums', async ({ page }) => {
   const line = (name: string) => `${createHash('sha256').update(name).digest('hex')}  ${name}\n`
   await openFiles(page, testFile('two.txt', 'two.txt'))

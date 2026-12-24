@@ -340,7 +340,7 @@ defineExpose({ focusRow, focusEntry })
           v-for="(entry, index) in visible"
           :key="entry.name"
           data-row
-          :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
+          :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name }"
           @click="pick($event, entry)"
         >
           <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" :aria-describedby="risks.has(entry.name) ? riskId(index) : undefined" @click="clicked($event, entry)">
@@ -393,7 +393,7 @@ defineExpose({ focusRow, focusEntry })
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
           @click="pick($event, entry)"
         >
-          <td class="check">
+          <td class="check" :class="{ 'marked row': opened?.name === entry.name }">
             <input
               type="checkbox"
               tabindex="-1"
