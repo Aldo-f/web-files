@@ -63,7 +63,8 @@ test('says which attached files come along when combining', async ({ page }) => 
     for (const name of ['one.pdf', 'many.pdf', 'plain.pdf', 'plain2.pdf']) {
       await page.getByRole('checkbox', { name }).setChecked(names.includes(name))
     }
-    await page.getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
+    // Next to the PDF of the previous time there is no room for every action.
+    await chooseAction(page, 'Combine PDFs')
     await page.getByRole('dialog').getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
   }
   await openFiles(
