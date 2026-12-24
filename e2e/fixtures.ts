@@ -61,4 +61,12 @@ export async function openFiles(page: Page, ...files: TestFile[] | string[]) {
   await (await chooser).setFiles(files as TestFile[] | string[])
 }
 
+/** Does something with the ticked files. Without room for every action, some are under "More". */
+export async function chooseAction(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Clear selection' }).waitFor()
+  const action = page.getByRole('button', { name, exact: true })
+  if (!(await action.isVisible())) await page.getByRole('button', { name: 'More', exact: true }).click()
+  await action.click()
+}
+
 export { expect }
