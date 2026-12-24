@@ -11,7 +11,7 @@ export const fr: Messages = {
   closeWorkingCopy: 'Fermer la copie de travail',
   removeLocation: (name) => `Retirer ${name} de cette liste`,
   openFiles: 'Ouvrir des fichiers',
-  checkDownloads: 'Voir Téléchargements',
+  checkDownloads: 'Voir les téléchargements',
   addFolder: 'Ajouter un dossier',
   privacy:
     'Vos fichiers ne sont jamais envoyés vers un serveur. Le navigateur peut parler d’« importer » quand vous les ouvrez, mais ils restent sur ce PC. Sur un PC partagé, fermez cet onglet quand vous avez terminé.',
@@ -20,6 +20,7 @@ export const fr: Messages = {
     'Vous avez été absent un moment, et des modifications n’ont pas été téléchargées. Tout fermer les supprime.',
   continue: 'Continuer',
   closeEverything: 'Tout fermer',
+  colon: ' : ',
   language: 'Langue',
   sourceCode: 'Code source sur GitHub',
   copyAddress: 'Copier l’adresse',
@@ -62,7 +63,7 @@ export const fr: Messages = {
   extractTo: 'Extraire vers',
   rename: 'Renommer',
   delete: 'Supprimer',
-  clearSelection: 'Effacer la sélection',
+  clearSelection: 'Tout désélectionner',
   search: 'Rechercher dans ce dossier',
   addFiles: 'Ajouter des fichiers',
   newFolder: 'Nouveau dossier',
@@ -235,7 +236,7 @@ export const fr: Messages = {
   changesBlocked:
     'Vous pouvez consulter les fichiers de ce dossier, mais ce navigateur n’y autorise pas de modifications. L’administrateur de ce PC l’a peut-être configuré ainsi.',
   foldersBlocked:
-    'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir Téléchargements.',
+    'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir les téléchargements.',
   zipDamaged: 'L’archive est peut-être endommagée.',
   zipSourceGone:
     'L’original sur ce PC a peut-être été modifié, remplacé ou supprimé après son ouverture. Ce fichier ZIP ne peut donc pas être créé. Vous pouvez toujours télécharger les fichiers que vous y avez modifiés.',
@@ -291,7 +292,7 @@ export const fr: Messages = {
   risks: {
     hiddenDirection: () => 'Le nom contient des caractères cachés pour faire croire qu’il s’agit d’un autre type de fichier. Ne l’ouvrez pas.',
     doubleExtension: () => 'Un programme qui se fait passer pour un document ou une image. Ne l’ouvrez pas.',
-    hiddenProgram: () => 'Le fichier contient un programme, mais son nom laisse entendre le contraire. Ne l’ouvrez pas.',
+    hiddenProgram: () => 'Le fichier contient un programme, mais son nom indique autre chose. Ne l’ouvrez pas.',
     program: () => 'Il s’agit d’un programme. Ne l’exécutez que si vous faites confiance à sa provenance.',
     script: () => 'Il s’agit d’un script qui peut modifier votre PC. Ne l’exécutez que si vous faites confiance à sa provenance.',
     shortcut: () => 'Il s’agit d’un raccourci. Il peut ouvrir autre chose que ce qu’il indique.',
