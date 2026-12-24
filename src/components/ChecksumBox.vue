@@ -22,6 +22,7 @@ let controller = new AbortController()
 const wanted = computed(() => parseChecksums(expected.value, props.entry.name))
 /** The algorithm of the pasted checksum, because different algorithms never give the same value. */
 const needed = computed<Algorithm>(() => wanted.value?.algorithm ?? 'SHA-256')
+const isUnknown = computed(() => !!expected.value.trim() && !wanted.value)
 /** Null when there is nothing to compare yet. */
 const matches = computed(() =>
   wanted.value && result.value && wanted.value.algorithm === algorithm.value
@@ -89,11 +90,19 @@ onBeforeUnmount(() => controller.abort())
       <label>
         {{ t.expectedChecksum }}
         <!-- An input would remove the line breaks of a list. -->
-        <textarea v-model="expected" class="field" aria-describedby="checksum-help" rows="2" autocomplete="off" spellcheck="false"></textarea>
+        <textarea
+          v-model="expected"
+          class="field"
+          :aria-invalid="isUnknown"
+          aria-describedby="checksum-help checksum-status"
+          rows="2"
+          autocomplete="off"
+          spellcheck="false"
+        ></textarea>
       </label>
-      <p role="status">
+      <p id="checksum-status" role="status">
         <template v-if="problem">{{ problem }}</template>
-        <template v-else-if="expected.trim() && !wanted">{{ t.checksumUnknown }}</template>
+        <template v-else-if="isUnknown">{{ t.checksumUnknown }}</template>
         <template v-else-if="matches === false && !wanted?.isForThisFile">{{ t.checksumSeveral }}</template>
         <strong v-else-if="matches !== null" :class="{ wrong: !matches }">
           {{ matches ? t.checksumMatches : t.checksumDiffers }}
