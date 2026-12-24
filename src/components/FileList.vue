@@ -24,6 +24,7 @@ const COLUMNS = [
 const props = defineProps<{ search: string; grid: boolean }>()
 const { entries, editedHere, selected, selection, opened, loading, here, path, archive, open, goUp, rename, remove } =
   useFiles()
+const locked = computed(() => !!archive.value?.locked)
 
 // Newest first, because checking recent downloads is the main job.
 const column = ref<Column>('modified')
@@ -82,6 +83,10 @@ const details = (entry: Entry) => {
   if (entry.size !== null) return formatSize(entry.size)
   return extensionOf(entry.name).toUpperCase() || t.value.file
 }
+
+// The arrow keys go from name to name, so each name points to what else its row says.
+const riskId = (index: number) => `entry-risk-${index}`
+const detailsId = (index: number) => `entry-details-${index}`
 
 // --- Suspicious files ----------------------------------------------------
 
@@ -293,33 +298,39 @@ defineExpose({ focusRow, focusEntry })
           </button>
         </span>
       </div>
-      <ul class="grid">
+      <ul class="grid" aria-labelledby="folder-title">
         <li
-          v-for="entry in visible"
+          v-for="(entry, index) in visible"
           :key="entry.name"
           data-row
-          :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
+          :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name }"
         >
-          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" @click="clicked($event, entry)">
-            <!-- A changed file gets a new thumbnail. -->
-            <FileThumbnail :key="entry.kind === 'file' ? `${entry.modified}${entry.size}` : ''" :entry="entry" />
+          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" :aria-describedby="risks.has(entry.name) ? riskId(index) : undefined" @click="clicked($event, entry)">
+            <!-- A changed or unlocked file gets a new thumbnail. -->
+            <FileThumbnail
+              :key="entry.kind === 'file' ? `${entry.modified}${entry.size}${locked}` : ''"
+              :entry="entry"
+              :locked="locked"
+            />
             <span class="label">{{ entry.name }}</span>
             <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
           </button>
-          <input
-            type="checkbox"
-            tabindex="-1"
-            :aria-label="t.select(entry.name)"
-            :checked="selected.has(entry.name)"
-            @change="toggle(entry.name)"
-          />
-          <RiskIcon v-if="risks.get(entry.name)" :risk="risks.get(entry.name)!" />
+          <label class="tick">
+            <input
+              type="checkbox"
+              tabindex="-1"
+              :aria-label="t.select(entry.name)"
+              :checked="selected.has(entry.name)"
+              @change="toggle(entry.name)"
+            />
+          </label>
+          <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
         </li>
       </ul>
     </template>
 
-    <table v-else-if="matches.length">
+    <table v-else-if="matches.length" aria-labelledby="folder-title">
       <thead>
         <tr>
           <th class="check">
@@ -345,12 +356,12 @@ defineExpose({ focusRow, focusEntry })
       </thead>
       <tbody>
         <tr
-          v-for="entry in visible"
+          v-for="(entry, index) in visible"
           :key="entry.name"
           data-row
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
         >
-          <td class="check">
+          <td class="check" :class="{ 'marked row': opened?.name === entry.name }">
             <input
               type="checkbox"
               tabindex="-1"
@@ -361,18 +372,24 @@ defineExpose({ focusRow, focusEntry })
           </td>
           <td class="name">
             <div>
-              <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" @click="clicked($event, entry)">
+              <button
+                type="button"
+                data-entry
+                :tabindex="entry.name === tabStop ? 0 : -1"
+                :aria-describedby="risks.has(entry.name) ? `${riskId(index)} ${detailsId(index)}` : detailsId(index)"
+                @click="clicked($event, entry)"
+              >
                 <EntryIcon :entry="entry" />
                 <span class="label">{{ entry.name }}</span>
                 <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
               </button>
-              <RiskIcon v-if="risks.get(entry.name)" :risk="risks.get(entry.name)!" />
+              <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
             </div>
           </td>
           <td class="modified">
             {{ entry.kind === 'file' && entry.modified ? formatDate(entry.modified) : '' }}
           </td>
-          <td class="size">{{ details(entry) }}</td>
+          <td :id="detailsId(index)" class="size">{{ details(entry) }}</td>
         </tr>
       </tbody>
     </table>
@@ -503,13 +520,12 @@ td.name .label {
   text-align: end;
 }
 
+/* These go on to a second line for someone who sets wider text. */
 td.modified,
 td.size {
-  overflow: hidden;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 td.modified {
@@ -600,12 +616,18 @@ td.modified {
   color: var(--muted);
 }
 
-.grid input {
+/* Larger than the box, because a tap just beside it would open the file. */
+.tick {
   position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  width: 1.25rem;
-  height: 1.25rem;
+  top: 0;
+  left: 0;
+  padding: 0.5rem 0.75rem 0.75rem 0.5rem;
+}
+
+.tick input {
+  display: block;
+  width: 1.625rem;
+  height: 1.625rem;
   margin: 0;
 }
 

@@ -85,7 +85,7 @@ const EXE_CONTENTS = set('exe com scr pif cpl dll sys ocx drv efi mui ax acm tsp
 
 export const HEAD_LENGTH = 64
 
-const BLANKS_AT_END = new RegExp(`(?:${BLANK.source})+$`, 'u')
+const BLANKS_AT_END = new RegExp(`(?:${BLANK.source}){4}$`, 'u')
 
 const NAMED_REASONS: [RiskReason, Set<string>][] = [
   ['program', PROGRAMS],
@@ -103,7 +103,7 @@ export function nameRisk(name: string): Risk | null {
   if (reason) {
     const visible = base.replace(BLANK, '')
     // Many spaces push the real extension out of sight.
-    const isHidden = HARMLESS_LOOKING.test(visible) || (base.match(BLANKS_AT_END)?.[0].length ?? 0) >= 4
+    const isHidden = HARMLESS_LOOKING.test(visible) || BLANKS_AT_END.test(base)
     return isHidden ? { level: 'danger', reason: 'doubleExtension' } : { level: 'caution', reason }
   }
   return MACROS.has(extension) ? { level: 'caution', reason: 'macros' } : null

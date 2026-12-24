@@ -96,6 +96,8 @@ canvas {
   border: 1px solid var(--field-line);
   border-radius: var(--radius);
   background: #fff;
+  /* A contrast theme would make the background as dark as the ink. */
+  forced-color-adjust: none;
   cursor: crosshair;
   touch-action: none;
 }
