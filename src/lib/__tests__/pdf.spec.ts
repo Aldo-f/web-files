@@ -125,7 +125,7 @@ describe('combining', () => {
   it('gives every image its own page', async () => {
     const image = asFile(bytesOf(PNG), 'photo.png')
     const result = await combine([source(image), source(await makePdf(1))], 'all.pdf')
-    expect(await widths(result)).toEqual([0.75, 101])
+    expect(await widths(result)).toEqual([595.28, 101])
   })
 
   it('keeps links between pages working', async () => {
