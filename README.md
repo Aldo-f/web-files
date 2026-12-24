@@ -72,6 +72,8 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 | Tab | Leave the files, for example to the opened file |
 | F6 | Go from the opened file back to the files, but not from the preview of a PDF |
 | Shift + arrow keys, Home, End | Select more or fewer files |
+| Shift + click | Select or deselect everything from the file you ticked last to this one |
+| Ctrl + click | Select or deselect a file without opening it |
 | Ctrl + A | Select everything |
 | Esc | Clear the selection |
 | F2 | Rename |

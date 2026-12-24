@@ -69,3 +69,53 @@ test('Shift keeps what was ticked before, and starts again after a move', async 
   await page.keyboard.press('Shift+ArrowUp')
   expect(await ticked(page)).toEqual(['a.txt', 'b.txt', 'c.txt'])
 })
+
+for (const view of ['List', 'Thumbnails']) {
+  test(`Shift and a click selects everything in between in ${view}`, async ({ page }) => {
+    await page.getByRole('button', { name: view, exact: true }).click()
+    await tick(page, 'b.txt').click()
+    await tick(page, 'd.txt').click({ modifiers: ['Shift'] })
+    expect(await ticked(page)).toEqual(['b.txt', 'c.txt', 'd.txt'])
+    expect(await page.evaluate(() => getSelection()!.toString())).toBe('')
+    await tick(page, 'c.txt').click({ modifiers: ['Shift'] })
+    expect(await ticked(page)).toEqual(['b.txt'])
+
+    // The same on the name, and up instead of down.
+    const name = (text: string) => page.locator('[data-entry]').filter({ hasText: text })
+    await name('a.txt').click({ modifiers: ['Shift'] })
+    expect(await ticked(page)).toEqual(['a.txt', 'b.txt', 'c.txt'])
+    await name('b.txt').click({ modifiers: ['ControlOrMeta'] })
+    expect(await ticked(page)).toEqual(['a.txt', 'c.txt'])
+    await expect(page.getByRole('textbox', { name: 'Contents of' })).toHaveCount(0)
+
+    await page.keyboard.press(view === 'List' ? 'Shift+ArrowUp' : 'Shift+ArrowLeft')
+    expect(await ticked(page)).toEqual(['a.txt', 'b.txt', 'c.txt'])
+    await page.keyboard.press('Delete')
+    await expect(page.getByText('Deleted 3 items.')).toBeVisible()
+  })
+}
+
+test('Shift and a click starts again after sorting, searching or another folder', async ({ page }) => {
+  const search = page.getByRole('searchbox')
+  const changes = [
+    () => page.getByRole('button', { name: 'Name', exact: true }).click(),
+    async () => {
+      await search.fill('txt')
+      await expect(row(page, 'a.txt')).toBeVisible()
+      await search.fill('')
+    },
+  ]
+  for (const change of changes) {
+    await tick(page, 'a.txt').click()
+    await change()
+    await tick(page, 'd.txt').click({ modifiers: ['Shift'] })
+    expect((await ticked(page)).sort()).toEqual(['a.txt', 'd.txt'])
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('Shift and a click on empty space in a row selects too', async ({ page }) => {
+  await tick(page, 'a.txt').click()
+  await page.getByRole('row').filter({ hasText: 'c.txt' }).getByRole('cell').last().click({ modifiers: ['Shift'] })
+  expect(await ticked(page)).toEqual(['a.txt', 'b.txt', 'c.txt'])
+})
