@@ -553,6 +553,17 @@ describe('suspicious files', () => {
     expect(nameRisk(name)).toEqual({ reason, level })
   })
 
+  it('checks a name with many spaces fast', () => {
+    const name = `a${' '.repeat(60_000)}b.exe`
+    const start = performance.now()
+    expect(nameRisk(name)).toEqual({ reason: 'program', level: 'caution' })
+    expect(performance.now() - start).toBeLessThan(50)
+  })
+
+  it('sees the real extension of a very long name', () => {
+    expect(nameRisk(`a${' '.repeat(300)}.exe`)).toEqual({ reason: 'doubleExtension', level: 'danger' })
+  })
+
   it('leaves normal names alone', () => {
     for (const name of ['report.v2.pdf', 'my.photo.jpg', 'notes', 'backup.tar.gz']) {
       expect(nameRisk(name), name).toBeNull()
