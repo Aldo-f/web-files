@@ -37,7 +37,7 @@ import {
 } from '@/lib/operations'
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
-import { combine, PdfError, type MissingPages } from '@/lib/pdf'
+import { combine, PdfError, type MissingPages, type PageSize } from '@/lib/pdf'
 import { findRisks, leaveOut, type RiskReport } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
 import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
@@ -1594,7 +1594,7 @@ function attachedText(names: string[]) {
 }
 
 /** Makes one PDF from PDFs and images, in this order. */
-async function combinePdfs(items: FileEntry[], name: string) {
+async function combinePdfs(items: FileEntry[], name: string, pageSize: PageSize) {
   if (!(await mayUse(items)) || !(await unlocked(archive.value))) return
   let attached: string[] = []
   const onAttachments = (names: string[]) => (attached = names)
@@ -1602,7 +1602,7 @@ async function combinePdfs(items: FileEntry[], name: string) {
     name,
     (fullName, options) => {
       closeDiscarded(items)
-      return combine(items, fullName, { ...options, acceptsMissing, onAttachments })
+      return combine(items, fullName, { ...options, pageSize, acceptsMissing, onAttachments })
     },
     () => attachedText(attached),
   )
