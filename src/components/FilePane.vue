@@ -26,7 +26,7 @@ const TextEditor = part(() => import('./TextEditor.vue'))
 const MEMORY_LIMIT = 300 * 1024 * 1024
 
 type Preview =
-  | { kind: 'image'; url: string; mime: string; isAnimated: boolean }
+  | { kind: 'image'; url: string; file: File; mime: string; isAnimated: boolean }
   | { kind: 'video' | 'audio'; url: string; mime: string }
   | { kind: 'pdf'; url: string; file: File }
   | { kind: 'text'; content: TextContent }
@@ -74,13 +74,13 @@ async function read(entry: FileEntry): Promise<Preview> {
   if (kind === 'text') return { kind, content: await readText(file) }
   if (kind === 'document') return { kind, word: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
-  // Changed pages are saved from this file, also when its original was changed or replaced meanwhile.
+  // Changed pages and photos are saved from this file, also when its original was changed or replaced meanwhile.
   const canChange = entry.version || !location.value?.onDisk
-  const isHeld = kind === 'pdf' && canChange && fitsInMemory(file.size)
+  const isHeld = (kind === 'pdf' || mime === 'image/jpeg') && canChange && fitsInMemory(file.size)
   const typed = new File([isHeld ? await holdFile(file) : file], entry.name, { type: mime })
   const url = await previewUrl(typed)
   if (kind === 'pdf') return { kind, url, file: typed }
-  return kind === 'image' ? { kind, mime, url, isAnimated: await isAnimated(typed) } : { kind, mime, url }
+  return kind === 'image' ? { kind, mime, url, file: typed, isAnimated: await isAnimated(typed) } : { kind, mime, url }
 }
 
 /** Reads the risk when it is shown, because that check can finish after the preview fails. */
@@ -189,6 +189,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
           :key="preview.url"
           :name="opened.name"
           :url="preview.url"
+          :file="preview.file"
           :mime="preview.mime"
           :animated="preview.isAnimated"
           :changed="editorChanged"
