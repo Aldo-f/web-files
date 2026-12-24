@@ -53,6 +53,9 @@ export const nl: Messages = {
   onDiskHelp: (trash) =>
     `Dit zijn de echte bestanden op deze pc. Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
   selectedCount: (count) => `${count} geselecteerd`,
+  selected: 'Geselecteerd',
+  filesShown: (shown, total) => `${shown} van ${total} getoond`,
+  fileOpened: (name) => `${name} geopend`,
   selectionHelp: 'Vink bestanden aan om ze te kopiëren, verplaatsen, hernoemen of verwijderen.',
   selectionActions: 'Acties voor de selectie',
   more: 'Meer',

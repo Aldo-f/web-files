@@ -19,6 +19,7 @@ import { useBackButton } from '@/composables/useBackButton'
 import { useDialogs } from '@/composables/useDialogs'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { useFocus } from '@/composables/useFocus'
+import { useListAnnouncements } from '@/composables/useListAnnouncements'
 import { t } from '@/i18n'
 import { takeDropped } from '@/lib/drop'
 import { isFocusLost } from '@/lib/focus'
@@ -161,6 +162,7 @@ watch([opened, here], ([file, folder], [fileBefore, folderBefore]) => {
 const folder = useTemplateRef('folder')
 const list = useTemplateRef('list')
 const pane = useTemplateRef('pane')
+const announcement = useListAnnouncements(search, () => list.value?.matches ?? null)
 
 useFocus(
   computed(() => !!job.value || loading.value),
@@ -296,6 +298,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="app" :class="{ 'with-pane': opened, 'with-bar': here }">
+    <p class="visually-hidden" role="status" translate="no">{{ announcement }}</p>
     <LocationList :inert="!!job" />
 
     <main ref="work" class="work">
@@ -413,7 +416,8 @@ onBeforeUnmount(() => {
       <FilePane v-if="opened" ref="pane" :blocked="isFolderBlocked" :inert="!!job" @keydown.f6="goToRow" />
 
       <div class="status" aria-live="polite">
-        <div v-if="job" class="toast">
+        <!-- Changes with every file, so only the hidden status tells about it now and then. -->
+        <div v-if="job" class="toast" aria-live="off">
           <div>
             <strong>{{ job.label }}</strong>
             <p class="progress"><FileName :name="job.progress.name" /></p>

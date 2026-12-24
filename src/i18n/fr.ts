@@ -52,6 +52,9 @@ export const fr: Messages = {
   onDiskHelp: (trash) =>
     `Ce sont les vrais fichiers de ce PC. Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
   selectedCount: (count) => `Sélection : ${count}`,
+  selected: 'Sélectionné',
+  filesShown: (shown, total) => `Affichés : ${shown} sur ${total}`,
+  fileOpened: (name) => `${name} : ouvert`,
   selectionHelp: 'Cochez des fichiers pour les copier, les déplacer, les renommer ou les supprimer.',
   selectionActions: 'Actions pour la sélection',
   more: 'Plus',
