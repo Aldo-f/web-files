@@ -351,6 +351,7 @@ export const en = {
   width: 'Width',
   height: 'Height',
   imageFailed: 'This image can’t be changed. It may be too large.',
+  webpNotWritable: 'This browser can’t save WebP images, so you can’t change this one here. It works in Chrome, Edge and Firefox on a computer.',
   animatedImage: 'This image is animated. You can’t change it here, because only its first frame would be kept.',
 
   // Editing PDFs

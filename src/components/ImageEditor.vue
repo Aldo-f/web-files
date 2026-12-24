@@ -9,10 +9,19 @@ import { giveFocus } from '@/lib/focus'
 /** Formats the browser can write. GIF and vector images would lose what makes them special. */
 const EDITABLE = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const QUALITY = 0.92
+/** Safari can show WebP, but gives a PNG when it has to write one. */
+const canWrite = (mime: string) =>
+  mime !== 'image/webp' || document.createElement('canvas').toDataURL(mime).startsWith(`data:${mime}`)
 const MAX_SIDE = 16_384
 
 const props = defineProps<{ name: string; url: string; mime: string; animated?: boolean; changed: boolean; saving: boolean }>()
 const emit = defineEmits<{ change: [changed: boolean]; save: []; failed: [] }>()
+
+/** Why the tools are left out, when a person could expect them. */
+const obstacle = computed(() => {
+  if (props.animated) return t.value.animatedImage
+  return canWrite(props.mime) ? null : t.value.webpNotWritable
+})
 
 const { announcement, announce } = useAnnouncement()
 const image = useTemplateRef('image')
@@ -212,7 +221,7 @@ onBeforeUnmount(() => observer.disconnect())
       </div>
     </div>
 
-    <p v-if="animated" class="note">{{ t.animatedImage }}</p>
+    <p v-if="obstacle" class="note">{{ obstacle }}</p>
     <template v-else-if="EDITABLE.has(mime)">
       <form v-if="tool === 'crop'" class="numbers" @submit.prevent="applyCrop">
         <p>{{ t.cropHelp }}</p>

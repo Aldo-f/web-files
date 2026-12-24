@@ -354,6 +354,8 @@ export const fr: Messages = {
   width: 'Largeur',
   height: 'Hauteur',
   imageFailed: 'Cette image ne peut pas être modifiée. Elle est peut-être trop volumineuse.',
+  webpNotWritable:
+    'Ce navigateur ne peut pas enregistrer d’images WebP, vous ne pouvez donc pas modifier celle-ci ici. Cela fonctionne dans Chrome, Edge et Firefox sur un ordinateur.',
   animatedImage: 'Cette image est animée. Vous ne pouvez pas la modifier ici, car seule sa première image serait conservée.',
 
   // Editing PDFs
