@@ -483,7 +483,7 @@ export const en = {
   larger: 'Larger',
   smaller: 'Smaller',
   removeStamp: 'Remove from page',
-  done: 'Done',
+  backToPages: 'Back to all pages',
   unsupportedCharacters: (characters: string) => `These characters can’t be put in a PDF here: ${characters}`,
   signedTitle: 'This PDF has a digital signature',
   signedBody: 'Saving changes makes that signature invalid.',

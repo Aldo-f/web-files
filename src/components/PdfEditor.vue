@@ -16,13 +16,14 @@ import type { PdfDetails } from '@/lib/pdfDetails'
 import { openPages, type PdfPages } from '@/lib/pdfPages'
 import PdfPage from './PdfPage.vue'
 import PdfStamp from './PdfStamp.vue'
+import UnsavedText from './UnsavedText.vue'
 
 const THUMBNAIL_WIDTH = 280
 /** A longer list of pages is only counted in the name of a new file. */
 const MAX_LIST = 40
 
 const props = defineProps<{ file: File; saving: boolean }>()
-const emit = defineEmits<{ change: [changed: boolean]; save: [] }>()
+const emit = defineEmits<{ change: [changed: boolean]; save: []; stamping: [isStamping: boolean] }>()
 const { savePdfCopy } = useFiles()
 const { announcement, announce } = useAnnouncement()
 
@@ -54,6 +55,7 @@ const changed = computed(
     choices.value.some(({ index, turn }, position) => index !== position || turn !== 0),
 )
 watch(changed, (value) => emit('change', value))
+watch(stamping, (page) => emit('stamping', page !== null))
 
 const detailNames = computed(() => {
   if (!details.value) return ''
@@ -270,8 +272,11 @@ defineExpose({ makeFile })
       :number="stampedPosition + 1"
       @done="stopStamping"
     />
+    <footer v-if="pdf && stamping !== null">
+      <span class="saving"><UnsavedText :shown="changed" /></span>
+    </footer>
 
-    <template v-else-if="pdf">
+    <template v-if="pdf && stamping === null">
       <div class="selecting">
         <p aria-live="polite">{{ positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
         <button ref="selectButton" type="button" class="button" :disabled="positions.length === choices.length" @click="selectAll(true); giveFocus(() => clearButton)">{{ t.selectAll }}</button>
@@ -321,7 +326,7 @@ defineExpose({ makeFile })
           {{ t.extractRange }}
           <input v-model="range" class="field" autocomplete="off" :aria-invalid="rangeProblem" aria-describedby="range-problem" @input="rangeProblem = false" />
         </label>
-        <button class="button primary">{{ t.save }}</button>
+        <button class="button">{{ t.save }}</button>
         <p id="range-problem" class="problem" role="alert">{{ rangeProblem ? t.extractRangeWrong(choices.length) : '' }}</p>
       </form>
 
@@ -350,9 +355,12 @@ defineExpose({ makeFile })
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!changed" @click="startOver">
           <Undo2 aria-hidden="true" />
         </button>
-        <button type="button" class="button primary" :disabled="!changed || saving" @click="emit('save')">
-          <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
-        </button>
+        <span class="saving">
+          <UnsavedText :shown="changed" />
+          <button type="button" class="button primary" :disabled="!changed || saving" @click="emit('save')">
+            <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
+          </button>
+        </span>
       </footer>
     </template>
   </div>
@@ -500,7 +508,10 @@ footer {
   border-block-start: 1px solid var(--line);
 }
 
-footer .primary {
+.saving {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   margin-inline-start: auto;
 }
 

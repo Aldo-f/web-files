@@ -485,7 +485,7 @@ export const fr: Messages = {
   larger: 'Agrandir',
   smaller: 'Réduire',
   removeStamp: 'Retirer de la page',
-  done: 'Terminé',
+  backToPages: 'Retour à toutes les pages',
   unsupportedCharacters: (characters) => `Ces caractères ne peuvent pas être insérés dans un PDF ici : ${characters}`,
   signedTitle: 'Ce PDF comporte une signature numérique',
   signedBody: 'L’enregistrement des modifications rend cette signature invalide.',
