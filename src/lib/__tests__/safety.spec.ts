@@ -156,6 +156,51 @@ describe('archives read by 7-Zip', () => {
 describe('zips', () => {
   const only = async (zip: ZipArchive) => (await zip.root.list())[0] as FileEntry
 
+  describe('with a difference between the two descriptions of a file', () => {
+    const UTF8 = 0x800
+    const DATA_AFTER = 0x8
+
+    /** Changes the flags of a.txt in the list at the end of the zip, and maybe a size before its contents. */
+    async function changed(flags: number, { name = 'a.txt', size = 0, password = '' } = {}) {
+      const zip = await makeZip({ [name]: 'good text' }, { level: 0, dataDescriptor: false, password: password || undefined })
+      const bytes = Buffer.from(await zip.arrayBuffer())
+      const listed = bytes.indexOf('PK\x01\x02', 'latin1') + 8
+      bytes.writeUInt16LE(bytes.readUInt16LE(listed) ^ flags, listed)
+      bytes.writeUInt32LE(bytes.readUInt32LE(22) + size, 22)
+      return bytes
+    }
+    const open = (bytes: Buffer) => ZipArchive.open(new File([bytes as Buffer<ArrayBuffer>], 'a.zip'))
+
+    it('open when only the kind of letters in a plain name differs', async () => {
+      const file = await only(await open(await changed(UTF8)))
+      expect(await (await file.read()).text()).toBe('good text')
+      const chunks: Uint8Array[] = []
+      await file.writeTo(new WritableStream({ write: (chunk) => void chunks.push(chunk) }))
+      expect(Buffer.concat(chunks).toString()).toBe('good text')
+    })
+
+    it('open with a password too', async () => {
+      const zip = await open(await changed(UTF8, { password: 'pass' }))
+      expect(await zip.unlock('wrong')).toBe('wrong')
+      expect(await zip.unlock('pass')).toBe('open')
+      expect(await (await (await only(zip)).read()).text()).toBe('good text')
+    })
+
+    it('are still refused when it can matter', async () => {
+      const damaged = await changed(UTF8)
+      damaged.write('evil', damaged.indexOf('good text'))
+      const refused = [
+        damaged,
+        await changed(DATA_AFTER),
+        await changed(UTF8 | DATA_AFTER),
+        await changed(0, { size: 1 }),
+        await changed(UTF8, { size: 1 }),
+        await changed(UTF8, { name: 'é.txt' }),
+      ]
+      for (const bytes of refused) await expect((await only(await open(bytes))).read()).rejects.toThrow()
+    })
+  })
+
   it('refuse damaged contents', async () => {
     const bytes = Buffer.from(await (await makeZip({ 'a.txt': 'good text' }, { level: 0 })).arrayBuffer())
     bytes.write('evil', bytes.indexOf('good text'))
