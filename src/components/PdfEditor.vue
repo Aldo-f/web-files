@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowRight, FileOutput, PenLine, RotateCcw, RotateCw, Save, Trash2, Undo2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import { useDialogs } from '@/composables/useDialogs'
+import { useAnnouncement } from '@/composables/useAnnouncement'
 import { useFiles } from '@/composables/useFiles'
+import { mayBreakSignature } from '@/composables/useSignatureQuestion'
 import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
-import { splitName } from '@/lib/names'
-import { explainError } from '@/lib/operations'
+import { splitName, withEnding } from '@/lib/names'
+import { explainError, explainSaveError } from '@/lib/operations'
 import {
   changePages, checkPdf, extractPages, formatPages, moveItems, parsePages, quarterTurns,
   PdfError, type PageChoice, type Stamp,
@@ -16,11 +17,13 @@ import PdfPage from './PdfPage.vue'
 import PdfStamp from './PdfStamp.vue'
 
 const THUMBNAIL_WIDTH = 280
+/** A longer list of pages is only counted in the name of a new file. */
+const MAX_LIST = 40
 
 const props = defineProps<{ file: File; saving: boolean }>()
 const emit = defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
-const { ask } = useDialogs()
 const { savePdfCopy } = useFiles()
+const { announcement, announce } = useAnnouncement()
 
 const pdf = shallowRef<PdfPages | null>(null)
 const choices = shallowRef<PageChoice[]>([])
@@ -80,30 +83,86 @@ onBeforeUnmount(() => {
 const pageList = useTemplateRef('pageList')
 const addButton = useTemplateRef('addButton')
 const saveButton = useTemplateRef('saveButton')
+const selectButton = useTemplateRef('selectButton')
+const clearButton = useTemplateRef('clearButton')
 const focusPage = (position: number) => giveFocus(() => pageList.value?.querySelectorAll('button')[position])
+
+// --- Selecting -----------------------------------------------------------
+
+/** Where a range starts, and what was selected before it. Changes when someone selects a single page. */
+let rangeStart: { index: number; before: ReadonlySet<number> } | null = null
 
 function toggle(index: number) {
   const next = new Set(selected.value)
   if (!next.delete(index)) next.add(index)
   selected.value = next
+  rangeStart = { index, before: next }
+}
+
+function selectAll(select: boolean) {
+  selected.value = new Set(select ? choices.value.map(({ index }) => index) : [])
+  rangeStart = null
+}
+
+/** Selects everything from the last clicked page up to this one. */
+function selectUpTo(position: number, from: number) {
+  const known = choices.value.findIndex(({ index }) => index === rangeStart?.index)
+  if (known < 0) rangeStart = { index: choices.value[from]!.index, before: selected.value }
+  const [first, last] = [known < 0 ? from : known, position].toSorted((a, b) => a - b)
+  const range = choices.value.slice(first, last! + 1).map(({ index }) => index)
+  selected.value = new Set([...rangeStart!.before, ...range])
+}
+
+function click(event: MouseEvent, position: number) {
+  if (event.shiftKey) selectUpTo(position, position)
+  else toggle(choices.value[position]!.index)
+}
+
+function press(event: KeyboardEvent) {
+  if (event.key.toLowerCase() === 'a' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault()
+    selectAll(true)
+    return
+  }
+  const buttons = [...(event.currentTarget as HTMLElement).querySelectorAll('button')]
+  const from = buttons.indexOf(event.target as HTMLButtonElement)
+  if (!event.shiftKey || from < 0) return
+  const top = buttons[0]!.offsetTop
+  const columns = buttons.filter(({ offsetTop }) => offsetTop === top).length
+  const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }
+  const step = steps[event.key]
+  if (!step) return
+  event.preventDefault()
+  const position = Math.min(Math.max(from + step, 0), buttons.length - 1)
+  selectUpTo(position, from)
+  buttons[position]!.focus()
 }
 
 function rotate(direction: 1 | -1) {
   choices.value = choices.value.map((choice) =>
     isSelected(choice) ? { ...choice, turn: quarterTurns(choice.turn + direction) } : choice,
   )
+  announce(t.value.pagesTurned(positions.value.map((position) => position + 1), direction > 0))
 }
 
 function remove() {
   const first = positions.value[0]!
+  const before = choices.value.length
   choices.value = choices.value.filter((choice) => !isSelected(choice))
   const kept = new Set(choices.value.map(({ index }) => index))
   stamps.value = stamps.value.filter(({ page }) => kept.has(page))
-  selected.value = new Set()
+  selectAll(false)
   focusPage(Math.min(first, choices.value.length - 1))
+  announce(t.value.pagesDeleted(before - choices.value.length, choices.value.length))
 }
 
-const moveSelected = (position: number) => (choices.value = moveItems(choices.value, isSelected, position))
+function movePages(isMoving: (choice: PageChoice) => boolean, position: number) {
+  choices.value = moveItems(choices.value, isMoving, position)
+  const place = choices.value.findIndex(isMoving) + 1
+  announce(t.value.pagesMoved(choices.value.filter(isMoving).length, place, choices.value.length))
+}
+
+const moveSelected = (position: number) => movePages(isSelected, position)
 const moveEarlier = () => moveSelected(Math.max(0, positions.value[0]! - 1))
 const moveLater = () => moveSelected(Math.min(choices.value.length, positions.value.at(-1)! + 2))
 
@@ -132,7 +191,7 @@ function endDrag(moves: boolean) {
   if (moves && index !== null && target.value !== null) {
     // Dragging a selected page takes the whole selection along.
     const isMoving = selected.value.has(index) ? isSelected : (choice: PageChoice) => choice.index === index
-    choices.value = moveItems(choices.value, isMoving, target.value)
+    movePages(isMoving, target.value)
   }
   dragged.value = null
   target.value = null
@@ -143,7 +202,7 @@ function endDrag(moves: boolean) {
 function startOver() {
   choices.value = original()
   stamps.value = []
-  selected.value = new Set()
+  selectAll(false)
   problem.value = null
   focusPage(0)
 }
@@ -163,30 +222,21 @@ async function extract() {
   rangeProblem.value = !chosen
   if (!chosen) return
   const pages = chosen.map((position) => choices.value[position]!)
-  const suggestion = `${t.value.extractedName(splitName(props.file.name).base)} ${formatPages(chosen)}.pdf`
+  const list = formatPages(chosen)
+  const { extractedPages, extractedCount } = t.value
+  const ending = list.length > MAX_LIST ? extractedCount(chosen.length) : extractedPages(list)
+  const suggestion = withEnding(splitName(props.file.name).base, ` - ${ending}.pdf`)
   await savePdfCopy(suggestion, (name) => extractPages(props.file, name, pages, stamps.value))
 }
 
-async function mayBreakSignature() {
-  if (!signed) return true
-  const answer = await ask({
-    title: t.value.signedTitle,
-    body: t.value.signedBody,
-    confirm: t.value.saveAnyway,
-    danger: true,
-  })
-  return answer !== null
-}
-
 async function save() {
-  if (!(await mayBreakSignature())) return
+  if (signed && !(await mayBreakSignature())) return
   building.value = true
   problem.value = null
   try {
     emit('save', await changePages(props.file, props.file.name, choices.value, stamps.value))
   } catch (error) {
-    const isGone = error instanceof DOMException && ['NotReadableError', 'NotFoundError'].includes(error.name)
-    problem.value = () => (isGone ? t.value.pdfSourceGone : explainError(error))
+    problem.value = () => explainSaveError(error)
     giveFocus(() => saveButton.value)
   } finally {
     building.value = false
@@ -196,6 +246,7 @@ async function save() {
 
 <template>
   <div class="editor" :inert="building">
+    <p class="visually-hidden" role="status">{{ announcement }}</p>
     <p v-if="problem" class="problem" role="alert">{{ problem() }}</p>
     <p v-else-if="!pdf" class="help" role="status">{{ t.loadingPreview }}</p>
 
@@ -210,8 +261,12 @@ async function save() {
     />
 
     <template v-else-if="pdf">
-      <p class="help" aria-live="polite">{{ positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
-      <ol ref="pageList" class="pages" :aria-label="t.pages">
+      <div class="selecting">
+        <p aria-live="polite">{{ positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
+        <button ref="selectButton" type="button" class="button" :disabled="positions.length === choices.length" @click="selectAll(true); giveFocus(() => clearButton)">{{ t.selectAll }}</button>
+        <button ref="clearButton" type="button" class="button" :disabled="!positions.length" @click="selectAll(false); giveFocus(() => selectButton)">{{ t.clearSelection }}</button>
+      </div>
+      <ol ref="pageList" class="pages" :aria-label="t.pages" @keydown="press">
         <li
           v-for="(choice, position) in choices"
           :key="choice.index"
@@ -222,8 +277,13 @@ async function save() {
           @drop.prevent="endDrag(true)"
           @dragend="endDrag(false)"
         >
-          <button type="button" :aria-pressed="isSelected(choice)" :aria-label="t.page(position + 1)" @click="toggle(choice.index)">
-            <span class="thumbnail">
+          <button
+            type="button"
+            :aria-pressed="isSelected(choice)"
+            :aria-label="t.pageName(position + 1, choice.index + 1, choice.turn !== 0)"
+            @click="click($event, position)"
+          >
+            <span class="thumbnail" aria-hidden="true">
               <PdfPage
                 class="sheet"
                 :pages="pdf"
@@ -299,6 +359,19 @@ async function save() {
 
 .problem {
   color: var(--danger);
+}
+
+.selecting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem 0.75rem;
+}
+
+.selecting p {
+  flex: 1 1 10rem;
+  color: var(--muted);
 }
 
 .pages {

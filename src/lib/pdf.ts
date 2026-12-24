@@ -1,12 +1,16 @@
 import type {
   PDFContext, PDFDocument, PDFFont, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
 } from 'pdf-lib'
-import { imageTurn, isPng } from './imageHead'
-import { extensionOf } from './names'
-import { removeFields, removeStructure, type Removed } from './pdfCleanup'
-import { moveLabels, removePlaces } from './pdfPlaces'
+import { imageTurn, isPng, withoutDetails } from './imageHead'
+import { extensionOf, splitName } from './names'
+import { drawAnswers } from './pdfAnswers'
+import { attachmentsIn, listAttachments } from './pdfAttachments'
+import { reachable, removeFields, removeStructure, type Removed } from './pdfCleanup'
+import { addLayers } from './pdfLayers'
+import { linkDirectly, moveLabels, removePlaces } from './pdfPlaces'
+import { keepOnlyPages } from './pdfPrivate'
 
-export type PdfProblem = 'password' | 'damaged' | 'characters' | 'image'
+export type PdfProblem = 'password' | 'damaged' | 'browser' | 'unreadable' | 'characters' | 'image'
 
 export class PdfError extends Error {
   constructor(
@@ -151,6 +155,19 @@ function statedPageCount(lib: Library, doc: PDFDocument) {
   return count instanceof lib.PDFNumber ? count.asNumber() : 0
 }
 
+/**
+ * The library keeps an object that it can't read as it was. That is only safe when nothing in the
+ * file moves or disappears, because the numbers of other objects in it are not followed.
+ */
+function assertReadable(lib: Library, objects: Iterable<PDFObject | undefined>) {
+  for (const object of objects) {
+    if (!(object instanceof lib.PDFInvalidObject)) continue
+    const bytes = new Uint8Array(object.sizeInBytes())
+    object.copyBytesInto(bytes, 0)
+    if (/\d\s+\d+\s+R\b/.test(new TextDecoder('latin1').decode(bytes))) throw new PdfError('unreadable')
+  }
+}
+
 /** Fails when the file can't be edited. Tells how many pages can be saved, and whether it has a digital signature. */
 export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: number }> {
   const lib = await loadLibrary()
@@ -169,18 +186,43 @@ export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: nu
  * keeps links between the pages working.
  */
 function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
+  linkDirectly(lib, source)
   const copier = lib.PDFObjectCopier.for(source.context, target.context)
   for (const { ref } of source.getPages()) {
     const copy = copier.copy(ref)
     const node = target.context.lookup(copy) as PDFPage['node']
     target.addPage(lib.PDFPage.of(node, copy, target))
   }
+  addLayers(lib, target, source, copier.copy)
+  const attachments = attachmentsIn(lib, source).map((attachment) => ({ ...attachment, file: copier.copy(attachment.file) }))
+  assertReadable(lib, target.context.enumerateIndirectObjects().map(([, object]) => object))
+  return { source, copier, attachments }
+}
+
+type Appended = ReturnType<typeof appendPages>
+
+function languageOf(lib: Library, { catalog }: PDFDocument) {
+  const language = catalog.lookup(lib.PDFName.of('Lang'))
+  return language instanceof lib.PDFString || language instanceof lib.PDFHexString ? language.decodeText() : ''
+}
+
+/** The structure of several files can't be put together here, so only the one of a single PDF is kept. */
+function copyForScreenReaders(lib: Library, target: PDFDocument, pdfs: Appended[]) {
+  const languages = new Set(pdfs.map(({ source }) => languageOf(lib, source)))
+  const [language] = languages
+  if (language && languages.size === 1) target.catalog.set(lib.PDFName.of('Lang'), lib.PDFString.of(language))
+  const [only, ...others] = pdfs
+  if (!only || others.length) return
+  for (const key of ['StructTreeRoot', 'MarkInfo'].map((name) => lib.PDFName.of(name))) {
+    const value = only.source.catalog.get(key)
+    if (value) target.catalog.set(key, only.copier.copy(value))
+  }
 }
 
 async function appendImage(lib: Library, target: PDFDocument, file: Blob) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   // The contents decide, because names are sometimes wrong.
-  const image = await (isPng(bytes) ? target.embedPng(bytes) : target.embedJpg(bytes)).catch(() => {
+  const image = await (isPng(bytes) ? target.embedPng(bytes) : target.embedJpg(withoutDetails(bytes))).catch(() => {
     throw new PdfError('image')
   })
   const scale = Math.min(POINTS_PER_PIXEL, MAX_PAGE_SIDE / Math.max(image.width, image.height))
@@ -207,6 +249,8 @@ export interface CombineOptions {
   onProgress?(progress: { name: string; files: number }): void
   /** Decides whether to continue without the missing pages. */
   acceptsMissing?(missing: MissingPages): Promise<boolean>
+  /** Gets the names of the files inside the PDFs, which are in the new PDF too. */
+  onAttachments?(names: string[]): void
 }
 
 async function openComplete(lib: Library, file: Blob, name: string, { acceptsMissing }: CombineOptions) {
@@ -226,18 +270,26 @@ export async function combine(
   const { signal, onProgress } = options
   const lib = await loadLibrary()
   const target = await lib.PDFDocument.create()
+  target.setTitle(splitName(name).base)
+  const pdfs: Appended[] = []
   for (const [files, source] of sources.entries()) {
     signal?.throwIfAborted()
     onProgress?.({ name: source.name, files })
     try {
       const file = await source.read(signal)
-      if (isPdf(source.name)) appendPages(lib, target, await openComplete(lib, file, source.name, options))
-      else await appendImage(lib, target, file)
+      if (isPdf(source.name)) {
+        const doc = await openComplete(lib, file, source.name, options)
+        await drawAnswers(lib, doc)
+        pdfs.push(appendPages(lib, target, doc))
+      } else await appendImage(lib, target, file)
     } catch (error) {
       throw error instanceof PdfError ? new PdfError(error.problem, source.name) : error
     }
   }
   signal?.throwIfAborted()
+  copyForScreenReaders(lib, target, pdfs)
+  const attached = listAttachments(lib, target, pdfs.flatMap(({ attachments }) => attachments))
+  if (attached.length) options.onAttachments?.(attached)
   return toFile(target, name)
 }
 
@@ -245,18 +297,8 @@ export async function combine(
 
 /** Removes everything that nothing refers to any more, so deleted pages are really gone. */
 function dropUnused(lib: Library, context: PDFContext) {
-  const used = new Set<PDFRef>()
-  const waiting: (PDFObject | undefined)[] = Object.values(context.trailerInfo)
-  while (waiting.length) {
-    const object = waiting.pop()
-    if (object instanceof lib.PDFRef) {
-      if (used.has(object)) continue
-      used.add(object)
-      waiting.push(context.lookup(object))
-    } else if (object instanceof lib.PDFDict) waiting.push(...object.values())
-    else if (object instanceof lib.PDFArray) waiting.push(...object.asArray())
-    else if (object instanceof lib.PDFStream) waiting.push(object.dict)
-  }
+  const used = reachable(lib, context, Object.values(context.trailerInfo))
+  assertReadable(lib, [...used].map((ref) => context.lookup(ref)))
   for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref)
 }
 
@@ -335,8 +377,32 @@ interface Frame {
   place(right: number, down: number): { x: number; y: number }
 }
 
+/** The corners can be in any order. */
+const edgesOf = ({ x, y, width, height }: ReturnType<PDFPage['getCropBox']>) => ({
+  left: Math.min(x, x + width),
+  bottom: Math.min(y, y + height),
+  right: Math.max(x, x + width),
+  top: Math.max(y, y + height),
+})
+
+/** The part of the page that is shown. A crop box can be larger than the page itself. */
+function shownBox(page: PDFPage) {
+  const [crop, media] = [edgesOf(page.getCropBox()), edgesOf(page.getMediaBox())]
+  const left = Math.max(crop.left, media.left)
+  const bottom = Math.max(crop.bottom, media.bottom)
+  const [width, height] = [Math.min(crop.right, media.right) - left, Math.min(crop.top, media.top) - bottom]
+  if (width > 0 && height > 0) return { x: left, y: bottom, width, height }
+  return { x: media.left, y: media.bottom, width: media.right - media.left, height: media.top - media.bottom }
+}
+
+/** Large drawings can count in units of more than one point. */
+function unitOf(lib: Library, { node }: PDFPage) {
+  const unit = node.lookup(lib.PDFName.of('UserUnit'))
+  return unit instanceof lib.PDFNumber && unit.asNumber() > 0 ? unit.asNumber() : 1
+}
+
 function frameOf(page: PDFPage, turn: number): Frame {
-  const { x, y, width, height } = page.getCropBox()
+  const { x, y, width, height } = shownBox(page)
   const turns = quarterTurns(page.getRotation().angle / 90 + turn)
   const places: Frame['place'][] = [
     (right, down) => ({ x: x + right, y: y + height - down }),
@@ -375,10 +441,11 @@ export async function unsupportedCharacters(text: string): Promise<string[]> {
 function drawText(lib: Library, page: PDFPage, stamp: TextStamp, font: PDFFont) {
   const frame = frameOf(page, stamp.turn)
   const rotate = lib.degrees(frame.angle)
+  const size = stamp.size / unitOf(lib, page)
   for (const [index, line] of linesOf(stamp.text).entries()) {
     if (!canDraw(font, line)) throw new PdfError('characters')
-    const down = stamp.y * frame.height + (index * LINE_HEIGHT + BASELINE) * stamp.size
-    page.drawText(line, { ...frame.place(stamp.x * frame.width, down), size: stamp.size, font, rotate })
+    const down = stamp.y * frame.height + (index * LINE_HEIGHT + BASELINE) * size
+    page.drawText(line, { ...frame.place(stamp.x * frame.width, down), size, font, rotate })
   }
 }
 
@@ -430,7 +497,10 @@ export async function changePages(
   return toFile(await changedDocument(lib, file, choices, stamps), name)
 }
 
-/** Makes a new PDF with only these pages, without anything else from the original. */
+/**
+ * Makes a new PDF with only these pages. Changes a copy of the original instead of filling an empty
+ * PDF, because then the structure for screen readers, the links and the form stay.
+ */
 export async function extractPages(
   file: Blob,
   name: string,
@@ -438,9 +508,10 @@ export async function extractPages(
   stamps: Stamp[] = [],
 ): Promise<File> {
   const lib = await loadLibrary()
-  const target = await lib.PDFDocument.create()
-  appendPages(lib, target, await changedDocument(lib, file, choices, stamps))
-  return toFile(target, name)
+  const doc = await changedDocument(lib, file, choices, stamps)
+  keepOnlyPages(lib, doc, splitName(name).base)
+  dropUnused(lib, doc.context)
+  return toFile(doc, name)
 }
 
 // --- Choosing pages ------------------------------------------------------

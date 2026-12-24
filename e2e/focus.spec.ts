@@ -150,10 +150,10 @@ test('does not take focus back after a click on an empty place', async ({ page }
 test('keeps focus in the PDF editor', async ({ page }) => {
   await openFiles(page, await makePdf())
   await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
-  const first = page.getByRole('button', { name: 'Page 1', exact: true })
+  const first = page.getByRole('button', { name: /^Page 1\b/ })
   await first.press('Enter')
   await page.getByRole('button', { name: 'Delete pages' }).press('Enter')
-  await expect(page.getByRole('button', { name: 'Page 3' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Page 3/ })).toHaveCount(0)
   await expect(first).toBeFocused()
 
   await first.press('Enter')
@@ -201,8 +201,8 @@ test('keeps focus in the image editor', async ({ page }) => {
 
 test('keeps focus on the checksum button, and announces the result', async ({ page }) => {
   await openFiles(page, ...files('a.txt'))
-  await page.getByText('Checksum', { exact: true }).click()
-  const button = page.getByRole('button', { name: 'Calculate SHA-256' })
+  await page.getByText('Check that a download is intact').click()
+  const button = page.getByRole('button', { name: 'Show the code of this file (SHA-256)' })
   await button.press('Enter')
   await expect(page.locator('[aria-live=polite]').filter({ hasText: '982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1' })).toBeVisible()
   await expect(button).toBeFocused()

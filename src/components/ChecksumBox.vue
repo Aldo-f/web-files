@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { locale, t } from '@/i18n'
-import { checksum, parseChecksums, type Algorithm } from '@/lib/checksum'
+import { checksum, ChecksumError, parseChecksums, type Algorithm } from '@/lib/checksum'
 import type { FileEntry } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
 
@@ -29,6 +29,11 @@ const matches = computed(() =>
     : null,
 )
 
+function explain(error: unknown, used: Algorithm): string {
+  if (!(error instanceof ChecksumError)) return explainError(error)
+  return error.reason === 'large' ? t.value.checksumTooLarge : t.value.checksumNotPossible(used)
+}
+
 async function calculate(next: Algorithm) {
   controller.abort()
   controller = new AbortController()
@@ -47,7 +52,7 @@ async function calculate(next: Algorithm) {
     })
     if (!signal.aborted) result.value = value
   } catch (error) {
-    if (!signal.aborted) problem.value = explainError(error)
+    if (!signal.aborted) problem.value = explain(error, next)
   } finally {
     if (!signal.aborted) busy.value = false
   }
@@ -80,6 +85,20 @@ onBeforeUnmount(() => controller.abort())
   <details>
     <summary>{{ t.checksum }}</summary>
     <div class="content">
+      <p id="checksum-help">{{ t.checksumHelp }}</p>
+      <label>
+        {{ t.expectedChecksum }}
+        <!-- An input would remove the line breaks of a list. -->
+        <textarea v-model="expected" class="field" aria-describedby="checksum-help" rows="2" autocomplete="off" spellcheck="false"></textarea>
+      </label>
+      <p role="status">
+        <template v-if="problem">{{ problem }}</template>
+        <template v-else-if="expected.trim() && !wanted">{{ t.checksumUnknown }}</template>
+        <template v-else-if="matches === false && !wanted?.isForThisFile">{{ t.checksumSeveral }}</template>
+        <strong v-else-if="matches !== null" :class="{ wrong: !matches }">
+          {{ matches ? t.checksumMatches : t.checksumDiffers }}
+        </strong>
+      </p>
       <!-- One button that stays, because a button that disappears takes keyboard focus with it. -->
       <div class="progress">
         <span v-if="busy" aria-hidden="true">{{ t.calculating }} {{ percentage }}</span>
@@ -94,19 +113,6 @@ onBeforeUnmount(() => controller.abort())
           <code>{{ result }}</code>
         </p>
       </div>
-      <label>
-        {{ t.expectedChecksum }}
-        <!-- An input would remove the line breaks of a list. -->
-        <textarea v-model="expected" class="field" rows="2" autocomplete="off" spellcheck="false"></textarea>
-      </label>
-      <p role="status">
-        <template v-if="problem">{{ problem }}</template>
-        <template v-else-if="expected.trim() && !wanted">{{ t.checksumUnknown }}</template>
-        <template v-else-if="matches === false && !wanted?.isForThisFile">{{ t.checksumSeveral }}</template>
-        <strong v-else-if="matches !== null" :class="{ wrong: !matches }">
-          {{ matches ? t.checksumMatches : t.checksumDiffers }}
-        </strong>
-      </p>
     </div>
   </details>
 </template>
