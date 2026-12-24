@@ -9,6 +9,7 @@ import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import { isShortcut } from '@/lib/shortcut'
 import EntryIcon from './EntryIcon.vue'
+import FileLabel from './FileLabel.vue'
 import FileThumbnail from './FileThumbnail.vue'
 import RiskIcon from './RiskIcon.vue'
 
@@ -355,7 +356,7 @@ defineExpose({ focusRow, focusEntry })
               :entry="entry"
               :locked="locked"
             />
-            <span class="label">{{ entry.name }}</span>
+            <span class="label"><FileLabel :name="entry.name" :grid="grid" /></span>
             <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
           </button>
@@ -418,11 +419,12 @@ defineExpose({ focusRow, focusEntry })
                 type="button"
                 data-entry
                 :tabindex="entry.name === tabStop ? 0 : -1"
+                :title="entry.name"
                 :aria-describedby="risks.has(entry.name) ? `${riskId(index)} ${detailsId(index)}` : detailsId(index)"
                 @click="clicked($event, entry)"
               >
                 <EntryIcon :entry="entry" />
-                <span class="label">{{ entry.name }}</span>
+                <span class="label" :class="{ tight: editedHere.has(entry.name) }"><FileLabel :name="entry.name" :grid="grid" /></span>
                 <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
               </button>
               <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
@@ -538,6 +540,12 @@ td.name button:focus-visible {
 }
 
 td.name .label {
+  flex-shrink: 1000;
+  min-width: 0;
+}
+
+td.name .edited {
+  flex-shrink: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -619,6 +627,7 @@ td.modified {
 .grid li {
   position: relative;
   border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .grid li:hover {
@@ -638,17 +647,16 @@ td.modified {
   padding: 0.5rem;
   border: 0;
   border-radius: var(--radius);
-  background: none;
+  background: inherit;
 }
 
 .grid .label {
-  display: -webkit-box;
   width: 100%;
+  /* Two lines. */
+  max-height: 2.9em;
   margin-top: 0.5rem;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  background: inherit;
   overflow-wrap: anywhere;
 }
 
@@ -700,6 +708,11 @@ td.modified {
 }
 
 @container (max-width: 34rem) {
+  /* Room for the ending of a long name. The mark explains itself in a tooltip. */
+  td.name .tight {
+    min-width: 6.5rem;
+  }
+
   .modified {
     display: none;
   }
