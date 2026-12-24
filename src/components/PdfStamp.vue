@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Check, PenLine, Trash2, Type, ZoomIn, ZoomOut } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { t } from '@/i18n'
+import { useAnnouncement } from '@/composables/useAnnouncement'
+import { locale, t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
-import { unsupportedCharacters, type Stamp } from '@/lib/pdf'
+import { quarterTurns, unsupportedCharacters, type Stamp } from '@/lib/pdf'
 import type { PdfPages } from '@/lib/pdfPages'
 import PdfPage from './PdfPage.vue'
 import PdfStampLayer from './PdfStampLayer.vue'
@@ -12,12 +13,15 @@ import SignaturePad from './SignaturePad.vue'
 const DRAW_WIDTH = 1400
 const TEXT_SIZE = 14
 const GROW = 1.15
+/** Holding an arrow key moves on and on, so only the place where it ends is read. */
+const PAUSE = 500
 
 const props = defineProps<{ pages: PdfPages; index: number; turn: number; number: number }>()
 const emit = defineEmits<{ done: [] }>()
 /** What is on this page. */
 const stamps = defineModel<Stamp[]>({ required: true })
 
+const { announcement, announce } = useAnnouncement()
 const activeId = ref<number | null>(null)
 const signing = ref(false)
 const wrong = ref('')
@@ -33,6 +37,20 @@ onMounted(() => giveFocus(() => textButton.value))
 
 const replace = (stamp: Stamp) =>
   (stamps.value = stamps.value.map((item) => (item.id === stamp.id ? stamp : item)))
+
+/** Where the start of the stamp is on the page as it is shown. The stamp can be older than the last turn. */
+function shownPlace({ x, y, turn }: Stamp): [left: number, top: number] {
+  const places: [number, number][] = [[x, y], [1 - y, x], [1 - x, 1 - y], [y, 1 - x]]
+  return places[quarterTurns(props.turn - turn)]!
+}
+
+function change(stamp: Stamp) {
+  const before = stamps.value.find(({ id }) => id === stamp.id)
+  replace(stamp)
+  if (before?.x === stamp.x && before.y === stamp.y) return
+  const [left, top] = shownPlace(stamp).map((part) => part.toLocaleString(locale.value, { style: 'percent' }))
+  announce(t.value.stampPlace(left!, top!), PAUSE)
+}
 
 function add(stamp: Stamp) {
   stamps.value = [...stamps.value, stamp]
@@ -128,6 +146,7 @@ watch(
 
 <template>
   <div class="stamp-editor">
+    <p class="visually-hidden" role="status">{{ announcement }}</p>
     <div class="bar">
       <button ref="textButton" type="button" class="button" @click="addText"><Type aria-hidden="true" />{{ t.addText }}</button>
       <button ref="signatureButton" type="button" class="button" :aria-pressed="signing" @click="signing = !signing">
@@ -178,7 +197,7 @@ watch(
           :active="stamp.id === activeId"
           :label="labelOf(stamp)"
           @activate="activeId = stamp.id"
-          @change="replace"
+          @change="change"
           @remove="remove(stamp.id)"
         />
       </PdfPage>
