@@ -836,6 +836,19 @@ describe('saving another archive as a zip', () => {
   })
 })
 
+it('says that a file in a zip has another password', async () => {
+  const writer = new ZipWriter(new BlobWriter())
+  for (const name of ['one', 'two']) await writer.add(name, new TextReader(name), { password: name })
+  await files.openUploads([fileEntry(new File([await writer.close()], 'mixed.zip'))])
+  const downloading = files.downloadItems([entry('one'), entry('two')])
+  await answer('two')
+  await downloading
+  expect(files.notice.value).toMatchObject({
+    failures: [{ name: 'one', reason: expect.stringContaining('It has another password') }],
+    action: { label: 'Download the others' },
+  })
+})
+
 describe('a new zip of files in an archive', () => {
   const CONTENTS = { 'a.txt': 'a', 'dir/b.txt': 'b', 'dir/c.txt': 'c' }
 
@@ -1116,6 +1129,42 @@ describe('withdrawing access during a copy', () => {
     await files.goTo(files.locations.value.find(({ onDisk }) => !onDisk)!)
     await files.downloadItems([entry('note.txt')])
     expect(await downloads[0]!.text()).toBe('edited')
+  })
+})
+
+describe('dropped files that take a while to read', () => {
+  let finish: () => void
+  /** Reads like a drop does, but not before `finish` is called. */
+  const read = async ({ signal }: { signal?: AbortSignal }) => {
+    await new Promise<void>((resolve) => (finish = resolve))
+    signal?.throwIfAborted()
+    return { entries: [text('new.txt', 'new')], failures: [] }
+  }
+
+  it('go to the folder that was open when they were dropped', async () => {
+    disk.write('one/a.txt', 'a')
+    disk.write('two/b.txt', 'b')
+    await openDisk()
+    await files.open(entry('one'))
+    const adding = files.addDropped(read)
+    await vi.waitFor(() => expect(files.job.value?.label).toBe('Adding files'))
+    await files.goUp(0)
+    await files.open(entry('two'))
+    finish()
+    await adding
+    expect(disk.contents()).toEqual({ 'one/a.txt': 'a', 'one/new.txt': 'new', 'two/b.txt': 'b' })
+  })
+
+  it.each([
+    ['opens', false, ['new.txt']],
+    ['opens nothing after Stop', true, []],
+  ])('%s on the start screen', async (_, isStopped, expected) => {
+    const adding = files.addDropped(read)
+    await vi.waitFor(() => expect(files.job.value?.label).toBe('Adding files'))
+    if (isStopped) files.job.value!.cancel()
+    finish()
+    await adding
+    expect(names()).toEqual(expected)
   })
 })
 

@@ -2,6 +2,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { ArchiveError, isArchive, MEMORY_LIMIT, openArchive } from '@/lib/archives'
 import { canChoosePlace, choosePlace, download, downloadedName, type Place, writeTo } from '@/lib/download'
+import type { Dropped } from '@/lib/drop'
 import { asEdited, type Edit, editsOf, filesIn, type FoundFile, isEdited, markNew } from '@/lib/edits'
 import {
   ChangedError,
@@ -447,6 +448,13 @@ async function goTo(location: Location, isAgreed = false) {
   await show([{ folder: location.folder }])
 }
 
+/** The start screen, without closing any location. */
+async function goToStart() {
+  if (!(await mayLeaveFor([]))) return
+  current.value = null
+  await show([])
+}
+
 async function goUp(index: number) {
   const levels = path.value.slice(0, index + 1)
   if (levels.length < path.value.length && (await mayLeaveFor(levels))) await show(levels)
@@ -751,9 +759,18 @@ async function removeLocation(location: Location) {
 }
 
 /** Opens picked or dropped items as working copies. A single item opens right away. */
-async function openUploads(items: Entry[]) {
+/** `unreadable` is what could not be read at all. */
+async function openUploads(items: Entry[], unreadable: Failure[] = []) {
   const isAgreed = hasUnsaved()
-  if (!items.length || !(await mayLeaveFor([]))) return
+  if (items.length && !(await mayLeaveFor([]))) return
+  if (items.length) await putInUploads(items, isAgreed)
+  if (!unreadable.length) return
+  const earlier = notice.value?.kind === 'problem' ? `${notice.value.text} ` : ''
+  problem(earlier + t.value.someFailed, unreadable)
+}
+
+/** `isAgreed` when the person already chose to lose what is not saved. */
+async function putInUploads(items: Entry[], isAgreed: boolean) {
   let location = locations.value.find((item) => item.id === UPLOADS)
   if (!location) {
     const folder = new MemoryFolder(() => t.value.openedFiles)
@@ -918,12 +935,30 @@ async function createFolder() {
 }
 
 async function addEntries(added: Entry[]) {
-  const folder = here.value
-  if (!folder || !added.length || !(await canChange(folder))) return
+  if (added.length) await addTo(here.value, async () => ({ entries: added, failures: [] }))
+}
+
+/** Adds what was dropped to the folder that is open now, also when reading it takes a while. */
+async function addDropped(read: (options: JobOptions) => Promise<Dropped>) {
+  if (here.value) return addTo(here.value, read)
+  let dropped: Dropped | undefined
+  await runJob(t.value.addingFiles, null, async (options) => {
+    dropped = await read(options)
+    return []
+  })
+  if (dropped) await openUploads(dropped.entries, dropped.failures)
+}
+
+async function addTo(folder: Folder | null, read: (options: JobOptions) => Promise<Dropped>) {
   const level = container.value
-  await runJob(t.value.addingFiles, withNewNames(t.value.added(count(added))), (options) => {
-    markChanged(level)
-    return copyEntries(added, folder, options)
+  if (!(await canChange(folder))) return
+  let added: Entry[] = []
+  const done = (...result: [Placed[], string[]]) => withNewNames(t.value.added(count(added)))(...result)
+  await runJob(t.value.addingFiles, done, async (options) => {
+    const { entries, failures } = await read(options)
+    added = entries
+    if (added.length) markChanged(level)
+    return [...failures, ...(await copyEntries(added, folder!, options))]
   })
 }
 
@@ -1261,7 +1296,7 @@ async function createZip(items: Entry[]) {
   const source = passwordSource.value
   await runJob(t.value.creatingZip, () => withNote(t.value.created(name), passwordNote(source)), async ({ signal, onProgress }) => {
     onProgress?.({ name, files: 0 })
-    const zip = zipFile(name, items, source)
+    const zip = zipFile(name, items, { source, onProgress })
     const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
@@ -1503,10 +1538,10 @@ async function saveZip() {
   const note = newZipNote ?? undefined
 
   const done = isUpload ? null : () => withNote(t.value.saved(name), note)
-  await runJob(t.value.savingZip, done, async ({ signal }) => {
+  await runJob(t.value.savingZip, done, async ({ signal, onProgress }) => {
     // The save dialog shows the name, so it has to be known before that.
     if (isUpload && !zip.isZip) name = parent.nameSet(await parent.names()).claim(name)
-    const zipped = await zip.toFile(name, source)
+    const zipped = await zip.toFile(name, { source, onProgress })
     let contents: File | null = null
     try {
       if (!current.value?.onDisk) contents = await zipped.read(signal)
@@ -1611,10 +1646,10 @@ async function sendItems(
   const onSkip = sending === 'rest' ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
   let isSent = false
 
-  const send = async ({ signal }: JobOptions) => {
+  const send = async ({ signal, onProgress }: JobOptions) => {
     const [name, contents] = only
       ? [only.name, await readable(only, only.name, signal)]
-      : [zipName, await zipFile(zipName, items, source, onSkip).read(signal)]
+      : [zipName, await zipFile(zipName, items, { source, onSkip, onProgress }).read(signal)]
     const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
     const included = (await filesIn(items)).filter((found) => !isSkipped(found))
     if (skipped.length && !included.length) return skipped
@@ -1641,7 +1676,7 @@ async function sendItems(
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
-  offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
+  offerReload, refresh, goTo, goToStart, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
