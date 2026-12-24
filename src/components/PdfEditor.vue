@@ -345,7 +345,7 @@ defineExpose({ makeFile })
       <span class="saving"><UnsavedText :shown="changed" /></span>
     </footer>
 
-    <template v-if="pdf && stamping === null">
+    <template v-if="pdf && stamping === null && !result">
       <div class="selecting">
         <p aria-live="polite">{{ positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
         <button ref="selectButton" type="button" class="button" :disabled="positions.length === choices.length" @click="selectAll(true); giveFocus(() => clearButton)">{{ t.selectAll }}</button>
