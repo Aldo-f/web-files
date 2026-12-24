@@ -217,12 +217,22 @@ export const en = {
 
   // Problems
   someFailed: 'Some items could not be finished.',
+  opening: (name: string) => `Opening ${name}`,
+  reading: (name: string) => `Reading ${name}`,
+  readingStopped: 'Stopped. Nothing has changed.',
   stopped: 'Stopped. Items that were already finished stay as they are.',
   cantOpen: (name: string, reason: string) => `Can’t open “${name}”. ${reason}`,
   cantAddFolder: (reason: string) => `Can’t add this folder. ${reason}`,
   cantSave: (name: string, reason: string) => `Can’t save ${name}. ${reason}`,
   allowOpen: (name: string) => `Allow access to open “${name}”.`,
   allowChanges: (name: string) => `Allow changes to “${name}” to do this.`,
+  archiveIncomplete: 'Some items in this archive can’t be shown.',
+  linksLeftOut: (count: number) =>
+    count === 1 ? '1 link to another file is left out.' : `${count} links to other files are left out.`,
+  fileDamaged: 'It is damaged.',
+  methodUnsupported: 'It is compressed in a way that isn’t supported here.',
+  noWebAssembly:
+    'This browser can only open zips, because a part it needs for other archives (WebAssembly) is turned off.',
   changesBlocked:
     'You can look at the files in this folder, but this browser doesn’t allow changes here. The administrator of this PC may have set that.',
   foldersBlocked:
@@ -402,6 +412,17 @@ export const en = {
   pagesDeleted: (count: number, left: number) => `Deleted ${count === 1 ? '1 page' : `${count} pages`}, ${left} left.`,
   pageIncomplete: 'Part of this page can’t be shown here.',
   pagesHelp: 'Select pages to change them. Drag to change the order.',
+  pdfDetails: (names: string) => `Details in this file: ${names}`,
+  pdfDetailKinds: {
+    author: 'author',
+    title: 'title',
+    path: 'a path on a PC',
+    program: 'data of the program that made it',
+    scripts: 'scripts',
+  },
+  attachedFiles: (count: number) => (count === 1 ? '1 attachment' : `${count} attachments`),
+  removePdfDetails: 'Remove details',
+  pdfDetailsRemoved: 'The details are removed when you save.',
   pagesSelected: (count: number) => (count === 1 ? '1 page selected' : `${count} pages selected`),
   moveEarlier: 'Move earlier',
   moveLater: 'Move later',
