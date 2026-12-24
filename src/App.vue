@@ -19,7 +19,7 @@ import { useDialogs } from '@/composables/useDialogs'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { useFocus } from '@/composables/useFocus'
 import { t } from '@/i18n'
-import { droppedEntries } from '@/lib/drop'
+import { takeDropped } from '@/lib/drop'
 import { isFocusLost } from '@/lib/focus'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { coverWhileAway } from '@/lib/away'
@@ -232,9 +232,7 @@ async function drop(event: DragEvent) {
   dropping.value = null
   if (dropState() !== 'ready') return
   try {
-    const dropped = await droppedEntries(event.dataTransfer!)
-    if (here.value) await files.addEntries(dropped)
-    else await files.openUploads(dropped)
+    await files.addDropped(takeDropped(event.dataTransfer!))
   } catch (error) {
     notice.value = { kind: 'problem', text: explainError(error) }
   }
