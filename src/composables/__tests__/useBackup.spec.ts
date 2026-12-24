@@ -91,6 +91,20 @@ describe('the choice', () => {
     expect(contents()).toEqual([])
   })
 
+  it('is also asked when the file was saved before the browser gave its storage', async () => {
+    let give = () => {}
+    const waiting = new Promise<void>((resolve) => (give = resolve))
+    vi.stubGlobal('navigator', { storage: { getDirectory: () => waiting.then(() => disk.root) }, locks })
+    const tab = await openTab()
+    const starting = tab.backup.start()
+    await tab.files.openUploads([text('a.txt', 'old'), text('other.txt', 'other')])
+    await tab.edit('a.txt', 'edited')
+    give()
+    await starting
+    await tab.answer('')
+    await vi.waitFor(() => expect(backedUp()).toEqual(['edited']))
+  })
+
   it('keeps the file that was saved when the answer is yes', async () => {
     const tab = await openEdited()
     await tab.answer('')

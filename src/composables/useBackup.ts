@@ -163,7 +163,8 @@ async function putBack(left: Backup[]) {
 
 async function start() {
   if (!(await supportsBackup())) return
-  watch([undownloaded, changedZips], () => jobDone().then(() => inTurn(keep)).catch(() => {}))
+  // At once, because the answer of the browser can take longer than the first save.
+  watch([undownloaded, changedZips], () => jobDone().then(() => inTurn(keep)).catch(() => {}), { immediate: true })
   const offerAndTell = (left: Backup[]) =>
     offer(left).catch((error: unknown) => {
       notice.value = { kind: 'problem', text: `${t.value.someFailed} ${explainError(error)}` }
