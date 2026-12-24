@@ -43,6 +43,7 @@ export const de: Messages = {
   reload: 'Neu laden',
   zipChanged: 'Diese ZIP-Datei enthält Änderungen, die noch nicht gespeichert wurden.',
   insideZip: 'Sie befinden sich in einer ZIP-Datei. Sie können sie wie einen Ordner bearbeiten.',
+  zipBlocked: 'Dieser Browser erlaubt keine Änderungen im Ordner dieser Datei, daher kann sie dort nicht gespeichert werden. Den Inhalt können Sie weiterhin herunterladen.',
   extractAll: 'Alles entpacken',
   saveZip: 'ZIP-Datei speichern',
   saveAndDownloadZip: 'ZIP-Datei speichern und herunterladen',
@@ -90,16 +91,20 @@ export const de: Messages = {
   close: 'Schließen',
   closeFile: 'Datei schließen',
   save: 'Speichern',
+  saving: 'Wird gespeichert…',
   notSaved: 'Noch nicht gespeichert',
   contentsOf: (name) => `Inhalt von ${name}`,
   loadingPreview: 'Vorschau wird geladen…',
   noPreview: 'Für diese Art von Datei gibt es keine Vorschau. Sie können sie dennoch herunterladen, kopieren oder verschieben.',
   tooLargeInZip: 'Diese Datei ist zu groß, um sie direkt im Archiv anzuzeigen. Entpacken Sie sie bitte zuerst.',
   cantShow: (reason) => `Diese Datei kann nicht angezeigt werden. ${reason}`,
+  onlySound:
+    'Der Browser kann nur den Ton dieses Videos abspielen, oder das Video enthält nur Ton. Wenn es ein Bild geben sollte, öffnen Sie es in einem anderen Programm.',
   previewFailed: 'Der Browser kann diese Datei nicht anzeigen. Möglicherweise ist sie beschädigt oder liegt in einem anderen Format vor.',
   viewOnly: {
     large: 'Da diese Datei groß ist, werden nur die ersten 512 KB angezeigt.',
     encoding: 'Diese Textdatei ist in einem älteren Format gespeichert (nicht UTF-8). Sie können sie ansehen, aber nicht bearbeiten.',
+    blocked: 'Dieser Browser erlaubt keine Änderungen in diesem Ordner, daher kann die Datei nur angezeigt werden.',
   },
 
   // Choosing a destination
@@ -119,6 +124,10 @@ export const de: Messages = {
   discardZip: 'Ihre Änderungen wurden noch nicht in der ZIP-Datei gespeichert.',
   discard: 'Änderungen verwerfen',
   keepEditing: 'Weiter bearbeiten',
+  saveFirstTitle: (name) => `${name} zuerst speichern?`,
+  saveFirstBody: 'Ihre letzten Änderungen sind noch nicht gespeichert. Ohne sie enthält das Ergebnis den alten Inhalt.',
+  saveAndDownload: 'Speichern und herunterladen',
+  saveAndExtract: 'Speichern und entpacken',
   hasPassword: (name) => `${name} hat ein Passwort`,
   password: 'Passwort',
   unlock: 'Entsperren',
@@ -221,6 +230,10 @@ export const de: Messages = {
   methodUnsupported: 'Die verwendete Komprimierung wird hier nicht unterstützt.',
   noWebAssembly:
     'Dieser Browser kann nur Zip-Dateien öffnen, weil eine für andere Archive benötigte Komponente (WebAssembly) deaktiviert ist.',
+  changesBlocked:
+    'Sie können die Dateien in diesem Ordner ansehen, aber dieser Browser erlaubt hier keine Änderungen. Vielleicht hat der Administrator dieses PCs das so eingestellt.',
+  foldersBlocked:
+    'Dieser Browser lässt Websites keine Ordner öffnen. Vielleicht hat der Administrator dieses PCs das so eingestellt. „Dateien öffnen“ und „Downloads ansehen“ funktionieren weiterhin.',
   zipDamaged: 'Das Archiv ist möglicherweise beschädigt.',
   zipSourceGone:
     'Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Deshalb kann diese ZIP-Datei nicht erstellt werden. Die Dateien, die Sie darin bearbeitet haben, können Sie noch herunterladen.',
@@ -248,6 +261,7 @@ export const de: Messages = {
   errors: {
     unknown: 'Es ist ein Fehler aufgetreten.',
     notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Klicken Sie in der Liste erneut auf den hinzugefügten Ordner und erlauben Sie den Zugriff.',
+    notAsked: 'Der Browser konnte nicht rechtzeitig nach dem Zugriff fragen. Versuchen Sie es erneut, und erlauben Sie den Zugriff.',
     noAnswer: 'Der Browser hat nicht geantwortet. Versuchen Sie es erneut.',
     notInTrash: 'Das Element ist nicht mehr bei den gelöschten Dateien und kann daher nicht wiederhergestellt werden.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
@@ -353,11 +367,17 @@ export const de: Messages = {
   apply: 'Anwenden',
   startOver: 'Alle Änderungen rückgängig machen',
   cropHelp: 'Ziehen Sie über das Bild oder geben Sie die Zahlen ein.',
+  imageTurned: (isRight) => `Nach ${isRight ? 'rechts' : 'links'} gedreht.`,
+  imageCropped: (width, height) => `Auf ${width} mal ${height} Pixel zugeschnitten.`,
+  imageResized: (width, height) => `Größe auf ${width} mal ${height} Pixel geändert.`,
   left: 'Links',
   top: 'Oben',
   width: 'Breite',
   height: 'Höhe',
   imageFailed: 'Dieses Bild kann nicht geändert werden. Möglicherweise ist es zu groß.',
+  webpNotWritable:
+    'Dieser Browser kann keine WebP-Bilder speichern. Deshalb können Sie dieses hier nicht ändern. In Chrome, Edge und Firefox auf einem Computer funktioniert es.',
+  animatedImage: 'Dieses Bild ist animiert. Sie können es hier nicht ändern, weil nur das erste Einzelbild erhalten bliebe.',
 
   // Editing PDFs
   combinePdfs: 'PDFs zusammenführen',
@@ -370,6 +390,7 @@ export const de: Messages = {
   attachedCount: (count) => `Sie enthält auch ${count} Dateien, die an die Originale angehängt waren.`,
   moveUp: (name) => `${name} nach oben verschieben`,
   moveDown: (name) => `${name} nach unten verschieben`,
+  fileMoved: (name, place, total) => `${name} ist jetzt an Position ${place} von ${total}.`,
   combinedName: 'Zusammengeführt',
   editPages: 'Seiten bearbeiten',
   backToPreview: 'Zurück zur Vorschau',
@@ -381,6 +402,13 @@ export const de: Messages = {
   formField: 'Feld',
   pages: 'Seiten',
   page: (number) => `Seite ${number}`,
+  pageName: (place, before, isTurned) =>
+    `Seite ${place}${before === place ? '' : `, vorher Seite ${before}`}${isTurned ? ', gedreht' : ''}`,
+  pagesTurned: (pages, isRight) =>
+    `${pages.length === 1 ? `Seite ${pages[0]}` : `${pages.length} Seiten`} nach ${isRight ? 'rechts' : 'links'} gedreht.`,
+  pagesMoved: (count, place, total) =>
+    count === 1 ? `Jetzt an Position ${place} von ${total}.` : `Die erste von ${count} Seiten ist jetzt an Position ${place} von ${total}.`,
+  pagesDeleted: (count, left) => `${count === 1 ? '1 Seite' : `${count} Seiten`} gelöscht, ${left} übrig.`,
   pageIncomplete: 'Ein Teil dieser Seite kann hier nicht angezeigt werden.',
   pagesHelp: 'Wählen Sie Seiten aus, um sie zu bearbeiten. Ziehen Sie sie, um die Reihenfolge zu ändern.',
   pagesSelected: (count) => (count === 1 ? '1 Seite ausgewählt' : `${count} Seiten ausgewählt`),
@@ -403,6 +431,7 @@ export const de: Messages = {
   clear: 'Leeren',
   placeSignature: 'Auf der Seite platzieren',
   stampHelp: 'Zum Verschieben ziehen, auf eine freie Stelle der Seite tippen oder die Pfeiltasten verwenden. Zum Ändern der Größe am Punkt ziehen.',
+  stampPlace: (left, top) => `${left} von links, ${top} von oben.`,
   larger: 'Größer',
   smaller: 'Kleiner',
   removeStamp: 'Von der Seite entfernen',
@@ -433,5 +462,9 @@ export const de: Messages = {
   checksumMatches: 'Sie stimmen überein. Der Download ist unversehrt.',
   checksumDiffers: 'Sie stimmen nicht überein. Die Datei ist beschädigt oder nicht die, die Sie erwartet haben.',
   checksumSeveral: 'Diese Liste enthält mehrere Prüfsummen. Fügen Sie nur die für diese Datei ein.',
+  checksumNotPossible: (algorithm) =>
+    `Dieser Browser kann ${algorithm} nicht berechnen, weil ein dafür nötiger Teil (WebAssembly) ausgeschaltet ist. SHA-Codes funktionieren.`,
+  checksumTooLarge:
+    'Diese Datei ist zu groß für die Prüfung, weil ein dafür nötiger Teil (WebAssembly) in diesem Browser ausgeschaltet ist. Dateien bis 500 MB funktionieren.',
   checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256-, SHA-384- oder SHA-512-Prüfsumme.',
 }

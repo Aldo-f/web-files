@@ -15,7 +15,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ choose: [target: Folder, level: Level]; close: [] }>()
 
-const { locations, container, outerContainer, supportsDisk, addDiskFolder } = useFiles()
+const { locations, container, outerContainer, supportsDisk, addDiskFolder, isBlocked } = useFiles()
 const dialog = useTemplateRef('dialog')
 
 interface Start {
@@ -66,7 +66,7 @@ async function begin(choice: Start) {
   const { folder } = choice.level
   problem.value = null
   if (!(await folder.allowChanges().catch(() => false))) {
-    problem.value = t.value.allowUse(choice.name)
+    problem.value = (await isBlocked(folder)) ? t.value.changesBlocked : t.value.allowUse(choice.name)
     return
   }
   start.value = choice

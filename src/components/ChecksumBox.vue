@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { locale, t } from '@/i18n'
-import { checksum, parseChecksums, type Algorithm } from '@/lib/checksum'
+import { checksum, ChecksumError, parseChecksums, type Algorithm } from '@/lib/checksum'
 import type { FileEntry } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
 
@@ -29,6 +29,11 @@ const matches = computed(() =>
     : null,
 )
 
+function explain(error: unknown, used: Algorithm): string {
+  if (!(error instanceof ChecksumError)) return explainError(error)
+  return error.reason === 'large' ? t.value.checksumTooLarge : t.value.checksumNotPossible(used)
+}
+
 async function calculate(next: Algorithm) {
   controller.abort()
   controller = new AbortController()
@@ -47,7 +52,7 @@ async function calculate(next: Algorithm) {
     })
     if (!signal.aborted) result.value = value
   } catch (error) {
-    if (!signal.aborted) problem.value = explainError(error)
+    if (!signal.aborted) problem.value = explain(error, next)
   } finally {
     if (!signal.aborted) busy.value = false
   }
