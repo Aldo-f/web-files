@@ -496,7 +496,7 @@ export const de: Messages = {
   extractRangeWrong: (count) => `Geben Sie Seiten von 1 bis ${count} ein, z. B. 1-3, 5.`,
   extractedPages: (pages) => `Seiten ${pages}`,
   extractedCount: (count) => `${count} Seiten`,
-  addToPage: 'Text oder Unterschrift hinzufügen',
+  addToPage: 'Text oder Unterschrift hinzufügen oder schwärzen',
   addText: 'Text hinzufügen',
   addSignature: 'Unterschrift hinzufügen',
   text: 'Text',
@@ -511,6 +511,28 @@ export const de: Messages = {
   larger: 'Größer',
   smaller: 'Kleiner',
   removeStamp: 'Von der Seite entfernen',
+  blackOut: 'Schwärzen',
+  addBox: 'Feld hinzufügen',
+  blackOutHelp: 'Ziehen Sie über das, was verschwinden soll, oder fügen Sie ein Feld hinzu. Beim Speichern wird diese Seite zu einem Bild: Ihr Text kann nicht mehr durchsucht oder von einem Screenreader vorgelesen werden, und Links und Formularfelder sind weg.',
+  boxHelp: 'Zum Verschieben ziehen oder die Pfeiltasten verwenden. Zum Ändern der Größe am Punkt ziehen oder die Umschalttaste halten und die Pfeiltasten verwenden.',
+  blackBox: 'Schwarzes Feld',
+  boxPlace: (left, top, width, height) =>
+    `${left} von links, ${top} von oben, ${width} breit und ${height} hoch.`,
+  blackingOut: 'Inhalt unter den Feldern wird entfernt',
+  blackedOut: 'Ergebnis prüfen',
+  blackedOutHelp: (pages) =>
+    `Alles unter den Feldern ist aus der neuen Datei verschwunden. Diese Seiten sind jetzt Bilder ohne Text, Links oder Formularfelder: ${pages}. Anhänge, Lesezeichen, Autor und andere Angaben der Datei wurden ebenfalls entfernt.`,
+  blackedOutIncomplete: (pages) =>
+    `Ein Teil dieser Seiten kann hier nicht angezeigt werden und fehlt daher im Bild: ${pages}.`,
+  blackedOutRepeated: (pages) =>
+    `Etwas, das Sie geschwärzt haben, steht möglicherweise auch auf diesen Seiten: ${pages}. Dort ist es noch vorhanden.`,
+  blackedOutPictures: (pages) =>
+    `Ein Bild oder eine Zeichnung, die Sie geschwärzt haben, ist möglicherweise auch auf diesen Seiten: ${pages}. Dort ist es noch vorhanden. Schwärzen Sie es auch dort.`,
+  blackedOutCopy: 'Das kann nicht rückgängig gemacht werden, speichern Sie daher eine neue Datei. Das Original bleibt unverändert, mit den privaten Angaben.',
+  backToEditing: 'Zurück zum Bearbeiten',
+  saveAsNewPdf: 'Als neue PDF-Datei speichern',
+  replaceOriginal: 'Original ersetzen',
+  blackedOutName: 'geschwärzt',
   backToPages: 'Zurück zu allen Seiten',
   unsupportedCharacters: (characters) => `Diese Zeichen können hier nicht in eine PDF-Datei eingefügt werden: ${characters}`,
   signedTitle: 'Diese PDF-Datei hat eine digitale Signatur',
@@ -526,6 +548,7 @@ export const de: Messages = {
     unreadable: 'Ein Teil dieser PDF-Datei kann hier nicht gelesen werden. Es wurde nichts geändert, weil Text verschwinden könnte.',
     characters: 'Der Text enthält Zeichen, die hier nicht in eine PDF-Datei eingefügt werden können.',
     image: 'Dieses Bild kann nicht in eine PDF-Datei eingefügt werden. Möglicherweise ist es beschädigt oder liegt in einem anderen Format vor.',
+    unsure: 'Wegen des Aufbaus dieser PDF-Datei ist nicht sicher, dass alles unter den Feldern weg ist. Es wurde nichts gespeichert.',
   },
 
   // Checksum

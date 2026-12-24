@@ -496,7 +496,7 @@ export const nl: Messages = {
   extractRangeWrong: (count) => `Vul pagina’s van 1 tot en met ${count} in, zoals 1-3, 5.`,
   extractedPages: (pages) => `pagina’s ${pages}`,
   extractedCount: (count) => `${count} pagina’s`,
-  addToPage: 'Tekst of handtekening toevoegen',
+  addToPage: 'Tekst of handtekening toevoegen, of zwart maken',
   addText: 'Tekst toevoegen',
   addSignature: 'Handtekening toevoegen',
   text: 'Tekst',
@@ -511,6 +511,28 @@ export const nl: Messages = {
   larger: 'Groter',
   smaller: 'Kleiner',
   removeStamp: 'Van pagina verwijderen',
+  blackOut: 'Zwart maken',
+  addBox: 'Vak toevoegen',
+  blackOutHelp: 'Sleep over wat moet verdwijnen, of voeg een vak toe. Bij het opslaan wordt deze pagina een afbeelding: je kunt de tekst niet meer doorzoeken, een schermlezer kan hem niet meer voorlezen, en links en formuliervelden zijn weg.',
+  boxHelp: 'Verplaats door te slepen of met de pijltjestoetsen. Sleep de stip om de grootte te wijzigen, of houd Shift ingedrukt en gebruik de pijltjestoetsen.',
+  blackBox: 'Zwart vak',
+  boxPlace: (left, top, width, height) =>
+    `${left} van links, ${top} van boven, ${width} breed en ${height} hoog.`,
+  blackingOut: 'Verwijderen wat onder de vakken staat',
+  blackedOut: 'Controleer het resultaat',
+  blackedOutHelp: (pages) =>
+    `Alles onder de vakken is weg uit het nieuwe bestand. Deze pagina’s zijn nu afbeeldingen zonder tekst, links of formuliervelden: ${pages}. Bijlagen, bladwijzers, de auteur en andere gegevens van het bestand zijn ook verwijderd.`,
+  blackedOutIncomplete: (pages) =>
+    `Een deel van deze pagina’s kan hier niet worden getoond en ontbreekt dus in de afbeelding: ${pages}.`,
+  blackedOutRepeated: (pages) =>
+    `Iets dat je zwart hebt gemaakt, staat misschien ook op deze pagina’s: ${pages}. Daar staat het nog.`,
+  blackedOutPictures: (pages) =>
+    `Een afbeelding of tekening die je zwart hebt gemaakt, staat misschien ook op deze pagina’s: ${pages}. Daar staat ze nog. Maak ze ook daar zwart.`,
+  blackedOutCopy: 'Dit kan niet ongedaan worden gemaakt, dus sla het op als nieuw bestand. Het origineel blijft zoals het is, met de privégegevens.',
+  backToEditing: 'Terug naar bewerken',
+  saveAsNewPdf: 'Opslaan als nieuwe pdf',
+  replaceOriginal: 'Origineel vervangen',
+  blackedOutName: 'zwart gemaakt',
   backToPages: 'Terug naar alle pagina’s',
   unsupportedCharacters: (characters) => `Deze tekens kunnen hier niet in een pdf: ${characters}`,
   signedTitle: 'Deze pdf heeft een digitale handtekening',
@@ -526,6 +548,7 @@ export const nl: Messages = {
     unreadable: 'Deze pdf heeft een deel dat hier niet kan worden gelezen. Er is niets gewijzigd, omdat er tekst zou kunnen verdwijnen.',
     characters: 'De tekst heeft tekens die hier niet in een pdf kunnen.',
     image: 'Deze afbeelding kan niet in een pdf. Misschien is het bestand beschadigd of heeft het een andere indeling.',
+    unsure: 'Door de opbouw van deze pdf is niet zeker dat alles onder de vakken weg is. Er is niets opgeslagen.',
   },
 
   // Checksum

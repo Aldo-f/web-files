@@ -1488,7 +1488,7 @@ const newPdfProblem = (name: string, taken: NameSet) =>
 /** More attached files than this are counted instead of named. */
 const MAX_NAMED = 3
 
-/** Puts a new PDF in the open folder. */
+/** Puts a new PDF in the open folder. Returns whether that worked. */
 async function addPdf(
   typed: string,
   make: (name: string, options: JobOptions) => Promise<File>,
@@ -1496,7 +1496,8 @@ async function addPdf(
   more = () => '',
 ) {
   const folder = here.value
-  if (!folder || !(await canChange(folder))) return
+  if (!folder || !(await canChange(folder))) return false
+  let isMade = false
   let name = withPdfEnding(typed)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
@@ -1506,6 +1507,7 @@ async function addPdf(
       const pdf = inWorkingCopy ? asEdited(made) : made
       const taken = folder.nameSet(await folder.names())
       name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
+      isMade = true
     } catch (error) {
       if (error instanceof PdfError && error.file) return [{ name: error.file, reason: explainError(error) }]
       throw error
@@ -1513,6 +1515,7 @@ async function addPdf(
     markChanged(level)
     return []
   })
+  return isMade
 }
 
 /** Asks whether to go on without the pages of a damaged PDF that can't be read. */
@@ -1547,12 +1550,12 @@ async function combinePdfs(items: FileEntry[], name: string) {
   )
 }
 
-/** Asks for a name, and saves a PDF made from the open file next to it. */
-async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>) {
+/** Asks for a name, and saves a PDF made from the open file next to it. Returns whether it was saved. */
+async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>): Promise<boolean> {
   const folder = here.value
-  if (!folder || (await explainsBlocked(folder))) return
+  if (!folder || (await explainsBlocked(folder))) return false
   const names = await namesOf(folder)
-  if (!names) return
+  if (!names) return false
   const taken = folder.nameSet(names)
   const name = await ask({
     title: t.value.extractPages,
@@ -1563,7 +1566,7 @@ async function savePdfCopy(suggestion: string, make: (name: string) => Promise<F
       check: (value) => newPdfProblem(value, taken),
     },
   })
-  if (name !== null) await addPdf(name, make)
+  return name !== null && addPdf(name, make)
 }
 
 /** Saved versions that the editor already shows. */
