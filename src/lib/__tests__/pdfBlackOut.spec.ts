@@ -18,7 +18,7 @@ const saveAs = async (doc: PDFDocument, options = {}) =>
 /** Everything in the file, with all compressed streams unpacked. Only the picture is not compressed. */
 async function unpacked(file: Blob): Promise<string> {
   const contents = Buffer.from(await file.arrayBuffer()).toString('latin1')
-  const streams = [...contents.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].map(([, stream]) => {
+  const streams = [...contents.matchAll(/stream\r?\n([\s\S]*?)\nendstream/g)].map(([, stream]) => {
     const bytes = Buffer.from(stream!, 'latin1')
     return bytes.equals(JPG) ? '' : inflateSync(bytes).toString('latin1')
   })

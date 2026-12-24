@@ -8,7 +8,7 @@ import { expect, openFiles, test, testFile } from './fixtures'
 /** Everything in the file, with the compressed streams unpacked. */
 function unpacked(file: Buffer) {
   const contents = file.toString('latin1')
-  const streams = [...contents.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].map(([, stream]) => {
+  const streams = [...contents.matchAll(/stream\r?\n([\s\S]*?)\nendstream/g)].map(([, stream]) => {
     // Only the picture isn't compressed.
     if (stream!.startsWith('\xff\xd8')) return ''
     return inflateSync(Buffer.from(stream!, 'latin1')).toString('latin1')
