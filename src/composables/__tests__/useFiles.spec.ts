@@ -669,8 +669,8 @@ describe('unlocking', () => {
   it.each(OLD_ZIPS)('always blames the password when it is wrong ($kind)', async (made) => {
     await files.openUploads([fileEntry(oldZipFile(made))])
     const opening = files.open(entry('a.txt'))
-    expect((await answer('w0')).problem).toBe('This password is wrong.')
-    expect((await answer(made.guess)).problem).toBe('This password is wrong, or the archive is damaged.')
+    expect((await answer('w0')).problem).toBe('This password is wrong. Check capital letters and spaces.')
+    expect((await answer(made.guess)).problem).toBe('This password is wrong, or the archive is damaged. Check capital letters and spaces.')
     await answer('pass')
     await opening
     expect(files.opened.value?.name).toBe('a.txt')
