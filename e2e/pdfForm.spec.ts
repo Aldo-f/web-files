@@ -76,7 +76,7 @@ test('shows what was filled in on the page itself', async ({ page }) => {
   await saveButton(page).click()
   await expect(page.getByText('Saved form.pdf.')).toBeVisible()
   await page.getByRole('button', { name: 'Edit pages' }).click()
-  const canvas = page.getByRole('img', { name: 'Page 1' })
+  const canvas = page.getByRole('button', { name: 'Page 1', exact: true }).locator('canvas')
   // The inside of the name field, away from its border.
   const countDark = () =>
     canvas.evaluate((element: HTMLCanvasElement) => {
