@@ -264,13 +264,11 @@ export class ZipArchive {
       }
       results.push(result)
     }
-    // Each file can have its own password.
-    if (!results.includes('unsure')) {
-      for (const rawPassword of passwordForms(password)) {
-        if (!(await this.opensAnother(rawPassword, options.signal))) continue
-        this.encryption.value = { rawPassword, zipCrypto: this.encrypted.every((entry) => entry.zipCrypto) }
-        return 'open'
-      }
+    // Each file can have its own password, which can also look right for the first file.
+    for (const rawPassword of passwordForms(password)) {
+      if (!(await this.opensAnother(rawPassword, options.signal))) continue
+      this.encryption.value = { rawPassword, zipCrypto: this.encrypted.every((entry) => entry.zipCrypto) }
+      return 'open'
     }
     return results.includes('unsure') ? 'unsure' : 'wrong'
   }

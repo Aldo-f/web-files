@@ -51,6 +51,9 @@ export const en = {
   onDiskHelp: (trash: string) =>
     `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
+  selected: 'Selected',
+  filesShown: (shown: number, total: number) => `${shown} of ${total} shown`,
+  fileOpened: (name: string) => `${name} opened`,
   selectionHelp: 'Tick files to copy, move, rename or delete them.',
   selectionActions: 'Actions for the selection',
   more: 'More',
@@ -509,7 +512,7 @@ export const en = {
   larger: 'Larger',
   smaller: 'Smaller',
   removeStamp: 'Remove from page',
-  done: 'Done',
+  backToPages: 'Back to all pages',
   unsupportedCharacters: (characters: string) => `These characters can’t be put in a PDF here: ${characters}`,
   signedTitle: 'This PDF has a digital signature',
   signedBody: 'Saving changes makes that signature invalid.',

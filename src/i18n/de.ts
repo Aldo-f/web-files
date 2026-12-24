@@ -52,6 +52,9 @@ export const de: Messages = {
   onDiskHelp: (trash) =>
     `Das sind die echten Dateien auf diesem PC. Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
   selectedCount: (count) => `${count} ausgewählt`,
+  selected: 'Ausgewählt',
+  filesShown: (shown, total) => `${shown} von ${total} angezeigt`,
+  fileOpened: (name) => `${name} geöffnet`,
   selectionHelp: 'Haken Sie Dateien an, um sie zu kopieren, zu verschieben, umzubenennen oder zu löschen.',
   selectionActions: 'Aktionen für die Auswahl',
   more: 'Mehr',
@@ -511,7 +514,7 @@ export const de: Messages = {
   larger: 'Größer',
   smaller: 'Kleiner',
   removeStamp: 'Von der Seite entfernen',
-  done: 'Fertig',
+  backToPages: 'Zurück zu allen Seiten',
   unsupportedCharacters: (characters) => `Diese Zeichen können hier nicht in eine PDF-Datei eingefügt werden: ${characters}`,
   signedTitle: 'Diese PDF-Datei hat eine digitale Signatur',
   signedBody: 'Durch das Speichern der Änderungen wird diese Signatur ungültig.',
