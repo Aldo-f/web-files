@@ -1,0 +1,75 @@
+import type { Page } from '@playwright/test'
+import { chooseAction, expect, test } from './fixtures'
+
+test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chrome and Edge can add a folder')
+
+/** Two folders that are both called "disk", such as on a PC and on a USB stick. */
+async function addTwoDisks(page: Page) {
+  await page.addInitScript(() => {
+    let place = 0
+    const showDirectoryPicker = async () => {
+      const root = await navigator.storage.getDirectory()
+      const parent = await root.getDirectoryHandle(`place${++place}`, { create: true })
+      const disk = await parent.getDirectoryHandle('disk', { create: true })
+      await disk.getDirectoryHandle(`inside${place}`, { create: true })
+      await disk.getFileHandle('a.txt', { create: true })
+      return disk
+    }
+    Object.assign(window, { showDirectoryPicker })
+  })
+  await page.goto('./')
+  for (let count = 0; count < 2; count++) await page.getByRole('button', { name: 'Add folder' }).first().click()
+  await expect(names(page)).toHaveText(['disk', 'disk (2)'])
+}
+
+const names = (page: Page) => page.getByRole('navigation', { name: 'Locations' }).locator('.location bdi')
+
+test('two folders with the same name can be told apart, also after a reload', async ({ page }) => {
+  await addTwoDisks(page)
+  await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
+  await chooseAction(page, 'Copy to')
+  const starts = page.getByRole('dialog').locator('.folders button')
+  await expect(starts).toHaveText(['disk', 'disk (2)Open now'])
+  await page.keyboard.press('Escape')
+
+  await page.reload()
+  await expect(names(page)).toHaveCount(2)
+  await page.getByRole('button', { name: /^disk \(2\) On/ }).click()
+  await expect(page.locator('[data-entry]').filter({ hasText: 'inside2' })).toBeVisible()
+})
+
+test('a typed name stays after a reload, and never renames the folder', async ({ page }) => {
+  await addTwoDisks(page)
+  await page.getByRole('button', { name: 'Change the name of disk (2) in this list' }).click()
+  const field = page.getByRole('dialog').getByRole('textbox', { name: 'Name in this list' })
+  await field.fill('DISK')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Another item in the list already has this name.')).toBeVisible()
+  await field.fill('USB stick')
+  await page.keyboard.press('Enter')
+  await expect(names(page)).toHaveText(['disk', 'USB stick'])
+
+  await page.reload()
+  await expect(names(page).filter({ hasText: 'USB stick' })).toBeVisible()
+  const isUnchanged = await page.evaluate(async () => {
+    const parent = await (await navigator.storage.getDirectory()).getDirectoryHandle('place2')
+    return !!(await parent.getDirectoryHandle('disk'))
+  })
+  expect(isUnchanged).toBe(true)
+})
+
+test('the dialog marks the folder that is open', async ({ page }) => {
+  await addTwoDisks(page)
+  await page.getByRole('button', { name: 'New folder' }).click()
+  await page.getByRole('dialog').getByRole('textbox').fill('other')
+  await page.keyboard.press('Enter')
+  await page.locator('[data-entry]').filter({ hasText: 'inside2' }).click()
+  await page.getByRole('button', { name: 'New folder' }).click()
+  await page.getByRole('dialog').getByRole('textbox').fill('deep')
+  await page.keyboard.press('Enter')
+  await page.getByRole('checkbox', { name: 'Select deep' }).check()
+  await chooseAction(page, 'Copy to')
+  const folders = page.getByRole('dialog').locator('.folders button')
+  await folders.filter({ hasText: 'disk (2)' }).click()
+  await expect(folders).toHaveText(['inside2Open now', 'other'])
+})

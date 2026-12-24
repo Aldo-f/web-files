@@ -17,7 +17,7 @@ import {
   versionOf,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
-import { formatSize, nameProblem, type NameSet, safeName } from '@/lib/names'
+import { formatSize, nameProblem, NameSet, safeName } from '@/lib/names'
 import {
   copyEntries,
   deleteEntries,
@@ -48,6 +48,7 @@ import { type CheckOptions, useDialogs } from './useDialogs'
 
 export interface Location {
   id: string
+  /** Different for each location. A folder on disk can have another name itself. */
   name: string
   folder: Folder
   onDisk: boolean
@@ -694,19 +695,67 @@ const unlocked = async (zip: ZipArchive | null) =>
 async function restoreLocations() {
   try {
     const saved = await loadFolders()
-    const folders = saved.map(({ id, handle }) => diskLocation(id, handle))
-    locations.value = [...folders, ...locations.value]
+    // First those with a label, because a folder that was saved without one gives way to them.
+    const labelled = new NameSet(saved.flatMap(({ label }) => label ?? []))
+    const folders = saved.map(({ id, handle, label }) => {
+      const name = label ?? labelled.claim(folderName(handle), true)
+      return { location: diskLocation(id, handle, name), isNew: !label }
+    })
+    locations.value = [...folders.map(({ location }) => location), ...locations.value]
+    for (const { location, isNew } of folders) if (isNew) await rememberLocation(location)
   } catch {
     // Private windows may block storage. The app works, but forgets its folders.
   }
 }
 
-const diskLocation = (id: string, handle: FileSystemDirectoryHandle): Location => ({
-  id,
-  name: handle.name || t.value.drive,
-  folder: new DiskFolder(handle),
-  onDisk: true,
-})
+const folderName = (handle: FileSystemDirectoryHandle) => handle.name || t.value.drive
+
+const diskLocation = (id: string, handle: FileSystemDirectoryHandle, name: string): Location => {
+  const shown = ref(name)
+  return {
+    id,
+    get name() {
+      return shown.value
+    },
+    set name(next) {
+      shown.value = next
+    },
+    folder: new DiskFolder(handle),
+    onDisk: true,
+  }
+}
+
+const locationNames = (others = locations.value) => new NameSet(others.map(({ name }) => name))
+
+/** Stores the name too. The order of saved folders is random, so a number could move to another folder. */
+async function rememberLocation({ id, name, folder }: Location) {
+  if (!(folder instanceof DiskFolder)) return
+  const { handle } = folder
+  await saveFolder(name === handle.name ? { id, handle } : { id, handle, label: name }).catch(() => {})
+}
+
+/** Changes the name in the list, and never that of the folder. */
+async function labelLocation(location: Location) {
+  if (!(location.folder instanceof DiskFolder)) return
+  const others = locationNames(locations.value.filter((item) => item !== location))
+  const ownName = folderName(location.folder.handle)
+  const label = await ask({
+    title: t.value.labelTitle(location.name),
+    body: t.value.labelBody(ownName),
+    confirm: t.value.rename,
+    input: {
+      label: t.value.labelName,
+      value: location.name,
+      check: (text) => {
+        if (!text.trim()) return t.value.nameMissing
+        return others.has(text.trim()) ? t.value.labelTaken : null
+      },
+    },
+  })
+  if (label === null) return
+  location.name = label.trim()
+  await rememberLocation(location)
+}
 
 async function addDiskFolder(): Promise<Location | null> {
   let handle: FileSystemDirectoryHandle
@@ -724,9 +773,10 @@ async function addDiskFolder(): Promise<Location | null> {
       return location
     }
   }
-  const location = diskLocation(crypto.randomUUID(), handle)
+  const name = locationNames().claim(folderName(handle), true)
+  const location = diskLocation(crypto.randomUUID(), handle, name)
   locations.value = [...locations.value, location]
-  await saveFolder({ id: location.id, handle }).catch(() => {})
+  await rememberLocation(location)
   return location
 }
 
@@ -800,7 +850,7 @@ async function openFolderCopy(files: File[]) {
     return openUploads(files.map((file) => fileEntry(file)))
   }
   const folder = folderFromFiles(name, files)
-  const location = { id: crypto.randomUUID(), name, folder, onDisk: false }
+  const location = { id: crypto.randomUUID(), name: locationNames().claim(name, true), folder, onDisk: false }
   locations.value = [...locations.value, location]
   await goTo(location)
 }
@@ -1734,6 +1784,6 @@ export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, goTo, goToStart, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
-  restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
+  restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
