@@ -123,8 +123,8 @@ export class NameSet {
 }
 
 export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  const units = ['KB', 'MB', 'GB', 'TB']
+  const [smallest, ...units] = t.value.sizeUnits
+  if (bytes < 1024) return `${bytes} ${smallest}`
   let value = bytes
   let unit = -1
   do {

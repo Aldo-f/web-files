@@ -62,6 +62,8 @@ export const en = {
   extractTo: 'Extract to',
   rename: 'Rename',
   delete: 'Delete',
+  /** As printed on the keyboard. */
+  deleteKey: 'Delete',
   clearSelection: 'Clear selection',
   search: 'Search in this folder',
   addFiles: 'Add files',
@@ -78,6 +80,7 @@ export const en = {
   name: 'Name',
   changed: 'Changed',
   size: 'Size',
+  sizeUnits: ['B', 'KB', 'MB', 'GB', 'TB'],
   folder: 'Folder',
   file: 'File',
   selectAll: 'Select all',

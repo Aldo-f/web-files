@@ -56,7 +56,7 @@ const actions = computed<Action[]>(() => {
     { icon: Copy, label: t.value.copyTo, run: () => emit('copy', items) },
     { icon: FolderInput, label: t.value.moveTo, changes: true, run: () => emit('move', items) },
     ...(items.length === 1 ? [{ icon: Pencil, label: t.value.rename, key: 'F2', changes: true, run: () => rename(first) }] : []),
-    { icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: 'Delete', changes: true, run: () => remove(items) },
+    { icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: t.value.deleteKey, changes: true, run: () => remove(items) },
   ]
 })
 
