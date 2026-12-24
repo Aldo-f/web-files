@@ -403,9 +403,11 @@ export const de: Messages = {
   documentNote:
     'Einfache Ansicht: Das Layout kann abweichen, und Kopfzeilen, Fußzeilen und Kommentare fehlen.',
   documentIncomplete:
-    'Einige Teile, zum Beispiel Formeln oder Diagramme, können hier nicht angezeigt werden. Öffnen Sie die Datei in Word, um alles zu sehen.',
+    'Einige Teile, zum Beispiel Formeln oder Diagramme, können hier nicht angezeigt werden. Öffnen Sie die Datei in einem anderen Programm, um alles zu sehen.',
   formula: '[Formel]',
-  officeLarge: 'Laden Sie sie herunter, um sie in Word oder Excel zu öffnen.',
+  slide: (number) => `Folie ${number}`,
+  slidesNote: 'Einfache Ansicht: nur Text und Bilder jeder Folie, ohne Layout und Vortragsnotizen.',
+  officeLarge: 'Laden Sie sie herunter, um sie in einem anderen Programm zu öffnen.',
   fileLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
   pictureLarge: 'Laden Sie sie herunter, um sie in einem anderen Programm zu öffnen.',
   sheetCut: (rows, columns) => `Es werden nur die ersten ${rows} Zeilen und ${columns} Spalten angezeigt.`,

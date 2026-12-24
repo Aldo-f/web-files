@@ -403,9 +403,11 @@ export const nl: Messages = {
   officeNote: 'Eenvoudige weergave: de opmaak kan afwijken van het echte bestand, en sommige getallen staan er zonder hun notatie.',
   documentNote: 'Eenvoudige weergave: de opmaak kan afwijken, en kopteksten, voetteksten en opmerkingen zijn weggelaten.',
   documentIncomplete:
-    'Sommige onderdelen, zoals formules of grafieken, kunnen hier niet worden getoond. Open het bestand in Word om alles te zien.',
+    'Sommige onderdelen, zoals formules of grafieken, kunnen hier niet worden getoond. Open het bestand in een ander programma om alles te zien.',
   formula: '[formule]',
-  officeLarge: 'Download het om het in Word of Excel te openen.',
+  slide: (number) => `Dia ${number}`,
+  slidesNote: 'Eenvoudige weergave: alleen de tekst en afbeeldingen van elke dia, zonder de opmaak en sprekernotities.',
+  officeLarge: 'Download het om het in een ander programma te openen.',
   fileLarge: 'Dit bestand is te groot om hier te tonen.',
   pictureLarge: 'Download het om het in een ander programma te openen.',
   sheetCut: (rows, columns) => `Alleen de eerste ${rows} rijen en ${columns} kolommen worden getoond.`,

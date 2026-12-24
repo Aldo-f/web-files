@@ -402,9 +402,11 @@ export const en = {
   officeNote: 'Simple view: the layout can differ from the real file, and some numbers are shown without their format.',
   documentNote: 'Simple view: the layout can differ, and headers, footers and comments are left out.',
   documentIncomplete:
-    'Some parts, such as formulas or charts, can’t be shown here. Open the file in Word to see everything.',
+    'Some parts, such as formulas or charts, can’t be shown here. Open the file in another program to see everything.',
   formula: '[formula]',
-  officeLarge: 'Download it to open it in Word or Excel.',
+  slide: (number: number) => `Slide ${number}`,
+  slidesNote: 'Simple view: only the text and pictures of each slide, without the layout and speaker notes.',
+  officeLarge: 'Download it to open it in another program.',
   fileLarge: 'This file is too large to show here.',
   pictureLarge: 'Download it to open it in another program.',
   sheetCut: (rows: number, columns: number) => `Only the first ${rows} rows and ${columns} columns are shown.`,

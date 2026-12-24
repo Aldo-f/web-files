@@ -403,9 +403,11 @@ export const fr: Messages = {
   documentNote:
     'Affichage simplifié : la mise en page peut différer, et les en-têtes, pieds de page et commentaires sont omis.',
   documentIncomplete:
-    'Certains éléments, comme des formules ou des graphiques, ne peuvent pas être affichés ici. Ouvrez le fichier dans Word pour tout voir.',
+    'Certains éléments, comme des formules ou des graphiques, ne peuvent pas être affichés ici. Ouvrez le fichier dans un autre programme pour tout voir.',
   formula: '[formule]',
-  officeLarge: 'Téléchargez-le pour l’ouvrir dans Word ou Excel.',
+  slide: (number) => `Diapositive ${number}`,
+  slidesNote: 'Affichage simple : uniquement le texte et les images de chaque diapositive, sans la mise en page ni les commentaires du présentateur.',
+  officeLarge: 'Téléchargez-le pour l’ouvrir dans un autre programme.',
   fileLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
   pictureLarge: 'Téléchargez-le pour l’ouvrir dans un autre programme.',
   sheetCut: (rows, columns) => `Seules les ${rows} premières lignes et les ${columns} premières colonnes sont affichées.`,

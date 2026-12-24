@@ -11,7 +11,7 @@ const sheet = computed(() => props.sheets?.[index.value])
 </script>
 
 <template>
-  <p v-if="!exact" class="note">{{ word ? t.documentNote : t.officeNote }}</p>
+  <p v-if="!exact" class="note">{{ word?.hasSlides ? t.slidesNote : word ? t.documentNote : t.officeNote }}</p>
   <p v-if="word?.isIncomplete" class="note">{{ t.documentIncomplete }}</p>
   <div v-if="sheets && sheets.length > 1" class="sheets" role="group" :aria-label="t.sheets">
     <button
