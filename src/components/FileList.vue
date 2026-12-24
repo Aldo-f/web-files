@@ -953,4 +953,17 @@ td.modified {
     display: none;
   }
 }
+
+/* Small phones, where the name needs the room more. */
+@container (max-width: 26rem) {
+  .check,
+  .actions {
+    width: 2.25rem;
+  }
+
+  .size {
+    width: 4.5rem;
+    padding-inline-end: 0.25rem;
+  }
+}
 </style>
