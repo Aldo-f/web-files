@@ -132,7 +132,7 @@ describe('an Outlook .msg', () => {
       '__properties_version1.0': properties(8, number(0x0c15, 1)), '__substg1.0_3001001F': wide('Bob'), '__substg1.0_39FE001F': wide('bob@example.com'),
     },
     '__recip_version1.0_#00000001': {
-      '__properties_version1.0': properties(8, number(0x0c15, 2)), '__substg1.0_3001001F': wide('Cy'),
+      '__properties_version1.0': properties(8, number(0x0c15, 2)), '__substg1.0_3001001F': wide('Cy'), '__substg1.0_3003001F': wide('/O=EXAMPLE/CN=CY@HOME'),
     },
     '__attach_version1.0_#00000000': {
       '__properties_version1.0': properties(8), '__substg1.0_3704001F': wide('LONGNA~1.PDF'), '__substg1.0_3707001F': wide('Long name.pdf'),

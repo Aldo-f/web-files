@@ -1,7 +1,7 @@
 import type {
   PDFContext, PDFDocument, PDFFont, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
 } from 'pdf-lib'
-import { imageTurn, isPng, withoutDetails } from './imageHead'
+import { densityOf, imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
 import { drawAnswers } from './pdfAnswers'
 import { attachmentsIn, listAttachments } from './pdfAttachments'
@@ -231,16 +231,35 @@ function copyForScreenReaders(lib: Library, target: PDFDocument, pdfs: Appended[
   }
 }
 
-async function appendImage(lib: Library, target: PDFDocument, file: Blob) {
+/** In points. */
+const A4 = { short: 595.28, long: 841.89 }
+
+/** The page for a picture that isn't a scan: A4, or as large as the picture is on a screen. */
+export type PageSize = 'a4' | 'image'
+
+/** The size of a picture in points, and of its page. */
+function measure(bytes: Uint8Array, image: { width: number; height: number }, pageSize: PageSize) {
+  const density = densityOf(bytes)
+  const [perPixel, perRow] = density ? [72 / density.across, 72 / density.down] : [POINTS_PER_PIXEL, POINTS_PER_PIXEL]
+  const real = { width: image.width * perPixel, height: image.height * perRow }
+  const isWide = real.width > real.height
+  const isA4 = !density && pageSize === 'a4'
+  const sheet = isA4 ? { width: isWide ? A4.long : A4.short, height: isWide ? A4.short : A4.long } : null
+  const most = sheet ?? { width: MAX_PAGE_SIDE, height: MAX_PAGE_SIDE }
+  const scale = Math.min(1, most.width / real.width, most.height / real.height)
+  const size = { width: real.width * scale, height: real.height * scale }
+  return { size, page: sheet ?? size }
+}
+
+async function appendImage(lib: Library, target: PDFDocument, file: Blob, pageSize: PageSize) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   // The contents decide, because names are sometimes wrong.
   const image = await (isPng(bytes) ? target.embedPng(bytes) : target.embedJpg(withoutDetails(bytes))).catch(() => {
     throw new PdfError('image')
   })
-  const scale = Math.min(POINTS_PER_PIXEL, MAX_PAGE_SIDE / Math.max(image.width, image.height))
-  const { width, height } = image.scale(scale)
-  const page = target.addPage([width, height])
-  page.drawImage(image, { x: 0, y: 0, width, height })
+  const { size, page: sheet } = measure(bytes, image, pageSize)
+  const page = target.addPage([sheet.width, sheet.height])
+  page.drawImage(image, { ...size, x: (sheet.width - size.width) / 2, y: (sheet.height - size.height) / 2 })
   page.setRotation(lib.degrees(imageTurn(bytes) * 90))
 }
 
@@ -257,6 +276,8 @@ export interface MissingPages {
 }
 
 export interface CombineOptions {
+  /** For pictures that don't tell how large they are on paper. */
+  pageSize?: PageSize
   signal?: AbortSignal
   onProgress?(progress: { name: string; files: number }): void
   /** Decides whether to continue without the missing pages. */
@@ -273,13 +294,13 @@ async function openComplete(lib: Library, file: Blob, name: string, { acceptsMis
   return doc
 }
 
-/** Puts PDFs and images after each other. Every image becomes a page of its own size. */
+/** Puts PDFs and images after each other. Every image becomes a page. */
 export async function combine(
   sources: PdfSource[],
   name: string,
   options: CombineOptions = {},
 ): Promise<File> {
-  const { signal, onProgress } = options
+  const { signal, onProgress, pageSize = 'a4' } = options
   const lib = await loadLibrary()
   const target = await lib.PDFDocument.create()
   target.setTitle(splitName(name).base)
@@ -293,7 +314,7 @@ export async function combine(
         const doc = await openComplete(lib, file, source.name, options)
         await drawAnswers(lib, doc)
         pdfs.push(appendPages(lib, target, doc))
-      } else await appendImage(lib, target, file)
+      } else await appendImage(lib, target, file, pageSize)
     } catch (error) {
       throw error instanceof PdfError ? new PdfError(error.problem, source.name) : error
     }

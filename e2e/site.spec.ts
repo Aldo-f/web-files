@@ -425,7 +425,7 @@ test.describe('coming back with the Back button', () => {
     const say = (type: string) =>
       page.evaluate((name) => void window.dispatchEvent(new PageTransitionEvent(name, { persisted: true })), type)
     await say('pagehide')
-    await expect(page.getByRole('button', { name: 'Open files' })).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeHidden()
     await page.clock.fastForward(time)
     await say('pageshow')
   }
@@ -446,7 +446,7 @@ test.describe('coming back with the Back button', () => {
 
   test('shows the start screen after a longer time', async ({ page }) => {
     await goAwayFor(page, '01:30')
-    await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
     await expect(page.getByText('doc.txt')).toHaveCount(0)
   })
 
@@ -461,7 +461,7 @@ test.describe('coming back with the Back button', () => {
 
     await goAwayFor(page, '01:30')
     await dialog.getByRole('button', { name: 'Close everything' }).click()
-    await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
     await expect(page.getByText('doc.txt')).toHaveCount(0)
   })
 })
@@ -540,7 +540,7 @@ test('opens no other page in a full screen window', async ({ page }) => {
     })
   })
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
   await expect(page.locator('a[href]')).toHaveCount(0)
   await expect(page.getByText('https://github.com/KobeBrandt/web-files')).toBeVisible()
   await page.getByRole('button', { name: 'Copy address Source code on GitHub' }).click()

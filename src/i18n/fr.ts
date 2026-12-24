@@ -3,11 +3,20 @@ import type { Messages } from './en'
 export const fr: Messages = {
   // Locations
   locations: 'Emplacements',
-  onThisPc: 'Sur ce PC',
+  realFiles: 'Vrais fichiers',
+  workingCopy: 'Copie de travail',
+  deletedFiles: 'Fichiers supprimés',
   workingCopyState: (count) => (count ? `Copie de travail, ${count} non téléchargé${count === 1 ? '' : 's'}` : 'Copie de travail'),
   openedFiles: 'Fichiers ouverts',
   drive: 'Lecteur',
   removeFromList: 'Retirer de la liste (les fichiers sont conservés)',
+  labelLocation: (name) => `Modifier le nom de ${name} dans cette liste`,
+  labelInList: 'Modifier le nom dans cette liste',
+  labelTitle: (name) => `Nom pour ${name}`,
+  labelBody: (folder) => `Seul le nom dans cette liste change. Le dossier lui-même garde le nom « ${folder} ».`,
+  labelName: 'Nom dans cette liste',
+  labelTaken: 'Un autre élément de la liste porte déjà ce nom.',
+  openNow: 'Ouvert actuellement',
   closeWorkingCopy: 'Fermer la copie de travail',
   removeLocation: (name) => `Retirer ${name} de cette liste`,
   openFiles: 'Ouvrir des fichiers',
@@ -29,12 +38,15 @@ export const fr: Messages = {
 
   // Welcome
   welcomeTitle: 'Ouvrez un fichier, un fichier ZIP ou un dossier',
-  openFilesHelp:
-    'Consultez ou modifiez des copies de fichiers et de fichiers ZIP. Les originaux ne sont pas modifiés, même si vous supprimez un élément ici, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez le résultat pour conserver vos modifications. Vous pouvez également déposer des fichiers ici.',
-  checkDownloadsHelp:
-    'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
-  addFolderHelp:
-    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ce PC. Le navigateur mémorise généralement le dossier. Il ne permet pas d’ajouter le dossier Téléchargements lui-même. Pour cela, utilisez « Voir les téléchargements ».',
+  continueIn: 'Continuer dans',
+  openFilesHelp: 'Consultez ou modifiez des fichiers et des fichiers ZIP. Téléchargez le résultat pour le conserver.',
+  checkDownloadsHelp: 'Parcourez votre dossier Téléchargements et repérez les fichiers suspects.',
+  workInFolder: 'Travailler dans un dossier ou sur une clé USB',
+  workInFolderHelp: 'Renommez, déplacez et supprimez les fichiers eux-mêmes.',
+  worksOnCopy: 'Travaille sur une copie',
+  changesRealFiles: 'Modifie les vrais fichiers',
+  dropAnywhere: 'Ou déposez des fichiers n’importe où sur cette page.',
+  uploadNote: 'Le navigateur peut parler d’« importer » quand vous ouvrez des fichiers, mais ils ne sont jamais envoyés vers un serveur.',
   addFolderUnsupported:
     'Ce navigateur ne peut pas travailler directement dans un dossier. Pour cela, utilisez Edge ou Chrome sur un ordinateur.',
 
@@ -48,9 +60,9 @@ export const fr: Messages = {
   extractAll: 'Tout extraire',
   saveZip: 'Enregistrer le ZIP',
   saveAndDownloadZip: 'Enregistrer et télécharger le ZIP',
-  workingCopyHelp: 'Il s’agit d’une copie de travail. Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications. Laissez les originaux à leur place tant que cet onglet est ouvert.',
+  workingCopyHelp: 'Les originaux ne sont pas modifiés, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez les fichiers pour conserver vos modifications. Laissez les originaux à leur place tant que cet onglet est ouvert.',
   onDiskHelp: (trash) =>
-    `Ce sont les vrais fichiers de ce PC. Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
+    `Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
   selectedCount: (count) => `Sélection : ${count}`,
   selected: 'Sélectionné',
   filesShown: (shown, total) => `Affichés : ${shown} sur ${total}`,
@@ -124,7 +136,7 @@ export const fr: Messages = {
   destination: 'Destination',
   folders: 'Dossiers',
   noSubfolders: 'Il n’y a pas de dossiers à l’intérieur de celui-ci.',
-  noDestinations: 'Ajoutez un dossier de ce PC pour y placer les fichiers.',
+  noDestinations: 'Ajoutez un dossier pour y placer les fichiers.',
   allowUse: (name) => `Impossible d’utiliser « ${name} » sans l’autorisation de le modifier. Réessayez, et autorisez les modifications lorsque le navigateur le demande.`,
 
   // Questions
@@ -171,7 +183,7 @@ export const fr: Messages = {
     `Ces fichiers sont vides. La version complète se trouve peut-être encore à son ancien emplacement ou dans ${folders.map((folder) => `« ${folder} »`).join(' ou ')}. Vous ne pourrez pas revenir en arrière.`,
   incompleteRemoved: 'Les fichiers incomplets ont été supprimés.',
   emptyTrash: 'Cette opération supprime définitivement tous les fichiers que vous avez déjà supprimés de ce dossier. Vous ne pourrez pas revenir en arrière.',
-  deleteFromDisk: 'Cette opération supprime définitivement la sélection de ce PC. Dans les dossiers, cela comprend les fichiers que le navigateur cache à ce site. Vous ne pourrez pas revenir en arrière.',
+  deleteFromDisk: 'Cette opération supprime définitivement la sélection. Dans les dossiers, cela comprend les fichiers que le navigateur cache à ce site. Vous ne pourrez pas revenir en arrière.',
 
   // Jobs
   items: (count) => `${count} éléments`,
@@ -263,9 +275,9 @@ export const fr: Messages = {
     'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir les téléchargements.',
   zipDamaged: 'L’archive est peut-être endommagée ou son téléchargement est incomplet. Téléchargez-la à nouveau, ou demandez une nouvelle copie à l’expéditeur.',
   zipSourceGone:
-    'L’original sur ce PC a peut-être été modifié, remplacé ou supprimé après son ouverture. Ce fichier ZIP ne peut donc pas être créé. Vous pouvez toujours télécharger les fichiers que vous y avez modifiés.',
+    'L’original a peut-être été modifié, remplacé ou supprimé après son ouverture. Ce fichier ZIP ne peut donc pas être créé. Vous pouvez toujours télécharger les fichiers que vous y avez modifiés.',
   pdfSourceGone:
-    'Enregistrement impossible. L’original sur ce PC a peut-être été modifié, remplacé ou supprimé après son ouverture. Rouvrez le PDF et refaites vos modifications.',
+    'Enregistrement impossible. L’original a peut-être été modifié, remplacé ou supprimé après son ouverture. Rouvrez le PDF et refaites vos modifications.',
   emptyPick: 'Ce dossier est vide.',
   noFolderPick: 'Ce navigateur ne peut pas ouvrir un dossier entier ici, mais uniquement des fichiers individuels.',
   insideItself: 'Un dossier ne peut pas se trouver à l’intérieur de lui-même.',
@@ -365,7 +377,7 @@ export const fr: Messages = {
     `Déplacé vers « ${folder} » : ${what}. Un site web ne peut pas utiliser la corbeille de cet ordinateur.`,
   restInTrash: (folder) => `Ce qui a été supprimé se trouve dans « ${folder} ».`,
   deleteForGood: 'Supprimer définitivement',
-  inTrash: 'Il s’agit de fichiers supprimés. Restaurez-les, ou supprimez-les définitivement pour libérer de l’espace.',
+  inTrash: 'Restaurez-les, ou supprimez-les définitivement pour libérer de l’espace.',
   restore: 'Restaurer',
   restoreTo: 'Restaurer vers',
   restoreHere: 'Restaurer ici',
@@ -468,6 +480,9 @@ export const fr: Messages = {
   combineHelp: 'Les fichiers sont placés les uns à la suite des autres dans cet ordre. Les originaux sont conservés.',
   combineLoss: 'Les signets ne sont pas inclus, et il se peut que les formulaires ne puissent plus être remplis.',
   combineLossSeveral: 'Les signets et la structure pour les lecteurs d’écran ne sont pas inclus, et il se peut que les formulaires ne puissent plus être remplis.',
+  pictureSize: 'Taille de page pour les photos et images',
+  pictureSizeSame: 'Identique à l’image',
+  pictureSizeHelp: 'Une numérisation qui indique sa taille sur papier garde cette taille.',
   attachedNames: (names) => `Il contient aussi des fichiers joints aux originaux : ${names}.`,
   attachedCount: (count) => `Il contient aussi ${count} fichiers joints aux originaux.`,
   moveUp: (name) => `Déplacer ${name} vers le haut`,
