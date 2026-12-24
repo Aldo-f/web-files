@@ -439,5 +439,9 @@ export const nl: Messages = {
   checksumMatches: 'Ze komen overeen. De download is in orde.',
   checksumDiffers: 'Ze komen niet overeen. Het bestand is beschadigd of niet het verwachte bestand.',
   checksumSeveral: 'Deze lijst heeft meerdere controlesommen. Plak alleen die van dit bestand.',
+  checksumNotPossible: (algorithm) =>
+    `Deze browser kan ${algorithm} niet berekenen, omdat een nodig onderdeel (WebAssembly) uit staat. SHA-codes werken wel.`,
+  checksumTooLarge:
+    'Dit bestand is te groot om te controleren, omdat een onderdeel dat deze browser daarvoor nodig heeft (WebAssembly) uit staat. Bestanden tot 500 MB werken wel.',
   checksumUnknown: 'Dit is geen volledige controlesom van het type MD5, SHA-1, SHA-256, SHA-384 of SHA-512.',
 }
