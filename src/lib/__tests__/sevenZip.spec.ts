@@ -45,3 +45,34 @@ describe('the limit of what is unpacked', () => {
     })
   })
 })
+
+describe('a .gz', () => {
+  const noise = Uint8Array.from({ length: 20 * KB }, (_, i) => (i * i * 31) >> 3)
+  const cut = (packed: Uint8Array) => packed.slice(0, packed.length / 2)
+  const longer = (packed: Uint8Array) => Buffer.concat([packed, Buffer.from('junkjunk')])
+
+  it('is damaged when a part is missing, not too large', async () => {
+    const tar = await pack('a.tar', { 'a.bin': noise })
+    for (const packed of [await pack('a.tar.gz', { 'a.tar': tar }), await pack('a.tar.gz', { 'a.tar': noise })]) {
+      const half = cut(packed)
+      // Large when read as a size, as nearly always.
+      half.fill(0xff, -4)
+      expect(await open('a.tar.gz', half)).toEqual({ status: 'damaged' })
+    }
+  })
+
+  it('opens with extra bytes at the end', async () => {
+    const text = longer(await pack('a.txt.gz', { 'a.txt': 'hello' }))
+    expect(await contents(await open('a.txt.gz', text))).toEqual({ 'a.txt': 'hello' })
+    const tar = longer(await pack('a.tar.gz', { 'a.tar': await pack('a.tar', { 'b.txt': 'inside' }) }))
+    expect(await contents(await open('a.tar.gz', tar))).toEqual({ 'b.txt': 'inside' })
+  })
+
+  it('is damaged when its contents are wrong, also with extra bytes', async () => {
+    const packed = await pack('a.txt.gz', { 'a.txt': 'hello' })
+    // The checksum.
+    packed[packed.length - 8]! ^= 1
+    expect(await open('a.txt.gz', packed)).toEqual({ status: 'damaged' })
+    expect(await open('a.txt.gz', longer(packed))).toEqual({ status: 'damaged' })
+  })
+})
