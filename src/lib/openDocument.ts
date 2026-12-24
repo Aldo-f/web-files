@@ -14,6 +14,8 @@ const SKIPPED = new Set(
 const SKIPPED_PLACES = new Set(['date-time', 'header', 'footer', 'page-number', 'notes', 'page'])
 const BLOCKS = new Set(['p', 'h', 'list', 'table'])
 const MAX_SPAN = 1000
+/** Something to read outside the tags. */
+const HAS_TEXT = /(?:^|>)[^<]*[^<\s]/
 /** A larger number would only make the preview slow. */
 const MAX_NUMBER = 10_000
 
@@ -146,7 +148,7 @@ class TextReader {
     this.label = ''
     const after: string[] = []
     const contents = await this.inline(element, after)
-    const isEmpty = !contents.includes('<img') && !contents.replace(/<[^>]*>/g, '').trim()
+    const isEmpty = !contents.includes('<img') && !HAS_TEXT.test(contents)
     const drawn = after.join('')
     if (isEmpty) return drawn
     const isTitle = this.styles.isBasedOn(element, 'Title')
