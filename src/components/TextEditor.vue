@@ -9,7 +9,7 @@ import { isShortcut } from '@/lib/shortcut'
 import { TextHistory, type TextChange } from '@/lib/textHistory'
 
 const props = defineProps<{ name: string; content: TextContent; changed: boolean; saving: boolean }>()
-const emit = defineEmits<{ change: []; save: [file: File] }>()
+const emit = defineEmits<{ change: []; save: [] }>()
 
 const area = useTemplateRef('area')
 const findField = useTemplateRef('findField')
@@ -147,7 +147,7 @@ function replaceAll() {
 
 function save() {
   if (!props.changed || props.saving) return
-  emit('save', props.content.encode(text.value, props.name))
+  emit('save')
   // Save can't have focus while it is disabled.
   giveFocus(() => findButton.value)
 }
@@ -158,6 +158,8 @@ function useShortcut(event: KeyboardEvent) {
   else return
   event.preventDefault()
 }
+
+defineExpose({ makeFile: async () => props.content.encode(text.value, props.name) })
 </script>
 
 <template>

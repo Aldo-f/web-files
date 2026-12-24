@@ -23,7 +23,7 @@ const COLUMNS = [
 
 const props = defineProps<{ search: string; grid: boolean }>()
 const emit = defineEmits<{ searchBelow: [] }>()
-const { entries, editedHere, selected, selection, opened, loading, here, path, archive, open, goUp, rename, remove } =
+const { entries, editedHere, selected, selection, opened, loading, here, path, archive, open, goUp, rename, remove, undoDelete } =
   useFiles()
 
 // Newest first, because checking recent downloads is the main job.
@@ -201,6 +201,8 @@ function keydown(event: KeyboardEvent) {
     rename(targets[0]!)
   } else if (isShortcut(event, 'a')) {
     selectAll(true)
+  } else if (isShortcut(event, 'z') && !event.shiftKey) {
+    if (!undoDelete()) return
   } else if (key === 'Escape' && selection.value.length) {
     selectAll(false)
   } else if (key === 'Backspace' && path.value.length > 1) {
@@ -303,7 +305,7 @@ defineExpose({ focusRow, focusEntry })
           v-for="(entry, index) in visible"
           :key="entry.name"
           data-row
-          :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
+          :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name }"
         >
           <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" :aria-describedby="risks.has(entry.name) ? riskId(index) : undefined" @click="clicked($event, entry)">
             <!-- A changed file gets a new thumbnail. -->
@@ -312,13 +314,15 @@ defineExpose({ focusRow, focusEntry })
             <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
           </button>
-          <input
-            type="checkbox"
-            tabindex="-1"
-            :aria-label="t.select(entry.name)"
-            :checked="selected.has(entry.name)"
-            @change="toggle(entry.name)"
-          />
+          <label class="tick">
+            <input
+              type="checkbox"
+              tabindex="-1"
+              :aria-label="t.select(entry.name)"
+              :checked="selected.has(entry.name)"
+              @change="toggle(entry.name)"
+            />
+          </label>
           <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
         </li>
       </ul>
@@ -355,7 +359,7 @@ defineExpose({ focusRow, focusEntry })
           data-row
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
         >
-          <td class="check">
+          <td class="check" :class="{ 'marked row': opened?.name === entry.name }">
             <input
               type="checkbox"
               tabindex="-1"
@@ -521,13 +525,12 @@ td.name .label {
   text-align: end;
 }
 
+/* These go on to a second line for someone who sets wider text. */
 td.modified,
 td.size {
-  overflow: hidden;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 td.modified {
@@ -618,12 +621,18 @@ td.modified {
   color: var(--muted);
 }
 
-.grid input {
+/* Larger than the box, because a tap just beside it would open the file. */
+.tick {
   position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  width: 1.25rem;
-  height: 1.25rem;
+  top: 0;
+  left: 0;
+  padding: 0.5rem 0.75rem 0.75rem 0.5rem;
+}
+
+.tick input {
+  display: block;
+  width: 1.625rem;
+  height: 1.625rem;
   margin: 0;
 }
 

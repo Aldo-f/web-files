@@ -44,6 +44,7 @@ export const de: Messages = {
   reload: 'Neu laden',
   zipChanged: 'Diese ZIP-Datei enthält Änderungen, die noch nicht gespeichert wurden.',
   insideZip: 'Sie befinden sich in einer ZIP-Datei. Sie können sie wie einen Ordner bearbeiten.',
+  zipBlocked: 'Dieser Browser erlaubt keine Änderungen im Ordner dieser Datei, daher kann sie dort nicht gespeichert werden. Den Inhalt können Sie weiterhin herunterladen.',
   extractAll: 'Alles entpacken',
   saveZip: 'ZIP-Datei speichern',
   saveAndDownloadZip: 'ZIP-Datei speichern und herunterladen',
@@ -95,6 +96,7 @@ export const de: Messages = {
   close: 'Schließen',
   closeFile: 'Datei schließen',
   save: 'Speichern',
+  saving: 'Wird gespeichert…',
   notSaved: 'Noch nicht gespeichert',
   contentsOf: (name) => `Inhalt von ${name}`,
   loadingPreview: 'Vorschau wird geladen…',
@@ -107,6 +109,7 @@ export const de: Messages = {
   viewOnly: {
     large: (limit) => `Da diese Datei groß ist, werden nur die ersten ${limit} angezeigt.`,
     encoding: 'Diese Textdatei ist in einem älteren Format gespeichert (nicht UTF-8). Sie können sie ansehen, aber nicht bearbeiten.',
+    blocked: 'Dieser Browser erlaubt keine Änderungen in diesem Ordner, daher kann die Datei nur angezeigt werden.',
   },
 
   // Choosing a destination
@@ -126,6 +129,10 @@ export const de: Messages = {
   discardZip: 'Ihre Änderungen wurden noch nicht in der ZIP-Datei gespeichert.',
   discard: 'Änderungen verwerfen',
   keepEditing: 'Weiter bearbeiten',
+  saveFirstTitle: (name) => `${name} zuerst speichern?`,
+  saveFirstBody: 'Ihre letzten Änderungen sind noch nicht gespeichert. Ohne sie enthält das Ergebnis den alten Inhalt.',
+  saveAndDownload: 'Speichern und herunterladen',
+  saveAndExtract: 'Speichern und entpacken',
   hasPassword: (name) => `${name} hat ein Passwort`,
   password: 'Passwort',
   unlock: 'Entsperren',
@@ -218,6 +225,10 @@ export const de: Messages = {
   cantSave: (name, reason) => `${name} kann nicht gespeichert werden. ${reason}`,
   allowOpen: (name) => `„${name}“ kann ohne Zugriff nicht geöffnet werden. Versuchen Sie es erneut, und erlauben Sie den Zugriff, wenn der Browser danach fragt.`,
   allowChanges: (name) => `Dafür ist die Erlaubnis nötig, „${name}“ zu ändern. Versuchen Sie es erneut, und stimmen Sie zu, wenn der Browser danach fragt.`,
+  changesBlocked:
+    'Sie können die Dateien in diesem Ordner ansehen, aber dieser Browser erlaubt hier keine Änderungen. Vielleicht hat der Administrator dieses PCs das so eingestellt.',
+  foldersBlocked:
+    'Dieser Browser lässt Websites keine Ordner öffnen. Vielleicht hat der Administrator dieses PCs das so eingestellt. „Dateien öffnen“ und „Downloads ansehen“ funktionieren weiterhin.',
   zipDamaged: 'Das Archiv ist möglicherweise beschädigt oder nicht vollständig heruntergeladen. Laden Sie es erneut herunter, oder bitten Sie den Absender um eine neue Kopie.',
   zipSourceGone:
     'Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Deshalb kann diese ZIP-Datei nicht erstellt werden. Die Dateien, die Sie darin bearbeitet haben, können Sie noch herunterladen.',
@@ -245,6 +256,7 @@ export const de: Messages = {
   errors: {
     unknown: 'Es ist ein Fehler aufgetreten. Versuchen Sie es erneut. Falls es wieder passiert, laden Sie Ihre Änderungen herunter und laden Sie die Seite neu.',
     notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Klicken Sie in der Liste erneut auf den hinzugefügten Ordner und erlauben Sie den Zugriff.',
+    notAsked: 'Der Browser konnte nicht rechtzeitig nach dem Zugriff fragen. Versuchen Sie es erneut, und erlauben Sie den Zugriff.',
     noAnswer: 'Der Browser hat nicht geantwortet. Versuchen Sie es erneut.',
     notInTrash: 'Das Element ist nicht mehr bei den gelöschten Dateien und kann daher nicht wiederhergestellt werden.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
@@ -362,6 +374,9 @@ export const de: Messages = {
   width: 'Breite',
   height: 'Höhe',
   imageFailed: 'Dieses Bild ist zu groß, um es im Browser zu ändern. Verkleinern Sie es zuerst, oder verwenden Sie ein anderes Programm.',
+  webpNotWritable:
+    'Dieser Browser kann keine WebP-Bilder speichern. Deshalb können Sie dieses hier nicht ändern. In Chrome, Edge und Firefox auf einem Computer funktioniert es.',
+  animatedImage: 'Dieses Bild ist animiert. Sie können es hier nicht ändern, weil nur das erste Einzelbild erhalten bliebe.',
 
   // Editing PDFs
   combinePdfs: 'PDFs zusammenführen',
@@ -408,7 +423,7 @@ export const de: Messages = {
   addText: 'Text hinzufügen',
   addSignature: 'Unterschrift hinzufügen',
   text: 'Text',
-  textSize: 'Schriftgröße',
+  textSize: (min, max) => `Schriftgröße (${min} bis ${max})`,
   signature: 'Unterschrift',
   signatureHelp: 'Zeichnen Sie hier Ihre Unterschrift.',
   signatureNote: 'Dies ist eine Zeichnung, keine zertifizierte digitale Signatur.',
@@ -446,5 +461,9 @@ export const de: Messages = {
   checksumMatches: 'Sie stimmen überein. Der Download ist unversehrt.',
   checksumDiffers: 'Sie stimmen nicht überein. Die Datei ist beschädigt oder nicht die, die Sie erwartet haben.',
   checksumSeveral: 'Diese Liste enthält mehrere Prüfsummen. Fügen Sie nur die für diese Datei ein.',
+  checksumNotPossible: (algorithm) =>
+    `Dieser Browser kann ${algorithm} nicht berechnen, weil ein dafür nötiger Teil (WebAssembly) ausgeschaltet ist. SHA-Codes funktionieren.`,
+  checksumTooLarge:
+    'Diese Datei ist zu groß für die Prüfung, weil ein dafür nötiger Teil (WebAssembly) in diesem Browser ausgeschaltet ist. Dateien bis 500 MB funktionieren.',
   checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256-, SHA-384- oder SHA-512-Prüfsumme.',
 }
