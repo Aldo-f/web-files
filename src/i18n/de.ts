@@ -90,6 +90,7 @@ export const de: Messages = {
   close: 'Schließen',
   closeFile: 'Datei schließen',
   save: 'Speichern',
+  saving: 'Wird gespeichert…',
   notSaved: 'Noch nicht gespeichert',
   contentsOf: (name) => `Inhalt von ${name}`,
   loadingPreview: 'Vorschau wird geladen…',
@@ -240,6 +241,7 @@ export const de: Messages = {
   errors: {
     unknown: 'Es ist ein Fehler aufgetreten.',
     notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Klicken Sie in der Liste erneut auf den hinzugefügten Ordner und erlauben Sie den Zugriff.',
+    notAsked: 'Der Browser konnte nicht rechtzeitig nach dem Zugriff fragen. Versuchen Sie es erneut, und erlauben Sie den Zugriff.',
     noAnswer: 'Der Browser hat nicht geantwortet. Versuchen Sie es erneut.',
     notInTrash: 'Das Element ist nicht mehr bei den gelöschten Dateien und kann daher nicht wiederhergestellt werden.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
@@ -353,6 +355,9 @@ export const de: Messages = {
   width: 'Breite',
   height: 'Höhe',
   imageFailed: 'Dieses Bild kann nicht geändert werden. Möglicherweise ist es zu groß.',
+  webpNotWritable:
+    'Dieser Browser kann keine WebP-Bilder speichern. Deshalb können Sie dieses hier nicht ändern. In Chrome, Edge und Firefox auf einem Computer funktioniert es.',
+  animatedImage: 'Dieses Bild ist animiert. Sie können es hier nicht ändern, weil nur das erste Einzelbild erhalten bliebe.',
 
   // Editing PDFs
   combinePdfs: 'PDFs zusammenführen',

@@ -13,11 +13,12 @@ const PdfViewer = part(() => import('./PdfViewer.vue'))
 const PdfForm = part(() => import('./PdfForm.vue'))
 
 const props = defineProps<{ url: string; file: File; saving: boolean }>()
-defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
+defineEmits<{ change: [changed: boolean]; save: [] }>()
 const { mayCloseEditor, editorChanged } = useFiles()
 
 const mode = ref<'view' | 'pages' | 'form'>('view')
 const form = shallowRef<FormInfo | null>(null)
+const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
 const bar = useTemplateRef('bar')
 const viewer = useTemplateRef('viewer')
 const hasViewer = hasPdfViewer()
@@ -40,6 +41,8 @@ async function show(next: typeof mode.value) {
   // The button that was used is gone.
   giveFocus(() => bar.value?.querySelector('button'))
 }
+
+defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
 </script>
 
 <template>
@@ -57,20 +60,22 @@ async function show(next: typeof mode.value) {
   </div>
   <PdfEditor
     v-if="mode === 'pages'"
+    ref="editor"
     :file="file"
     :saving="saving"
     :inert="saving"
     @change="$emit('change', $event)"
-    @save="$emit('save', $event)"
+    @save="$emit('save')"
   />
   <PdfForm
     v-else-if="mode === 'form'"
+    ref="editor"
     :file="file"
     :signed="form!.signed"
     :saving="saving"
     :inert="saving"
     @change="$emit('change', $event)"
-    @save="$emit('save', $event)"
+    @save="$emit('save')"
   />
   <template v-else>
     <p class="help">{{ form?.kind === 'xfa' ? `${t.formXfa} ${help}` : help }}</p>

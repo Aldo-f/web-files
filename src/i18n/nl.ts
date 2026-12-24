@@ -91,6 +91,7 @@ export const nl: Messages = {
   close: 'Sluiten',
   closeFile: 'Bestand sluiten',
   save: 'Opslaan',
+  saving: 'Bezig met opslaan…',
   notSaved: 'Nog niet opgeslagen',
   contentsOf: (name) => `Inhoud van ${name}`,
   loadingPreview: 'Voorbeeld laden…',
@@ -243,6 +244,7 @@ export const nl: Messages = {
   errors: {
     unknown: 'Er ging iets mis.',
     notAllowed: 'De browser heeft hier geen toestemming voor. Klik opnieuw op de toegevoegde map in de lijst en geef toegang.',
+    notAsked: 'De browser kon niet op tijd om toegang vragen. Probeer het opnieuw en sta toegang toe.',
     noAnswer: 'De browser gaf geen antwoord. Probeer het opnieuw.',
     notInTrash: 'Het staat niet meer bij de verwijderde bestanden en kan dus niet worden teruggezet.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
@@ -355,6 +357,9 @@ export const nl: Messages = {
   width: 'Breedte',
   height: 'Hoogte',
   imageFailed: 'Deze afbeelding kan niet worden gewijzigd. Misschien is het bestand te groot.',
+  webpNotWritable:
+    'Deze browser kan geen WebP-afbeeldingen opslaan. Daarom kun je deze hier niet aanpassen. In Chrome, Edge en Firefox op een computer werkt het wel.',
+  animatedImage: 'Deze afbeelding is geanimeerd. Je kunt ze hier niet aanpassen, want dan blijft alleen het eerste beeld over.',
 
   // Editing PDFs
   combinePdfs: 'Pdf’s samenvoegen',

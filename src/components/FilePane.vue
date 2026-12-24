@@ -3,8 +3,10 @@ import { Download, Pencil, X } from '@lucide/vue'
 import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
+import { isAnimated } from '@/lib/animated'
 import type { FileEntry } from '@/lib/folders'
 import { fitsInMemory, holdFile } from '@/lib/hold'
+import { giveFocus } from '@/lib/focus'
 import { formatSize } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
 import { explainError } from '@/lib/operations'
@@ -24,7 +26,8 @@ const TextEditor = part(() => import('./TextEditor.vue'))
 const MEMORY_LIMIT = 300 * 1024 * 1024
 
 type Preview =
-  | { kind: 'image' | 'video' | 'audio'; url: string; mime: string }
+  | { kind: 'image'; url: string; file: File; mime: string; isAnimated: boolean }
+  | { kind: 'video' | 'audio'; url: string; mime: string }
   | { kind: 'pdf'; url: string; file: File }
   | { kind: 'text'; content: TextContent }
   | { kind: 'document'; word: WordPreview }
@@ -36,7 +39,9 @@ const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
 /** A function, so the message follows the language. */
 const message = shallowRef<(() => string) | null>(null)
+/** From the click on Save until the file is saved or failed. Making the file takes part of that time. */
 const saving = ref(false)
+const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
 
 /** The browser gives no error when it can play the sound of a video, but not the picture. */
 const hasOnlySound = ref(false)
@@ -69,12 +74,13 @@ async function read(entry: FileEntry): Promise<Preview> {
   if (kind === 'text') return { kind, content: await readText(file) }
   if (kind === 'document') return { kind, word: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
-  // Changed pages are saved from this file, also when its original was changed or replaced meanwhile.
+  // Changed pages and photos are saved from this file, also when its original was changed or replaced meanwhile.
   const canChange = entry.version || !location.value?.onDisk
-  const isHeld = kind === 'pdf' && canChange && fitsInMemory(file.size)
+  const isHeld = (kind === 'pdf' || mime === 'image/jpeg') && canChange && fitsInMemory(file.size)
   const typed = new File([isHeld ? await holdFile(file) : file], entry.name, { type: mime })
   const url = await previewUrl(typed)
-  return kind === 'pdf' ? { kind, url, file: typed } : { kind, mime, url }
+  if (kind === 'pdf') return { kind, url, file: typed }
+  return kind === 'image' ? { kind, mime, url, file: typed, isAnimated: await isAnimated(typed) } : { kind, mime, url }
 }
 
 /** Reads the risk when it is shown, because that check can finish after the preview fails. */
@@ -85,6 +91,7 @@ function brokenMessage() {
 async function load(entry: FileEntry) {
   const current = ++request
   clear()
+  saving.value = false
   risk.value = null
   riskOf(entry).then((found) => {
     if (current === request) risk.value = found
@@ -127,10 +134,16 @@ onBeforeUnmount(() => {
   clear()
 })
 
-async function save(file: File) {
+async function save() {
+  if (saving.value || !editor.value) return
+  const current = request
+  const button = document.activeElement
   saving.value = true
-  await saveFile(file)
+  await saveFile(editor.value.makeFile)
+  if (current !== request) return
   saving.value = false
+  // The editor can't have focus while it is saved. It is still open when that is cancelled or fails.
+  giveFocus(() => (button instanceof HTMLElement ? button : null))
 }
 
 function failed() {
@@ -172,10 +185,13 @@ defineExpose({ focusTitle: () => title.value?.focus() })
       <template v-else-if="preview">
         <ImageEditor
           v-if="preview.kind === 'image'"
+          ref="editor"
           :key="preview.url"
           :name="opened.name"
           :url="preview.url"
+          :file="preview.file"
           :mime="preview.mime"
+          :animated="preview.isAnimated"
           :changed="editorChanged"
           :saving="saving"
           :inert="saving"
@@ -199,6 +215,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         </div>
         <PdfPane
           v-else-if="preview.kind === 'pdf'"
+          ref="editor"
           :key="preview.url"
           :url="preview.url"
           :file="preview.file"
@@ -208,6 +225,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         />
         <TextEditor
           v-else-if="preview.kind === 'text'"
+          ref="editor"
           :key="request"
           :name="opened.name"
           :content="preview.content"

@@ -260,6 +260,55 @@ it('keeps the edits in a zip when a folder can not be opened after discarding th
 })
 
 describe('saving', () => {
+  it('asks for access before it makes the file, and only once', async () => {
+    disk.write('a.txt', 'old')
+    await openDisk()
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+    disk.permission = 'prompt'
+    disk.answer = 'denied'
+    const make = vi.fn(async () => new File(['new'], 'a.txt'))
+    expect(await files.saveFile(make)).toBe(false)
+    expect(make).not.toHaveBeenCalled()
+    disk.answer = 'granted'
+    expect(await files.saveFile(make)).toBe(true)
+    expect(make).toHaveBeenCalledOnce()
+    expect(disk.contents()).toEqual({ 'a.txt': 'new' })
+  })
+
+  it('says what to do when the browser could not ask for access', async () => {
+    disk.write('a.txt', 'old')
+    await openDisk()
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+    disk.permission = 'prompt'
+    disk.isTooLate = true
+    const make = vi.fn(async () => new File(['new'], 'a.txt'))
+    expect(await files.saveFile(make)).toBe(false)
+    expect(make).not.toHaveBeenCalled()
+    expect(files.notice.value).toMatchObject({ kind: 'problem', text: expect.stringContaining('Try again, and allow access') })
+    expect(files.editorChanged.value).toBe(true)
+    disk.isTooLate = false
+    expect(await files.saveFile(make)).toBe(true)
+    expect(disk.contents()).toEqual({ 'a.txt': 'new' })
+  })
+
+  it('writes nothing when the changes are discarded while the file is made', async () => {
+    disk.write('a.txt', 'old')
+    await openDisk()
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+    let finish = (_: File) => {}
+    const saving = files.saveFile(() => new Promise<File>((resolve) => (finish = resolve)))
+    const closing = files.closeFile()
+    await answer()
+    await closing
+    await files.open(entry('a.txt'))
+    finish(new File(['new'], 'a.txt'))
+    expect(await saving).toBe(false)
+    expect(disk.contents()).toEqual({ 'a.txt': 'old' })
+  })
+
   it('writes to the real file, and says when that fails', async () => {
     disk.write('a.txt', 'old')
     await openDisk()

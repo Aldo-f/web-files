@@ -88,6 +88,7 @@ export const en = {
   close: 'Close',
   closeFile: 'Close file',
   save: 'Save',
+  saving: 'Saving…',
   notSaved: 'Not saved yet',
   contentsOf: (name: string) => `Contents of ${name}`,
   loadingPreview: 'Loading preview…',
@@ -238,6 +239,7 @@ export const en = {
   errors: {
     unknown: 'Something went wrong.',
     notAllowed: 'The browser has no permission for this. Click the added folder in the list again and allow access.',
+    notAsked: 'The browser couldn’t ask for access in time. Try again, and allow access.',
     noAnswer: 'The browser didn’t answer. Try again.',
     notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',
@@ -350,6 +352,8 @@ export const en = {
   width: 'Width',
   height: 'Height',
   imageFailed: 'This image can’t be changed. It may be too large.',
+  webpNotWritable: 'This browser can’t save WebP images, so you can’t change this one here. It works in Chrome, Edge and Firefox on a computer.',
+  animatedImage: 'This image is animated. You can’t change it here, because only its first frame would be kept.',
 
   // Editing PDFs
   combinePdfs: 'Combine PDFs',
