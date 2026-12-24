@@ -14,6 +14,8 @@
   --on-danger: light-dark(#fff, #3a0905);
   --caution: light-dark(#8a5300, #f0b45c);
   --danger-surface: light-dark(#fbe9e7, #3b201d);
+  /* Behind pictures, so black and white both stay visible where they are transparent. */
+  --transparent: repeating-conic-gradient(#fff 0 25%, #a9b0ad 0 50%) 0 0 / 1rem 1rem;
   --radius: 6px;
 
   font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;

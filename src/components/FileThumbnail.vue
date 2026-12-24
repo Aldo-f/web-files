@@ -113,6 +113,7 @@ canvas {
   max-width: 100%;
   max-height: 7.5rem;
   border-radius: 3px;
+  background: var(--transparent);
 }
 
 svg {

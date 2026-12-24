@@ -300,6 +300,7 @@ img,
 canvas {
   max-width: 100%;
   max-height: 100%;
+  background: var(--transparent);
 }
 
 .crop {
