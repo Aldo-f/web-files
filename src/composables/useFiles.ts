@@ -164,8 +164,12 @@ const openedIsOutdated = computed(() => {
 const supportsDisk = 'showDirectoryPicker' in window
 
 /** The part of the path that belongs to one zip, upload or disk folder. */
-const container = computed<Level | null>(
-  () => path.value.findLast((level) => level.archive) ?? path.value[0] ?? null,
+const containerOf = (levels: Level[]): Level | null =>
+  levels.findLast((level) => level.archive) ?? levels[0] ?? null
+const container = computed(() => containerOf(path.value))
+/** The archive or location that the open archive is in. */
+const outerContainer = computed(() =>
+  containerOf(path.value.slice(0, Math.max(0, path.value.findLastIndex((level) => level.archive)))),
 )
 
 const listedVersion = ({ size, modified }: FileEntry) =>
@@ -1430,7 +1434,7 @@ async function sendItems(
 
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
+  here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,

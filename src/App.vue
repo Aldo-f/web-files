@@ -451,6 +451,7 @@ onBeforeUnmount(() => {
     :title="t[TITLES[destination.action]]"
     :confirm="t[LABELS[destination.action]]"
     :move="destination.action === 'move'"
+    :outside="destination.action === 'extract' && !destination.zip"
     @choose="choose"
     @close="destination = null"
   />
