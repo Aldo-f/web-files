@@ -1,23 +1,26 @@
 <script setup lang="ts">
 import {
-  Archive, ChevronRight, Download, FilePlus, FolderPlus, LayoutGrid, List, RefreshCw, Save,
+  Archive, ChevronRight, Download, FilePlus, FolderPlus, LayoutGrid, List, RefreshCw, Save, Trash2,
   TriangleAlert, X,
 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import ArchiveRisks from '@/components/ArchiveRisks.vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
+import FileName from '@/components/FileName'
 import FilePane from '@/components/FilePane.vue'
 import FilePicker from '@/components/FilePicker.vue'
 import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
+import { useBackButton } from '@/composables/useBackButton'
 import { useDialogs } from '@/composables/useDialogs'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { useFocus } from '@/composables/useFocus'
 import { t } from '@/i18n'
-import { droppedEntries } from '@/lib/drop'
+import { takeDropped } from '@/lib/drop'
 import { isFocusLost } from '@/lib/focus'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { coverWhileAway } from '@/lib/away'
@@ -27,10 +30,20 @@ import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
 const { ask } = useDialogs()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, incomplete, unnamed, downloadsToCheck, downloadNotes } = files
+useBackButton()
+const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, atTrashTop, incomplete, unnamed, downloadsToCheck, downloadNotes } = files
 
 const search = ref('')
 const below = ref(false)
+const belowBox = useTemplateRef('belowBox')
+
+/** The button that asks for this disappears, so the ticked box gets the focus. */
+async function searchBelow() {
+  below.value = true
+  await nextTick()
+  belowBox.value?.focus()
+}
+
 /** Counts clicks on Refresh, because the search below it has to start again. */
 const refreshes = ref(0)
 
@@ -60,12 +73,12 @@ function showGrid(value: boolean) {
 }
 
 type Destination =
-  | { action: 'copy' | 'move'; items: Entry[] }
+  | { action: 'copy' | 'move' | 'restore'; items: Entry[] }
   | { action: 'extract'; zip: FileEntry | null }
 const destination = shallowRef<Destination | null>(null)
 
-const LABELS = { copy: 'copyHere', move: 'moveHere', extract: 'extractHere' } as const
-const TITLES = { copy: 'copyTo', move: 'moveTo', extract: 'extractTo' } as const
+const LABELS = { copy: 'copyHere', move: 'moveHere', restore: 'restoreHere', extract: 'extractHere' } as const
+const TITLES = { copy: 'copyTo', move: 'moveTo', restore: 'restoreTo', extract: 'extractTo' } as const
 
 const combining = shallowRef<{ items: FileEntry[]; title: string } | null>(null)
 /** The zip sits directly in "Opened files", so saving also downloads the result. */
@@ -79,6 +92,18 @@ const saveLabel = computed(() => {
 
 watch(here, () => (search.value = ''))
 
+/** The browser refuses changes in this folder, or in the folder that this zip is saved in. */
+const isBlocked = ref(false)
+const isFolderBlocked = computed(() => isBlocked.value && !archive.value)
+
+// The person can take access away at any time, and a refresh or a refused change shows that.
+watch([path, files.entries, notice], async () => {
+  const levels = path.value
+  const zip = levels.findLastIndex((level) => level.archive)
+  const blocked = await files.isBlocked((zip < 0 ? here.value : levels[zip - 1]?.folder) ?? null)
+  if (levels === path.value) isBlocked.value = blocked
+}, { immediate: true })
+
 /** The list makes place for results from subfolders, which can't be ticked. */
 const searchesBelow = computed(() => below.value && !!search.value.trim())
 watch(searchesBelow, (is) => {
@@ -86,16 +111,23 @@ watch(searchesBelow, (is) => {
 })
 
 watch(notice, (shown, _, onCleanup) => {
-  // Problems stay until they are dismissed.
-  if (shown?.kind !== 'done') return
-  const timer = setTimeout(() => (notice.value = null), shown.action ? 12_000 : 5000)
+  // Problems and messages with a button stay until they are dismissed, because not everyone can reach a button in time.
+  if (shown?.kind !== 'done' || shown.action) return
+  const timer = setTimeout(() => (notice.value = null), 5000)
   onCleanup(() => clearTimeout(timer))
 })
 
 function choose(target: Folder, level: Level) {
   const choice = destination.value
   if (choice?.action === 'extract') files.extract(choice.zip, target, level)
+  else if (choice?.action === 'restore') files.restore(choice.items, target)
   else if (choice) files.transfer(choice.action, choice.items, target, level)
+}
+
+/** Asks for a place for items that were deleted before the app remembered it. */
+async function restore(items: Entry[]) {
+  const unknown = await files.restore(items)
+  if (unknown.length) destination.value = { action: 'restore', items: unknown }
 }
 
 // --- Place on the page ---------------------------------------------------
@@ -201,9 +233,7 @@ async function drop(event: DragEvent) {
   dropping.value = null
   if (dropState() !== 'ready') return
   try {
-    const dropped = await droppedEntries(event.dataTransfer!)
-    if (here.value) await files.addEntries(dropped)
-    else await files.openUploads(dropped)
+    await files.addDropped(takeDropped(event.dataTransfer!))
   } catch (error) {
     notice.value = { kind: 'problem', text: explainError(error) }
   }
@@ -271,6 +301,8 @@ onBeforeUnmount(() => {
     <main ref="work" class="work">
       <div ref="folder" class="folder" tabindex="-1" :inert="!!job">
         <template v-if="here">
+          <!-- The path shows this name, but isn't a heading that a screen reader can jump to. -->
+          <h2 id="folder-title" class="visually-hidden"><FileName :name="(path.length > 1 ? here : current)?.name ?? ''" /></h2>
           <div ref="above" class="above">
             <nav class="path" :aria-label="t.path">
               <ol>
@@ -281,7 +313,7 @@ onBeforeUnmount(() => {
                     :aria-current="index === path.length - 1 ? 'page' : undefined"
                     @click="files.goUp(index)"
                   >
-                    {{ index ? level.folder.name : current?.name }}
+                    <FileName :name="index ? level.folder.name : (current?.name ?? '')" />
                   </button>
                 </li>
               </ol>
@@ -291,11 +323,11 @@ onBeforeUnmount(() => {
             </nav>
 
             <div v-if="archive" class="zip">
-              <span>{{ archiveChanged ? t.zipChanged : archive.isZip ? t.insideZip : t.insideArchive }}</span>
+              <span>{{ isBlocked ? t.zipBlocked : archiveChanged ? t.zipChanged : archive.isZip ? t.insideZip : t.insideArchive }}</span>
               <button type="button" class="button" @click="destination = { action: 'extract', zip: null }">
                 <Archive aria-hidden="true" />{{ t.extractAll }}
               </button>
-              <button type="button" class="button primary" :disabled="!archiveChanged && archive.isZip" @click="files.saveZip">
+              <button type="button" class="button primary" :disabled="isBlocked || (!archiveChanged && archive.isZip)" @click="files.saveZip">
                 <Save aria-hidden="true" />{{ saveLabel }}
               </button>
             </div>
@@ -308,26 +340,25 @@ onBeforeUnmount(() => {
             <p v-else-if="!current?.onDisk" class="zip">
               {{ t.workingCopyHelp }}
             </p>
-            <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
+            <p v-else-if="isFolderBlocked" class="zip">{{ t.changesBlocked }}</p>
+            <div v-else-if="inTrash" class="zip">
+              <span>{{ t.inTrash }}</span>
+              <button v-if="atTrashTop" type="button" class="button" :disabled="!files.entries.value.length" @click="files.emptyOpenTrash">
+                <Trash2 aria-hidden="true" />{{ t.empty }}
+              </button>
+            </div>
             <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
 
-            <div v-if="archive && archiveRisks.length" class="risks">
-              <TriangleAlert aria-hidden="true" />
-              <p>
-                {{ t.risksInArchive(archiveRisks.length) }}
-                <strong>{{ archiveRisks.slice(0, 3).map(({ path: file }) => file).join(', ') }}</strong>
-                <template v-if="archiveRisks.length > 3">&hellip;</template>
-              </p>
-            </div>
+            <ArchiveRisks v-if="archive" :key="archive.name" @vue:updated="reserveRoom" />
 
             <div v-if="incomplete.length" class="risks incomplete">
               <TriangleAlert aria-hidden="true" />
               <p>
                 {{ t.incompleteFiles(incomplete.length) }}
-                <strong>{{ incomplete.slice(0, 3).map(({ name }) => name).join(', ') }}</strong>
+                <strong><template v-for="({ name }, index) in incomplete.slice(0, 3)" :key="name">{{ index ? ', ' : '' }}<FileName :name="name" /></template></strong>
                 <template v-if="incomplete.length > 3">&hellip;</template>
               </p>
-              <button type="button" class="button" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
+              <button type="button" class="button" :disabled="isFolderBlocked" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
             </div>
 
             <div v-if="unnamed" class="risks">
@@ -336,9 +367,9 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="tools">
-              <input v-model="search" class="field" type="search" :placeholder="t.search" :aria-label="t.search" />
-              <FilePicker @pick="(picked) => files.addEntries(picked.map((file) => fileEntry(file)))"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
-              <button type="button" class="button" @click="files.createFolder">
+              <input v-model="search" class="field" type="search" spellcheck="false" autocomplete="off" writingsuggestions="false" :placeholder="t.search" :aria-label="t.search" />
+              <FilePicker :disabled="isFolderBlocked" @pick="(picked) => files.addEntries(picked.map((file) => fileEntry(file)))"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
+              <button type="button" class="button" :disabled="isFolderBlocked" @click="files.createFolder">
                 <FolderPlus aria-hidden="true" />{{ t.newFolder }}
               </button>
               <span class="view" role="group" :aria-label="t.view">
@@ -350,13 +381,13 @@ onBeforeUnmount(() => {
                 </button>
               </span>
               <label v-if="search.trim()" class="below">
-                <input v-model="below" type="checkbox" />{{ t.searchBelow }}
+                <input ref="belowBox" v-model="below" type="checkbox" />{{ t.searchBelow }}
               </label>
             </div>
           </div>
 
           <SearchResults v-if="searchesBelow" :search="search" :refreshes="refreshes" />
-          <FileList v-else ref="list" :search="search" :grid="grid" />
+          <FileList v-else ref="list" :search="search" :grid="grid" @search-below="searchBelow" />
         </template>
 
         <div v-else class="welcome">
@@ -375,30 +406,32 @@ onBeforeUnmount(() => {
       <SelectionBar
         v-if="here"
         :inert="!!job"
+        :blocked="isFolderBlocked"
         :can-tick="!searchesBelow && files.entries.value.length > 0"
         @extract="(zip) => (destination = { action: 'extract', zip })"
         @combine="(items, title) => (combining = { items, title })"
         @copy="(items) => (destination = { action: 'copy', items })"
         @move="(items) => (destination = { action: 'move', items })"
+        @restore="restore"
       />
 
-      <FilePane v-if="opened" ref="pane" :inert="!!job" @keydown.f6="goToRow" />
+      <FilePane v-if="opened" ref="pane" :blocked="isFolderBlocked" :inert="!!job" @keydown.f6="goToRow" />
 
       <div class="status" aria-live="polite">
         <div v-if="job" class="toast">
           <div>
             <strong>{{ job.label }}</strong>
-            <p class="progress">{{ job.progress.name }}</p>
+            <p class="progress"><FileName :name="job.progress.name" /></p>
             <p v-if="job.progress.files">{{ t.filesDone(job.progress.files) }}</p>
           </div>
           <button type="button" class="button" @click="job.cancel">{{ t.stop }}</button>
         </div>
         <div v-else-if="notice" class="toast" :class="notice.kind">
           <div>
-            <p>{{ notice.text }}</p>
+            <p translate="no">{{ notice.text }}</p>
             <ul v-if="notice.failures">
-              <li v-for="failure in notice.failures" :key="failure.name">
-                <strong>{{ failure.name }}</strong>: {{ failure.reason }}
+              <li v-for="failure in notice.failures" :key="failure.name" translate="no">
+                <strong><FileName :name="failure.name" /></strong>{{ t.colon }}{{ failure.reason }}
               </li>
             </ul>
           </div>
@@ -414,8 +447,8 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="downloadsToCheck.length" class="toast">
           <div>
-            <p>{{ t.checkDownload(downloadsToCheck) }}</p>
-            <p v-for="note in downloadNotes" :key="note">{{ note }}</p>
+            <p translate="no">{{ t.checkDownload(downloadsToCheck) }}</p>
+            <p v-for="note in downloadNotes" translate="no" :key="note">{{ note }}</p>
             <div class="answers">
               <button type="button" class="button primary" @click="files.confirmDownloads">
                 {{ t.downloadArrived(downloadsToCheck.length) }}
@@ -430,7 +463,8 @@ onBeforeUnmount(() => {
     <div v-if="dropping" ref="dropMessage" class="drop" popover="manual">
       <template v-if="dropping === 'job'">{{ t.dropDuringJob }}</template>
       <template v-else-if="dropping === 'dialog'">{{ t.dropDuringDialog }}</template>
-      <template v-else>{{ here ? t.dropToAdd(here.name) : t.dropToOpen }}</template>
+      <template v-else-if="isFolderBlocked">{{ t.changesBlocked }}</template>
+      <span v-else translate="no">{{ here ? t.dropToAdd(here.name) : t.dropToOpen }}</span>
     </div>
   </div>
 
@@ -438,7 +472,8 @@ onBeforeUnmount(() => {
     v-if="destination"
     :title="t[TITLES[destination.action]]"
     :confirm="t[LABELS[destination.action]]"
-    :move="destination.action === 'move'"
+    :move="destination.action === 'move' || destination.action === 'restore'"
+    :outside="destination.action === 'extract' && !destination.zip"
     @choose="choose"
     @close="destination = null"
   />

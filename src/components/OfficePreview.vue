@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { t } from '@/i18n'
 import type { Sheet, WordPreview } from '@/lib/office'
+import { columnLetters, MAX_COLUMNS, MAX_ROWS } from '@/lib/sheetCells'
 
 /** The html of `word` is already cleaned by `readDocument`. */
 const props = defineProps<{ word?: WordPreview; sheets?: Sheet[] }>()
@@ -21,14 +22,20 @@ const sheet = computed(() => props.sheets?.[index.value])
       :aria-pressed="position === index"
       @click="index = position"
     >
-      {{ isHidden ? t.hiddenSheet(name) : name }}
+      <span translate="no">{{ isHidden ? t.hiddenSheet(name) : name }}</span>
     </button>
   </div>
-  <p v-if="sheet?.cut" class="note">{{ t.sheetCut }}</p>
+  <p v-if="sheet?.cut" class="note">{{ t.sheetCut(MAX_ROWS, MAX_COLUMNS) }}</p>
 
   <!-- Focusable, so it can be scrolled with the keyboard. -->
   <div class="page" tabindex="0">
-    <table v-if="sheet?.rows.length" class="sheet">
+    <table v-if="sheet?.rows.length" class="sheet" translate="no" :aria-label="sheet.name">
+      <thead>
+        <tr>
+          <td></td>
+          <th v-for="column in sheet.rows[0]!.length" :key="column" scope="col">{{ columnLetters(column) }}</th>
+        </tr>
+      </thead>
       <tbody>
         <tr v-for="(row, number) in sheet.rows" :key="number">
           <th scope="row">{{ number + 1 }}</th>
@@ -38,7 +45,7 @@ const sheet = computed(() => props.sheets?.[index.value])
     </table>
     <p v-else-if="sheet" class="empty">{{ sheet.isChart ? t.chartSheet : t.emptySheet }}</p>
     <!-- eslint-disable-next-line vue/no-v-html -->
-    <div v-else class="document" v-html="word?.html"></div>
+    <div v-else class="document" translate="no" v-html="word?.html"></div>
   </div>
 </template>
 
@@ -76,7 +83,11 @@ const sheet = computed(() => props.sheets?.[index.value])
 }
 
 .sheet {
-  border-collapse: collapse;
+  /* Collapsed borders don't stay with a header that sticks. */
+  border-collapse: separate;
+  border-spacing: 0;
+  /* Otherwise many columns make each other as narrow as their longest word. */
+  width: max-content;
   font-variant-numeric: tabular-nums;
 }
 
@@ -84,16 +95,33 @@ const sheet = computed(() => props.sheets?.[index.value])
 .sheet td {
   max-width: 20rem;
   padding: 0.25rem 0.5rem;
-  border: 1px solid var(--line);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
+  overflow-wrap: break-word;
+  vertical-align: top;
+  /* Keeps the line breaks in a cell. */
+  white-space: pre-wrap;
 }
 
-.sheet th {
+.sheet :is(th, thead td) {
+  position: sticky;
   background: var(--panel);
   font-weight: 400;
   color: var(--muted);
+}
+
+.sheet thead :is(th, td) {
+  z-index: 1;
+  top: 0;
+}
+
+.sheet thead td,
+.sheet tbody th {
+  inset-inline-start: 0;
+}
+
+.sheet thead td {
+  z-index: 2;
 }
 
 .document {

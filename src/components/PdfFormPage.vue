@@ -81,7 +81,7 @@ onBeforeUnmount(() => {
     :style="{ aspectRatio: size.width / size.height, '--total-scale-factor': shownWidth / size.width }"
   >
     <canvas ref="canvas" role="img" :aria-label="t.page(index + 1)"></canvas>
-    <div ref="layer" class="layer"></div>
+    <div ref="layer" class="layer" translate="no" spellcheck="false" writingsuggestions="false"></div>
     <span v-if="incomplete" class="incomplete">{{ t.pageIncomplete }}</span>
   </div>
 </template>

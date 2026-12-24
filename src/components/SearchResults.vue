@@ -5,6 +5,7 @@ import { t } from '@/i18n'
 import { nameRisk } from '@/lib/risk'
 import { searchBelow, type SearchResult } from '@/lib/search'
 import EntryIcon from './EntryIcon.vue'
+import FileName from './FileName'
 import RiskIcon from './RiskIcon.vue'
 
 const MAX_RESULTS = 300
@@ -72,8 +73,8 @@ const placeOf = ({ levels }: SearchResult) =>
         <button type="button" @click="openResult(result)">
           <EntryIcon :entry="result.entry" />
           <span>
-            {{ result.entry.name }}
-            <small>{{ placeOf(result) }}</small>
+            <FileName :name="result.entry.name" />
+            <small><FileName :name="placeOf(result)" /></small>
           </span>
           <RiskIcon
             v-if="result.entry.kind === 'file' && nameRisk(result.entry.name)"
