@@ -279,6 +279,7 @@ export const de: Messages = {
     noSpace: 'Es ist nicht genügend Speicherplatz vorhanden. Löschen Sie einige Dateien, oder wählen Sie ein anderes Laufwerk.',
     badName: 'Der Browser lässt diesen Dateinamen oder Dateityp nicht zu.',
     unsafe: 'Der Browser hat diese Datei als unsicher blockiert.',
+    otherPassword: 'Es hat ein anderes Passwort als das eingegebene. Öffnen Sie das Archiv noch einmal mit diesem Passwort.',
     missingPart:
       'Ein Teil von Web Files kann nicht geladen werden. Die Website wurde wahrscheinlich aktualisiert, oder es besteht keine Verbindung. Speichern oder laden Sie Ihre Arbeit herunter, und laden Sie dann diese Seite neu.',
   },
