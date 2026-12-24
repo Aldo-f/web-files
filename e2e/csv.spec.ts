@@ -59,5 +59,4 @@ test('a CSV of 20 MB shows its first rows quickly, and then how many there are',
   })
   expect(times.shown).toBeLessThan(1000)
   expect(times.longest).toBeLessThan(1000)
-  console.log(times)
 })
