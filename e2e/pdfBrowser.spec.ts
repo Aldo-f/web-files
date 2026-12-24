@@ -56,5 +56,5 @@ test('does not blame the file when the browser fails', async ({ page }) => {
 
 test('still says so when the PDF is damaged', async ({ page }) => {
   await openEditor(page, (bytes) => bytes.slice(0, 40))
-  await expect(page.getByText('This PDF may be damaged.')).toBeVisible()
+  await expect(page.getByText('This PDF may be damaged, so it can’t be changed here.')).toBeVisible()
 })

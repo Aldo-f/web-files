@@ -6,6 +6,7 @@ import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
 import type { FormInfo } from '@/lib/pdfForm'
 import { hasPdfViewer } from '@/lib/pdfViewer'
+import { showName } from '@/lib/showName'
 import { part } from './part'
 
 const PdfEditor = part(() => import('./PdfEditor.vue'))
@@ -13,11 +14,12 @@ const PdfViewer = part(() => import('./PdfViewer.vue'))
 const PdfForm = part(() => import('./PdfForm.vue'))
 
 const props = defineProps<{ url: string; file: File; saving: boolean }>()
-defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
-const { mayCloseEditor } = useFiles()
+defineEmits<{ change: [changed: boolean]; save: [] }>()
+const { mayCloseEditor, editorChanged } = useFiles()
 
 const mode = ref<'view' | 'pages' | 'form'>('view')
 const form = shallowRef<FormInfo | null>(null)
+const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
 const bar = useTemplateRef('bar')
 const viewer = useTemplateRef('viewer')
 const hasViewer = hasPdfViewer()
@@ -35,9 +37,13 @@ onMounted(async () => {
 async function show(next: typeof mode.value) {
   if (!(await mayCloseEditor())) return
   mode.value = next
+  // The file stays open, but what was changed is gone.
+  editorChanged.value = false
   // The button that was used is gone.
   giveFocus(() => bar.value?.querySelector('button'))
 }
+
+defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
 </script>
 
 <template>
@@ -55,25 +61,28 @@ async function show(next: typeof mode.value) {
   </div>
   <PdfEditor
     v-if="mode === 'pages'"
+    ref="editor"
     :file="file"
     :saving="saving"
     :inert="saving"
     @change="$emit('change', $event)"
-    @save="$emit('save', $event)"
+    @save="$emit('save')"
   />
   <PdfForm
     v-else-if="mode === 'form'"
+    ref="editor"
     :file="file"
     :signed="form!.signed"
     :saving="saving"
     :inert="saving"
     @change="$emit('change', $event)"
-    @save="$emit('save', $event)"
+    @save="$emit('save')"
   />
   <template v-else>
     <p class="help">{{ form?.kind === 'xfa' ? `${t.formXfa} ${help}` : help }}</p>
     <PdfViewer v-if="!hasViewer" :file="file" />
-    <iframe v-else ref="viewer" :src="`${url}#navpanes=0&view=FitH`" :title="file.name"></iframe>
+    <!-- A new one for another file, because changing the address adds a step for the Back button. -->
+    <iframe v-else ref="viewer" translate="no" :key="url" :src="`${url}#navpanes=0&view=FitH`" :title="showName(file.name)"></iframe>
   </template>
 </template>
 
