@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
-import { t } from '@/i18n'
+import { locale, t } from '@/i18n'
 import { splitName } from '@/lib/names'
 
 const { question } = useDialogs()
@@ -10,10 +10,32 @@ const field = useTemplateRef('field')
 const value = ref('')
 const problem = ref<string | null>(null)
 const checking = ref(false)
+/** Only after a moment, because most checks are done right away. */
+const showsChecking = ref(false)
+const checkedPart = ref<number | null>(null)
+const SHOW_CHECKING_AFTER = 500
+let check = new AbortController()
+
+/** What a screen reader reads after the title. It would read a long list without a pause, so not that one. */
+const MAX_READ_ITEMS = 5
+const description = computed(() => {
+  const { body, list = [], more = 0 } = question.value ?? {}
+  const hasShortList = list.length > 0 && list.length + more <= MAX_READ_ITEMS
+  return [body && 'question-body', hasShortList && 'question-list'].filter(Boolean).join(' ') || undefined
+})
+
+const isPassword = computed(() => question.value?.input?.type === 'password')
+/**
+ * Browsers offer to save what is typed in a password field as the login of this site. The next
+ * person on a shared PC could read it. So use a normal field that shows dots, when that works.
+ */
+const canMask = CSS.supports('-webkit-text-security', 'disc')
 
 watch(question, async (asked) => {
+  check.abort()
   problem.value = null
   checking.value = false
+  showsChecking.value = false
   if (!asked) {
     dialog.value?.close()
     return
@@ -29,20 +51,38 @@ async function submit() {
   const asked = question.value
   if (!asked || checking.value) return
   checking.value = true
-  problem.value = (await asked.input?.check?.(value.value)) ?? null
-  checking.value = false
+  checkedPart.value = null
+  check = new AbortController()
+  const { signal } = check
+  const timer = setTimeout(() => {
+    showsChecking.value = !signal.aborted
+  }, SHOW_CHECKING_AFTER)
+  const onProgress = (part: number) => {
+    if (!signal.aborted) checkedPart.value = part
+  }
+  const found = (await asked.input?.check?.(value.value, { signal, onProgress })) ?? null
+  clearTimeout(timer)
   if (question.value !== asked) return
+  checking.value = false
+  showsChecking.value = false
+  problem.value = found
   if (problem.value) field.value?.focus()
   else asked.answer(value.value)
 }
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="question-title" @cancel.prevent="question?.answer(null)">
+  <dialog
+    ref="dialog"
+    :role="question?.danger ? 'alertdialog' : undefined"
+    aria-labelledby="question-title"
+    :aria-describedby="description"
+    @cancel.prevent="question?.answer(null)"
+  >
     <form v-if="question" @submit.prevent="submit">
       <h2 id="question-title">{{ question.title }}</h2>
-      <p v-if="question.body" class="body">{{ question.body }}</p>
-      <ul v-if="question.list?.length" class="details">
+      <p v-if="question.body" id="question-body" class="body">{{ question.body }}</p>
+      <ul v-if="question.list?.length" id="question-list" class="details">
         <li v-for="item in question.list" :key="item.name">
           <strong>{{ item.name }}</strong>
           {{ item.text }}
@@ -56,21 +96,45 @@ async function submit() {
           ref="field"
           v-model="value"
           class="field"
-          :type="question.input.type ?? 'text'"
+          :class="{ masked: isPassword }"
+          :type="isPassword && !canMask ? 'password' : 'text'"
           autocomplete="off"
+          autocapitalize="none"
+          autocorrect="off"
           autofocus
           spellcheck="false"
           :aria-invalid="!!problem"
           aria-describedby="question-problem"
           @input="problem = null"
         />
-        <p id="question-problem" class="problem" role="alert">{{ problem }}</p>
+        <p class="checking" role="status">
+          <template v-if="showsChecking">
+            {{ question.input.checking }}
+            <span v-if="checkedPart !== null" aria-hidden="true">
+              {{ checkedPart.toLocaleString(locale, { style: 'percent' }) }}
+            </span>
+          </template>
+        </p>
+        <p v-show="!showsChecking" id="question-problem" class="problem" role="alert">{{ problem }}</p>
       </div>
       <div class="dialog-actions">
         <button type="button" class="button" @click="question.answer(null)">
           {{ question.cancel ?? t.cancel }}
         </button>
-        <button class="button" :class="question.danger ? 'danger' : 'primary'" :disabled="checking">
+        <button
+          v-if="question.alternative"
+          type="button"
+          class="button"
+          @click="question.answer(question.alternative.value)"
+        >
+          {{ question.alternative.label }}
+        </button>
+        <button
+          class="button"
+          :class="question.danger ? 'danger' : 'primary'"
+          :disabled="checking"
+          :autofocus="question.prefersConfirm"
+        >
           {{ question.confirm }}
         </button>
       </div>
@@ -97,6 +161,10 @@ async function submit() {
   color: var(--muted);
 }
 
+.masked {
+  -webkit-text-security: disc;
+}
+
 .input {
   margin-top: 1rem;
 }
@@ -104,6 +172,12 @@ async function submit() {
 label {
   display: block;
   margin-bottom: 0.25rem;
+}
+
+.checking:not(:empty) {
+  min-height: 1.45em;
+  margin-top: 0.25rem;
+  color: var(--muted);
 }
 
 .problem {

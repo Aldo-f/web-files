@@ -32,6 +32,15 @@
   box-sizing: border-box;
 }
 
+/* Someone else can be the next to see this page. See lib/away.ts. */
+.away #app {
+  visibility: hidden;
+}
+
+.away.asking [aria-labelledby='question-title'] {
+  visibility: visible;
+}
+
 body,
 h1,
 h2,
@@ -192,8 +201,61 @@ dialog::backdrop {
   white-space: nowrap;
 }
 
+/* The page scrolls here. Keeps what gets focus out from under a message. */
+@media (max-width: 48rem) {
+  html {
+    --covered: 0rem;
+
+    scroll-padding-bottom: var(--covered);
+  }
+
+  html:has(.bar) {
+    --covered: 3.5rem;
+  }
+
+  html:has(.toast) {
+    --covered: 6rem;
+  }
+
+  html:has(.bar):has(.toast) {
+    --covered: 9.25rem;
+  }
+
+  html:has(.with-pane) {
+    --covered: 0rem;
+  }
+
+  html:has(.with-pane .toast) {
+    --covered: 6rem;
+
+    scroll-padding-block: var(--covered) 0;
+  }
+
+  /* These are always in view themselves. */
+  .bar button,
+  .toast button {
+    scroll-margin-block: calc(-1 * var(--covered));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+/* Waits a moment, so it doesn't flash while the site starts. */
+.cannot-start {
+  display: grid;
+  gap: 1rem;
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: 2rem 1rem;
+  animation: cannot-start 1ms 2s backwards;
+}
+
+@keyframes cannot-start {
+  from {
+    visibility: hidden;
   }
 }

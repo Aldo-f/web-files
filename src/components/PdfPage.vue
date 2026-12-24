@@ -1,52 +1,73 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { t } from '@/i18n'
 import type { Stamp } from '@/lib/pdf'
 import type { PdfPages } from '@/lib/pdfPages'
 import PdfStampLayer from './PdfStampLayer.vue'
 
-/** `width` is the width of the drawing in pixels. It is shown as wide as there is room for. */
-const props = defineProps<{ pages: PdfPages; index: number; turn: number; width: number; stamps: Stamp[]; label: string }>()
+/**
+ * `width` is the width of the drawing in pixels. It is shown as wide as there is room for. A `large`
+ * drawing takes a lot of memory, so it is only kept while it is in view.
+ */
+const props = defineProps<{ pages: PdfPages; index: number; turn: number; width: number; stamps: Stamp[]; label: string; large?: boolean }>()
 
 const box = useTemplateRef('box')
 const canvas = useTemplateRef('canvas')
 const size = ref({ width: 210, height: 297 })
-let visible = false
-let drawing: Promise<void> = Promise.resolve()
-let request = 0
+const incomplete = ref(false)
+let isVisible = false
+let isDrawn = false
+let drawing = new AbortController()
 
-/** One at a time, because a canvas can't be drawn on twice at once. */
-function draw() {
-  if (!visible) return
-  const current = ++request
-  drawing = drawing.then(async () => {
-    if (current !== request) return
-    const { pages, index, turn, width } = props
-    try {
-      const next = await pages.size(index, turn)
-      if (current !== request) return
-      size.value = next
-      await pages.draw(index, turn, canvas.value!, width)
-    } catch (error) {
-      // The page stays empty, but can still be moved or deleted.
-      if (current === request) console.error(error)
-    }
-  })
+async function draw() {
+  drawing.abort()
+  drawing = new AbortController()
+  const { signal } = drawing
+  const { pages, index, turn, width } = props
+  try {
+    const next = await pages.size(index, turn)
+    if (signal.aborted) return
+    size.value = next
+    const isComplete = await pages.draw(index, turn, canvas.value!, width, signal)
+    if (signal.aborted) return
+    incomplete.value = !isComplete
+  } catch (error) {
+    if (signal.aborted) return
+    // The page can still be moved or deleted.
+    incomplete.value = true
+    console.error(error)
+  }
+  isDrawn = true
 }
 
-const observer = new IntersectionObserver(
-  (changes) => {
-    if (!changes.some(({ isIntersecting }) => isIntersecting)) return
-    observer.disconnect()
-    visible = true
-    draw()
-  },
-  { rootMargin: '300px' },
-)
+function release() {
+  canvas.value!.width = 0
+  isDrawn = false
+}
 
-watch(() => [props.index, props.turn, props.width], draw)
-onMounted(() => observer.observe(box.value!))
+const observer = new IntersectionObserver((changes) => {
+  isVisible = changes.at(-1)!.isIntersecting
+  if (props.large && !isVisible && isDrawn) release()
+  if (isDrawn) return
+  // Pages that are scrolled past don't have to be drawn, so the ones in view come first.
+  if (isVisible) draw()
+  else drawing.abort()
+}, { rootMargin: '300px' })
+
+watch(
+  () => [props.index, props.turn, props.width],
+  () => {
+    isDrawn = false
+    if (isVisible) draw()
+  },
+)
+onMounted(async () => {
+  observer.observe(box.value!)
+  // Pages get their own size right away, so they don't move while someone scrolls.
+  if (props.large) size.value = await props.pages.size(props.index, props.turn).catch(() => size.value)
+})
 onBeforeUnmount(() => {
-  request++
+  drawing.abort()
   observer.disconnect()
 })
 </script>
@@ -57,6 +78,7 @@ onBeforeUnmount(() => {
     <slot :size="size">
       <PdfStampLayer v-for="stamp in stamps" :key="stamp.id" :stamp="stamp" :turn="turn" :size="size" />
     </slot>
+    <span v-if="incomplete" class="incomplete">{{ t.pageIncomplete }}</span>
   </div>
 </template>
 
@@ -74,5 +96,15 @@ canvas {
   display: block;
   width: 100%;
   height: 100%;
+}
+.incomplete {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.25rem;
+  background: #fff;
+  color: #000;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
 }
 </style>

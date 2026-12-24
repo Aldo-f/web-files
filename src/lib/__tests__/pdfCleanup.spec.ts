@@ -2,7 +2,7 @@
 import { inflateSync } from 'node:zlib'
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { changePages, extractPages, type PageChoice } from '../pdf'
+import { changePages, combine, extractPages, type PageChoice } from '../pdf'
 
 const keep = (...pages: number[]): PageChoice[] => pages.map((index) => ({ index, turn: 0 }))
 const load = async (file: Blob) => PDFDocument.load(await file.arrayBuffer())
@@ -121,7 +121,7 @@ describe('text for screen readers of deleted pages', () => {
     const file = await makeTagged()
     expect(await found(file, words)).toEqual(words)
     const left = await found(await change(file, 'a.pdf', keep(0)), words)
-    expect(left.filter((word) => word !== 'ACTUAL1')).toEqual([])
+    expect(left).toEqual(['ACTUAL1'])
   })
 
   it('stays for the other pages', async () => {
@@ -158,6 +158,233 @@ async function readBack(file: Blob) {
   await task.destroy()
   return result
 }
+
+describe('a new PDF', () => {
+  const text = (value: string) => PDFHexString.fromText(value)
+  const source = (file: File, name = file.name) => ({ name, read: async () => file })
+  const secrets = ['AUTHOR', 'XMPDATA', 'INVOICE', 'SCRIPT', 'BOOKMARK', 'WORKDATA', 'SIGNER', 'HIDDENFIELD']
+
+  async function makePrivate(language = 'nl-BE') {
+    const doc = await makePages(2)
+    const { context, catalog } = doc
+    const set = (dict: PDFDict, key: string, value: unknown) => dict.set(PDFName.of(key), context.obj(value as never))
+    const stream = (contents: string, entries = {}) => context.register(context.flateStream(contents, entries))
+    const script = { S: 'JavaScript', JS: text('SCRIPT') }
+    doc.setTitle('Yearly report')
+    doc.setAuthor('AUTHOR')
+    set(catalog, 'Lang', PDFString.of(language))
+    set(catalog, 'Metadata', stream('XMPDATA'))
+    set(catalog, 'OpenAction', script)
+    set(catalog, 'StructTreeRoot', { Type: 'StructTreeRoot', K: [{ S: 'Figure', Pg: doc.getPage(0).ref, Alt: text('PICTURE') }] })
+    set(catalog, 'MarkInfo', { Marked: true })
+    const attached = context.register(context.obj({ Type: 'Filespec', UF: text('INVOICE'), EF: { F: stream('INVOICE') } }))
+    set(catalog, 'Names', { EmbeddedFiles: { Names: [text('INVOICE'), attached] }, JavaScript: { Names: [text('SCRIPT'), script] } })
+    set(catalog, 'AF', [attached])
+    const outlines = context.nextRef()
+    const item = context.register(context.obj({ Title: text('BOOKMARK'), Parent: outlines, Dest: [doc.getPage(0).ref, 'Fit'] } as never))
+    context.assign(outlines, context.obj({ First: item, Last: item, Count: 1 }))
+    set(catalog, 'Outlines', outlines)
+    const { node } = doc.getPage(0)
+    set(node, 'PieceInfo', { Program: { Private: text('WORKDATA') } })
+    set(node, 'AA', { O: script })
+    // Has the name of something private, but is a font.
+    node.setFontDictionary(PDFName.of('AA'), context.register(context.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Courier' })))
+    const signature = context.register(context.obj({
+      Type: 'Annot', Subtype: 'Widget', FT: 'Sig', T: text('sign'), Rect: [0, 0, 9, 9], A: script,
+      V: { Type: 'Sig', Name: text('SIGNER') },
+    } as never))
+    node.addAnnot(signature)
+    const hidden = context.register(context.obj({ FT: 'Tx', T: text('HIDDENFIELD') }))
+    set(catalog, 'AcroForm', { Fields: [signature, hidden], SigFlags: 3 })
+    return saveAs(doc)
+  }
+
+  it('made from pages has nothing private of the original', async () => {
+    const file = await makePrivate()
+    expect(await found(file, secrets)).toEqual(secrets)
+    for (const pages of [keep(0), keep(0, 1)]) {
+      const result = await extractPages(file, 'part.pdf', pages)
+      expect(await found(result, secrets)).toEqual([])
+      const doc = await load(result)
+      expect(doc.getTitle()).toBe('Yearly report')
+      expect(doc.catalog.lookup(PDFName.of('Lang'), PDFString).asString()).toBe('nl-BE')
+      expect(await found(result, ['PICTURE', 'Marked'])).toEqual(['PICTURE', 'Marked'])
+      expect(doc.getPage(0).node.Resources()!.lookup(PDFName.of('Font'), PDFDict).has(PDFName.of('AA'))).toBe(true)
+      expect(doc.catalog.AcroForm()!.lookup(PDFName.of('Fields'), PDFArray).size()).toBe(1)
+    }
+  })
+
+  it('made from one PDF keeps its structure and language', async () => {
+    const result = await combine([source(await makePrivate())], 'New.pdf')
+    const doc = await load(result)
+    expect(doc.getTitle()).toBe('New')
+    expect(doc.catalog.lookup(PDFName.of('Lang'), PDFString).asString()).toBe('nl-BE')
+    const [figure] = doc.catalog.lookup(PDFName.of('StructTreeRoot'), PDFDict).lookup(PDFName.of('K'), PDFArray).asArray()
+    expect((figure as PDFDict).get(PDFName.of('Pg'))).toBe(doc.getPage(0).ref)
+  })
+
+  it('made from several PDFs only has a language that they share', async () => {
+    const [dutch, french] = [await makePrivate(), await makePrivate('fr-BE')]
+    const languageOf = async (...files: File[]) => {
+      const { catalog } = await load(await combine(files.map((file) => source(file)), 'New.pdf'))
+      expect(catalog.has(PDFName.of('StructTreeRoot'))).toBe(false)
+      return catalog.has(PDFName.of('Lang'))
+    }
+    expect(await languageOf(dutch, dutch)).toBe(true)
+    expect(await languageOf(dutch, french)).toBe(false)
+  })
+
+  it('gets the title of the file when the original has none', async () => {
+    const doc = await makePages(1)
+    doc.context.trailerInfo.Info = undefined
+    expect((await load(await extractPages(await saveAs(doc), 'part.pdf', keep(0)))).getTitle()).toBe('part')
+  })
+})
+
+describe('attached files', () => {
+  const source = (file: File) => ({ name: file.name, read: async () => file })
+
+  async function makeInvoice(contents: string, ...names: string[]) {
+    const doc = await makePages(1)
+    for (const name of names) await doc.attach(Buffer.from(contents), name, { mimeType: 'text/xml' })
+    return saveAs(doc)
+  }
+
+  async function attachedTo(file: File) {
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const task = getDocument({ data: await file.arrayBuffer(), verbosity: 0 })
+    const attachments = await (await task.promise).getAttachments()
+    const entries = [...(attachments instanceof Map ? attachments : Object.entries(attachments ?? {}))]
+    await task.destroy()
+    return entries.map(([key]) => key as string)
+  }
+
+  it('are in the combined PDF, also with the same name', async () => {
+    const files = [await makeInvoice('<one/>', 'factur-x.xml'), await makeInvoice('<two/>', 'factur-x.xml', 'b.xml')]
+    const told: string[][] = []
+    const result = await combine(files.map(source), 'all.pdf', { onAttachments: (names) => told.push(names) })
+    expect(told).toEqual([['factur-x.xml', 'factur-x (2).xml', 'b.xml']])
+    expect((await attachedTo(result)).toSorted()).toEqual(told[0]!.toSorted())
+    expect(await found(result, ['<one/>', '<two/>'])).toEqual(['<one/>', '<two/>'])
+    const doc = await load(result)
+    expect(doc.catalog.lookup(PDFName.of('AF'), PDFArray).size()).toBe(3)
+  })
+
+  it('are not mentioned when there are none, and stay out of extracted pages', async () => {
+    const told: string[][] = []
+    const result = await combine([source(await makeInvoice(''))], 'all.pdf', { onAttachments: (names) => told.push(names) })
+    expect(told).toEqual([])
+    expect((await load(result)).catalog.has(PDFName.of('Names'))).toBe(false)
+    expect(await attachedTo(await extractPages(await makeInvoice('<one/>', 'a.xml'), 'a.pdf', keep(0)))).toEqual([])
+  })
+})
+
+describe('layers', () => {
+  /** A page with two layers each, of which the one called hidden is off. */
+  async function makeLayers(names: string[], settings: (hidden: PDFRef[], shown: PDFRef[]) => object) {
+    const doc = await makePages(names.length)
+    const { context } = doc
+    const layer = (name: string) => context.register(context.obj({ Type: 'OCG', Name: PDFString.of(name) }))
+    const hidden = names.map((name) => layer(`${name} hidden`))
+    const shown = names.map((name) => layer(`${name} shown`))
+    for (const [index, { node }] of doc.getPages().entries()) {
+      node.Resources()!.set(PDFName.of('Properties'), context.obj({ H: hidden[index]!, S: shown[index]! }))
+    }
+    const order = [PDFString.of('Label'), ...hidden, shown]
+    const layers = { OCGs: [...hidden, ...shown], D: { Order: [order], ...settings(hidden, shown) } }
+    doc.catalog.set(PDFName.of('OCProperties'), context.obj(layers as never))
+    return saveAs(doc)
+  }
+
+  /** Which layers are shown, according to the other library. */
+  async function readLayers(file: File) {
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const task = getDocument({ data: await file.arrayBuffer(), verbosity: 0 })
+    const config = await (await task.promise).getOptionalContentConfig()
+    const layers = [...config].map(([, layer]) => layer as { name: string; visible: boolean })
+    await task.destroy()
+    return Object.fromEntries(layers.map(({ name, visible }) => [name, visible]))
+  }
+
+  const off = (hidden: PDFRef[]) => ({ OFF: hidden, AS: [{ Event: 'Print', Category: ['Print'], OCGs: hidden }] })
+  const allOffExcept = (_: PDFRef[], shown: PDFRef[]) => ({ BaseState: 'OFF', ON: shown })
+  const source = (file: File) => ({ name: file.name, read: async () => file })
+
+  it('that are hidden stay hidden after combining', async () => {
+    const files = [await makeLayers(['a'], off), await makeLayers(['b'], allOffExcept)]
+    const result = await combine(files.map(source), 'all.pdf')
+    const expected = { 'a hidden': false, 'a shown': true, 'b hidden': false, 'b shown': true }
+    expect(await readLayers(result)).toEqual(expected)
+    const doc = await load(result)
+    const properties = doc.getPage(1).node.Resources()!.lookup(PDFName.of('Properties'), PDFDict)
+    const hidden = doc.catalog.lookup(PDFName.of('OCProperties'), PDFDict).lookup(PDFName.of('D'), PDFDict)
+    expect(hidden.lookup(PDFName.of('OFF'), PDFArray).asArray()).toContain(properties.get(PDFName.of('H')))
+  })
+
+  it.each([['off', off], ['off as a rule', allOffExcept]])('that are %s stay hidden in extracted pages', async (_, settings) => {
+    const result = await extractPages(await makeLayers(['a', 'b'], settings), 'a.pdf', keep(0))
+    expect(await readLayers(result)).toEqual({ 'a hidden': false, 'a shown': true })
+    expect(await found(result, ['b hidden', 'b shown'])).toEqual([])
+  })
+})
+
+describe('links by name', () => {
+  type Names = 'tree' | 'list'
+
+  /** The first page has links to the second and third page, by name in two ways and by number. */
+  async function makeLinks(names: Names) {
+    const doc = await makePages(3)
+    const { context, catalog } = doc
+    const [, second, third] = doc.getPages().map(({ ref }) => ref)
+    const places = { one: [second!, 'Fit'], two: { D: [third!, 'Fit'] } }
+    if (names === 'list') catalog.set(PDFName.of('Dests'), context.obj(places))
+    else {
+      const leaf = context.register(
+        context.obj({ Limits: [PDFString.of('one'), PDFString.of('two')], Names: [PDFString.of('one'), places.one, PDFString.of('two'), places.two] } as never),
+      )
+      catalog.set(PDFName.of('Names'), context.obj({ Dests: { Kids: [leaf] } }))
+    }
+    const name = (value: string) => (names === 'list' ? PDFName.of(value) : PDFHexString.of(Buffer.from(value).toString('hex')))
+    const link = (entries: object) =>
+      context.register(context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9], ...entries } as never))
+    const { node } = doc.getPage(0)
+    node.addAnnot(link({ Dest: name('one') }))
+    node.addAnnot(link({ A: { S: 'GoTo', D: name('two') } }))
+    node.addAnnot(link({ Dest: [1, 'Fit'] }))
+    node.addAnnot(link({ A: { S: 'URI', URI: PDFString.of('https://example.com') } }))
+    return saveAs(doc)
+  }
+
+  /** The page that each link of a page leads to, according to the other library. */
+  async function targets(file: File, page: number) {
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const task = getDocument({ data: await file.arrayBuffer(), verbosity: 0 })
+    const doc = await task.promise
+    const links = await (await doc.getPage(page + 1)).getAnnotations()
+    const found = await Promise.all(
+      links.map(async ({ dest, url }) => {
+        if (url) return url as string
+        const place = typeof dest === 'string' ? await doc.getDestination(dest) : dest
+        return place ? doc.getPageIndex(place[0]) : null
+      }),
+    )
+    await task.destroy()
+    return found
+  }
+
+  const source = (file: File) => ({ name: file.name, read: async () => file })
+  const site = 'https://example.com/'
+
+  it.each<Names>(['tree', 'list'])('from a %s lead to the page in their own part after combining', async (names) => {
+    const result = await combine([await makeLinks(names), await makeLinks(names)].map(source), 'all.pdf')
+    expect(await targets(result, 0)).toEqual([1, 2, 1, site])
+    expect(await targets(result, 3)).toEqual([4, 5, 4, site])
+  })
+
+  it.each<Names>(['tree', 'list'])('from a %s stay or go with their page in extracted pages', async (names) => {
+    expect(await targets(await extractPages(await makeLinks(names), 'a.pdf', keep(0, 2)), 0)).toEqual([1, site])
+  })
+})
 
 describe('bookmarks and names of deleted pages', () => {
   interface Bookmark {

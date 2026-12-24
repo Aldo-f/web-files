@@ -14,33 +14,45 @@ export const de: Messages = {
   checkDownloads: 'Downloads ansehen',
   addFolder: 'Ordner hinzufügen',
   privacy:
-    'Ihre Dateien werden niemals an einen Server gesendet. Der Browser bezeichnet das Öffnen möglicherweise als „Hochladen“, doch die Dateien bleiben auf diesem PC.',
+    'Ihre Dateien werden niemals an einen Server gesendet. Der Browser bezeichnet das Öffnen möglicherweise als „Hochladen“, doch die Dateien bleiben auf diesem PC. Schließen Sie auf einem gemeinsam genutzten PC diesen Tab, wenn Sie fertig sind.',
+  continueTitle: 'Mit den geöffneten Dateien weitermachen?',
+  continueBody:
+    'Sie waren eine Weile weg, und es gibt Änderungen, die nicht heruntergeladen sind. Wenn Sie alles schließen, gehen sie verloren.',
+  continue: 'Weitermachen',
+  closeEverything: 'Alles schließen',
   language: 'Sprache',
   sourceCode: 'Quellcode auf GitHub',
+  copyAddress: 'Adresse kopieren',
+  addressCopied: 'Kopiert',
+  licenses: 'Lizenzen',
 
   // Welcome
   welcomeTitle: 'Öffnen Sie eine Datei, eine ZIP-Datei oder einen Ordner',
   openFilesHelp:
-    'Sie können Kopien von Dateien und ZIP-Dateien anzeigen oder bearbeiten. Die Originale bleiben dabei unverändert, auch wenn Sie hier etwas löschen. Laden Sie das Ergebnis herunter, um Ihre Änderungen zu behalten. Sie können Dateien auch hier ablegen.',
+    'Sie können Kopien von Dateien und ZIP-Dateien anzeigen oder bearbeiten. Die Originale bleiben dabei unverändert, auch wenn Sie hier etwas löschen, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie das Ergebnis herunter, um Ihre Änderungen zu behalten. Sie können Dateien auch hier ablegen.',
   checkDownloadsHelp:
     'Wählen Sie Ihren Ordner „Downloads“ aus, um eine Kopie davon anzusehen. Das Löschen oder Bearbeiten hier hat keine Auswirkungen auf den eigentlichen Ordner. Der Browser bezeichnet dies als „Hochladen“, aber Ihre Dateien bleiben auf diesem PC.',
   addFolderHelp:
-    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner, lässt dies für den Ordner „Downloads“ selbst aber nicht zu.',
+    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens. Den Ordner „Downloads“ selbst können Sie nicht hinzufügen. Verwenden Sie dafür „Downloads ansehen“.',
   addFolderUnsupported:
     'Dieser Browser kann nicht direkt in einem Ordner arbeiten. Verwenden Sie dafür Edge oder Chrome auf einem Computer.',
 
   // Toolbar
   path: 'Pfad',
   refresh: 'Aktualisieren',
+  reload: 'Neu laden',
   zipChanged: 'Diese ZIP-Datei enthält Änderungen, die noch nicht gespeichert wurden.',
   insideZip: 'Sie befinden sich in einer ZIP-Datei. Sie können sie wie einen Ordner bearbeiten.',
   extractAll: 'Alles entpacken',
   saveZip: 'ZIP-Datei speichern',
   saveAndDownloadZip: 'ZIP-Datei speichern und herunterladen',
-  workingCopyHelp: 'Dies ist eine Arbeitskopie. Die Originale bleiben unverändert. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten.',
+  workingCopyHelp: 'Dies ist eine Arbeitskopie. Die Originale bleiben unverändert, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten. Lassen Sie die Originale an ihrem Ort, solange dieser Tab geöffnet ist.',
   onDiskHelp: (trash) =>
     `Das sind die echten Dateien auf diesem PC. Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
   selectedCount: (count) => `${count} ausgewählt`,
+  selectionHelp: 'Haken Sie Dateien an, um sie zu kopieren, zu verschieben, umzubenennen oder zu löschen.',
+  selectionActions: 'Aktionen für die Auswahl',
+  more: 'Mehr',
   extract: 'Entpacken',
   download: 'Herunterladen',
   downloadAsZip: 'Als ZIP-Datei herunterladen',
@@ -85,10 +97,12 @@ export const de: Messages = {
   noPreview: 'Für diese Art von Datei gibt es keine Vorschau. Sie können sie dennoch herunterladen, kopieren oder verschieben.',
   tooLargeInZip: 'Diese Datei ist zu groß, um sie direkt im Archiv anzuzeigen. Entpacken Sie sie bitte zuerst.',
   cantShow: (reason) => `Diese Datei kann nicht angezeigt werden. ${reason}`,
+  onlySound:
+    'Der Browser kann nur den Ton dieses Videos abspielen, oder das Video enthält nur Ton. Wenn es ein Bild geben sollte, öffnen Sie es in einem anderen Programm.',
   previewFailed: 'Der Browser kann diese Datei nicht anzeigen. Möglicherweise ist sie beschädigt oder liegt in einem anderen Format vor.',
   viewOnly: {
     large: 'Da diese Datei groß ist, werden nur die ersten 512 KB angezeigt.',
-    encoding: 'Diese Datei ist nicht im UTF-8-Format gespeichert, daher kann sie nur angezeigt werden.',
+    encoding: 'Diese Textdatei ist in einem älteren Format gespeichert (nicht UTF-8). Sie können sie ansehen, aber nicht bearbeiten.',
   },
 
   // Choosing a destination
@@ -104,15 +118,18 @@ export const de: Messages = {
   // Questions
   cancel: 'Abbrechen',
   discardTitle: (names) => `Änderungen an ${names} verwerfen?`,
-  discardText: 'Der von Ihnen geänderte Text wurde nicht gespeichert.',
+  discardText: 'Ihre Änderungen an dieser Datei wurden nicht gespeichert.',
   discardZip: 'Ihre Änderungen wurden noch nicht in der ZIP-Datei gespeichert.',
   discard: 'Änderungen verwerfen',
   keepEditing: 'Weiter bearbeiten',
   hasPassword: (name) => `${name} hat ein Passwort`,
   password: 'Passwort',
   unlock: 'Entsperren',
+  enterPassword: 'Geben Sie ein Passwort ein.',
+  checkingPassword: 'Das Passwort wird geprüft…',
   wrongPassword: 'Dieses Passwort ist falsch.',
   wrongPasswordOrDamaged: 'Dieses Passwort ist falsch oder das Archiv ist beschädigt.',
+  accentsCanFail: 'Passwörter mit Umlauten oder Akzenten funktionieren manchmal nicht, wenn die ZIP-Datei mit einem älteren Programm erstellt wurde.',
   closeTitle: (name) => `${name} schließen?`,
   closeBody: 'Hier gibt es Änderungen, die Sie nicht heruntergeladen haben. Diese gehen verloren.',
   closeWhenDownloaded: (names) =>
@@ -122,7 +139,17 @@ export const de: Messages = {
   renameTitle: (name) => `${name} umbenennen`,
   newName: 'Neuer Name',
   deleteTitle: (what) => `${what} löschen?`,
-  deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft von diesem PC gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden.',
+  incompleteFiles: (count) =>
+    count === 1
+      ? '1 Datei ist hier unvollständig, weil das Schreiben unterbrochen wurde:'
+      : `${count} Dateien sind hier unvollständig, weil das Schreiben unterbrochen wurde:`,
+  removeIncomplete: 'Unvollständige Dateien löschen',
+  removeIncompleteTitle: 'Unvollständige Dateien löschen?',
+  removeIncompleteBody: (folder) =>
+    `Diese Dateien sind leer. Die vollständige Version befindet sich vielleicht noch am alten Ort oder in „${folder}“. Dieser Vorgang kann nicht rückgängig gemacht werden.`,
+  incompleteRemoved: 'Die unvollständigen Dateien wurden gelöscht.',
+  emptyTrash: 'Dadurch werden alle Dateien, die Sie zuvor aus diesem Ordner gelöscht haben, dauerhaft gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden.',
+  deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft von diesem PC gelöscht. In Ordnern gilt das auch für Dateien, die der Browser vor dieser Website verbirgt. Dieser Vorgang kann nicht rückgängig gemacht werden.',
 
   // Jobs
   items: (count) => `${count} Elemente`,
@@ -138,13 +165,31 @@ export const de: Messages = {
   moved: (what, folder) => `Nach „${folder}“ verschoben: ${what}.`,
   copying: 'Wird kopiert',
   copied: (what, folder) => `Nach „${folder}“ kopiert: ${what}.`,
+  gotName: (name) => `Der neue Name ist „${name}“.`,
+  namesChanged: (count, name) =>
+    count === 1 ? `1 Name wurde geändert: „${name}“.` : `${count} Namen wurden geändert, zum Beispiel „${name}“.`,
   extracting: 'Wird entpackt',
   extracted: (folder) => `Nach „${folder}“ entpackt.`,
   extractedFolder: 'Entpackt',
   savingZip: 'ZIP-Datei wird gespeichert',
   saved: (name) => `Gespeichert: ${name}.`,
+  samePassword: (archive) => `Die ZIP-Datei hat dasselbe Passwort wie ${archive}.`,
+  noPassword: 'Die ZIP-Datei hat kein Passwort.',
+  explorerCantOpen: 'Der Windows-Explorer kann sie nicht öffnen. Verwenden Sie 7-Zip oder diese App.',
+  keepPasswordTitle: (archive) => `Passwort von ${archive} behalten?`,
+  zipShowsNames: 'Eine ZIP-Datei kann die Namen ihrer Dateien nicht verbergen.',
+  withPassword:
+    'Mit dem Passwort kann der Windows-Explorer die ZIP-Datei nicht öffnen und zeigt einen Fehler an. 7-Zip und diese App können es.',
+  withoutPassword: 'Ohne das Passwort kann jeder, der die ZIP-Datei hat, die Dateien öffnen.',
+  keepPassword: 'Passwort behalten',
+  saveWithoutPassword: 'Ohne Passwort speichern',
   preparingDownload: 'Download wird vorbereitet',
+  losesDot: (name) =>
+    `Der Browser speichert dies als „${name}“. Setzen Sie den Punkt wieder davor, oder laden Sie es als ZIP-Datei herunter.`,
   downloading: (what) => `Download: ${what}.`,
+  downloadOthers: 'Die anderen herunterladen',
+  downloadedRest: 'Die anderen sind bereit, ohne diese Dateien.',
+  unreadableFile: 'Eine Datei kann nicht gelesen werden, deshalb wurde nichts erstellt.',
   downloadName: 'Dateien',
   readyToSave: (name) => `${name} ist bereit`,
   chooseWhere: 'Speicherort wählen',
@@ -170,12 +215,23 @@ export const de: Messages = {
   allowOpen: (name) => `Lassen Sie den Zugriff zu, um „${name}“ zu öffnen.`,
   allowChanges: (name) => `Lassen Sie dazu Änderungen an „${name}“ zu.`,
   zipDamaged: 'Das Archiv ist möglicherweise beschädigt.',
+  zipSourceGone:
+    'Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Deshalb kann diese ZIP-Datei nicht erstellt werden. Die Dateien, die Sie darin bearbeitet haben, können Sie noch herunterladen.',
+  pdfSourceGone:
+    'Speichern nicht möglich. Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Öffnen Sie die PDF erneut und wiederholen Sie Ihre Änderungen.',
   emptyPick: 'Dieser Ordner ist leer.',
   noFolderPick: 'Dieser Browser kann hier keinen ganzen Ordner öffnen, sondern nur einzelne Dateien.',
   insideItself: 'Ein Ordner kann nicht in sich selbst enthalten sein.',
+  movedHalfway: (folder) =>
+    `Das Verschieben wurde auf halbem Weg gestoppt. Einige Dateien sind bereits in „${folder}“ und konnten nicht zurückverschoben werden. Der Rest ist noch am alten Ort.`,
+  unfinishedStays: 'Eine unvollständige Kopie konnte nicht gelöscht werden. Löschen Sie sie selbst.',
+  renamedHalfway: (name) => `Das ist „${name}“. Es hat diesen Namen, weil das Umbenennen auf halbem Weg gestoppt wurde.`,
+  originalInPlace: 'Sie bleibt an ihrem Ort.',
   originalStays: (reason) => `Kopiert, aber das Original ist noch da. ${reason}`,
   hiddenFilesStay:
-    'Dieser Ordner enthält Dateien, die der Browser vor dieser Website verbirgt, wie beispielsweise .dll-, .ini- oder .lnk-Dateien. Der Rest wurde verschoben, diese Dateien sind jedoch an ihrem ursprünglichen Speicherort geblieben.',
+    'Dieser Ordner enthält Dateien oder Verknüpfungen, die der Browser vor dieser Website verbirgt, wie beispielsweise .lnk- oder .url-Dateien, desktop.ini, Thumbs.db oder symbolische Links. Der Rest wurde verschoben, diese sind jedoch an ihrem ursprünglichen Speicherort geblieben. Verschieben oder löschen Sie sie in Ihrem Dateimanager.',
+  hiddenFilesLeft:
+    'Dieser Ordner enthält Dateien oder Verknüpfungen, die der Browser vor dieser Website verbirgt, wie beispielsweise symbolische Links, und kann hier deshalb nicht gelöscht werden. Die anderen Dateien darin sind gelöscht. Löschen Sie den Rest in Ihrem Dateimanager.',
   nameTaken: 'Dieser Name wird hier bereits verwendet.',
   nameMissing: 'Geben Sie einen Namen ein.',
   nameCharacters: 'Ein Name darf diese Zeichen nicht enthalten: < > : " / \\ | ? *',
@@ -184,15 +240,30 @@ export const de: Messages = {
   nameTooLong: 'Dieser Name ist zu lang.',
   errors: {
     unknown: 'Es ist ein Fehler aufgetreten.',
-    notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Verbinden Sie den Ordner erneut und erlauben Sie den Zugriff.',
+    notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Klicken Sie in der Liste erneut auf den hinzugefügten Ordner und erlauben Sie den Zugriff.',
     notAsked: 'Der Browser konnte nicht rechtzeitig nach dem Zugriff fragen. Versuchen Sie es erneut, und erlauben Sie den Zugriff.',
+    noAnswer: 'Der Browser hat nicht geantwortet. Versuchen Sie es erneut.',
+    notInTrash: 'Das Element ist nicht mehr bei den gelöschten Dateien und kann daher nicht wiederhergestellt werden.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',
+    refusedName: (name: string) => `Der Browser erlaubt Websites nicht, „${name}“ zu erstellen. Machen Sie das in Ihrem Dateimanager.`,
+    changed: 'Ein anderes Programm hat die Datei inzwischen geändert.',
     inUse: 'Ein anderes Programm verwendet die Datei gerade. Schließen Sie dieses Programm und versuchen Sie es erneut.',
     noSpace: 'Es ist nicht genügend Speicherplatz vorhanden.',
     badName: 'Der Browser lässt diesen Dateinamen oder Dateityp nicht zu.',
     unsafe: 'Der Browser hat diese Datei als unsicher blockiert.',
+    missingPart:
+      'Ein Teil von Web Files kann nicht geladen werden. Die Website wurde wahrscheinlich aktualisiert, oder es besteht keine Verbindung. Speichern oder laden Sie Ihre Arbeit herunter, und laden Sie dann diese Seite neu.',
   },
+
+  // Changed by another program
+  changedTitle: (name) => `${name} wurde auf dem Datenträger geändert`,
+  changedBody: 'Ein anderes Programm oder ein anderer Tab hat diese Datei nach dem Öffnen gespeichert. Wenn Sie sie überschreiben, geht diese Version verloren.',
+  overwrite: 'Überschreiben',
+  saveAsCopy: 'Als Kopie speichern',
+  fileOutdated: 'Ein anderes Programm hat diese Datei geändert. Sie sehen noch den alten Inhalt.',
+  zipOutdated:
+    'Ein anderes Programm hat dieses Zip nach dem Öffnen geändert, daher wurde nichts gespeichert. Dateien, die Sie nicht bearbeitet haben, können nicht mehr gelesen werden. Laden Sie die bearbeiteten Dateien einzeln herunter, um Ihre Änderungen zu behalten.',
 
   // Suspicious files
   risks: {
@@ -218,6 +289,7 @@ export const de: Messages = {
   restoring: 'Wird wiederhergestellt',
   restored: (what) => `Wiederhergestellt: ${what}.`,
   movedToTrash: (what, folder) => `Nach „${folder}“ verschoben: ${what}.`,
+  restInTrash: (folder) => `Was gelöscht wurde, liegt in „${folder}“.`,
   deleteForGood: 'Endgültig löschen',
   inTrash: 'Dies sind gelöschte Dateien. Wenn Sie sie hier löschen, ist dies endgültig.',
 
@@ -244,10 +316,17 @@ export const de: Messages = {
   searchResults: 'Suchergebnisse',
 
   // Office files
-  officeNote: 'Einfache Ansicht: Das Layout kann von der tatsächlichen Datei abweichen.',
+  officeNote: 'Einfache Ansicht: Das Layout kann von der tatsächlichen Datei abweichen, und einige Zahlen werden ohne ihr Format angezeigt.',
+  documentNote:
+    'Einfache Ansicht: Das Layout kann abweichen, und Kopfzeilen, Fußzeilen und Kommentare fehlen.',
+  documentIncomplete:
+    'Einige Teile, zum Beispiel Formeln oder Diagramme, können hier nicht angezeigt werden. Öffnen Sie die Datei in Word, um alles zu sehen.',
+  formula: '[Formel]',
   officeLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
   sheetCut: 'Es werden nur die ersten 500 Zeilen und 50 Spalten angezeigt.',
   emptySheet: 'Dieses Blatt ist leer.',
+  hiddenSheet: (name: string) => `${name} (ausgeblendet)`,
+  chartSheet: 'Dieses Blatt ist ein Diagramm, das hier nicht angezeigt werden kann.',
   sheets: 'Blätter',
 
   // Editing text
@@ -268,6 +347,9 @@ export const de: Messages = {
   apply: 'Anwenden',
   startOver: 'Alle Änderungen rückgängig machen',
   cropHelp: 'Ziehen Sie über das Bild oder geben Sie die Zahlen ein.',
+  imageTurned: (isRight) => `Nach ${isRight ? 'rechts' : 'links'} gedreht.`,
+  imageCropped: (width, height) => `Auf ${width} mal ${height} Pixel zugeschnitten.`,
+  imageResized: (width, height) => `Größe auf ${width} mal ${height} Pixel geändert.`,
   left: 'Links',
   top: 'Oben',
   width: 'Breite',
@@ -280,13 +362,31 @@ export const de: Messages = {
   creatingPdf: 'PDF wird erstellt',
   combineHelp: 'Die Dateien werden in dieser Reihenfolge aneinandergefügt. Die Originale bleiben erhalten.',
   combineLoss: 'Lesezeichen sind nicht enthalten, und Formulare lassen sich möglicherweise nicht mehr ausfüllen.',
+  combineLossSeveral: 'Lesezeichen und die Struktur für Screenreader sind nicht enthalten, und Formulare lassen sich möglicherweise nicht mehr ausfüllen.',
+  attachedNames: (names) => `Sie enthält auch Dateien, die an die Originale angehängt waren: ${names}.`,
+  attachedCount: (count) => `Sie enthält auch ${count} Dateien, die an die Originale angehängt waren.`,
   moveUp: (name) => `${name} nach oben verschieben`,
   moveDown: (name) => `${name} nach unten verschieben`,
+  fileMoved: (name, place, total) => `${name} ist jetzt an Position ${place} von ${total}.`,
   combinedName: 'Zusammengeführt',
   editPages: 'Seiten bearbeiten',
   backToPreview: 'Zurück zur Vorschau',
+  fillForm: 'Formular ausfüllen',
+  viewerHelp: 'Text und Zeichnungen, die Sie unten hinzufügen, werden nur mit der Download-Schaltfläche in der Anzeige gespeichert.',
+  noViewerHelp: 'Dieser Browser kann selbst keine PDF-Dateien anzeigen. Die Seiten unten sind daher Bilder. Links funktionieren nicht, und Text lässt sich nicht auswählen.',
+  formScripts: 'Berechnungen und Prüfungen in diesem Formular funktionieren hier nicht.',
+  formXfa: 'Dies ist eine ältere Art von Adobe-Formular (XFA), die hier nicht ausgefüllt werden kann.',
+  formField: 'Feld',
   pages: 'Seiten',
   page: (number) => `Seite ${number}`,
+  pageName: (place, before, isTurned) =>
+    `Seite ${place}${before === place ? '' : `, vorher Seite ${before}`}${isTurned ? ', gedreht' : ''}`,
+  pagesTurned: (pages, isRight) =>
+    `${pages.length === 1 ? `Seite ${pages[0]}` : `${pages.length} Seiten`} nach ${isRight ? 'rechts' : 'links'} gedreht.`,
+  pagesMoved: (count, place, total) =>
+    count === 1 ? `Jetzt an Position ${place} von ${total}.` : `Die erste von ${count} Seiten ist jetzt an Position ${place} von ${total}.`,
+  pagesDeleted: (count, left) => `${count === 1 ? '1 Seite' : `${count} Seiten`} gelöscht, ${left} übrig.`,
+  pageIncomplete: 'Ein Teil dieser Seite kann hier nicht angezeigt werden.',
   pagesHelp: 'Wählen Sie Seiten aus, um sie zu bearbeiten. Ziehen Sie sie, um die Reihenfolge zu ändern.',
   pagesSelected: (count) => (count === 1 ? '1 Seite ausgewählt' : `${count} Seiten ausgewählt`),
   moveEarlier: 'Nach vorne verschieben',
@@ -295,7 +395,8 @@ export const de: Messages = {
   extractPages: 'Seiten als neue PDF-Datei speichern',
   extractRange: 'Seiten, z. B. 1-3, 5',
   extractRangeWrong: (count) => `Geben Sie Seiten von 1 bis ${count} ein, z. B. 1-3, 5.`,
-  extractedName: (name) => `${name} - Seiten`,
+  extractedPages: (pages) => `Seiten ${pages}`,
+  extractedCount: (count) => `${count} Seiten`,
   addToPage: 'Text oder Unterschrift hinzufügen',
   addText: 'Text hinzufügen',
   addSignature: 'Unterschrift hinzufügen',
@@ -306,7 +407,8 @@ export const de: Messages = {
   signatureNote: 'Dies ist eine Zeichnung, keine zertifizierte digitale Signatur.',
   clear: 'Leeren',
   placeSignature: 'Auf der Seite platzieren',
-  stampHelp: 'Zum Verschieben ziehen oder die Pfeiltasten verwenden. Zum Ändern der Größe an der Ecke ziehen.',
+  stampHelp: 'Zum Verschieben ziehen, auf eine freie Stelle der Seite tippen oder die Pfeiltasten verwenden. Zum Ändern der Größe am Punkt ziehen.',
+  stampPlace: (left, top) => `${left} von links, ${top} von oben.`,
   larger: 'Größer',
   smaller: 'Kleiner',
   removeStamp: 'Von der Seite entfernen',
@@ -321,16 +423,21 @@ export const de: Messages = {
   pdfProblems: {
     password: 'Diese PDF-Datei ist passwortgeschützt, daher kann sie hier nicht geändert werden.',
     damaged: 'Diese PDF-Datei ist möglicherweise beschädigt.',
+    browser: 'Diese PDF-Datei kann in diesem Browser nicht geöffnet werden. Ein Update des Browsers kann helfen.',
+    unreadable: 'Ein Teil dieser PDF-Datei kann hier nicht gelesen werden. Es wurde nichts geändert, weil Text verschwinden könnte.',
     characters: 'Der Text enthält Zeichen, die hier nicht in eine PDF-Datei eingefügt werden können.',
     image: 'Dieses Bild kann nicht in eine PDF-Datei eingefügt werden. Möglicherweise ist es beschädigt oder liegt in einem anderen Format vor.',
   },
 
   // Checksum
-  checksum: 'Prüfsumme',
-  calculate: 'SHA-256 berechnen',
+  checksum: 'Prüfen, ob ein Download unversehrt ist',
+  checksumHelp:
+    'Manche Websites zeigen neben einem Download einen langen Code (Prüfsumme) an. Fügen Sie ihn hier ein. Stimmt er überein, ist die Datei vollständig und unverändert.',
+  calculate: (algorithm: string) => `Code dieser Datei anzeigen (${algorithm})`,
   calculating: 'Wird berechnet…',
-  expectedChecksum: 'Mit der Prüfsumme auf der Website vergleichen',
+  expectedChecksum: 'Code von der Website',
   checksumMatches: 'Sie stimmen überein. Der Download ist unversehrt.',
   checksumDiffers: 'Sie stimmen nicht überein. Die Datei ist beschädigt oder nicht die, die Sie erwartet haben.',
-  checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256- oder SHA-512-Prüfsumme.',
+  checksumSeveral: 'Diese Liste enthält mehrere Prüfsummen. Fügen Sie nur die für diese Datei ein.',
+  checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256-, SHA-384- oder SHA-512-Prüfsumme.',
 }

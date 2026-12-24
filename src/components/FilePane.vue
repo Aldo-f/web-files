@@ -1,21 +1,25 @@
 <script setup lang="ts">
-import { ArrowLeft, Download, FilePen, Pencil, X } from '@lucide/vue'
-import { defineAsyncComponent, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { Download, Pencil, X } from '@lucide/vue'
+import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
+import { fitsInMemory, holdFile } from '@/lib/hold'
+import { giveFocus } from '@/lib/focus'
 import { formatSize } from '@/lib/names'
-import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet } from '@/lib/office'
+import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
 import { explainError } from '@/lib/operations'
+import { isMissingPart } from '@/lib/parts'
 import { previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
 import { riskOf, type Risk } from '@/lib/risk'
 import ChecksumBox from './ChecksumBox.vue'
+import { part } from './part'
+import PdfPane from './PdfPane.vue'
 import RiskIcon from './RiskIcon.vue'
 
-const ImageEditor = defineAsyncComponent(() => import('./ImageEditor.vue'))
-const OfficePreview = defineAsyncComponent(() => import('./OfficePreview.vue'))
-const PdfEditor = defineAsyncComponent(() => import('./PdfEditor.vue'))
-const TextEditor = defineAsyncComponent(() => import('./TextEditor.vue'))
+const ImageEditor = part(() => import('./ImageEditor.vue'))
+const OfficePreview = part(() => import('./OfficePreview.vue'))
+const TextEditor = part(() => import('./TextEditor.vue'))
 
 /** Files inside a zip are unpacked into memory to show them. */
 const MEMORY_LIMIT = 300 * 1024 * 1024
@@ -24,10 +28,10 @@ type Preview =
   | { kind: 'image' | 'video' | 'audio'; url: string; mime: string }
   | { kind: 'pdf'; url: string; file: File }
   | { kind: 'text'; content: TextContent }
-  | { kind: 'document'; html: string }
+  | { kind: 'document'; word: WordPreview }
   | { kind: 'sheet'; sheets: Sheet[] }
 
-const { opened, archive, editorChanged, closeFile, mayCloseEditor, rename, saveFile, isJustSaved, downloadItems } = useFiles()
+const { opened, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, isJustSaved, downloadItems } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
@@ -36,14 +40,16 @@ const message = shallowRef<(() => string) | null>(null)
 /** From the click on Save until the file is saved or failed. Making the file takes part of that time. */
 const saving = ref(false)
 const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
-const editingPages = ref(false)
+
+/** The browser gives no error when it can play the sound of a video, but not the picture. */
+const hasOnlySound = ref(false)
 
 let request = 0
 
 function clear() {
   if (preview.value && 'url' in preview.value) URL.revokeObjectURL(preview.value.url)
   preview.value = null
-  editingPages.value = false
+  hasOnlySound.value = false
 }
 
 /** Returns why a file can't be shown, or null when it can be tried. */
@@ -62,10 +68,14 @@ function obstacle(entry: FileEntry): (() => string) | null {
 async function read(entry: FileEntry): Promise<Preview> {
   const { kind, mime } = previewType(entry.name)!
   const file = await entry.read()
+  showsContents(entry, file)
   if (kind === 'text') return { kind, content: await readText(file) }
-  if (kind === 'document') return { kind, html: await readDocument(file) }
+  if (kind === 'document') return { kind, word: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
-  const typed = new File([file], entry.name, { type: mime })
+  // Changed pages are saved from this file, also when its original was changed or replaced meanwhile.
+  const canChange = entry.version || !location.value?.onDisk
+  const isHeld = kind === 'pdf' && canChange && fitsInMemory(file.size)
+  const typed = new File([isHeld ? await holdFile(file) : file], entry.name, { type: mime })
   const url = await previewUrl(typed)
   return kind === 'pdf' ? { kind, url, file: typed } : { kind, mime, url }
 }
@@ -101,7 +111,10 @@ async function load(entry: FileEntry) {
       return
     }
     const isBroken = !(error instanceof DOMException)
-    message.value = () => (isBroken ? brokenMessage() : t.value.cantShow(explainError(error)))
+    message.value = () => {
+      if (isMissingPart(error)) return explainError(error)
+      return isBroken ? brokenMessage() : t.value.cantShow(explainError(error))
+    }
   }
 }
 
@@ -121,28 +134,28 @@ onBeforeUnmount(() => {
 async function save() {
   if (saving.value || !editor.value) return
   const current = request
+  const button = document.activeElement
   saving.value = true
   await saveFile(editor.value.makeFile)
-  if (current === request) saving.value = false
-}
-
-async function togglePages() {
-  if (editingPages.value && !(await mayCloseEditor())) return
-  editingPages.value = !editingPages.value
-  // The file stays open, but its changed pages are gone.
-  editorChanged.value = false
+  if (current !== request) return
+  saving.value = false
+  // The editor can't have focus while it is saved. It is still open when that is cancelled or fails.
+  giveFocus(() => (button instanceof HTMLElement ? button : null))
 }
 
 function failed() {
   clear()
   message.value = brokenMessage
 }
+
+const title = useTemplateRef('title')
+defineExpose({ focusTitle: () => title.value?.focus() })
 </script>
 
 <template>
   <section v-if="opened" aria-labelledby="pane-title">
     <header>
-      <h2 id="pane-title">
+      <h2 id="pane-title" ref="title" tabindex="-1">
         {{ opened.name }}
         <small v-if="opened.size !== null">{{ formatSize(opened.size) }}</small>
       </h2>
@@ -157,68 +170,71 @@ function failed() {
       </button>
     </header>
 
-    <p v-if="risk" class="risk" :class="risk.level">
-      <RiskIcon :risk="risk" aria-hidden="true" />
-      <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}</span>
-    </p>
+    <div class="body">
+      <p v-if="risk" class="risk" :class="risk.level">
+        <RiskIcon :risk="risk" aria-hidden="true" />
+        <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}</span>
+      </p>
 
-    <p v-if="message" class="message" role="status">{{ message() }}</p>
-    <template v-else-if="preview">
-      <ImageEditor
-        v-if="preview.kind === 'image'"
-        ref="editor"
-        :key="preview.url"
-        :name="opened.name"
-        :url="preview.url"
-        :mime="preview.mime"
-        :changed="editorChanged"
-        :saving="saving"
-        :inert="saving"
-        @change="editorChanged = $event"
-        @save="save"
-        @failed="failed"
-      />
-      <div v-else-if="preview.kind === 'video'" class="media">
-        <video :src="preview.url" controls @error="failed"></video>
-      </div>
-      <div v-else-if="preview.kind === 'audio'" class="media">
-        <audio :src="preview.url" controls @error="failed"></audio>
-      </div>
-      <template v-else-if="preview.kind === 'pdf'">
-        <div class="pdf-bar">
-          <button type="button" class="button" :disabled="saving" @click="togglePages">
-            <component :is="editingPages ? ArrowLeft : FilePen" aria-hidden="true" />
-            {{ editingPages ? t.backToPreview : t.editPages }}
-          </button>
-        </div>
-        <PdfEditor
-          v-if="editingPages"
+      <p v-if="openedIsOutdated" class="risk" role="status">{{ t.fileOutdated }}</p>
+
+      <p v-if="message" class="message" role="status">{{ message() }}</p>
+      <template v-else-if="preview">
+        <ImageEditor
+          v-if="preview.kind === 'image'"
           ref="editor"
           :key="preview.url"
-          :file="preview.file"
+          :name="opened.name"
+          :url="preview.url"
+          :mime="preview.mime"
+          :changed="editorChanged"
           :saving="saving"
           :inert="saving"
           @change="editorChanged = $event"
           @save="save"
+          @failed="failed"
         />
-        <iframe v-else :src="`${preview.url}#navpanes=0&view=FitH`" :title="opened.name"></iframe>
+        <template v-else-if="preview.kind === 'video'">
+          <p v-if="hasOnlySound" class="note" role="status">{{ t.onlySound }}</p>
+          <div class="media">
+            <video
+              :src="preview.url"
+              controls
+              @loadedmetadata="hasOnlySound = ($event.target as HTMLVideoElement).videoWidth === 0"
+              @error="failed"
+            ></video>
+          </div>
+        </template>
+        <div v-else-if="preview.kind === 'audio'" class="media">
+          <audio :src="preview.url" controls @error="failed"></audio>
+        </div>
+        <PdfPane
+          v-else-if="preview.kind === 'pdf'"
+          ref="editor"
+          :key="preview.url"
+          :url="preview.url"
+          :file="preview.file"
+          :saving="saving"
+          @change="editorChanged = $event"
+          @save="save"
+        />
+        <TextEditor
+          v-else-if="preview.kind === 'text'"
+          ref="editor"
+          :key="request"
+          :name="opened.name"
+          :content="preview.content"
+          :changed="editorChanged"
+          :saving="saving"
+          @change="editorChanged = true"
+          @save="save"
+        />
+        <OfficePreview v-else-if="preview.kind === 'document'" :word="preview.word" />
+        <OfficePreview v-else-if="preview.kind === 'sheet'" :key="request" :sheets="preview.sheets" />
       </template>
-      <TextEditor
-        v-else-if="preview.kind === 'text'"
-        ref="editor"
-        :key="request"
-        :name="opened.name"
-        :content="preview.content"
-        :changed="editorChanged"
-        :saving="saving"
-        @change="editorChanged = true"
-        @save="save"
-      />
-      <OfficePreview v-else-if="preview.kind === 'document'" :html="preview.html" />
-      <OfficePreview v-else-if="preview.kind === 'sheet'" :key="request" :sheets="preview.sheets" />
-    </template>
 
-    <ChecksumBox :key="opened.name" :entry="opened" />
+      <ChecksumBox :key="opened.name" :entry="opened" />
+    </div>
   </section>
 </template>
 
@@ -228,8 +244,21 @@ section {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  grid-row: 1 / -1;
   border-inline-start: 1px solid var(--line);
+}
+
+header,
+.body {
   background: var(--panel);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 header {
@@ -253,13 +282,9 @@ small {
   white-space: nowrap;
 }
 
-.pdf-bar {
-  padding: 0 1rem 0.75rem;
-}
-
 .media {
   display: grid;
-  flex: 1;
+  flex: 1 0 12rem;
   place-items: center;
   min-height: 0;
   padding: 0 1rem 1rem;
@@ -273,12 +298,6 @@ small {
 
 audio {
   width: 100%;
-}
-
-iframe {
-  flex: 1;
-  width: 100%;
-  border: 0;
 }
 
 .risk {
@@ -296,9 +315,41 @@ iframe {
   background: var(--danger-surface);
 }
 
+.note {
+  padding: 0 1rem 0.75rem;
+  color: var(--muted);
+}
+
 .message {
   flex: 1;
   padding: 0 1rem 0.75rem;
   color: var(--muted);
+}
+
+/* The app shows a message between the name and the contents. */
+@media (max-width: 64rem) {
+  section {
+    display: contents;
+  }
+
+  header,
+  .body {
+    grid-column: 2;
+  }
+
+  header {
+    order: 1;
+  }
+
+  .body {
+    order: 3;
+  }
+}
+
+@media (max-width: 48rem) {
+  .body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
 }
 </style>
