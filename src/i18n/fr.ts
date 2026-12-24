@@ -43,6 +43,7 @@ export const fr: Messages = {
   reload: 'Recharger',
   zipChanged: 'Ce fichier ZIP contient des modifications qui n’ont pas encore été enregistrées.',
   insideZip: 'Vous êtes dans un fichier ZIP. Vous pouvez le modifier comme un dossier.',
+  zipBlocked: 'Ce navigateur n’autorise pas de modifications dans le dossier de ce fichier, il ne peut donc pas y être enregistré. Vous pouvez toujours télécharger son contenu.',
   extractAll: 'Tout extraire',
   saveZip: 'Enregistrer le ZIP',
   saveAndDownloadZip: 'Enregistrer et télécharger le ZIP',
@@ -103,6 +104,7 @@ export const fr: Messages = {
   viewOnly: {
     large: 'Ce fichier est volumineux, seuls les 512 premiers KB sont affichés.',
     encoding: 'Ce fichier texte est enregistré dans un ancien format (pas en UTF-8). Vous pouvez le consulter, mais pas le modifier.',
+    blocked: 'Ce navigateur n’autorise pas de modifications dans ce dossier, le fichier ne peut donc être que consulté.',
   },
 
   // Choosing a destination
@@ -218,6 +220,10 @@ export const fr: Messages = {
   cantSave: (name, reason) => `Impossible d’enregistrer ${name}. ${reason}`,
   allowOpen: (name) => `Autorisez l’accès pour ouvrir « ${name} ».`,
   allowChanges: (name) => `Pour ce faire, autorisez les modifications dans « ${name} ».`,
+  changesBlocked:
+    'Vous pouvez consulter les fichiers de ce dossier, mais ce navigateur n’y autorise pas de modifications. L’administrateur de ce PC l’a peut-être configuré ainsi.',
+  foldersBlocked:
+    'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir Téléchargements.',
   zipDamaged: 'L’archive est peut-être endommagée.',
   zipSourceGone:
     'L’original sur ce PC a peut-être été modifié, remplacé ou supprimé après son ouverture. Ce fichier ZIP ne peut donc pas être créé. Vous pouvez toujours télécharger les fichiers que vous y avez modifiés.',

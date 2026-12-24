@@ -101,6 +101,8 @@ const notice = shallowRef<Notice | null>(null)
 const editorChanged = ref(false)
 /** Saves what is open in the editor. The pane sets this, because it knows the editor. */
 const saveOpened = shallowRef<() => Promise<boolean>>(async () => false)
+/** Makes a file of what is open in the editor, without saving it. Also set by the pane. */
+const makeOpened = shallowRef<() => Promise<File | null>>(async () => null)
 /** Zips with edits that are not written back yet. */
 const changedZips = shallowRef<ReadonlySet<ZipArchive>>(new Set())
 /** Suspicious files in the opened archive. */
@@ -574,9 +576,10 @@ async function addDiskFolder(): Promise<Location | null> {
   try {
     handle = await window.showDirectoryPicker!({ id: 'web-files', mode: 'read' })
   } catch (error) {
-    if (!(error instanceof DOMException && error.name === 'AbortError')) {
-      problem(t.value.cantAddFolder(explainError(error)))
-    }
+    const reason = error instanceof DOMException ? error.name : ''
+    // The person didn't refuse: that is an AbortError.
+    if (reason === 'NotAllowedError') problem(t.value.foldersBlocked)
+    else if (reason !== 'AbortError') problem(t.value.cantAddFolder(explainError(error)))
     return null
   }
   for (const location of locations.value) {
@@ -707,11 +710,24 @@ async function runJob(
   }
 }
 
+const accessTo = async (folder: Folder | null): Promise<PermissionState> =>
+  folder instanceof DiskFolder ? folder.root.queryPermission({ mode: 'readwrite' }) : 'granted'
+
+/** The browser refuses without a question, for example because of a policy on this PC. */
+const isBlocked = async (folder: Folder | null) => (await accessTo(folder)) === 'denied'
+
+/** Says it before a name is typed or a question is answered for nothing. */
+async function explainsBlocked(folder: Folder): Promise<boolean> {
+  if (!(await isBlocked(folder))) return false
+  problem(t.value.changesBlocked)
+  return true
+}
+
 async function canChange(folder: Folder | null): Promise<boolean> {
   if (!folder) return false
   try {
     if (await folder.allowChanges()) return true
-    problem(t.value.allowChanges(folder.name))
+    problem((await isBlocked(folder)) ? t.value.changesBlocked : t.value.allowChanges(folder.name))
   } catch (error) {
     problem(explainError(error))
   }
@@ -731,7 +747,7 @@ const withNewNames = (text: string) => (placed: Placed[], names: string[]) => {
 
 async function createFolder() {
   const folder = here.value
-  if (!folder) return
+  if (!folder || (await explainsBlocked(folder))) return
   const taken = folder.nameSet(await folder.names())
   const name = await ask({
     title: t.value.newFolder,
@@ -762,7 +778,7 @@ async function addEntries(added: Entry[]) {
 
 async function rename(entry: Entry) {
   const folder = here.value
-  if (!folder) return
+  if (!folder || (await explainsBlocked(folder))) return
   const taken = folder.nameSet((await folder.names()).filter((name) => name !== entry.name))
   const name = await ask({
     title: t.value.renameTitle(entry.name),
@@ -802,7 +818,8 @@ async function remove(
   folder = here.value,
   level = container.value,
 ) {
-  if (!folder || !chosen.length || (folder === here.value && !(await mayUse(chosen)))) return
+  if (!folder || !chosen.length || (await explainsBlocked(folder))) return
+  if (folder === here.value && !(await mayUse(chosen))) return
   const onDisk = folder instanceof DiskFolder
   const isTrash = ({ name }: Entry) => onDisk && folder.handle === folder.root && name === TRASH
   const others = chosen.filter((item) => !isTrash(item))
@@ -881,7 +898,7 @@ async function copyToKeep(items: Entry[], target: Folder, options: JobOptions) {
 async function removeIncomplete() {
   const folder = here.value
   const found = incomplete.value
-  if (!(folder instanceof DiskFolder) || !found.length) return
+  if (!(folder instanceof DiskFolder) || !found.length || (await explainsBlocked(folder))) return
   const answer = await ask({
     title: t.value.removeIncompleteTitle,
     body: t.value.removeIncompleteBody(TRASH),
@@ -943,15 +960,17 @@ async function acceptsRisks(items: Entry[]): Promise<boolean> {
 }
 
 /** Asks to save the open file, because the result would have its old contents. */
-async function savedFirst(confirm: string): Promise<boolean> {
-  if (!editorChanged.value) return true
+async function agreesToSave(confirm: string): Promise<boolean> {
   const answer = await ask({
     title: t.value.saveFirstTitle(opened.value?.name ?? ''),
     body: t.value.saveFirstBody,
     confirm,
   })
-  return answer !== null && saveOpened.value()
+  return answer !== null
 }
+
+const savedFirst = async (confirm: string) =>
+  !editorChanged.value || ((await agreesToSave(confirm)) && saveOpened.value())
 
 /** Unpacks an archive into a new folder named after it. */
 async function extract(entry: FileEntry | null, target: Folder, level: Level) {
@@ -986,7 +1005,7 @@ const putZip = async (
 
 async function createZip(items: Entry[]) {
   const folder = here.value
-  if (!folder || !items.length || !(await mayUse(items)) || !(await unlocked(archive.value))) return
+  if (!folder || !items.length || (await explainsBlocked(folder)) || !(await mayUse(items)) || !(await unlocked(archive.value))) return
   const taken = folder.nameSet(await folder.names())
   const only = items.length === 1 ? items[0]!.name.replace(/\.\w+$/, '') : folder.name.replace(/\.zip$/i, '')
   const withEnding = (name: string) => (/\.zip$/i.test(name) ? name : `${name}.zip`)
@@ -1085,7 +1104,7 @@ async function combinePdfs(items: FileEntry[], name: string) {
 /** Asks for a name, and saves a PDF made from the open file next to it. */
 async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>) {
   const folder = here.value
-  if (!folder) return
+  if (!folder || (await explainsBlocked(folder))) return
   const taken = folder.nameSet(await folder.names())
   const name = await ask({
     title: t.value.extractPages,
@@ -1297,18 +1316,30 @@ async function saveZip() {
   })
 }
 
+/** The items with what was typed in the open file, or null to stop. */
+async function withTypedText(items: Entry[]): Promise<Entry[] | null> {
+  if (!isOpenIn(items)) return items
+  const { name } = opened.value!
+  // Saving makes a new entry, and the old one may still have the old contents.
+  const replaceBy = (file: FileEntry) => items.map((item) => (item.name === name ? file : item))
+  if (!editorChanged.value) return replaceBy(opened.value!)
+  if (!(await isBlocked(here.value))) {
+    if (!(await agreesToSave(t.value.saveAndDownload))) return null
+    if (await saveOpened.value()) return replaceBy(opened.value!)
+    if ((await accessTo(here.value)) === 'granted' || !opened.value) return null
+  }
+  // A download is then the only way to keep the text.
+  const typed = await makeOpened.value()
+  return typed && replaceBy(fileEntry(typed))
+}
+
 /** Saves items on this PC, outside the app. Several items become one zip. */
 async function downloadItems(items: Entry[]) {
   if (!items.length || !(await unlocked(archive.value))) return
-  if (isOpenIn(items)) {
-    const { name } = opened.value!
-    if (!(await savedFirst(t.value.saveAndDownload))) return
-    // Saving makes a new entry, even with another name when it is saved as a copy.
-    items = items.map((item) => (item.name === name ? (opened.value ?? item) : item))
-  }
-  if (archive.value && !(await acceptsRisks(items))) return
-  const zipName = items.length === 1 ? items[0]!.name : here.value?.name.replace(/\.zip$/i, '')
-  await sendItems(items, zipName ?? t.value.downloadName)
+  const latest = await withTypedText(items)
+  if (!latest || (archive.value && !(await acceptsRisks(latest)))) return
+  const zipName = latest.length === 1 ? latest[0]!.name : here.value?.name.replace(/\.zip$/i, '')
+  await sendItems(latest, zipName ?? t.value.downloadName)
 }
 
 /** Downloads every edited file in this working copy, and nothing else. */
@@ -1369,5 +1400,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

@@ -2,6 +2,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useFiles } from '@/composables/useFiles'
+import { FakeDisk } from '@/lib/__tests__/fakeDisk'
 import { fileEntry } from '@/lib/folders'
 import FilePane from '../FilePane.vue'
 
@@ -100,4 +101,19 @@ it('keeps a form open when it can’t be saved', async () => {
   expect(pane.find('.form footer button').attributes('disabled')).toBeUndefined()
   expect(files.editorChanged.value).toBe(true)
   files.editorChanged.value = false
+})
+
+it('only shows a text where the browser blocks changes', async () => {
+  const disk = new FakeDisk()
+  disk.write('a.txt', 'text')
+  vi.stubGlobal('showDirectoryPicker', async () => disk.root)
+  const files = useFiles()
+  await files.goTo((await files.addDiskFolder())!)
+  disk.permission = 'denied'
+  await files.open(files.entries.value[0]!)
+  const pane = mount(FilePane)
+  await vi.waitFor(() => expect(pane.find('.editor textarea').exists()).toBe(true))
+  expect(pane.find('.editor textarea').attributes('readonly')).toBeDefined()
+  expect(pane.text()).toContain('doesn’t allow changes in this folder')
+  expect(pane.text()).not.toContain('Save')
 })

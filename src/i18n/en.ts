@@ -41,6 +41,7 @@ export const en = {
   reload: 'Reload',
   zipChanged: 'This zip has edits that are not saved yet.',
   insideZip: 'You are inside a zip. You can edit it like a folder.',
+  zipBlocked: 'This browser doesn’t allow changes in the folder that this file is in, so it can’t be saved there. You can still download what is inside.',
   extractAll: 'Extract all',
   saveZip: 'Save zip',
   saveAndDownloadZip: 'Save and download zip',
@@ -101,6 +102,7 @@ export const en = {
   viewOnly: {
     large: 'This file is large, so only the first 512 KB is shown.',
     encoding: 'This text file is saved in an older format (not UTF-8), so you can view it but not edit it.',
+    blocked: 'This browser doesn’t allow changes in this folder, so the file can only be viewed.',
   },
 
   // Choosing a destination
@@ -216,6 +218,10 @@ export const en = {
   cantSave: (name: string, reason: string) => `Can’t save ${name}. ${reason}`,
   allowOpen: (name: string) => `Allow access to open “${name}”.`,
   allowChanges: (name: string) => `Allow changes to “${name}” to do this.`,
+  changesBlocked:
+    'You can look at the files in this folder, but this browser doesn’t allow changes here. The administrator of this PC may have set that.',
+  foldersBlocked:
+    'This browser doesn’t let sites open folders. The administrator of this PC may have set that. You can still use Open files and Check Downloads.',
   zipDamaged: 'The archive may be damaged.',
   zipSourceGone:
     'The original on this PC may have been changed, replaced or deleted after you opened it, so this zip can’t be made. You can still download the files you edited in it.',

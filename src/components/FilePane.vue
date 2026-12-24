@@ -33,7 +33,8 @@ type Preview =
   | { kind: 'document'; word: WordPreview }
   | { kind: 'sheet'; sheets: Sheet[] }
 
-const { opened, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, saveOpened, isJustSaved, downloadItems } = useFiles()
+defineProps<{ blocked?: boolean }>()
+const { opened, here, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
@@ -71,7 +72,11 @@ async function read(entry: FileEntry): Promise<Preview> {
   const { kind, mime } = previewType(entry.name)!
   const file = await entry.read()
   showsContents(entry, file)
-  if (kind === 'text') return { kind, content: await readText(file) }
+  if (kind === 'text') {
+    const content = await readText(file)
+    if (await isBlocked(here.value)) content.viewOnly ??= 'blocked'
+    return { kind, content }
+  }
   if (kind === 'document') return { kind, word: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
   // Changed pages and photos are saved from this file, also when its original was changed or replaced meanwhile.
@@ -147,6 +152,7 @@ async function save() {
   return isSaved
 }
 saveOpened.value = save
+makeOpened.value = async () => editor.value?.makeFile() ?? null
 
 function failed() {
   clear()
@@ -164,7 +170,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         {{ opened.name }}
         <small v-if="opened.size !== null">{{ formatSize(opened.size) }}</small>
       </h2>
-      <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" @click="rename(opened)">
+      <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" :disabled="blocked" @click="rename(opened)">
         <Pencil aria-hidden="true" />
       </button>
       <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" @click="downloadItems([opened])">
