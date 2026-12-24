@@ -424,6 +424,18 @@ export const en = {
   matchCount: (count: number) => (count === 1 ? '1 match' : `${count} matches`),
 
   // Editing images
+  /** Under the icons of the tools, so they have to be short. */
+  toolLabels: {
+    rotateLeft: 'Rotate left',
+    rotateRight: 'Rotate right',
+    earlier: 'Earlier',
+    later: 'Later',
+    delete: 'Delete',
+    stamp: 'Text, signature',
+    extract: 'Extract',
+    startOver: 'Start again',
+    takeOff: 'Remove',
+  },
   rotateLeft: 'Rotate left',
   rotateRight: 'Rotate right',
   crop: 'Crop',
@@ -473,7 +485,8 @@ export const en = {
     count === 1 ? `Now at place ${place} of ${total}.` : `The first of ${count} pages is now at place ${place} of ${total}.`,
   pagesDeleted: (count: number, left: number) => `Deleted ${count === 1 ? '1 page' : `${count} pages`}, ${left} left.`,
   pageIncomplete: 'Part of this page can’t be shown here.',
-  pagesHelp: 'Select pages to change them. Drag to change the order.',
+  pagesHelp: 'Click a page to rotate, move, delete or sign it. Drag to change the order.',
+  pickPage: 'Click the page to write on.',
   pdfDetails: (names: string) => `Details in this file: ${names}`,
   pdfDetailKinds: {
     author: 'author',

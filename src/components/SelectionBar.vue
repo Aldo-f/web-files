@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  Archive, Check, ChevronUp, Copy, Download, Files, FolderInput, PackagePlus, Pencil, Trash2, Undo2, X,
+  Archive, Check, ChevronUp, Copy, Download, Files, FolderInput, PackagePlus, TextCursorInput, Trash2, Undo2, X,
 } from '@lucide/vue'
 import {
   computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type FunctionalComponent,
@@ -55,7 +55,7 @@ const actions = computed<Action[]>(() => {
     ...(sources ? [{ icon: Files, label: pdfLabel, changes: true, run: () => emit('combine', sources, pdfLabel) }] : []),
     { icon: Copy, label: t.value.copyTo, run: () => emit('copy', items) },
     { icon: FolderInput, label: t.value.moveTo, changes: true, run: () => emit('move', items) },
-    ...(items.length === 1 ? [{ icon: Pencil, label: t.value.rename, key: 'F2', changes: true, run: () => rename(first) }] : []),
+    ...(items.length === 1 ? [{ icon: TextCursorInput, label: t.value.rename, key: 'F2', changes: true, run: () => rename(first) }] : []),
     { icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: t.value.deleteKey, changes: true, run: () => remove(items) },
   ]
 })

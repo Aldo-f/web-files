@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Crop, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
+import { Crop, RotateCcw, RotateCw, Ruler, Save, Undo2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { t } from '@/i18n'
@@ -7,6 +7,7 @@ import { followDrag, type Drag } from '@/lib/drag'
 import { giveFocus } from '@/lib/focus'
 import { copyDetails, turnPhoto } from '@/lib/photoDetails'
 import { showName } from '@/lib/showName'
+import ToolButton from './ToolButton.vue'
 import UnsavedText from './UnsavedText.vue'
 
 /** Formats the browser can write. GIF and vector images would lose what makes them special. */
@@ -73,7 +74,7 @@ function change(width: number, height: number, done: string, draw: (context: Can
   problem.value = false
   const button = tool.value === 'resize' ? resizeButton : cropButton
   tool.value = null
-  giveFocus(() => button.value)
+  giveFocus(() => button.value?.$el)
   emit('change', true)
   announce(done)
 }
@@ -172,7 +173,7 @@ function startOver() {
   turns = 0
   problem.value = false
   tool.value = null
-  giveFocus(() => cropButton.value)
+  giveFocus(() => cropButton.value?.$el)
   emit('change', false)
 }
 
@@ -257,21 +258,11 @@ onBeforeUnmount(() => observer.disconnect())
       <p v-if="problem" class="problem" role="alert">{{ t.imageFailed }}</p>
 
       <footer>
-        <button type="button" class="icon-button" :title="t.rotateLeft" :aria-label="t.rotateLeft" :disabled="!isLoaded" @click="rotate(-1)">
-          <RotateCcw aria-hidden="true" />
-        </button>
-        <button type="button" class="icon-button" :title="t.rotateRight" :aria-label="t.rotateRight" :disabled="!isLoaded" @click="rotate(1)">
-          <RotateCw aria-hidden="true" />
-        </button>
-        <button ref="cropButton" type="button" class="icon-button" :title="t.crop" :aria-label="t.crop" :aria-pressed="tool === 'crop'" :disabled="!isLoaded" @click="open('crop')">
-          <Crop aria-hidden="true" />
-        </button>
-        <button ref="resizeButton" type="button" class="icon-button" :title="t.resize" :aria-label="t.resize" :aria-pressed="tool === 'resize'" :disabled="!isLoaded" @click="open('resize')">
-          <Scaling aria-hidden="true" />
-        </button>
-        <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!edited" @click="startOver">
-          <Undo2 aria-hidden="true" />
-        </button>
+        <ToolButton :icon="RotateCcw" :label="t.toolLabels.rotateLeft" :help="t.rotateLeft" :disabled="!isLoaded" @click="rotate(-1)" />
+        <ToolButton :icon="RotateCw" :label="t.toolLabels.rotateRight" :help="t.rotateRight" :disabled="!isLoaded" @click="rotate(1)" />
+        <ToolButton ref="cropButton" :icon="Crop" :label="t.crop" :aria-pressed="tool === 'crop'" :disabled="!isLoaded" @click="open('crop')" />
+        <ToolButton ref="resizeButton" :icon="Ruler" :label="t.resize" :aria-pressed="tool === 'resize'" :disabled="!isLoaded" @click="open('resize')" />
+        <ToolButton :icon="Undo2" :label="t.toolLabels.startOver" :help="t.startOver" :disabled="!edited" @click="startOver" />
         <span class="saving">
           <UnsavedText :shown="changed || isPending" />
           <button type="button" class="button primary" :disabled="!(changed || isPending) || !isPossible || saving" @click="emit('save')">

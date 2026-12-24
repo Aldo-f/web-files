@@ -425,6 +425,17 @@ export const de: Messages = {
   matchCount: (count) => (count === 1 ? '1 Treffer' : `${count} Treffer`),
 
   // Editing images
+  toolLabels: {
+    rotateLeft: 'Nach links drehen',
+    rotateRight: 'Nach rechts drehen',
+    earlier: 'Nach vorne',
+    later: 'Nach hinten',
+    delete: 'Löschen',
+    stamp: 'Text, Unterschrift',
+    extract: 'Extrahieren',
+    startOver: 'Neu beginnen',
+    takeOff: 'Entfernen',
+  },
   rotateLeft: 'Nach links drehen',
   rotateRight: 'Nach rechts drehen',
   crop: 'Zuschneiden',
@@ -475,7 +486,8 @@ export const de: Messages = {
     count === 1 ? `Jetzt an Position ${place} von ${total}.` : `Die erste von ${count} Seiten ist jetzt an Position ${place} von ${total}.`,
   pagesDeleted: (count, left) => `${count === 1 ? '1 Seite' : `${count} Seiten`} gelöscht, ${left} übrig.`,
   pageIncomplete: 'Ein Teil dieser Seite kann hier nicht angezeigt werden.',
-  pagesHelp: 'Wählen Sie Seiten aus, um sie zu bearbeiten. Ziehen Sie sie, um die Reihenfolge zu ändern.',
+  pagesHelp: 'Klicken Sie auf eine Seite, um sie zu drehen, zu verschieben, zu löschen oder zu unterschreiben. Ziehen Sie sie, um die Reihenfolge zu ändern.',
+  pickPage: 'Klicken Sie auf die Seite, auf die Sie schreiben möchten.',
   pdfDetails: (names: string) => `Angaben in dieser Datei: ${names}`,
   pdfDetailKinds: {
     author: 'Autor',
