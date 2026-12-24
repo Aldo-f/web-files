@@ -8,6 +8,7 @@ import type { Entry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import { isShortcut } from '@/lib/shortcut'
+import { showName } from '@/lib/showName'
 import EntryIcon from './EntryIcon.vue'
 import FileLabel from './FileLabel.vue'
 import FileThumbnail from './FileThumbnail.vue'
@@ -350,7 +351,7 @@ defineExpose({ focusRow, focusEntry })
           :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name }"
           @click="pick($event, entry)"
         >
-          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" :aria-describedby="risks.has(entry.name) ? riskId(index) : undefined" @click="clicked($event, entry)">
+          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="showName(entry.name)" :aria-describedby="risks.has(entry.name) ? riskId(index) : undefined" @click="clicked($event, entry)">
             <!-- A changed or unlocked file gets a new thumbnail. -->
             <FileThumbnail
               :key="entry.kind === 'file' ? `${entry.modified}${entry.size}${locked}` : ''"
@@ -420,7 +421,7 @@ defineExpose({ focusRow, focusEntry })
                 type="button"
                 data-entry
                 :tabindex="entry.name === tabStop ? 0 : -1"
-                :title="entry.name"
+                :title="showName(entry.name)"
                 :aria-describedby="risks.has(entry.name) ? `${riskId(index)} ${detailsId(index)}` : detailsId(index)"
                 @click="clicked($event, entry)"
               >

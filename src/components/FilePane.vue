@@ -14,6 +14,7 @@ import { isMissingPart } from '@/lib/parts'
 import { previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
 import { riskOf, type Risk } from '@/lib/risk'
 import ChecksumBox from './ChecksumBox.vue'
+import FileName from './FileName'
 import { part } from './part'
 import PdfPane from './PdfPane.vue'
 import RiskIcon from './RiskIcon.vue'
@@ -173,7 +174,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
   <section v-if="opened" aria-labelledby="pane-title">
     <header>
       <h2 id="pane-title" ref="title" tabindex="-1">
-        {{ opened.name }}
+        <FileName :name="opened.name" />
         <small v-if="opened.size !== null">{{ formatSize(opened.size) }}</small>
       </h2>
       <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" :disabled="blocked" @click="rename(opened)">

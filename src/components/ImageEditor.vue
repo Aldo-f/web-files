@@ -6,6 +6,7 @@ import { t } from '@/i18n'
 import { followDrag, type Drag } from '@/lib/drag'
 import { giveFocus } from '@/lib/focus'
 import { copyDetails, turnPhoto } from '@/lib/photoDetails'
+import { showName } from '@/lib/showName'
 
 /** Formats the browser can write. GIF and vector images would lose what makes them special. */
 const EDITABLE = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -221,8 +222,8 @@ onBeforeUnmount(() => observer.disconnect())
   <div class="editor">
     <p class="visually-hidden" role="status">{{ announcement }}</p>
     <div ref="stage" class="stage">
-      <img v-show="!edited" ref="image" :src="url" :alt="name" @load="ready" @error="emit('failed')" />
-      <canvas v-show="edited" ref="canvas" role="img" :aria-label="name"></canvas>
+      <img v-show="!edited" ref="image" :src="url" :alt="showName(name)" @load="ready" @error="emit('failed')" />
+      <canvas v-show="edited" ref="canvas" role="img" :aria-label="showName(name)"></canvas>
       <div v-if="tool === 'crop'" class="crop" @pointerdown.prevent="followDrag($event, () => drag($event))">
         <div
           :style="{

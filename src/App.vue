@@ -8,6 +8,7 @@ import ArchiveRisks from '@/components/ArchiveRisks.vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
+import FileName from '@/components/FileName'
 import FilePane from '@/components/FilePane.vue'
 import FilePicker from '@/components/FilePicker.vue'
 import LocationList from '@/components/LocationList.vue'
@@ -301,7 +302,7 @@ onBeforeUnmount(() => {
       <div ref="folder" class="folder" tabindex="-1" :inert="!!job">
         <template v-if="here">
           <!-- The path shows this name, but isn't a heading that a screen reader can jump to. -->
-          <h2 id="folder-title" class="visually-hidden">{{ path.length > 1 ? here.name : current?.name }}</h2>
+          <h2 id="folder-title" class="visually-hidden"><FileName :name="(path.length > 1 ? here : current)?.name ?? ''" /></h2>
           <div ref="above" class="above">
             <nav class="path" :aria-label="t.path">
               <ol>
@@ -312,7 +313,7 @@ onBeforeUnmount(() => {
                     :aria-current="index === path.length - 1 ? 'page' : undefined"
                     @click="files.goUp(index)"
                   >
-                    {{ index ? level.folder.name : current?.name }}
+                    <FileName :name="index ? level.folder.name : (current?.name ?? '')" />
                   </button>
                 </li>
               </ol>
@@ -354,7 +355,7 @@ onBeforeUnmount(() => {
               <TriangleAlert aria-hidden="true" />
               <p>
                 {{ t.incompleteFiles(incomplete.length) }}
-                <strong>{{ incomplete.slice(0, 3).map(({ name }) => name).join(', ') }}</strong>
+                <strong><template v-for="({ name }, index) in incomplete.slice(0, 3)" :key="name">{{ index ? ', ' : '' }}<FileName :name="name" /></template></strong>
                 <template v-if="incomplete.length > 3">&hellip;</template>
               </p>
               <button type="button" class="button" :disabled="isFolderBlocked" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
@@ -415,7 +416,7 @@ onBeforeUnmount(() => {
         <div v-if="job" class="toast">
           <div>
             <strong>{{ job.label }}</strong>
-            <p class="progress">{{ job.progress.name }}</p>
+            <p class="progress"><FileName :name="job.progress.name" /></p>
             <p v-if="job.progress.files">{{ t.filesDone(job.progress.files) }}</p>
           </div>
           <button type="button" class="button" @click="job.cancel">{{ t.stop }}</button>
@@ -425,7 +426,7 @@ onBeforeUnmount(() => {
             <p>{{ notice.text }}</p>
             <ul v-if="notice.failures">
               <li v-for="failure in notice.failures" :key="failure.name">
-                <strong>{{ failure.name }}</strong>{{ t.colon }}{{ failure.reason }}
+                <strong><FileName :name="failure.name" /></strong>{{ t.colon }}{{ failure.reason }}
               </li>
             </ul>
           </div>

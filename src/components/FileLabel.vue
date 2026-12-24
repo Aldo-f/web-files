@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { cutEnding } from '@/lib/names'
+import { showName } from '@/lib/showName'
 
 const props = defineProps<{ name: string; grid: boolean }>()
-const parts = computed(() => cutEnding(props.name))
+const shown = computed(() => showName(props.name))
+const parts = computed(() => cutEnding(shown.value))
 </script>
 
 <template>
   <!-- Screen readers and copying get only the full name. -->
-  <span v-if="!parts.ending" dir="auto">{{ name }}</span>
+  <span v-if="!parts.ending" dir="auto">{{ shown }}</span>
   <span v-else-if="grid" class="tile" dir="auto">
-    {{ name }}<span class="ending" aria-hidden="true">…{{ parts.ending }}</span>
+    {{ shown }}<span class="ending" aria-hidden="true">…{{ parts.ending }}</span>
   </span>
   <span v-else class="line" dir="auto">
-    <span class="visually-hidden">{{ name }}</span>
+    <span class="visually-hidden">{{ shown }}</span>
     <span class="start" aria-hidden="true">{{ parts.start }}</span>
     <span class="ending" aria-hidden="true">{{ parts.ending }}</span>
   </span>

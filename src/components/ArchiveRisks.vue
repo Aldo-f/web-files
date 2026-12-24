@@ -3,6 +3,7 @@ import { TriangleAlert } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
+import FileName from './FileName'
 
 const FIRST = 3
 
@@ -20,7 +21,7 @@ const shown = computed(() => (showsAll.value ? findings.value : findings.value.s
         <p>{{ t.risksInArchive(findings.length) }}</p>
         <ul>
           <li v-for="{ path } in shown" :key="path">
-            <button type="button" class="link" @click="openRisk(path)">{{ path }}</button>
+            <button type="button" class="link" @click="openRisk(path)"><FileName :name="path" /></button>
           </li>
           <li v-if="shown.length < findings.length">
             <button type="button" class="link all" @click="showsAll = true">{{ t.showAllRisks }}</button>

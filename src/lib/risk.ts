@@ -1,6 +1,7 @@
 import { MemoryFolder, type Entry, type FileEntry } from './folders'
 import { readHead } from './head'
 import { extensionOf, splitName } from './names'
+import { DIRECTION } from './showName'
 
 export type RiskReason =
   | 'hiddenDirection'
@@ -40,8 +41,6 @@ const LOADERS = set('one iqy slk')
 const MACROS = set('docm dotm xlsm xltm xlam xlsb pptm potm ppam ppsm')
 const HARMLESS_LOOKING =
   /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|txt|csv|epub|eml|jpe?g|png|gif|webp|svg|heic|tiff?|bmp|mp[34]|m4a|wav|mov|avi|zip|rar|7z|html?)\s*$/i
-/** Characters that reverse the text direction, so "cod.exe" can look like "exe.doc". */
-const DIRECTION = /[‪-‮⁦-⁩]/
 
 /** Characters that show as nothing or as an empty space. */
 const BLANK = /[\s\p{Cf}\u115f\u1160\u2800\u3164\uffa0]/gu
