@@ -273,7 +273,7 @@ test('offers to remove an incomplete file, but not while another tab writes it',
     await expect(remove).toBeVisible({ timeout: 500 })
   }).toPass()
   await remove.click()
-  await other.getByRole('dialog').getByRole('button', { name: 'Remove incomplete files' }).click()
+  await other.getByRole('alertdialog').getByRole('button', { name: 'Remove incomplete files' }).click()
   await expect(other.getByText('The incomplete files are removed.')).toBeVisible()
   await expect(remove).toHaveCount(0)
   await expect(other.getByRole('button', { name: 'empty.txt', exact: true })).toBeVisible()
