@@ -218,6 +218,9 @@ export const en = {
   cantSave: (name: string, reason: string) => `Can’t save ${name}. ${reason}`,
   allowOpen: (name: string) => `Allow access to open “${name}”.`,
   allowChanges: (name: string) => `Allow changes to “${name}” to do this.`,
+  archiveIncomplete: 'Some items in this archive can’t be shown.',
+  linksLeftOut: (count: number) =>
+    count === 1 ? '1 link to another file is left out.' : `${count} links to other files are left out.`,
   changesBlocked:
     'You can look at the files in this folder, but this browser doesn’t allow changes here. The administrator of this PC may have set that.',
   foldersBlocked:

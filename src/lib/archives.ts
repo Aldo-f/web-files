@@ -50,7 +50,7 @@ export async function openArchive(
   for (const { path, file: item } of result.files) {
     root.add(path.slice(0, -1).map(safeName), fileEntry(item, safeName(item.name)))
   }
-  return ZipArchive.fromFolder(root, password, hidesNames)
+  return ZipArchive.fromFolder(root, { password, hidesNames, links: result.links })
 }
 
 async function unpack(request: UnpackRequest, signal?: AbortSignal): Promise<UnpackResult> {

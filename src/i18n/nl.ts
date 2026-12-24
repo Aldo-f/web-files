@@ -223,6 +223,9 @@ export const nl: Messages = {
   cantSave: (name, reason) => `${name} kan niet worden opgeslagen. ${reason}`,
   allowOpen: (name) => `Geef toegang om ‘${name}’ te openen.`,
   allowChanges: (name) => `Sta hiervoor wijzigingen in ‘${name}’ toe.`,
+  archiveIncomplete: 'Niet alles in dit archief kan worden getoond.',
+  linksLeftOut: (count) =>
+    count === 1 ? '1 koppeling naar een ander bestand is weggelaten.' : `${count} koppelingen naar andere bestanden zijn weggelaten.`,
   changesBlocked:
     'Je kunt de bestanden in deze map bekijken, maar deze browser staat hier geen wijzigingen toe. Misschien heeft de beheerder van deze pc dat ingesteld.',
   foldersBlocked:

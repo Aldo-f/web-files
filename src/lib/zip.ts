@@ -73,11 +73,16 @@ export class ZipArchive {
     readonly isZip: boolean,
     /** True when the names of its files can't be seen without the password. A zip can't do that. */
     readonly hidesNames = false,
+    /** The number of links in it that can't be shown. */
+    readonly links = 0,
   ) {}
 
   /** For the contents of an archive that is not a zip. `password` is the one it needed, if any. */
-  static fromFolder(root: MemoryFolder, password = '', hidesNames = false): ZipArchive {
-    const archive = new ZipArchive(root, false, hidesNames)
+  static fromFolder(
+    root: MemoryFolder,
+    { password = '', hidesNames = false, links = 0 }: { password?: string; hidesNames?: boolean; links?: number } = {},
+  ): ZipArchive {
+    const archive = new ZipArchive(root, false, hidesNames, links)
     const [rawPassword] = passwordForms(password)
     if (password && rawPassword) archive.encryption.value = { rawPassword, zipCrypto: false }
     return archive

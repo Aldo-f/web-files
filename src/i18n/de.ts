@@ -220,6 +220,9 @@ export const de: Messages = {
   cantSave: (name, reason) => `${name} kann nicht gespeichert werden. ${reason}`,
   allowOpen: (name) => `Lassen Sie den Zugriff zu, um „${name}“ zu öffnen.`,
   allowChanges: (name) => `Lassen Sie dazu Änderungen an „${name}“ zu.`,
+  archiveIncomplete: 'Einige Elemente in diesem Archiv können nicht angezeigt werden.',
+  linksLeftOut: (count) =>
+    count === 1 ? '1 Link auf eine andere Datei wurde ausgelassen.' : `${count} Links auf andere Dateien wurden ausgelassen.`,
   changesBlocked:
     'Sie können die Dateien in diesem Ordner ansehen, aber dieser Browser erlaubt hier keine Änderungen. Vielleicht hat der Administrator dieses PCs das so eingestellt.',
   foldersBlocked:

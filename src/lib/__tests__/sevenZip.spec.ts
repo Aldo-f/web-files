@@ -76,3 +76,81 @@ describe('a .gz', () => {
     expect(await open('a.txt.gz', longer(packed))).toEqual({ status: 'damaged' })
   })
 })
+
+describe('links', () => {
+  type Item = { path: string; contents?: string; hard?: string; symbolic?: string }
+
+  /** 7-Zip can't pack hard links here, so this writes the blocks of a .tar itself. */
+  function tar(...items: Item[]): Buffer {
+    const blocks = items.flatMap(({ path, contents = '', hard, symbolic }) => {
+      const header = Buffer.alloc(512)
+      header.write(path)
+      header.write('0000644', 100)
+      header.write(contents.length.toString(8).padStart(11, '0'), 124)
+      header.write('00000000000', 136)
+      header.write('        ', 148)
+      header.write(hard ? '1' : symbolic ? '2' : '0', 156)
+      header.write(hard ?? symbolic ?? '', 157)
+      header.write('ustar\x0000', 257)
+      const sum = header.reduce((total, byte) => total + byte, 0)
+      header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148)
+      const body = Buffer.alloc(Math.ceil(contents.length / 512) * 512)
+      body.write(contents)
+      return [header, body]
+    })
+    return Buffer.concat([...blocks, Buffer.alloc(1024)])
+  }
+  const A = { path: 'dir/a.txt', contents: 'hello' }
+
+  it.each<[string, Item[], Record<string, string>, number]>([
+    ['a hard link', [A, { path: 'b.txt', hard: 'dir/a.txt' }], { 'b.txt': 'hello' }, 0],
+    ['a hard link to a link', [A, { path: 'b', hard: 'dir/a.txt' }, { path: 'c', hard: 'b' }], { b: 'hello', c: 'hello' }, 0],
+    ['./ before names', [A, { path: './b', hard: './dir/a.txt' }], { b: 'hello' }, 0],
+    ['a symbolic link', [A, { path: 'dir/b.txt', symbolic: 'a.txt' }], {}, 1],
+    ['links that point outside', [A, { path: 'b', hard: '../../x' }, { path: 'c', symbolic: '/etc/passwd' }], {}, 2],
+    ['a link with an unsafe name', [A, { path: '../b', hard: 'dir/a.txt' }], {}, 1],
+    ['a hard link to nothing', [A, { path: 'b', hard: 'gone.txt' }], {}, 1],
+    ['a file below a link', [A, { path: 'd', symbolic: 'dir' }, { path: 'd/c.txt', contents: 'new' }], { 'd/c.txt': 'new' }, 1],
+  ])('in a .tar: %s', async (_, items, linked, links) => {
+    const result = await open('a.tar', tar(...items))
+    expect(result).toMatchObject({ status: 'done', links })
+    expect(await contents(result)).toEqual({ 'dir/a.txt': 'hello', ...linked })
+  })
+
+  it('does not guess which file a hard link means', async () => {
+    const result = await open('a.tar', tar(A, { ...A, contents: 'second' }, { path: 'b', hard: 'dir/a.txt' }))
+    expect(result).toMatchObject({ links: 1 })
+    expect(await contents(result)).toEqual({ 'dir/a.txt': 'hello', 'dir/a_1.txt': 'second' })
+  })
+
+  it('in a .tar.gz, .rar and .7z', async () => {
+    const packed = await pack('a.tar.gz', { 'a.tar': tar(A, { path: 'b.txt', hard: 'dir/a.txt' }) })
+    expect(await contents(await open('a.tar.gz', packed))).toEqual({ 'dir/a.txt': 'hello', 'b.txt': 'hello' })
+
+    // Made by hand: a.txt, and a hard link, a symbolic link and a copy of it.
+    const rar =
+      'UmFyIRoHAQDFGjMyAwEAAGRid9UTAgIFBAWkA4amEDYAAQVhLnR4dGhlbGxvoGI74x0CAwoAAACkAwABCGhhcmQu' +
+      'dHh0CQUEAAVhLnR4dHJW/08dAgMKAAAApAMAAQhzb2Z0LnR4dAkFAQAFYS50eHTmIa6sHQIDCgAAAKQDAAEIY29w' +
+      'eS50eHQJBQUABWEudHh0GbI6NQMFAAA='
+    const fromRar = await open('a.rar', Buffer.from(rar, 'base64'))
+    expect(fromRar).toMatchObject({ links: 1 })
+    expect(await contents(fromRar)).toEqual({ 'a.txt': 'hello', 'hard.txt': 'hello', 'copy.txt': 'hello' })
+
+    const { FS, callMain } = await SevenZip({ print: () => {} })
+    FS.writeFile('a.txt', 'hello')
+    FS.symlink('a.txt', 'b.txt')
+    callMain(['a', '-snl', 'a.7z', 'a.txt', 'b.txt'])
+    const from7z = await open('a.7z', FS.readFile('a.7z') as Uint8Array)
+    expect(from7z).toMatchObject({ links: 1 })
+    expect(await contents(from7z)).toEqual({ 'a.txt': 'hello' })
+  })
+
+  it('count for the limit, and do not hide a missing part', async () => {
+    const large = { path: 'a', contents: 'x'.repeat(60 * KB) }
+    const links = ['b', 'c'].map((path) => ({ path, hard: 'a' }))
+    expect(await open('a.tar', tar(large, ...links), 200 * KB)).toMatchObject({ status: 'done' })
+    expect(await open('a.tar', tar(large, ...links), 100 * KB)).toEqual({ status: 'large' })
+    const cut = tar({ path: 'b', hard: 'a' }, large).subarray(0, 30 * KB)
+    expect(await open('a.tar', cut)).toEqual({ status: 'damaged' })
+  })
+})

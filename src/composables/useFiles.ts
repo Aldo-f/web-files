@@ -490,6 +490,10 @@ async function readArchive(entry: FileEntry, isWanted: () => boolean): Promise<Z
   }
 }
 
+/** What is in the original archive, but can't be shown here. */
+const missingFrom = (zip: ZipArchive): Failure[] =>
+  zip.links ? [{ name: zip.name, reason: t.value.linksLeftOut(zip.links) }] : []
+
 /** `isAgreed` when the person already chose to lose the typed text. */
 async function openZip(entry: FileEntry, isAgreed: boolean) {
   if (!(await unlocked(archive.value))) return
@@ -500,7 +504,11 @@ async function openZip(entry: FileEntry, isAgreed: boolean) {
   loading.value = true
   const zip = await readArchive(entry, isStillWanted)
   loading.value = false
-  if (zip && isStillWanted() && (isAgreed || (await mayCloseEditor())) && isStillWanted()) await show([...levels, { folder: zip.root, archive: zip }])
+  if (zip && isStillWanted() && (isAgreed || (await mayCloseEditor())) && isStillWanted()) {
+    await show([...levels, { folder: zip.root, archive: zip }])
+    const missing = missingFrom(zip)
+    if (missing.length) problem(t.value.archiveIncomplete, missing)
+  }
 }
 
 /** Goes to where a search result is, and opens it. */
@@ -991,10 +999,11 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
     // The new name of the folder itself is in the text already.
     return [t.value.extracted(name), namesNote(names.filter((path) => path !== name))].filter(Boolean).join(' ')
   }
-  await runJob(t.value.extracting, extracted, (options) => {
+  await runJob(t.value.extracting, extracted, async (options) => {
     markChanged(level)
     const folder: Entry = { kind: 'directory', name: folderName, open: async () => zip.root }
-    return track(target, level, 'edited', () => copyEntries([folder], target, options))
+    const failures = await track(target, level, 'edited', () => copyEntries([folder], target, options))
+    return [...missingFrom(zip), ...failures]
   })
 }
 

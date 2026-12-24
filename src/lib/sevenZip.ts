@@ -1,5 +1,5 @@
 import type { SevenZipModule } from '7z-wasm'
-import { blamesPassword, itemErrors } from './sevenZipLog'
+import { blamesPassword, itemErrors, listedItems, type ItemError, type ListedItem } from './sevenZipLog'
 
 export interface UnpackRequest {
   file: File
@@ -8,8 +8,19 @@ export interface UnpackRequest {
   limit: number
 }
 
+interface UnpackedFile {
+  path: string[]
+  file: File
+}
+
 export type UnpackResult =
-  | { status: 'done'; files: { path: string[]; file: File }[]; folders: string[][] }
+  | {
+      status: 'done'
+      files: UnpackedFile[]
+      folders: string[][]
+      /** The number of links that can't be shown. */
+      links: number
+    }
   | { status: 'password' | 'large' | 'damaged'; hidesNames?: boolean }
 
 const OUTPUT = '/out'
@@ -50,21 +61,21 @@ export async function unpack(
     const listing = run('l', input, '-slt')
     if (blamesPassword(listing.text, input) && listing.code) return { status: 'password', hidesNames: true }
     if (listing.code > 1) return { status: 'damaged' }
-    const details = listing.text.split('\n----------\n')[1] ?? ''
-    const size = [...details.matchAll(/^Size = (\d+)/gm)].reduce((sum, m) => sum + Number(m[1]), 0)
+    const items = listedItems(listing.text)
+    const size = items.reduce((sum, item) => sum + item.size, 0)
     // A .gz has no real size: its last 4 bytes can also be from a damaged or longer file.
     const hasSize = !/^Type = gzip$/m.test(listing.text)
     if (hasSize && size > limit) return { status: 'large' }
 
     // Stays empty when there is nothing in the archive.
     FS.mkdir(output)
-    const paths = [...details.matchAll(/^Path = (.+)$/gm)].map((match) => match[1]!)
-    for (const path of sharedNames(paths)) makeFolders(program, output, path)
+    for (const path of sharedNames(items.map(({ path }) => path))) makeFolders(program, output, path)
+    // `-snl-` never makes or follows a symbolic link, which can point anywhere.
     // `-aou` numbers files with the same name. Otherwise the last one replaces the others.
-    const result = withLimit(program, limit, () => run('x', input, `-o${output}`, '-aou'))
+    const result = withLimit(program, limit, () => run('x', input, `-o${output}`, '-aou', '-snl-'))
     if (!result) return { status: 'large' }
     if (blamesPassword(result.text, input)) return { status: 'password' }
-    if (result.code > 1 && !isComplete(result.text)) return { status: 'damaged' }
+    if (result.code > 1 && !isComplete(result.text, items, output)) return { status: 'damaged' }
     FS.unlink(input)
 
     const names = list(program, output)
@@ -72,13 +83,69 @@ export async function unpack(
       input = `${output}/${names[0]}`
       continue
     }
-    return { status: 'done', ...collect(program, output) }
+    const { files, folders } = collect(program, output)
+    const { linked, missing } = readLinks(items, files)
+    const all = [...files.filter(({ path }) => !linked.has(path.join('/'))), ...linked.values()]
+    if (all.reduce((sum, { file }) => sum + file.size, 0) > limit) return { status: 'large' }
+    return { status: 'done', files: all, folders, links: missing }
   }
 }
 
-/** Extra bytes after a .gz don't change what was in it. */
-const isComplete = (log: string) =>
-  itemErrors(log)?.every(({ reason }) => reason === 'There are some data after the end of the payload data')
+/** Whether every file is there. Links are read from the listing instead. */
+function isComplete(log: string, items: ListedItem[], folder: string): boolean {
+  const isHarmless = ({ reason, about }: ItemError, index: number, all: ItemError[]) => {
+    switch (reason) {
+      // Extra bytes after a .gz don't change what was in it.
+      case 'There are some data after the end of the payload data':
+      // The file system of this 7-Zip has no hard links.
+      case 'Cannot create hard link':
+      case 'Dangerous link path was ignored':
+        return true
+      case 'Cannot set file attribute':
+        // Always follows on a hard link that couldn't be made.
+        return (
+          all[index - 1]?.reason === 'Cannot create hard link' &&
+          all[index - 1]!.about.includes(` : ${about.slice(about.lastIndexOf(` : ${folder}/`) + 3)} : `)
+        )
+      case 'Unsupported Method':
+        return items.some(({ path, sameAs }) => sameAs && path === about)
+      default:
+        return false
+    }
+  }
+  return !!itemErrors(log)?.every(isHarmless)
+}
+
+/**
+ * Hard links get the contents of the file they name. It is only looked up between the files that
+ * were unpacked, so a link can't reach anything else.
+ */
+function readLinks(items: ListedItem[], files: UnpackedFile[]) {
+  const isSafe = (path: string) => !path.split('/').includes('..')
+  const clean = (path: string) => path.split('/').filter((part) => part && part !== '.').join('/')
+  const known = new Map(files.map(({ path, file }) => [path.join('/'), file]))
+  const times = new Map<string, number>()
+  for (const { path } of items) times.set(clean(path), (times.get(clean(path)) ?? 0) + 1)
+
+  const linked = new Map<string, UnpackedFile>()
+  let missing = items.filter((item) => item.isSymbolicLink).length
+  for (const item of items) {
+    if (!item.sameAs) continue
+    const path = clean(item.path)
+    const target = clean(item.sameAs)
+    // With two files of that name it isn't clear which one is meant.
+    const original = times.get(target) === 1 ? known.get(target) : undefined
+    if (!original || !isSafe(item.path) || !isSafe(item.sameAs)) {
+      missing++
+      continue
+    }
+    const parts = path.split('/')
+    const file = new File([original], parts.at(-1)!, { lastModified: original.lastModified })
+    linked.set(path, { path: parts, file })
+    known.set(path, file)
+  }
+  return { linked, missing }
+}
 
 /**
  * The paths that are both a file and a folder. When the file comes first, 7-Zip can't make the
@@ -136,7 +203,7 @@ const list = ({ FS }: SevenZipModule, path: string) =>
 
 function collect(program: SevenZipModule, root: string) {
   const { FS } = program
-  const files: { path: string[]; file: File }[] = []
+  const files: UnpackedFile[] = []
   const folders: string[][] = []
   const visit = (path: string[]) => {
     for (const name of list(program, [root, ...path].join('/'))) {

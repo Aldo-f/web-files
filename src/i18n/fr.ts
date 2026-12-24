@@ -220,6 +220,9 @@ export const fr: Messages = {
   cantSave: (name, reason) => `Impossible d’enregistrer ${name}. ${reason}`,
   allowOpen: (name) => `Autorisez l’accès pour ouvrir « ${name} ».`,
   allowChanges: (name) => `Pour ce faire, autorisez les modifications dans « ${name} ».`,
+  archiveIncomplete: 'Certains éléments de cette archive ne peuvent pas être affichés.',
+  linksLeftOut: (count) =>
+    count === 1 ? '1 lien vers un autre fichier a été omis.' : `${count} liens vers d’autres fichiers ont été omis.`,
   changesBlocked:
     'Vous pouvez consulter les fichiers de ce dossier, mais ce navigateur n’y autorise pas de modifications. L’administrateur de ce PC l’a peut-être configuré ainsi.',
   foldersBlocked:
