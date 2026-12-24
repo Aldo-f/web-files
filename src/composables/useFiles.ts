@@ -337,6 +337,15 @@ const changedZipsLeftBy = (levels: Level[]) =>
     .flatMap((level) => level.archive ?? [])
     .filter((zip) => changedZips.value.has(zip))
 
+/** Does what Undo in the message does. Returns whether there was one. */
+function undoDelete(): boolean {
+  const { undoes, kind, action, otherAction } = notice.value ?? {}
+  if (!undoes) return false
+  const undo = kind === 'done' ? action : otherAction
+  undo?.run()
+  return !!undo
+}
+
 /** Takes away a message with Undo for something that is closed. */
 function forgetUndo(place: ZipArchive | Location) {
   if (notice.value?.undoes?.place === place) notice.value = null
@@ -1543,5 +1552,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, goTo, goUp, open, openResult, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, rename, remove, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, rename, remove, undoDelete, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

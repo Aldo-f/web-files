@@ -2,7 +2,7 @@
 import { inflateSync } from 'node:zlib'
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { changePages, combine, extractPages, type PageChoice } from '../pdf'
+import { changePages, checkPdf, combine, extractPages, type PageChoice } from '../pdf'
 
 const keep = (...pages: number[]): PageChoice[] => pages.map((index) => ({ index, turn: 0 }))
 const load = async (file: Blob) => PDFDocument.load(await file.arrayBuffer())
@@ -212,6 +212,56 @@ describe('a new PDF', () => {
       expect(doc.getPage(0).node.Resources()!.lookup(PDFName.of('Font'), PDFDict).has(PDFName.of('AA'))).toBe(true)
       expect(doc.catalog.AcroForm()!.lookup(PDFName.of('Fields'), PDFArray).size()).toBe(1)
     }
+  })
+
+  const details = ['AUTHOR', 'Yearly report', 'CREATOR', 'KobeFolder', 'INVOICE', 'PINNED', 'SCRIPT', 'WORKDATA']
+
+  async function makeDetailed() {
+    const doc = await load(await makePrivate())
+    const { context, catalog } = doc
+    const xml = '<dc:creator><rdf:Seq><rdf:li>CREATOR</rdf:li></rdf:Seq></dc:creator><path>C:\\Users\\KobeFolder</path>'
+    catalog.set(PDFName.of('Metadata'), context.register(context.flateStream(xml)))
+    const file = context.obj({ Type: 'Filespec', UF: text('PINNED'), EF: { F: context.register(context.flateStream('PINNED')) } })
+    const pin = context.register(context.obj({ Type: 'Annot', Subtype: 'FileAttachment', Rect: [0, 0, 9, 9], FS: file }))
+    doc.getPage(1).node.addAnnot(pin)
+    // The window of a note leads back to the note.
+    doc.getPage(1).node.addAnnot(context.register(context.obj({ Type: 'Annot', Subtype: 'Popup', Rect: [0, 0, 9, 9], Parent: pin })))
+    return saveAs(doc)
+  }
+
+  it('shows the hidden details, and removes them when asked', async () => {
+    const file = await makeDetailed()
+    expect((await checkPdf(file)).details).toEqual({ kinds: ['author', 'title', 'path', 'program', 'scripts'], attachments: 2 })
+    expect(await found(file, details)).toEqual(details)
+    expect(await found(await changePages(file, 'a.pdf', keep(0, 1)), details)).toEqual(details)
+
+    const result = await changePages(file, 'a.pdf', keep(0, 1), [], true)
+    expect(await found(result, details)).toEqual([])
+    expect((await checkPdf(result)).details).toEqual({ kinds: [], attachments: 0 })
+    expect(await found(result, ['BOOKMARK', 'PICTURE', 'HIDDENFIELD'])).toEqual(['BOOKMARK', 'PICTURE', 'HIDDENFIELD'])
+    expect((await load(result)).getPageCount()).toBe(2)
+  })
+
+  it('has no details to show when there are none', async () => {
+    const doc = await makePages(1)
+    doc.context.trailerInfo.Info = undefined
+    expect((await checkPdf(await saveAs(doc))).details).toEqual({ kinds: [], attachments: 0 })
+  })
+
+  it('does not call an empty description an author', async () => {
+    const doc = await makePages(1)
+    doc.context.trailerInfo.Info = undefined
+    const xml = '<dc:creator>\n<rdf:Seq><rdf:li></rdf:li></rdf:Seq></dc:creator><dc:title>REPORT</dc:title>'
+    doc.catalog.set(PDFName.of('Metadata'), doc.context.register(doc.context.flateStream(xml)))
+    expect((await checkPdf(await saveAs(doc))).details.kinds).toEqual(['title', 'program'])
+  })
+
+  it('never has contents that were replaced', async () => {
+    const doc = await makePages(1)
+    doc.context.register(doc.context.flateStream('REPLACED'))
+    const file = await saveAs(doc)
+    expect(await found(file, ['REPLACED'])).toEqual(['REPLACED'])
+    expect(await found(await changePages(file, 'a.pdf', [{ index: 0, turn: 1 }]), ['REPLACED'])).toEqual([])
   })
 
   it('made from one PDF keeps its structure and language', async () => {
