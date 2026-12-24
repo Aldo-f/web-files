@@ -33,6 +33,7 @@ import type { Entry } from '@/lib/folders'
 import { extensionOf } from '@/lib/names'
 import { previewType } from '@/lib/preview'
 import EntryIcon from './EntryIcon.vue'
+import TypeLabel from './TypeLabel.vue'
 
 const SIZE = 320
 const MAX_BYTES = 40 * 1024 * 1024
@@ -97,7 +98,10 @@ onBeforeUnmount(() => {
 <template>
   <span ref="box" class="thumbnail">
     <canvas v-show="ready" ref="canvas"></canvas>
-    <EntryIcon v-if="!ready" :entry="entry" />
+    <template v-if="!ready">
+      <EntryIcon :entry="entry" />
+      <TypeLabel class="type" :entry="entry" />
+    </template>
   </span>
 </template>
 
@@ -105,6 +109,7 @@ onBeforeUnmount(() => {
 .thumbnail {
   display: grid;
   place-items: center;
+  place-content: center;
   width: 100%;
   height: 7.5rem;
 }
@@ -113,6 +118,12 @@ canvas {
   max-width: 100%;
   max-height: 7.5rem;
   border-radius: 3px;
+}
+
+/* More specific than the size in a list. */
+.thumbnail .type {
+  width: auto;
+  font-size: 0.8125rem;
 }
 
 svg {
