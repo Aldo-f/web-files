@@ -542,6 +542,15 @@ test('opens a .7z', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue('from 7-Zip')
 })
 
+for (const method of ['LZMA', 'Deflate64']) {
+  test(`opens a zip compressed with ${method}`, async ({ page }) => {
+    const text = 'packed '.repeat(100)
+    await openFiles(page, testFile('box.zip', await make7z('inside.txt', text, '-tzip', `-mm=${method}`)))
+    await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
+    await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue(text)
+  })
+}
+
 test('shows thumbnails after a zip is unlocked', async ({ page }) => {
   const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
   const writer = new ZipWriter(new BlobWriter(), { password: 'pass' })

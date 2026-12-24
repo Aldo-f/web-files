@@ -2,12 +2,28 @@
 import { createHash } from 'node:crypto'
 import { crc32 } from 'node:zlib'
 import SevenZip from '7z-wasm'
-import { describe, expect, it } from 'vitest'
-import { unpack } from '../sevenZip'
+import { describe, expect, it, vi } from 'vitest'
+import { openArchive } from '../archives'
+import type { FileEntry, Folder } from '../folders'
+import { unpack, type UnpackRequest } from '../sevenZip'
 
 const KB = 1024
 
 const start = (print: (line: string) => void) => SevenZip({ print, printErr: print })
+
+const worker = vi.hoisted(() => ({ used: 0, limit: Infinity }))
+
+vi.mock('../sevenZip.worker?worker&inline', () => ({
+  default: class {
+    onmessage?: (event: { data: unknown }) => void
+    async postMessage(request: UnpackRequest) {
+      worker.used++
+      const limit = Math.min(request.limit, worker.limit)
+      this.onmessage?.({ data: await unpack({ ...request, limit }, start) })
+    }
+    terminate() {}
+  },
+}))
 
 const open = (name: string, contents: Uint8Array, limit = 1024 * KB) =>
   unpack({ file: new File([contents as Uint8Array<ArrayBuffer>], name), name, password: '', limit }, start)
@@ -221,5 +237,72 @@ describe('an archive with a problem in some files', () => {
     const whole = await contents(await open('a.7z', packed.slice()))
     expect(Object.keys(whole)).toEqual(['a.txt', 'b.txt', 'b_1.txt'])
     expect(await open('a.7z', wreck(packed, 0.8))).toEqual({ status: 'damaged' })
+  })
+})
+
+describe('a .zip with another compression method', () => {
+  const FILES = { 'a.txt': 'hello '.repeat(200), 'b.txt': 'bye '.repeat(200) }
+
+  async function read(folder: Folder): Promise<Record<string, string>> {
+    const files = (await folder.list()) as FileEntry[]
+    return Object.fromEntries(await Promise.all(files.map(async (file) => [file.name, await (await file.read()).text()])))
+  }
+  const openZip = (packed: Uint8Array, password?: string) => {
+    worker.used = 0
+    return openArchive(new File([packed as Uint8Array<ArrayBuffer>], 'a.zip'), 'a.zip', { password })
+  }
+
+  it.each(['LZMA', 'BZip2', 'PPMd', 'XZ'])('opens, and can be saved: %s', async (method) => {
+    const zip = await openZip(await pack('a.zip', FILES, `-mm=${method}`))
+    expect(await read(zip.root)).toEqual(FILES)
+    expect(zip).toMatchObject({ isZip: true, links: 0, failed: [] })
+
+    const saved = await openZip(new Uint8Array(await (await (await zip.toFile()).read()).arrayBuffer()))
+    expect(await read(saved.root)).toEqual(FILES)
+    expect(worker.used).toBe(0)
+  })
+
+  it.each(['Copy', 'Deflate', 'Deflate64'])('is read without 7-Zip when that is possible: %s', async (method) => {
+    const zip = await openZip(await pack('a.zip', FILES, `-mm=${method}`))
+    expect(await read(zip.root)).toEqual(FILES)
+    expect(worker.used).toBe(0)
+  })
+
+  it('asks for the password first', async () => {
+    const packed = await pack('a.zip', FILES, '-mm=LZMA', '-ppass', '-mem=AES256')
+    await expect(openZip(packed)).rejects.toMatchObject({ problem: 'password' })
+    const zip = await openZip(packed, 'pass')
+    expect(await read(zip.root)).toEqual(FILES)
+    expect(zip.hasPassword).toBe(true)
+  })
+
+  it('keeps a .tar inside as a file', async () => {
+    const zip = await openZip(await pack('a.zip', { 'a.tar': await pack('a.tar', FILES) }, '-mm=LZMA'))
+    expect(await zip.root.names()).toEqual(['a.tar'])
+  })
+
+  it('leaves out only those files when it is too large to unpack, and then never replaces the zip', async () => {
+    const { FS, callMain } = await SevenZip({ print: () => {} })
+    for (const [name, contents] of Object.entries(FILES)) FS.writeFile(name, contents)
+    callMain(['a', 'a.zip', 'a.txt'])
+    callMain(['a', '-mm=LZMA', 'a.zip', 'b.txt'])
+    const mixed = FS.readFile('a.zip') as Uint8Array
+    expect(await read((await openZip(mixed.slice())).root)).toEqual(FILES)
+
+    worker.limit = 1000
+    const zip = await openZip(mixed.slice())
+    expect(await read(zip.root)).toEqual({ 'a.txt': FILES['a.txt'] })
+    expect(zip).toMatchObject({ isZip: false, failed: [{ path: 'b.txt', problem: 'unsupported' }] })
+    await expect(openZip(await pack('a.zip', FILES, '-mm=LZMA'))).rejects.toMatchObject({ problem: 'large' })
+    worker.limit = Infinity
+  })
+
+  it('never replaces a zip with a damaged file in it', async () => {
+    const packed = await pack('a.zip', FILES, '-mm=BZip2')
+    // In the contents of a.txt, after the 30 bytes of its header and its name.
+    packed.fill(0x55, 50, 60)
+    const zip = await openZip(packed)
+    expect(await read(zip.root)).toEqual({ 'b.txt': FILES['b.txt'] })
+    expect(zip).toMatchObject({ isZip: false, failed: [{ path: 'a.txt', problem: 'damaged' }] })
   })
 })

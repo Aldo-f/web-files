@@ -26,6 +26,9 @@ import type { FailedItem } from './sevenZip'
 // policy of this app blocks workers.
 configure({ useWebWorkers: false, useCompressionStream: true })
 
+/** The compression methods that zip.js can read: none, Deflate and Deflate64. */
+const METHODS = new Set([0, 8, 9])
+
 interface Encryption {
   /** The form of the password that the original used, so the same programs open the saved zip. */
   rawPassword: Uint8Array
@@ -34,6 +37,7 @@ interface Encryption {
 }
 
 interface ContentsOptions {
+  isZip?: boolean
   password?: string
   hidesNames?: boolean
   links?: number
@@ -73,11 +77,13 @@ function pauses(): () => Promise<void> {
 export class ZipArchive {
   /** Reactive, so warnings appear once the contents can be read. */
   readonly encryption = shallowRef<Encryption>()
+  /** True when some files can't be read here, because of the way they are compressed. */
+  hasUnknownMethod = false
   private readonly encrypted: ZipFileEntry[] = []
 
   private constructor(
     readonly root: MemoryFolder,
-    /** False for other kinds of archives, which can only be saved as a new zip. */
+    /** False for other kinds of archives and incomplete zips, which can only be saved as a new zip. */
     readonly isZip: boolean,
     /** True when the names of its files can't be seen without the password. A zip can't do that. */
     readonly hidesNames = false,
@@ -87,12 +93,12 @@ export class ZipArchive {
     readonly failed: FailedItem[] = [],
   ) {}
 
-  /** For the contents of an archive that is not a zip. `password` is the one it needed, if any. */
+  /** For contents that were unpacked by another program. `password` is the one it needed, if any. */
   static fromFolder(
     root: MemoryFolder,
-    { password = '', hidesNames = false, links = 0, failed = [] }: ContentsOptions = {},
+    { password = '', isZip = false, hidesNames = false, links = 0, failed = [] }: ContentsOptions = {},
   ): ZipArchive {
-    const archive = new ZipArchive(root, false, hidesNames, links, failed)
+    const archive = new ZipArchive(root, isZip, hidesNames, links, failed)
     const [rawPassword] = passwordForms(password)
     if (password && rawPassword) archive.encryption.value = { rawPassword, zipCrypto: false }
     return archive
@@ -107,11 +113,18 @@ export class ZipArchive {
   }
 
   /** `name` can differ from the name of the file, for example after renaming it. */
-  static async open(file: File, name = file.name): Promise<ZipArchive> {
-    const archive = new ZipArchive(new MemoryFolder(name), true)
+  static async open(file: File, name = file.name, { leaveOutUnknown = false } = {}): Promise<ZipArchive> {
     // `zipPath` makes every path safe, so one odd name doesn't have to block the whole zip.
     const reader = new ZipReader(new BlobReader(file), { filenameValidation: 'tolerant' })
-    for (const entry of await reader.getEntries()) {
+    const entries = await reader.getEntries()
+    const unknown = new Set(entries.filter((entry) => !entry.directory && !METHODS.has(entry.compressionMethod)))
+    const failed = leaveOutUnknown
+      ? [...unknown].map(({ filename }): FailedItem => ({ path: filename, problem: 'unsupported' }))
+      : []
+    const archive = new ZipArchive(new MemoryFolder(name), !failed.length, false, 0, failed)
+    archive.hasUnknownMethod = unknown.size > 0
+    for (const entry of entries) {
+      if (leaveOutUnknown && unknown.has(entry)) continue
       const path = zipPath(entry.filename)
       if (entry.directory) archive.root.descend(path)
       else if (path.length) archive.add(path, entry)

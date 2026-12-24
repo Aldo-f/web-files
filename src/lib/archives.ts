@@ -31,16 +31,30 @@ export interface OpenOptions {
   signal?: AbortSignal
 }
 
-export async function openArchive(
+export async function openArchive(file: File, name: string, options: OpenOptions = {}): Promise<ZipArchive> {
+  if (extensionOf(name) !== 'zip') return openWith7Zip(file, name, options)
+  try {
+    const zip = await ZipArchive.open(file, name)
+    if (!zip.hasUnknownMethod) return zip
+  } catch (error) {
+    throw error instanceof DOMException ? error : new ArchiveError('damaged')
+  }
+  // 7-Zip knows more methods, such as LZMA, but needs memory for the whole contents.
+  try {
+    return await openWith7Zip(file, name, options)
+  } catch (error) {
+    if (!(error instanceof ArchiveError) || error.problem === 'password') throw error
+    const rest = await ZipArchive.open(file, name, { leaveOutUnknown: true })
+    if (!(await rest.root.names()).length) throw error
+    return rest
+  }
+}
+
+async function openWith7Zip(
   file: File,
   name: string,
-  { password = '', hidesNames, signal }: OpenOptions = {},
+  { password = '', hidesNames, signal }: OpenOptions,
 ): Promise<ZipArchive> {
-  if (extensionOf(name) === 'zip') {
-    return ZipArchive.open(file, name).catch((error: unknown) => {
-      throw error instanceof DOMException ? error : new ArchiveError('damaged')
-    })
-  }
   if (file.size > MEMORY_LIMIT) throw new ArchiveError('large')
   const result = await unpack({ file, name, password, limit: MEMORY_LIMIT }, signal)
   if (result.status !== 'done') throw new ArchiveError(result.status, result.hidesNames)
@@ -50,12 +64,10 @@ export async function openArchive(
   for (const { path, file: item } of result.files) {
     root.add(path.slice(0, -1).map(safeName), fileEntry(item, safeName(item.name)))
   }
-  return ZipArchive.fromFolder(root, {
-    password,
-    hidesNames,
-    links: result.links,
-    failed: result.failed,
-  })
+  const { links, failed } = result
+  // Saving replaces a zip, so then everything has to be there.
+  const isZip = extensionOf(name) === 'zip' && !links && !failed.length
+  return ZipArchive.fromFolder(root, { password, isZip, hidesNames, links, failed })
 }
 
 async function unpack(request: UnpackRequest, signal?: AbortSignal): Promise<UnpackResult> {

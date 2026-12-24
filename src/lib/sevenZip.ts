@@ -87,7 +87,9 @@ export async function unpack(
     FS.unlink(input)
 
     const names = list(program, output)
-    if (!failed.length && layer === 0 && names.length === 1 && isTar(program, `${output}/${names[0]}`)) {
+    // A .tar in a zip is just a file.
+    const isWrapper = layer === 0 && !/\.zip$/i.test(name)
+    if (!failed.length && isWrapper && names.length === 1 && isTar(program, `${output}/${names[0]}`)) {
       input = `${output}/${names[0]}`
       continue
     }
