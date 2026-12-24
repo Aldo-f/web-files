@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
 import { expect, openFiles, test, testFile } from './fixtures'
 
@@ -7,9 +7,10 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium can pr
 type Point = [x: number, y: number]
 
 /** How light the screen is at some places in an element, from 0 to 255. Places are parts of its size. */
-async function lightness(element: Locator, places: Point[]): Promise<number[]> {
-  const picture = (await element.screenshot()).toString('base64')
-  return element.page().evaluate(
+const lightness = async (element: Locator, places: Point[]) => lightnessIn(element.page(), await element.screenshot(), places)
+
+function lightnessIn(page: Page, picture: Buffer, places: Point[]): Promise<number[]> {
+  return page.evaluate(
     async ([data, wanted]) => {
       const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0))
       const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
@@ -21,7 +22,7 @@ async function lightness(element: Locator, places: Point[]): Promise<number[]> {
         return (red! + green! + blue!) / 3
       })
     },
-    [picture, places] as const,
+    [picture.toString('base64'), places] as const,
   )
 }
 
@@ -48,6 +49,23 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const [line, around] = await lightness(pad, [[0.5, 0.5], [0.5, 0.2]])
       expect(line).toBeLessThan(80)
       expect(around).toBeGreaterThan(240)
+    })
+
+    test('shows the edges of an empty page', async ({ page }) => {
+      const pdf = await PDFDocument.create()
+      pdf.addPage()
+      await page.goto('./')
+      await openFiles(page, testFile('a.pdf', await pdf.save()))
+      for (const button of [null, 'Edit pages']) {
+        if (button) await page.getByRole('button', { name: button }).click()
+        const sheet = page.locator('.page:has(canvas)')
+        await expect(sheet).toHaveCount(1)
+        const { x, y, height } = (await sheet.boundingBox())!
+        const clip = { x: Math.round(x) - 5, y: y + height / 2, width: 10, height: 2 }
+        const strip = await page.screenshot({ clip })
+        const found = await lightnessIn(page, strip, Array.from({ length: 10 }, (_, index) => [(index + 0.5) / 10, 0.5]))
+        expect(Math.max(...found) - Math.min(...found)).toBeGreaterThan(100)
+      }
     })
 
     test('shows which part is cut off', async ({ page }) => {

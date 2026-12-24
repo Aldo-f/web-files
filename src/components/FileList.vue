@@ -130,6 +130,12 @@ const details = (entry: Entry) => {
 // The arrow keys go from name to name, so each name points to what else its row says.
 const riskId = (index: number) => `entry-risk-${index}`
 const detailsId = (index: number) => `entry-details-${index}`
+const descriptionOf = ({ name }: Entry, index: number) =>
+  [
+    selected.value.has(name) && 'entry-selected',
+    risks.value.has(name) && riskId(index),
+    !props.grid && detailsId(index),
+  ].filter(Boolean).join(' ') || undefined
 
 // --- Suspicious files ----------------------------------------------------
 
@@ -215,10 +221,6 @@ function keyup(event: KeyboardEvent) {
   if (isSpaceOnItem(event)) event.preventDefault()
 }
 
-/** What a screen reader says after Space. */
-const tickedCount = ref<number | null>(null)
-watch(here, () => (tickedCount.value = null))
-
 function keydown(event: KeyboardEvent) {
   const { key } = event
   const buttons = nameButtons()
@@ -237,7 +239,6 @@ function keydown(event: KeyboardEvent) {
     buttons[next]?.focus()
   } else if (isSpaceOnItem(event) && focused) {
     toggle(focused.name)
-    tickedCount.value = selection.value.length
   } else if (key === 'Delete' && targets.length) {
     remove(targets, event.shiftKey)
   } else if (key === 'F2' && targets.length === 1) {
@@ -318,12 +319,12 @@ function focusEntry(name: string): boolean {
   return !!row && row === document.activeElement
 }
 
-defineExpose({ focusRow, focusEntry })
+defineExpose({ focusRow, focusEntry, matches })
 </script>
 
 <template>
   <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @click="rememberClick" @mousedown="keepTextUnselected" @focusin="remember" @keydown="keydown" @keyup="keyup">
-    <p class="visually-hidden" role="status">{{ tickedCount === null ? '' : t.selectedCount(tickedCount) }}</p>
+    <span id="entry-selected" hidden>{{ t.selected }}</span>
     <template v-if="matches.length && grid">
       <div class="sort">
         <label>
@@ -351,13 +352,14 @@ defineExpose({ focusRow, focusEntry })
           :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name }"
           @click="pick($event, entry)"
         >
-          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" translate="no" :title="showName(entry.name)" :aria-describedby="risks.has(entry.name) ? riskId(index) : undefined" @click="clicked($event, entry)">
+          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" translate="no" :title="showName(entry.name)" :aria-describedby="descriptionOf(entry, index)" @click="clicked($event, entry)">
             <!-- A changed or unlocked file gets a new thumbnail. -->
             <FileThumbnail
               :key="entry.kind === 'file' ? `${entry.modified}${entry.size}${locked}` : ''"
               :entry="entry"
               :locked="locked"
             />
+            <RiskIcon v-if="risks.get(entry.name)" class="sign" translate="yes" aria-hidden="true" :risk="risks.get(entry.name)!" />
             <span class="label"><FileLabel :name="entry.name" :grid="grid" /></span>
             <span v-if="editedHere.has(entry.name)" class="edited" translate="yes" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
@@ -371,7 +373,7 @@ defineExpose({ focusRow, focusEntry })
               :checked="selected.has(entry.name)"
             />
           </label>
-          <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
+          <span v-if="risks.get(entry.name)" :id="riskId(index)" class="visually-hidden"><RiskIcon :risk="risks.get(entry.name)!" /></span>
         </li>
       </ul>
     </template>
@@ -425,14 +427,15 @@ defineExpose({ focusRow, focusEntry })
                 :tabindex="entry.name === tabStop ? 0 : -1"
                 translate="no"
                 :title="showName(entry.name)"
-                :aria-describedby="risks.has(entry.name) ? `${riskId(index)} ${detailsId(index)}` : detailsId(index)"
+                :aria-describedby="descriptionOf(entry, index)"
                 @click="clicked($event, entry)"
               >
                 <EntryIcon :entry="entry" />
                 <span class="label" :class="{ tight: editedHere.has(entry.name) }"><FileLabel :name="entry.name" :grid="grid" /></span>
+                <RiskIcon v-if="risks.get(entry.name)" class="sign" translate="yes" aria-hidden="true" word :risk="risks.get(entry.name)!" />
                 <span v-if="editedHere.has(entry.name)" class="edited" translate="yes" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
               </button>
-              <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
+              <span v-if="risks.get(entry.name)" :id="riskId(index)" class="visually-hidden"><RiskIcon :risk="risks.get(entry.name)!" /></span>
             </div>
           </td>
           <td class="modified">
@@ -532,6 +535,7 @@ tbody tr.selected {
 }
 
 td.name div {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -557,6 +561,11 @@ td.name button:focus-visible {
 td.name .label {
   flex-shrink: 1000;
   min-width: 0;
+}
+
+/* Next to the name, closer than the other parts. */
+td.name .sign {
+  margin-inline-start: -0.25rem;
 }
 
 td.name .edited {
@@ -696,7 +705,7 @@ td.modified {
   margin: 0;
 }
 
-.grid li > span {
+.grid .sign {
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
@@ -741,6 +750,19 @@ td.modified {
 .more {
   display: flex;
   margin: 1rem auto;
+}
+
+/* Otherwise a long name gets less than 10rem. The icons differ too. */
+@container (max-width: 50rem) {
+  td.name .tight + .sign :deep(.word) {
+    display: none;
+  }
+}
+
+@container (max-width: 42rem) {
+  td.name .sign :deep(.word) {
+    display: none;
+  }
 }
 
 @container (max-width: 34rem) {
