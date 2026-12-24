@@ -5,11 +5,18 @@ import { useFiles, type Level } from '@/composables/useFiles'
 import { t } from '@/i18n'
 import { DiskFolder, type Folder, type FolderEntry } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
+import FileName from './FileName'
 
-const props = defineProps<{ title: string; confirm: string; move: boolean }>()
+const props = defineProps<{
+  title: string
+  confirm: string
+  move: boolean
+  /** The open archive is what gets extracted, so it can't be the destination. */
+  outside: boolean
+}>()
 const emit = defineEmits<{ choose: [target: Folder, level: Level]; close: [] }>()
 
-const { locations, container, supportsDisk, addDiskFolder } = useFiles()
+const { locations, container, outerContainer, supportsDisk, addDiskFolder, isBlocked } = useFiles()
 const dialog = useTemplateRef('dialog')
 
 interface Start {
@@ -17,18 +24,19 @@ interface Start {
   level: Level
 }
 
+const own = computed(() => (props.outside ? outerContainer.value : container.value))
+const isWorkingCopy = computed(() => !!own.value && !(own.value.folder instanceof DiskFolder))
+
 /**
  * Files can go to any folder on this PC, or stay within the zip or upload they are in.
  * Moving out of a working copy is not offered, because the original would stay anyway.
  */
 const starts = computed<Start[]>(() => {
-  const own = container.value
-  const ownOnDisk = own?.folder instanceof DiskFolder
   const disk = locations.value
     .filter((location) => location.onDisk)
     .map((location) => ({ name: location.name, level: { folder: location.folder } }))
-  if (!own || ownOnDisk) return disk
-  const start = { name: own.folder.name, level: own }
+  if (!own.value || !isWorkingCopy.value) return disk
+  const start = { name: own.value.folder.name, level: own.value }
   return props.move ? [start] : [start, ...disk]
 })
 
@@ -59,7 +67,7 @@ async function begin(choice: Start) {
   const { folder } = choice.level
   problem.value = null
   if (!(await folder.allowChanges().catch(() => false))) {
-    problem.value = t.value.allowUse(choice.name)
+    problem.value = (await isBlocked(folder)) ? t.value.changesBlocked : t.value.allowUse(choice.name)
     return
   }
   start.value = choice
@@ -95,18 +103,18 @@ onMounted(() => dialog.value?.showModal())
       <template v-for="(folder, index) in path" :key="index">
         <ChevronRight aria-hidden="true" />
         <button type="button" :aria-current="index === path.length - 1 || undefined" @click="show(path.slice(0, index + 1))">
-          {{ folder.name }}
+          <FileName :name="folder.name" />
         </button>
       </template>
     </nav>
-    <p class="visually-hidden" role="status">{{ target?.name }}</p>
+    <p class="visually-hidden" role="status"><FileName v-if="target" :name="target.name" /></p>
 
     <!-- The list changes after one click, so the second of a double-click would hit another folder. -->
     <ul ref="folderList" class="folders">
       <template v-if="start">
         <li v-for="folder in folders" :key="folder.name">
           <button type="button" @click="$event.detail < 2 && enter(folder)">
-            <FolderIcon aria-hidden="true" />{{ folder.name }}
+            <FolderIcon aria-hidden="true" /><FileName :name="folder.name" />
           </button>
         </li>
         <li v-if="!folders.length" class="empty">{{ t.noSubfolders }}</li>
@@ -114,7 +122,7 @@ onMounted(() => dialog.value?.showModal())
       <template v-else>
         <li v-for="choice in starts" :key="choice.name">
           <button type="button" @click="$event.detail < 2 && begin(choice)">
-            <FolderIcon aria-hidden="true" />{{ choice.name }}
+            <FolderIcon aria-hidden="true" /><FileName :name="choice.name" />
           </button>
         </li>
         <li v-if="!starts.length" class="empty">{{ t.noDestinations }}</li>
@@ -123,7 +131,7 @@ onMounted(() => dialog.value?.showModal())
 
     <p class="problem" role="alert">{{ problem }}</p>
     <div class="dialog-actions">
-      <button v-if="supportsDisk && !start" type="button" class="button add" @click="addFolder">
+      <button v-if="supportsDisk && !start && !(move && isWorkingCopy)" type="button" class="button add" @click="addFolder">
         <FolderPlus aria-hidden="true" />{{ t.addFolder }}
       </button>
       <button type="button" class="button" @click="dialog?.close()">{{ t.cancel }}</button>
