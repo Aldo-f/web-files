@@ -454,7 +454,24 @@ describe('a write that the browser never answers', () => {
   const LIMIT = 2000
   let target: DiskFolder
 
+  /** Lets the clock of the test run until the job ends, so a busy PC makes no difference. */
+  async function endsWithin(limit: number, job: Promise<unknown>) {
+    let ended = false
+    job.catch(() => {}).finally(() => (ended = true))
+    for (let time = 0; !ended && time < limit; time += 50) {
+      await vi.advanceTimersByTimeAsync(50)
+      // What doesn't use the clock, such as reading a file, gets its turn too.
+      await new Promise((done) => setImmediate(done))
+    }
+    return ended
+  }
+  const isWriting = () => vi.waitFor(() => expect(disk.contents()).toHaveProperty('to/b.txt'))
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
     disk.write('from/a.txt', 'a')
     disk.write('from/b.txt', 'b')
     target = await folder.openFolder('to')
@@ -465,22 +482,16 @@ describe('a write that the browser never answers', () => {
 
   it.each(['copy', 'move'])('can be stopped during a %s', async (action) => {
     const controller = new AbortController()
-    let stopped = 0
-    const stop = () => {
-      stopped = Date.now()
-      controller.abort()
-    }
     const source = await openFolder(folder, 'from')
-    const options = {
-      signal: controller.signal,
-      onProgress: ({ name }: { name: string }) => name === 'b.txt' && setTimeout(stop, 100),
-    }
+    const options = { signal: controller.signal }
     const job =
       action === 'copy'
         ? copyEntries(await items(), target, options)
         : moveEntries(await items(), source, target, options)
+    await isWriting()
+    controller.abort()
+    expect(await endsWithin(LIMIT, job)).toBe(true)
     await expect(job).rejects.toThrow(StoppedError)
-    expect(Date.now() - stopped).toBeLessThan(LIMIT)
     const left = action === 'copy' ? { 'from/a.txt': 'a' } : {}
     expect(disk.contents()).toEqual({ ...left, 'from/b.txt': 'b', 'to/a.txt': 'a' })
   })
@@ -489,11 +500,10 @@ describe('a write that the browser never answers', () => {
     const controller = new AbortController()
     disk.fail('remove', 'b.txt', 'NoModificationAllowedError')
     const job = copyEntries(await items(), target, { signal: controller.signal })
-    await new Promise((done) => setTimeout(done, 100))
-    const stopped = Date.now()
+    await isWriting()
     controller.abort()
+    expect(await endsWithin(LIMIT, job)).toBe(true)
     await expect(job).rejects.toMatchObject({ failures: [{ name: 'b.txt' }] })
-    expect(Date.now() - stopped).toBeLessThan(LIMIT)
   })
 
   it('ends when access is withdrawn, without trying the other files', async () => {
@@ -501,6 +511,7 @@ describe('a write that the browser never answers', () => {
     const onProgress = vi.fn()
     const job = copyEntries(await items(), target, { onProgress })
     disk.permission = 'prompt'
+    expect(await endsWithin(5000, job)).toBe(true)
     const error = await job.catch((reason: unknown) => reason)
     expect(error).toBeInstanceOf(StoppedError)
     expect(explainError(error)).toContain('no permission')

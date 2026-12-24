@@ -128,7 +128,8 @@ for (const viewport of SMALL_SCREENS) {
       expect(await canScrollSideways(page)).toBe(false)
       expect(await coveredIn(pane)).toEqual([])
       await pane.locator('header button').last().click()
-      await expect(row).toBeInViewport({ ratio: 1 })
+      // Rounding can put a fraction of a pixel out of view, so less than a whole pixel may be missing.
+      await expect(row).toBeInViewport({ ratio: 0.98 })
 
       await page.getByRole('button', { name: 'form.pdf', exact: true }).click()
       await pane.locator('.pdf-bar button').click()

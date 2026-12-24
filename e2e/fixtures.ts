@@ -1,8 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test'
 
-/** zip.js tries this first, is stopped by the security policy, and continues without it. */
-const EXPECTED_MESSAGE = /data:application\/wasm/
-
 /** Every test also fails on an error in the page, or a request to another site. */
 export const test = base.extend<{ problems: string[] }>({
   problems: [
@@ -12,7 +9,7 @@ export const test = base.extend<{ problems: string[] }>({
       await page.addInitScript(() => Object.assign(window, { showSaveFilePicker: undefined }))
       page.on('pageerror', (error) => problems.push(error.message))
       page.on('console', (message) => {
-        if (message.type() === 'error' && !EXPECTED_MESSAGE.test(message.text())) {
+        if (message.type() === 'error') {
           problems.push(message.text())
         }
       })
@@ -62,6 +59,14 @@ export async function openFiles(page: Page, ...files: TestFile[] | string[]) {
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Open files' }).first().click()
   await (await chooser).setFiles(files as TestFile[] | string[])
+}
+
+/** Does something with the ticked files. Without room for every action, some are under "More". */
+export async function chooseAction(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Clear selection' }).waitFor()
+  const action = page.getByRole('button', { name, exact: true })
+  if (!(await action.isVisible())) await page.getByRole('button', { name: 'More', exact: true }).click()
+  await action.click()
 }
 
 export { expect }
