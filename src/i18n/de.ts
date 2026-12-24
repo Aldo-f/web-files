@@ -38,12 +38,15 @@ export const de: Messages = {
 
   // Welcome
   welcomeTitle: 'Öffnen Sie eine Datei, eine ZIP-Datei oder einen Ordner',
-  openFilesHelp:
-    'Sie können Kopien von Dateien und ZIP-Dateien anzeigen oder bearbeiten. Die Originale bleiben dabei unverändert, auch wenn Sie hier etwas löschen, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie das Ergebnis herunter, um Ihre Änderungen zu behalten. Sie können Dateien auch hier ablegen.',
-  checkDownloadsHelp:
-    'Wählen Sie Ihren Ordner „Downloads“ aus, um eine Kopie davon anzusehen. Das Löschen oder Bearbeiten hier hat keine Auswirkungen auf den eigentlichen Ordner. Der Browser bezeichnet dies als „Hochladen“, aber Ihre Dateien bleiben auf diesem PC.',
-  addFolderHelp:
-    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Die Dateien selbst werden direkt bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens. Den Ordner „Downloads“ selbst können Sie nicht hinzufügen. Verwenden Sie dafür „Downloads ansehen“.',
+  continueIn: 'Weitermachen in',
+  openFilesHelp: 'Dateien und ZIP-Dateien ansehen oder bearbeiten. Laden Sie das Ergebnis herunter, um es zu behalten.',
+  checkDownloadsHelp: 'Den Ordner „Downloads“ durchsehen und verdächtige Dateien erkennen.',
+  workInFolder: 'In einem Ordner oder auf einem USB-Stick arbeiten',
+  workInFolderHelp: 'Die Dateien selbst umbenennen, verschieben und löschen.',
+  worksOnCopy: 'Arbeitet mit einer Kopie',
+  changesRealFiles: 'Ändert die echten Dateien',
+  dropAnywhere: 'Oder legen Sie Dateien irgendwo auf dieser Seite ab.',
+  uploadNote: 'Der Browser bezeichnet das Öffnen von Dateien möglicherweise als „Hochladen“, doch sie werden nie an einen Server gesendet.',
   addFolderUnsupported:
     'Dieser Browser kann nicht direkt in einem Ordner arbeiten. Verwenden Sie dafür Edge oder Chrome auf einem Computer.',
 

@@ -38,12 +38,15 @@ export const fr: Messages = {
 
   // Welcome
   welcomeTitle: 'Ouvrez un fichier, un fichier ZIP ou un dossier',
-  openFilesHelp:
-    'Consultez ou modifiez des copies de fichiers et de fichiers ZIP. Les originaux ne sont pas modifiés, même si vous supprimez un élément ici, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez le résultat pour conserver vos modifications. Vous pouvez également déposer des fichiers ici.',
-  checkDownloadsHelp:
-    'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
-  addFolderHelp:
-    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ces fichiers. Le navigateur mémorise généralement le dossier. Il ne permet pas d’ajouter le dossier Téléchargements lui-même. Pour cela, utilisez « Voir les téléchargements ».',
+  continueIn: 'Continuer dans',
+  openFilesHelp: 'Consultez ou modifiez des fichiers et des fichiers ZIP. Téléchargez le résultat pour le conserver.',
+  checkDownloadsHelp: 'Parcourez votre dossier Téléchargements et repérez les fichiers suspects.',
+  workInFolder: 'Travailler dans un dossier ou sur une clé USB',
+  workInFolderHelp: 'Renommez, déplacez et supprimez les fichiers eux-mêmes.',
+  worksOnCopy: 'Travaille sur une copie',
+  changesRealFiles: 'Modifie les vrais fichiers',
+  dropAnywhere: 'Ou déposez des fichiers n’importe où sur cette page.',
+  uploadNote: 'Le navigateur peut parler d’« importer » quand vous ouvrez des fichiers, mais ils ne sont jamais envoyés vers un serveur.',
   addFolderUnsupported:
     'Ce navigateur ne peut pas travailler directement dans un dossier. Pour cela, utilisez Edge ou Chrome sur un ordinateur.',
 
