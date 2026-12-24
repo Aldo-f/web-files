@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { t } from '@/i18n'
 import type { Entry, Folder } from '@/lib/folders'
 import { showName } from '@/lib/showName'
+import type { ZipArchive } from '@/lib/zip'
 import { useFiles, type Level, type Location } from './useFiles'
 
 const { current, here, archive, selected, selection, transfer } = useFiles()
@@ -14,7 +15,7 @@ interface Drag {
   type: string
   items: Entry[]
   folder: Folder
-  archive: Level['archive'] | null
+  archive: ZipArchive | null
   location: Location | null
 }
 
@@ -113,11 +114,11 @@ export function useDropPlaces() {
   async function drop(event: DragEvent, place: DropPlace) {
     if (!isOurs(event)) return
     event.preventDefault()
-    const { items, ...from } = drag.value!
+    const { items, folder, archive: zip } = drag.value!
     const effect = effectAt(event, drag.value!, place)
     leave()
     drag.value = null
-    if (effect) await transfer(effect, items, place.folder ?? (await place.find()), place.level, from)
+    if (effect) await transfer(effect, items, place.folder ?? (await place.find()), place.level, { folder, archive: zip })
   }
 
   const dropOn = (place: () => DropPlace) => ({

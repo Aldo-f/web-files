@@ -53,6 +53,9 @@ export const nl: Messages = {
   onDiskHelp: (trash) =>
     `Dit zijn de echte bestanden op deze pc. Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
   selectedCount: (count) => `${count} geselecteerd`,
+  selected: 'Geselecteerd',
+  filesShown: (shown, total) => `${shown} van ${total} getoond`,
+  fileOpened: (name) => `${name} geopend`,
   selectionHelp: 'Vink bestanden aan om ze te kopiëren, verplaatsen, hernoemen of verwijderen.',
   selectionActions: 'Acties voor de selectie',
   more: 'Meer',
@@ -511,7 +514,7 @@ export const nl: Messages = {
   larger: 'Groter',
   smaller: 'Kleiner',
   removeStamp: 'Van pagina verwijderen',
-  done: 'Klaar',
+  backToPages: 'Terug naar alle pagina’s',
   unsupportedCharacters: (characters) => `Deze tekens kunnen hier niet in een pdf: ${characters}`,
   signedTitle: 'Deze pdf heeft een digitale handtekening',
   signedBody: 'Als je wijzigingen opslaat, is die handtekening niet meer geldig.',

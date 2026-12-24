@@ -239,7 +239,7 @@ test('a tap on an empty spot moves the selected text there', async ({ page, brow
   await isAt(0.61, 0.3)
 
   // Also on a page that was turned after placing.
-  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Back to all pages' }).click()
   await page.getByRole('button', { name: 'Rotate right' }).click()
   await page.getByRole('button', { name: 'Add text or signature' }).click()
   await stamps.first().click()

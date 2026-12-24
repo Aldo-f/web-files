@@ -19,9 +19,11 @@ type Place = ReturnType<Page['locator']>
 async function dragOver(page: Page, from: Place, to: Place) {
   await from.hover()
   await page.mouse.down()
-  await to.hover()
-  // Only a second move tells the place that something is above it.
   await to.hover({ position: { x: 12, y: 12 } })
+  // Chromium in a test tells the place only about a move within one element.
+  const { x, y } = (await to.boundingBox())!
+  await page.mouse.move(x + 13, y + 12)
+  await page.mouse.move(x + 14, y + 12)
 }
 
 async function dragTo(page: Page, from: Place, to: Place) {
@@ -64,8 +66,8 @@ test.describe('in a working copy', () => {
     await dragOver(page, row(page, 'a.txt').locator('[data-entry]'), row(page, 'Work'))
     await expect(pathPart(page, 'Work')).toBeVisible()
     await page.keyboard.down('Control')
-    await pathPart(page, 'Work').hover()
-    await pathPart(page, 'Work').hover({ position: { x: 12, y: 12 } })
+    const { x, y } = (await pathPart(page, 'Work').boundingBox())!
+    for (const step of [12, 13, 14]) await page.mouse.move(x + step, y + 12)
     await expect(page.locator('.drop-target')).toHaveCount(1)
     await page.mouse.up()
     await page.keyboard.up('Control')
@@ -76,7 +78,9 @@ test.describe('in a working copy', () => {
 
   test('refuses a folder on itself and files on their own folder, and does not show the overlay for new files', async ({ page }) => {
     for (const place of [row(page, 'Work'), pathPart(page, 'Opened files'), row(page, 'b.txt')]) {
+      const started = page.evaluate(() => new Promise((resolve) => window.addEventListener('dragover', () => resolve(true), { once: true })))
       await dragOver(page, row(page, 'Work').locator('[data-entry]'), place)
+      expect(await started).toBe(true)
       await expect(page.locator('.drop-target')).toHaveCount(0)
       await expect(page.locator('.drop')).toHaveCount(0)
       await page.mouse.up()

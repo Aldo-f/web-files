@@ -18,6 +18,7 @@ defineEmits<{ change: [changed: boolean]; save: [] }>()
 const { mayCloseEditor, editorChanged } = useFiles()
 
 const mode = ref<'view' | 'pages' | 'form'>('view')
+const isStamping = ref(false)
 const form = shallowRef<FormInfo | null>(null)
 const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
 const bar = useTemplateRef('bar')
@@ -47,7 +48,8 @@ defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
 </script>
 
 <template>
-  <div ref="bar" class="pdf-bar">
+  <!-- Adding to a page has its own way back. -->
+  <div v-show="!isStamping" ref="bar" class="pdf-bar">
     <!-- First, so it stays under the pointer when the form appears. -->
     <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving" @click="show('pages')">
       <FilePen aria-hidden="true" />{{ t.editPages }}
@@ -67,6 +69,7 @@ defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
     :inert="saving"
     @change="$emit('change', $event)"
     @save="$emit('save')"
+    @stamping="isStamping = $event"
   />
   <PdfForm
     v-else-if="mode === 'form'"

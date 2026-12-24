@@ -2665,3 +2665,33 @@ describe('the selection after copying', () => {
     expect(files.selection.value).toHaveLength(1)
   })
 })
+
+describe('an old error', () => {
+  const damaged = 'Can’t open “bad.zip”.'
+  beforeEach(async () => {
+    await files.openUploads([text('bad.zip', 'x'), text('a.txt', 'a'), await makeZip('good.zip', { 'b.txt': 'b' })])
+    await files.open(entry('bad.zip'))
+    expect(files.notice.value?.text).toContain(damaged)
+  })
+
+  it.each(['a.txt', 'good.zip'])('goes away when %s opens', async (name) => {
+    await files.open(entry(name))
+    expect(files.notice.value).toBeNull()
+  })
+
+  it('goes away in another place', async () => {
+    await files.goTo(files.locations.value[0]!)
+    expect(files.notice.value).toBeNull()
+  })
+
+  it.each([
+    { failures: [{ name: 'c.txt', reason: 'full' }] },
+    { action: { label: 'Undo', run() {} } },
+  ])('stays with names or a button', async (extra) => {
+    const notice = { kind: 'problem' as const, text: 'Failed', ...extra }
+    files.notice.value = notice
+    await files.open(entry('good.zip'))
+    await files.open(entry('b.txt'))
+    expect(files.notice.value).toBe(notice)
+  })
+})
