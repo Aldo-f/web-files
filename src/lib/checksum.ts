@@ -1,4 +1,5 @@
 import type { FileEntry } from './folders'
+import { fitsInMemory } from './hold'
 
 /** From strong to weak. */
 const ALGORITHMS = ['SHA-512', 'SHA-384', 'SHA-256', 'SHA-1', 'MD5'] as const
@@ -128,12 +129,32 @@ const pause = () =>
     port2.postMessage(null)
   })
 
+/** A policy of an organization can turn off WebAssembly, and then only a part of the files can be checked. */
+export class ChecksumError extends Error {
+  constructor(readonly reason: 'algorithm' | 'large') {
+    super(reason)
+  }
+}
+
+/** The browser can do this by itself too, but not for MD5, and only with the whole file in memory. */
+async function browserChecksum(entry: FileEntry, algorithm: Algorithm, signal?: AbortSignal): Promise<string> {
+  if (algorithm === 'MD5') throw new ChecksumError('algorithm')
+  // Known before unpacking, for a file in a zip.
+  if (entry.size !== null && !fitsInMemory(entry.size)) throw new ChecksumError('large')
+  const file = await entry.read(signal)
+  if (!fitsInMemory(file.size)) throw new ChecksumError('large')
+  const digest = new Uint8Array(await crypto.subtle.digest(algorithm, await file.arrayBuffer()))
+  signal?.throwIfAborted()
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 /** Reads the file in parts, so its size doesn't matter. `onProgress` gets a number from 0 to 1. */
 export async function checksum(
   entry: FileEntry,
   algorithm: Algorithm,
   { signal, onProgress }: { signal?: AbortSignal; onProgress?: (part: number) => void } = {},
 ): Promise<string> {
+  if (typeof WebAssembly === 'undefined') return browserChecksum(entry, algorithm, signal)
   const { createMD5, createSHA1, createSHA256, createSHA384, createSHA512 } = await import('hash-wasm')
   const create = {
     MD5: createMD5,
