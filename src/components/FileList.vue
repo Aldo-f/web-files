@@ -919,14 +919,17 @@ td.modified {
   }
 }
 
+/* Next to the button for the actions there is no room for both the date and a long name. */
+@container (max-width: 40rem) {
+  .modified {
+    display: none;
+  }
+}
+
 @container (max-width: 34rem) {
   /* Room for the ending of a long name. The mark explains itself in a tooltip. */
   td.name .tight {
     min-width: 6.5rem;
-  }
-
-  .modified {
-    display: none;
   }
 }
 
