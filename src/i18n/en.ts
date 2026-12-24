@@ -37,12 +37,15 @@ export const en = {
 
   // Welcome
   welcomeTitle: 'Open a file, a zip or a folder',
-  openFilesHelp:
-    'View or edit copies of files and zips. The originals don’t change, even when you delete something here, unless you choose to replace one when you save. Download the result to keep your edits. You can also drop files here.',
-  checkDownloadsHelp:
-    'Pick your Downloads folder to look through a copy of it. Deleting or editing here doesn’t change the real folder. The browser calls this “upload”, but your files stay on this PC.',
-  addFolderHelp:
-    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen to the files themselves. The browser usually remembers the folder. It doesn’t let you add the Downloads folder itself. Use “Check Downloads” for that.',
+  continueIn: 'Continue in',
+  openFilesHelp: 'View or edit files and zips. Download the result to keep it.',
+  checkDownloadsHelp: 'Look through your Downloads folder and spot suspicious files.',
+  workInFolder: 'Work in a folder or USB drive',
+  workInFolderHelp: 'Rename, move and delete the files themselves.',
+  worksOnCopy: 'Works on a copy',
+  changesRealFiles: 'Changes the real files',
+  dropAnywhere: 'Or drop files anywhere on this page.',
+  uploadNote: 'The browser may call opening files “upload”, but they are never sent to a server.',
   addFolderUnsupported:
     'This browser can’t work directly in a folder. Use Edge or Chrome on a computer for that.',
 
@@ -206,6 +209,9 @@ export const en = {
   saved: (name: string) => `Saved ${name}.`,
   samePassword: (archive: string) => `The zip has the same password as ${archive}.`,
   noPassword: 'The zip has no password.',
+  protectWithPassword: 'Protect with a password',
+  passwordHelp: 'Anyone can still see the file names. The password can’t be recovered, so write it down.',
+  passwordKept: 'This zip has a password. It is kept when you save.',
   explorerCantOpen: 'Windows File Explorer can’t open it. Use 7-Zip or this app.',
   keepPasswordTitle: (archive: string) => `Keep the password of ${archive}?`,
   zipShowsNames: 'A zip can’t hide the names of its files.',
@@ -411,9 +417,11 @@ export const en = {
   officeNote: 'Simple view: the layout can differ from the real file, and some numbers are shown without their format.',
   documentNote: 'Simple view: the layout can differ, and headers, footers and comments are left out.',
   documentIncomplete:
-    'Some parts, such as formulas or charts, can’t be shown here. Open the file in Word to see everything.',
+    'Some parts, such as formulas or charts, can’t be shown here. Open the file in another program to see everything.',
   formula: '[formula]',
-  officeLarge: 'Download it to open it in Word or Excel.',
+  slide: (number: number) => `Slide ${number}`,
+  slidesNote: 'Simple view: only the text and pictures of each slide, without the layout and speaker notes.',
+  officeLarge: 'Download it to open it in another program.',
   fileLarge: 'This file is too large to show here.',
   pictureLarge: 'Download it to open it in another program.',
   sheetCut: (rows: number, columns: number) => `Only the first ${rows} rows and ${columns} columns are shown.`,

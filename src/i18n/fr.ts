@@ -38,12 +38,15 @@ export const fr: Messages = {
 
   // Welcome
   welcomeTitle: 'Ouvrez un fichier, un fichier ZIP ou un dossier',
-  openFilesHelp:
-    'Consultez ou modifiez des copies de fichiers et de fichiers ZIP. Les originaux ne sont pas modifiés, même si vous supprimez un élément ici, sauf si vous choisissez d’en remplacer un lors de l’enregistrement. Téléchargez le résultat pour conserver vos modifications. Vous pouvez également déposer des fichiers ici.',
-  checkDownloadsHelp:
-    'Sélectionnez votre dossier Téléchargements pour en consulter une copie. Les modifications ou suppressions effectuées ici n’ont aucune incidence sur le vrai dossier. Le navigateur parle d’« importer », mais vos fichiers restent sur ce PC.',
-  addFolderHelp:
-    'Travaillez sur les vrais fichiers d’un dossier ou d’une clé USB. Les modifications, déplacements et suppressions s’effectuent directement sur ces fichiers. Le navigateur mémorise généralement le dossier. Il ne permet pas d’ajouter le dossier Téléchargements lui-même. Pour cela, utilisez « Voir les téléchargements ».',
+  continueIn: 'Continuer dans',
+  openFilesHelp: 'Consultez ou modifiez des fichiers et des fichiers ZIP. Téléchargez le résultat pour le conserver.',
+  checkDownloadsHelp: 'Parcourez votre dossier Téléchargements et repérez les fichiers suspects.',
+  workInFolder: 'Travailler dans un dossier ou sur une clé USB',
+  workInFolderHelp: 'Renommez, déplacez et supprimez les fichiers eux-mêmes.',
+  worksOnCopy: 'Travaille sur une copie',
+  changesRealFiles: 'Modifie les vrais fichiers',
+  dropAnywhere: 'Ou déposez des fichiers n’importe où sur cette page.',
+  uploadNote: 'Le navigateur peut parler d’« importer » quand vous ouvrez des fichiers, mais ils ne sont jamais envoyés vers un serveur.',
   addFolderUnsupported:
     'Ce navigateur ne peut pas travailler directement dans un dossier. Pour cela, utilisez Edge ou Chrome sur un ordinateur.',
 
@@ -206,6 +209,9 @@ export const fr: Messages = {
   saved: (name) => `Enregistré : ${name}.`,
   samePassword: (archive) => `Le ZIP a le même mot de passe que ${archive}.`,
   noPassword: 'Le ZIP n’a pas de mot de passe.',
+  protectWithPassword: 'Protéger avec un mot de passe',
+  passwordHelp: 'Tout le monde peut encore voir les noms des fichiers. Le mot de passe ne peut pas être récupéré, notez-le donc.',
+  passwordKept: 'Ce ZIP a un mot de passe. Il est conservé quand vous enregistrez.',
   explorerCantOpen: 'L’Explorateur de fichiers Windows ne peut pas l’ouvrir. Utilisez 7-Zip ou cette application.',
   keepPasswordTitle: (archive) => `Garder le mot de passe de ${archive} ?`,
   zipShowsNames: 'Un ZIP ne peut pas masquer les noms de ses fichiers.',
@@ -412,9 +418,11 @@ export const fr: Messages = {
   documentNote:
     'Affichage simplifié : la mise en page peut différer, et les en-têtes, pieds de page et commentaires sont omis.',
   documentIncomplete:
-    'Certains éléments, comme des formules ou des graphiques, ne peuvent pas être affichés ici. Ouvrez le fichier dans Word pour tout voir.',
+    'Certains éléments, comme des formules ou des graphiques, ne peuvent pas être affichés ici. Ouvrez le fichier dans un autre programme pour tout voir.',
   formula: '[formule]',
-  officeLarge: 'Téléchargez-le pour l’ouvrir dans Word ou Excel.',
+  slide: (number) => `Diapositive ${number}`,
+  slidesNote: 'Affichage simple : uniquement le texte et les images de chaque diapositive, sans la mise en page ni les commentaires du présentateur.',
+  officeLarge: 'Téléchargez-le pour l’ouvrir dans un autre programme.',
   fileLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
   pictureLarge: 'Téléchargez-le pour l’ouvrir dans un autre programme.',
   sheetCut: (rows, columns) => `Seules les ${rows} premières lignes et les ${columns} premières colonnes sont affichées.`,
