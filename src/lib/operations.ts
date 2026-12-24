@@ -310,6 +310,8 @@ class Job {
       }
       const source = await entry.open()
       const entries = await source.list()
+      // A move notices them when it removes the original.
+      if (source.unnamed && !this.isMove) this.failures.push({ name: path, reason: t.value.unnamedItems(source.unnamed), item: this.item })
       let folder!: Folder
       await place(async (free) => (folder = await target.createFolder(free)))
       const names = namesIn(folder, this.isMove ? source : undefined)

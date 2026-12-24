@@ -31,7 +31,7 @@ import { TRASH } from '@/lib/trash'
 const files = useFiles()
 const { ask } = useDialogs()
 useBackButton()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, atTrashTop, incomplete, downloadsToCheck, downloadNotes } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, atTrashTop, incomplete, unnamed, downloadsToCheck, downloadNotes } = files
 
 const search = ref('')
 const below = ref(false)
@@ -359,6 +359,11 @@ onBeforeUnmount(() => {
                 <template v-if="incomplete.length > 3">&hellip;</template>
               </p>
               <button type="button" class="button" :disabled="isFolderBlocked" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
+            </div>
+
+            <div v-if="unnamed" class="risks">
+              <TriangleAlert aria-hidden="true" />
+              <p>{{ t.unnamedItems(unnamed) }}</p>
             </div>
 
             <div class="tools">

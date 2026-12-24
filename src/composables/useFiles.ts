@@ -125,6 +125,8 @@ const NO_RISKS: RiskReport = { findings: [], checkedOnly: null }
 const archiveRisks = shallowRef(NO_RISKS)
 /** Files in the open folder that were never written completely. */
 const incomplete = shallowRef<Leftover[]>([])
+/** How many items in the open folder have a name that the browser can't read. */
+const unnamed = shallowRef(0)
 /** Changed files in each working copy that have not been downloaded yet. */
 const undownloaded = shallowRef<ReadonlyMap<Location, FoundFile[]>>(new Map())
 /**
@@ -325,6 +327,7 @@ async function refresh() {
     const list = await withoutOrigin(path.value.map((level) => level.folder), await folder.list())
     if (request !== listing) return
     entries.value = list
+    unnamed.value = folder.unnamed ?? 0
     const names = new Set(list.map((entry) => entry.name))
     selected.value = new Set([...selected.value].filter((name) => names.has(name)))
     const found = folder instanceof DiskFolder ? await findLeftovers(folder, list) : []
@@ -367,6 +370,7 @@ async function show(levels: Level[]) {
   path.value = levels
   entries.value = []
   incomplete.value = []
+  unnamed.value = 0
   selected.value = new Set()
   opened.value = null
   await refresh()
@@ -1345,15 +1349,23 @@ async function createZip(items: Entry[]) {
   let name = withEnding(answer)
   const level = container.value
   const source = passwordSource.value
-  await runJob(t.value.creatingZip, () => withNote(t.value.created(name), passwordNote(source)), async ({ signal, onProgress }) => {
+  const skipped: Failure[] = []
+  const action = async ({ signal, onProgress }: JobOptions) => {
     onProgress?.({ name, files: 0 })
-    const zip = zipFile(name, items, { source, onProgress })
+    const zip = zipFile(name, items, { source, onUnnamed: skipUnnamed(skipped), onProgress })
     const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
-    return []
-  })
+    return skipped
+  }
+  const created = () => withNote(t.value.created(name), passwordNote(source))
+  const problem = () => (skipped.length ? created() : undefined)
+  await runJob(t.value.creatingZip, created, action, { problem })
 }
+
+const skipUnnamed = (skipped: Failure[]) => (path: string, count: number) =>
+  // A zip is sometimes built again, for example under another name.
+  skipped.some(({ name }) => name === path) || skipped.push({ name: path, reason: t.value.unnamedItems(count) })
 
 const withPdfEnding = (name: string) => (/\.pdf$/i.test(name) ? name : `${name}.pdf`)
 
@@ -1706,7 +1718,7 @@ async function sendItems(
   const send = async ({ signal, onProgress }: JobOptions) => {
     const [name, contents] = only
       ? [only.name, await readable(only, only.name, signal)]
-      : [zipName, await zipFile(zipName, items, { source, onSkip, onProgress }).read(signal)]
+      : [zipName, await zipFile(zipName, items, { source, onSkip, onUnnamed: skipUnnamed(skipped), onProgress }).read(signal)]
     const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
     const included = (await filesIn(items)).filter((found) => !isSkipped(found))
     if (skipped.length && !included.length) return skipped
@@ -1726,13 +1738,13 @@ async function sendItems(
   const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, source, 'rest', leftOut) }
   await runJob(t.value.preparingDownload, null, action, {
     problem: () => (isSent ? withNote(t.value.downloadedRest, note) : undefined),
-    failed: () => (only || sending === 'rest' ? undefined : others),
+    failed: () => (only || sending === 'rest' || isSent ? undefined : others),
   })
 }
 
 export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
+  here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, goTo, goToStart, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
