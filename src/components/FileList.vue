@@ -375,7 +375,7 @@ defineExpose({ focusRow, focusEntry })
                 @click="clicked($event, entry)"
               >
                 <EntryIcon :entry="entry" />
-                <span class="label" :class="{ marked: editedHere.has(entry.name) }"><FileLabel :name="entry.name" :grid="grid" /></span>
+                <span class="label" :class="{ tight: editedHere.has(entry.name) }"><FileLabel :name="entry.name" :grid="grid" /></span>
                 <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
               </button>
               <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
@@ -655,7 +655,7 @@ td.modified {
 
 @container (max-width: 34rem) {
   /* Room for the ending of a long name. The mark explains itself in a tooltip. */
-  td.name .marked {
+  td.name .tight {
     min-width: 6.5rem;
   }
 
