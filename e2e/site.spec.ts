@@ -542,6 +542,61 @@ test('opens a .7z', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue('from 7-Zip')
 })
 
+test('explains why a .7z does not open when WebAssembly is turned off', async ({ page }) => {
+  await page.addInitScript('delete window.WebAssembly')
+  await page.goto('./')
+  await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'text')))
+  await expect(page.getByText('This browser can only open zips')).toBeVisible()
+})
+
+for (const method of ['LZMA', 'Deflate64']) {
+  test(`opens a zip compressed with ${method}`, async ({ page }) => {
+    const text = 'packed '.repeat(100)
+    await openFiles(page, testFile('box.zip', await make7z('inside.txt', text, '-tzip', `-mm=${method}`)))
+    await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
+    await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue(text)
+  })
+}
+
+test('shows thumbnails after a zip is unlocked', async ({ page }) => {
+  const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  const writer = new ZipWriter(new BlobWriter(), { password: 'pass' })
+  for (const name of ['one.png', 'two.png']) {
+    await writer.add(name, new BlobReader(new Blob([Buffer.from(picture, 'base64')])))
+  }
+  const zip = new Uint8Array(await (await writer.close()).arrayBuffer())
+  await openFiles(page, testFile('photos.zip', zip))
+  await page.getByRole('button', { name: 'Thumbnails' }).click()
+  const pictures = page.locator('.thumbnail canvas')
+  await expect(pictures).toHaveCount(2)
+  await expect(pictures.first()).toBeHidden()
+
+  await page.getByRole('button', { name: 'one.png' }).click()
+  const password = page.getByRole('textbox', { name: 'Password' })
+  await password.fill('pass')
+  await password.press('Enter')
+  for (const shown of await pictures.all()) await expect(shown).toBeVisible()
+})
+
+test('keeps the password when a folder of a protected zip is downloaded', async ({ page }) => {
+  const contents = { 'a.txt': 'a', 'dir/b.txt': 'b' }
+  await openFiles(page, testFile('prot.zip', await makeZip(contents, { password: 'pass' })))
+  await page.getByRole('checkbox', { name: 'dir' }).check()
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  const password = page.getByRole('textbox', { name: 'Password' })
+  await password.fill('pass')
+  const download = page.waitForEvent('download')
+  await password.press('Enter')
+  const bytes = await readFile(await (await download).path())
+  await expect(page.getByText('The zip has the same password as prot.zip.')).toBeVisible()
+
+  const entries = await new ZipReader(new BlobReader(new Blob([bytes]))).getEntries()
+  const saved = entries.find(({ filename }) => filename === 'dir/b.txt')
+  if (!saved || saved.directory) throw new Error('No file')
+  expect(saved).toMatchObject({ encrypted: true, zipCrypto: false })
+  expect(await saved.getData(new TextWriter(), { password: 'pass' })).toBe('b')
+})
+
 for (const hidesNames of [false, true]) {
   test(`keeps the password of a .7z saved as zip (hidden names: ${hidesNames})`, async ({ page }) => {
     const options = ['-ppass', `-mhe=${hidesNames ? 'on' : 'off'}`]
@@ -573,6 +628,19 @@ for (const hidesNames of [false, true]) {
     expect(await saved.getData(new TextWriter(), { password: 'pass' })).toBe('edited')
   })
 }
+
+test('does not ask a password for a damaged archive with that word in a name', async ({ page }) => {
+  const unreadable = testFile('passwords.7z', 'x'.repeat(400))
+  const inside = await make7z('wrong password.txt', 'text')
+  // The first byte of the contents.
+  inside[32]! ^= 0xff
+  await openFiles(page, unreadable, testFile('holiday.7z', inside))
+  for (const name of ['passwords.7z', 'holiday.7z']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.getByText(`Can’t open “${name}”. The archive may be damaged.`)).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
+})
 
 test('shows a Word document', async ({ page }) => {
   await openFiles(page, testFile('letter.docx', await makeDocument(paragraph('Dear reader'))))

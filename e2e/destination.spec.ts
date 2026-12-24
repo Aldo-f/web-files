@@ -1,11 +1,16 @@
-import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js'
+import { BlobWriter, ZipWriter } from '@zip.js/zip.js'
 import { expect, openFiles, test, testFile } from './fixtures'
 
-test('goes three folders deep with the keyboard', async ({ page }) => {
+async function makeZip(contents: Record<string, string | Uint8Array>): Promise<Uint8Array> {
   const writer = new ZipWriter(new BlobWriter())
-  for (const name of ['a.txt', 'Work/Sub/Deep/b.txt', 'Work/Other/c.txt']) await writer.add(name, new TextReader('text'))
+  for (const [name, content] of Object.entries(contents)) await writer.add(name, new Blob([content as BlobPart]).stream())
+  return new Uint8Array(await (await writer.close()).arrayBuffer())
+}
+
+test('goes three folders deep with the keyboard', async ({ page }) => {
+  const box = await makeZip({ 'a.txt': 'text', 'Work/Sub/Deep/b.txt': 'text', 'Work/Other/c.txt': 'text' })
   await page.goto('./')
-  await openFiles(page, testFile('box.zip', new Uint8Array(await (await writer.close()).arrayBuffer())))
+  await openFiles(page, testFile('box.zip', box))
   await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
   await page.getByRole('button', { name: 'Copy to' }).press('Enter')
 
@@ -39,4 +44,44 @@ test('goes three folders deep with the keyboard', async ({ page }) => {
   }
   await page.keyboard.press('Enter')
   await expect(page.getByText('Copied a.txt to “Other”.')).toBeVisible()
+})
+
+test('extracts everything next to the open zip, not into it', async ({ page }) => {
+  await page.goto('./')
+  await openFiles(page, testFile('box.zip', await makeZip({ 'a.txt': 'text' })))
+  await page.getByRole('button', { name: 'Extract all' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('listitem')).toHaveText(['Opened files'])
+  await dialog.getByRole('button', { name: 'Opened files' }).click()
+  await dialog.getByRole('button', { name: 'Extract here' }).click()
+  await expect(page.getByText('Extracted to “box”.')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Path' }).getByRole('button', { name: 'Opened files' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Select box', exact: true })).toBeVisible()
+})
+
+test('extracts a zip in a zip into the outer one, which then counts as changed', async ({ page }) => {
+  await page.goto('./')
+  const inner = await makeZip({ 'a.txt': 'text' })
+  await openFiles(page, testFile('outer.zip', await makeZip({ 'inner.zip': inner })))
+  await page.getByRole('button', { name: 'inner.zip', exact: true }).click()
+  await page.getByRole('button', { name: 'Extract all' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('listitem')).toHaveText(['outer.zip'])
+  await dialog.getByRole('button', { name: 'outer.zip' }).click()
+  await dialog.getByRole('button', { name: 'Extract here' }).click()
+  await expect(page.getByText('Extracted to “inner”.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save zip' })).toBeDisabled()
+  await page.getByRole('navigation', { name: 'Path' }).getByRole('button', { name: 'outer.zip' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Select inner', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save and download zip' })).toBeEnabled()
+})
+
+test('moves within a working copy only', async ({ page }) => {
+  await page.goto('./')
+  await openFiles(page, testFile('a.txt', 'a'), testFile('b.txt', 'b'))
+  await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
+  const dialog = page.getByRole('dialog')
+  await page.getByRole('button', { name: 'Move to' }).click()
+  await expect(dialog.getByRole('listitem')).toHaveText(['Opened files'])
+  await expect(dialog.getByRole('button', { name: 'Add folder' })).toBeHidden()
 })

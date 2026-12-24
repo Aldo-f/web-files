@@ -214,12 +214,22 @@ export const de: Messages = {
 
   // Problems
   someFailed: 'Einige Elemente konnten nicht fertiggestellt werden.',
+  opening: (name) => `${name} wird geöffnet`,
+  reading: (name) => `${name} wird gelesen`,
+  readingStopped: 'Abgebrochen. Es hat sich nichts geändert.',
   stopped: 'Abgebrochen. Bereits abgeschlossene Elemente bleiben unverändert.',
   cantOpen: (name, reason) => `„${name}“ kann nicht geöffnet werden. ${reason}`,
   cantAddFolder: (reason) => `Dieser Ordner kann nicht hinzugefügt werden. ${reason}`,
   cantSave: (name, reason) => `${name} kann nicht gespeichert werden. ${reason}`,
   allowOpen: (name) => `Lassen Sie den Zugriff zu, um „${name}“ zu öffnen.`,
   allowChanges: (name) => `Lassen Sie dazu Änderungen an „${name}“ zu.`,
+  archiveIncomplete: 'Einige Elemente in diesem Archiv können nicht angezeigt werden.',
+  linksLeftOut: (count) =>
+    count === 1 ? '1 Link auf eine andere Datei wurde ausgelassen.' : `${count} Links auf andere Dateien wurden ausgelassen.`,
+  fileDamaged: 'Sie ist beschädigt.',
+  methodUnsupported: 'Die verwendete Komprimierung wird hier nicht unterstützt.',
+  noWebAssembly:
+    'Dieser Browser kann nur Zip-Dateien öffnen, weil eine für andere Archive benötigte Komponente (WebAssembly) deaktiviert ist.',
   changesBlocked:
     'Sie können die Dateien in diesem Ordner ansehen, aber dieser Browser erlaubt hier keine Änderungen. Vielleicht hat der Administrator dieses PCs das so eingestellt.',
   foldersBlocked:
@@ -401,6 +411,17 @@ export const de: Messages = {
   pagesDeleted: (count, left) => `${count === 1 ? '1 Seite' : `${count} Seiten`} gelöscht, ${left} übrig.`,
   pageIncomplete: 'Ein Teil dieser Seite kann hier nicht angezeigt werden.',
   pagesHelp: 'Wählen Sie Seiten aus, um sie zu bearbeiten. Ziehen Sie sie, um die Reihenfolge zu ändern.',
+  pdfDetails: (names: string) => `Angaben in dieser Datei: ${names}`,
+  pdfDetailKinds: {
+    author: 'Autor',
+    title: 'Titel',
+    path: 'ein Pfad auf einem PC',
+    program: 'Daten des Programms, mit dem sie erstellt wurde',
+    scripts: 'Skripte',
+  },
+  attachedFiles: (count: number) => (count === 1 ? '1 Anhang' : `${count} Anhänge`),
+  removePdfDetails: 'Angaben entfernen',
+  pdfDetailsRemoved: 'Die Angaben werden beim Speichern entfernt.',
   pagesSelected: (count) => (count === 1 ? '1 Seite ausgewählt' : `${count} Seiten ausgewählt`),
   moveEarlier: 'Nach vorne verschieben',
   moveLater: 'Nach hinten verschieben',
