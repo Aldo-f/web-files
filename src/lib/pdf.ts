@@ -197,7 +197,7 @@ export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: nu
  * Adds all pages of another document. Copying by reference, instead of with `copyPages`,
  * keeps links between the pages working.
  */
-function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
+export function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
   linkDirectly(lib, source)
   const copier = lib.PDFObjectCopier.for(source.context, target.context)
   for (const { ref } of source.getPages()) {
@@ -231,7 +231,7 @@ function copyForScreenReaders(lib: Library, target: PDFDocument, pdfs: Appended[
   }
 }
 
-async function appendImage(lib: Library, target: PDFDocument, file: Blob) {
+export async function appendImage(lib: Library, target: PDFDocument, file: Blob) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   // The contents decide, because names are sometimes wrong.
   const image = await (isPng(bytes) ? target.embedPng(bytes) : target.embedJpg(withoutDetails(bytes))).catch(() => {
@@ -265,7 +265,7 @@ export interface CombineOptions {
   onAttachments?(names: string[]): void
 }
 
-async function openComplete(lib: Library, file: Blob, name: string, { acceptsMissing }: CombineOptions) {
+export async function openComplete(lib: Library, file: Blob, name: string, { acceptsMissing }: CombineOptions) {
   const doc = await openPdf(lib, file)
   const readable = doc.getPageCount()
   const total = statedPageCount(lib, doc)
@@ -408,12 +408,12 @@ export function shownBox(page: PDFPage) {
 }
 
 /** Large drawings can count in units of more than one point. */
-function unitOf(lib: Library, { node }: PDFPage) {
+export function unitOf(lib: Library, { node }: PDFPage) {
   const unit = node.lookup(lib.PDFName.of('UserUnit'))
   return unit instanceof lib.PDFNumber && unit.asNumber() > 0 ? unit.asNumber() : 1
 }
 
-function frameOf(page: PDFPage, turn: number): Frame {
+export function frameOf(page: PDFPage, turn: number): Frame {
   const { x, y, width, height } = shownBox(page)
   const turns = quarterTurns(page.getRotation().angle / 90 + turn)
   const places: Frame['place'][] = [

@@ -468,7 +468,7 @@ export const de: Messages = {
   pages: 'Seiten',
   page: (number) => `Seite ${number}`,
   pageName: (place, before, isTurned) =>
-    `Seite ${place}${before === place ? '' : `, vorher Seite ${before}`}${isTurned ? ', gedreht' : ''}`,
+    `Seite ${place}${before === null ? ', hinzugefügt' : before === place ? '' : `, vorher Seite ${before}`}${isTurned ? ', gedreht' : ''}`,
   pagesTurned: (pages, isRight) =>
     `${pages.length === 1 ? `Seite ${pages[0]}` : `${pages.length} Seiten`} nach ${isRight ? 'rechts' : 'links'} gedreht.`,
   pagesMoved: (count, place, total) =>
@@ -508,6 +508,23 @@ export const de: Messages = {
   savingPictures: 'Bilder werden gespeichert',
   picturesSaved: (count, name) =>
     count === 1 ? `${name} wurde gespeichert.` : `${count} Bilder wurden in ${name} gespeichert.`,
+  addPages: 'Seiten hinzufügen',
+  blankPage: 'Leere Seite',
+  pagesFromFile: 'Aus einer PDF-Datei oder einem Bild',
+  pagesAdded: (count) => (count === 1 ? '1 Seite hinzugefügt.' : `${count} Seiten hinzugefügt.`),
+  addPagesHelp: 'Hinzugefügte Seiten kommen hinter die ausgewählte Seite oder ans Ende. Formularfelder darin lassen sich möglicherweise nicht mehr ausfüllen, und Anhänge sind nicht enthalten.',
+  addingPages: 'Seiten werden hinzugefügt',
+  pageNumbers: 'Seitenzahlen',
+  numbersPlace: 'Position',
+  numbersBottom: 'Unten in der Mitte',
+  numbersBottomRight: 'Unten rechts',
+  numbersTopRight: 'Oben rechts',
+  numbersNone: 'Keine Zahl',
+  numbersFirst: 'Erste Zahl',
+  numbersStyle: 'Stil',
+  numbersText: 'Text auf jeder Seite, unten links',
+  numbersHelp: 'Die Zahlen folgen der Reihenfolge der Seiten. Prüfen Sie, ob sie nichts verdecken.',
+  numbersRemove: 'Zahlen und Text entfernen',
   addToPage: 'Text oder Unterschrift hinzufügen oder schwärzen',
   addText: 'Text hinzufügen',
   addSignature: 'Unterschrift hinzufügen',
