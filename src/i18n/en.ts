@@ -1,11 +1,20 @@
 export const en = {
   // Locations
   locations: 'Locations',
-  onThisPc: 'On this PC',
+  realFiles: 'Real files',
+  workingCopy: 'Working copy',
+  deletedFiles: 'Deleted files',
   workingCopyState: (count: number) => (count ? `Working copy, ${count} not downloaded` : 'Working copy'),
   openedFiles: 'Opened files',
   drive: 'Drive',
   removeFromList: 'Remove from list (keeps the files)',
+  labelLocation: (name: string) => `Change the name of ${name} in this list`,
+  labelInList: 'Change the name in this list',
+  labelTitle: (name: string) => `Name for ${name}`,
+  labelBody: (folder: string) => `Only the name in this list changes. The folder itself keeps the name “${folder}”.`,
+  labelName: 'Name in this list',
+  labelTaken: 'Another item in the list already has this name.',
+  openNow: 'Open now',
   closeWorkingCopy: 'Close working copy',
   removeLocation: (name: string) => `Remove ${name} from this list`,
   openFiles: 'Open files',
@@ -33,7 +42,7 @@ export const en = {
   checkDownloadsHelp:
     'Pick your Downloads folder to look through a copy of it. Deleting or editing here doesn’t change the real folder. The browser calls this “upload”, but your files stay on this PC.',
   addFolderHelp:
-    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser usually remembers the folder. It doesn’t let you add the Downloads folder itself. Use “Check Downloads” for that.',
+    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen to the files themselves. The browser usually remembers the folder. It doesn’t let you add the Downloads folder itself. Use “Check Downloads” for that.',
   addFolderUnsupported:
     'This browser can’t work directly in a folder. Use Edge or Chrome on a computer for that.',
 
@@ -47,9 +56,9 @@ export const en = {
   extractAll: 'Extract all',
   saveZip: 'Save zip',
   saveAndDownloadZip: 'Save and download zip',
-  workingCopyHelp: 'This is a working copy. The originals don’t change, unless you choose to replace one when you save. Download files to keep your edits. Leave the originals in place while this tab is open.',
+  workingCopyHelp: 'The originals don’t change, unless you choose to replace one when you save. Download files to keep your edits. Leave the originals in place while this tab is open.',
   onDiskHelp: (trash: string) =>
-    `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
+    `Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
   selected: 'Selected',
   filesShown: (shown: number, total: number) => `${shown} of ${total} shown`,
@@ -127,7 +136,7 @@ export const en = {
   destination: 'Destination',
   folders: 'Folders',
   noSubfolders: 'No folders inside this one.',
-  noDestinations: 'Add a folder on this PC to put the files in.',
+  noDestinations: 'Add a folder to put the files in.',
   allowUse: (name: string) => `“${name}” can’t be used without permission to change it. Try again, and allow it when the browser asks.`,
 
   // Questions
@@ -174,7 +183,7 @@ export const en = {
     `These files are empty. The full version may still be in its old place or in ${folders.map((folder) => `“${folder}”`).join(' or ')}. You can’t undo this.`,
   incompleteRemoved: 'The incomplete files are removed.',
   emptyTrash: 'This permanently deletes all files that you deleted earlier from this folder. You can’t undo it.',
-  deleteFromDisk: 'This permanently deletes the selection from this PC. In folders, this includes files that the browser hides from this site. You can’t undo it.',
+  deleteFromDisk: 'This permanently deletes the selection. In folders, this includes files that the browser hides from this site. You can’t undo it.',
 
   // Jobs
   items: (count: number) => `${count} items`,
@@ -276,9 +285,9 @@ export const en = {
     'This browser doesn’t let sites open folders. The administrator of this PC may have set that. You can still use Open files and Check Downloads.',
   zipDamaged: 'The archive may be damaged or not completely downloaded. Download it again, or ask the sender for a new copy.',
   zipSourceGone:
-    'The original on this PC may have been changed, replaced or deleted after you opened it, so this zip can’t be made. You can still download the files you edited in it.',
+    'The original may have been changed, replaced or deleted after you opened it, so this zip can’t be made. You can still download the files you edited in it.',
   pdfSourceGone:
-    'This can’t be saved. The original on this PC may have been changed, replaced or deleted after you opened it. Open the PDF again and repeat your changes.',
+    'This can’t be saved. The original may have been changed, replaced or deleted after you opened it. Open the PDF again and repeat your changes.',
   emptyPick: 'That folder is empty.',
   noFolderPick: 'This browser can’t open a whole folder here, only separate files.',
   insideItself: 'A folder can’t go inside itself.',
@@ -388,7 +397,7 @@ export const en = {
     `Moved ${what} to “${folder}”. A website can’t use this computer’s own trash.`,
   restInTrash: (folder: string) => `What was deleted is in “${folder}”.`,
   deleteForGood: 'Delete permanently',
-  inTrash: 'These are deleted files. Restore them, or delete them permanently to free up space.',
+  inTrash: 'Restore them, or delete them permanently to free up space.',
   restore: 'Restore',
   restoreTo: 'Restore to',
   restoreHere: 'Restore here',
@@ -431,6 +440,9 @@ export const en = {
   fileLarge: 'This file is too large to show here.',
   pictureLarge: 'Download it to open it in another program.',
   sheetCut: (rows: number, columns: number) => `Only the first ${rows} rows and ${columns} columns are shown.`,
+  tableView: 'Table',
+  textView: 'Text',
+  rowCount: (rows: string) => `Rows: ${rows}`,
   emptySheet: 'This sheet is empty.',
   hiddenSheet: (name: string) => `${name} (hidden)`,
   chartSheet: 'This sheet is a chart, which can’t be shown here.',
@@ -472,6 +484,9 @@ export const en = {
   combineHelp: 'The files are put after each other in this order. The originals stay.',
   combineLoss: 'Bookmarks are not included, and forms may no longer be fillable.',
   combineLossSeveral: 'Bookmarks and the structure for screen readers are not included, and forms may no longer be fillable.',
+  pictureSize: 'Page size for photos and pictures',
+  pictureSizeSame: 'Same as the picture',
+  pictureSizeHelp: 'A scan that says how large it is on paper keeps that size.',
   attachedNames: (names: string) => `It also contains files that were attached to the originals: ${names}.`,
   attachedCount: (count: number) => `It also contains ${count} files that were attached to the originals.`,
   moveUp: (name: string) => `Move ${name} up`,
@@ -517,7 +532,7 @@ export const en = {
   extractRangeWrong: (count: number) => `Enter pages from 1 to ${count}, such as 1-3, 5.`,
   extractedPages: (pages: string) => `pages ${pages}`,
   extractedCount: (count: number) => `${count} pages`,
-  addToPage: 'Add text or signature',
+  addToPage: 'Add text or signature, or black out',
   addText: 'Add text',
   addSignature: 'Add signature',
   text: 'Text',
@@ -532,6 +547,28 @@ export const en = {
   larger: 'Larger',
   smaller: 'Smaller',
   removeStamp: 'Remove from page',
+  blackOut: 'Black out',
+  addBox: 'Add a box',
+  blackOutHelp: 'Drag over what has to disappear, or add a box. When you save, this page becomes a picture: its text can no longer be searched or read by a screen reader, and its links and form fields are gone.',
+  boxHelp: 'Drag to move, or use the arrow keys. Drag the dot to resize, or hold Shift and use the arrow keys.',
+  blackBox: 'Black box',
+  boxPlace: (left: string, top: string, width: string, height: string) =>
+    `${left} from the left, ${top} from the top, ${width} wide and ${height} high.`,
+  blackingOut: 'Removing what is under the boxes',
+  blackedOut: 'Check the result',
+  blackedOutHelp: (pages: string) =>
+    `Everything under the boxes is gone from the new file. These pages are now pictures without text, links or form fields: ${pages}. Attachments, bookmarks, the author and other details of the file are removed too.`,
+  blackedOutIncomplete: (pages: string) =>
+    `Part of these pages can’t be shown here, so it is missing in the picture: ${pages}.`,
+  blackedOutRepeated: (pages: string) =>
+    `Something that you blacked out may also be on these pages: ${pages}. It is still there.`,
+  blackedOutPictures: (pages: string) =>
+    `A picture or drawing that you blacked out may also be on these pages: ${pages}. It is still there. Black it out there too.`,
+  blackedOutCopy: 'This can’t be undone, so save it as a new file. The original stays as it is, with the private parts.',
+  backToEditing: 'Back to editing',
+  saveAsNewPdf: 'Save as a new PDF',
+  replaceOriginal: 'Replace the original',
+  blackedOutName: 'blacked out',
   backToPages: 'Back to all pages',
   unsupportedCharacters: (characters: string) => `These characters can’t be put in a PDF here: ${characters}`,
   signedTitle: 'This PDF has a digital signature',
@@ -547,6 +584,7 @@ export const en = {
     unreadable: 'This PDF has a part that can’t be read here. Nothing was changed, because text could disappear.',
     characters: 'The text has characters that can’t be put in a PDF here.',
     image: 'This image can’t be put in a PDF. It may be damaged or in another format.',
+    unsure: 'This PDF is built in a way that makes it impossible to be sure that everything under the boxes is gone. Nothing was saved.',
   },
 
   // Checksum
