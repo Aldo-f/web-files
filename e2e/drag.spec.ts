@@ -11,6 +11,8 @@ async function newFolder(page: Page, name: string) {
   await page.getByRole('dialog').getByRole('textbox').fill(name)
   await page.keyboard.press('Enter')
   await expect(row(page, name)).toBeVisible()
+  // Some tests check that no message comes after this one.
+  await page.getByRole('button', { name: 'Dismiss' }).click()
 }
 
 type Place = ReturnType<Page['locator']>
