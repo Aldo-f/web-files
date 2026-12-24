@@ -66,7 +66,7 @@ test('a deleted file goes back to its folder after a reload', async ({ page }) =
   await page.reload()
   await addFolder(page)
   await openItem(page, TRASH)
-  await expect(page.getByText('These are deleted files. Restore them')).toBeVisible()
+  await expect(page.getByText('Deleted files. Restore them')).toBeVisible()
   await selectAll(page)
   const button = page.getByRole('button', { name: 'Restore', exact: true })
   await expect(button).toHaveClass(/primary/)
