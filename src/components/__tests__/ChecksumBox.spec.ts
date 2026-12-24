@@ -27,6 +27,19 @@ it.each(['MD5', 'SHA-1', 'SHA-512'] as const)('compares a pasted %s again after 
   expect(box.get('.result').text()).toContain(algorithm)
 })
 
+it('marks the field when it holds no checksum, and points to the message', async () => {
+  const { box, says } = await open('hello')
+  const field = box.get('.field')
+  expect(field.attributes('aria-invalid')).toBe('false')
+  await field.setValue('not a checksum')
+  expect(field.attributes('aria-invalid')).toBe('true')
+  const message = field.attributes('aria-describedby')!.split(' ').at(-1)
+  expect(box.get('[role=status]').attributes('id')).toBe(message)
+  await field.setValue(await checksum(text('hello'), 'SHA-256'))
+  expect(field.attributes('aria-invalid')).toBe('false')
+  await says(MATCH)
+})
+
 it('names the algorithm that it calculates, also after an error', async () => {
   const { box, says } = await open('hello')
   expect(box.get('button').text()).toBe('Show the code of this file (SHA-256)')

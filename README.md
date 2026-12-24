@@ -24,7 +24,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 ### Zips and other archives
 
-- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password.
+- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password. A new zip or a download with several files from a protected archive gets the same password.
 - **Create a zip** from any selection.
 - **Other archives:** `.7z`, `.rar`, `.tar`, `.gz`, `.bz2` and `.xz`, including `.tar.gz`. Edits are saved as a new zip. If the archive had a password, you choose whether the zip gets it too. Windows File Explorer can't open a zip with that password, but 7-Zip and this app can. Unlike some `.7z` and `.rar` files, a zip can't hide the names of its files. The limit is 500 MB of unpacked files.
 
@@ -123,7 +123,7 @@ Let Edge save downloads in a folder that sites may open, then add that folder in
 | `DownloadRestrictions` = 2 | Can block ordinary files too. In the test it blocked a `.txt` file while the check service of the browser could not be reached |
 | `AllowFileSelectionDialogs` off | Files and folders can't be chosen. The browser shows a message |
 | `AlwaysOpenPdfExternally` on | No preview of PDFs. "Edit pages" works |
-| `DefaultJavaScriptJitSetting` = 2 | No `.7z`, `.rar` and other archives besides zip, and no checksums |
+| `DefaultJavaScriptJitSetting` = 2 | No `.7z`, `.rar` and other archives besides zip, no MD5 checksums, and no checksums of files over 500 MB |
 | `DefaultCookiesSetting` = 2 | Works, but not without a connection |
 | `URLBlocklist` = `*`, with this site in `URLAllowlist` | Works |
 
