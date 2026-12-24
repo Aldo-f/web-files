@@ -165,7 +165,7 @@ defineExpose({ makeFile: async () => props.content.encode(text.value, props.name
 <template>
   <div class="editor" @keydown="useShortcut">
     <p v-if="content.viewOnly" class="note">
-      {{ content.viewOnly === 'large' ? t.viewOnly.large(formatSize(TEXT_LIMIT)) : t.viewOnly.encoding }}
+      {{ content.viewOnly === 'large' ? t.viewOnly.large(formatSize(TEXT_LIMIT)) : t.viewOnly[content.viewOnly] }}
     </p>
 
     <form v-if="finding" class="find" @submit.prevent="findNext" @keydown.esc="toggleFind">
