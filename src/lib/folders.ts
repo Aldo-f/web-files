@@ -1,5 +1,5 @@
 import { markInUse, withLock } from './locks'
-import { exactly, isGitName, NameSet } from './names'
+import { exactRules, isGitName, isLongName, NameSet } from './names'
 
 export type ByteSink = WritableStream<Uint8Array<ArrayBuffer>>
 
@@ -14,12 +14,16 @@ export interface FileEntry {
   writeTo(target: ByteSink, signal?: AbortSignal): Promise<void>
   /** Only for a file on disk: another value when another program changed it. */
   version?(): Promise<string>
+  /** Only for a file on disk: the folder that the user added. */
+  added?: DiskFolder
 }
 
 export interface FolderEntry {
   kind: 'directory'
   name: string
   open(): Promise<Folder>
+  /** Only for a folder on disk: the folder that the user added. */
+  added?: DiskFolder
 }
 
 export type Entry = FileEntry | FolderEntry
@@ -37,8 +41,21 @@ export class UnfinishedFileError extends Error {
   }
 }
 
+/** The disk doesn't let this user look in a folder. */
+export class NoReadAccessError extends Error {}
+
 /** Another program changed a file while the app was copying it. */
 export class ChangedError extends Error {}
+
+/** Writing a file failed that is too large for a disk with FAT32. */
+export class LargeFileError extends Error {
+  constructor(override readonly cause: unknown) {
+    super('Large file')
+  }
+}
+
+/** The browser can't write a file with such a long name. */
+export class LongNameError extends Error {}
 
 /** The browser refuses this name or kind of file. */
 export class BadNameError extends Error {}
@@ -71,11 +88,20 @@ export class RefusedNameError extends Error {}
 /** The user withdrew access to a folder while the app was using it. */
 export class AccessLostError extends Error {}
 
+/** A folder can't be reached any more, such as on a USB stick that was pulled out. */
+export class DiskGoneError extends Error {
+  constructor(readonly folder: string) {
+    super(folder)
+  }
+}
+
 export interface Folder {
   readonly name: string
+  /** How many items `list` left out last time, because the browser can't read their names. */
+  readonly unnamed?: number
   list(): Promise<Entry[]>
   names(): Promise<string[]>
-  /** Names that are compared the way this folder does. */
+  /** Names that follow the rules of this folder. */
   nameSet(names?: Iterable<string>): NameSet
   /** Asks for edit access when needed. Must run soon after a click. */
   allowChanges(): Promise<boolean>
@@ -215,6 +241,42 @@ export async function removeMade(folder: Folder, name: string): Promise<boolean>
   return false
 }
 
+/**
+ * Chromium can say that everything is written while the last part is still going on. When that part
+ * fails, such as on a full disk, only the stream knows the reason.
+ */
+async function realError(writable: WritableStream, error: unknown): Promise<unknown> {
+  if (writable.locked) return error
+  const writer = writable.getWriter()
+  const reason = writer.closed.then(() => error, (stored: unknown) => stored ?? error)
+  const found = await Promise.race([reason, pause(0).then(() => error)])
+  writer.releaseLock()
+  return found
+}
+
+/** The first size in bytes that FAT32 can't hold. */
+const FAT32_LIMIT = 2 ** 32
+
+/** These have a clear cause that has nothing to do with the size. */
+const OTHER_CAUSES = ['NotFoundError', 'NotAllowedError', 'NotReadableError', 'NoModificationAllowedError']
+
+const isAboutSize = (error: unknown) =>
+  error instanceof TypeError || (error instanceof DOMException && !OTHER_CAUSES.includes(error.name))
+
+/** `onBytes` also hears about the part that fails. */
+async function writeCounted(entry: FileEntry, target: ByteSink, onBytes: (count: number) => void, signal?: AbortSignal) {
+  const writer = target.getWriter()
+  const write = (part: Uint8Array<ArrayBuffer>) => {
+    onBytes(part.byteLength)
+    return writer.write(part)
+  }
+  try {
+    await entry.writeTo(new WritableStream({ write }), signal)
+  } finally {
+    writer.releaseLock()
+  }
+}
+
 /** The lock for writing to a file with this name. */
 export const writing = (name: string) => `write ${name}`
 
@@ -228,25 +290,33 @@ async function write(
   // The browser writes to a temporary file and swaps it in on close,
   // so an existing file stays intact when something goes wrong.
   const release = await markInUse(writing(handle.name), signal)
-  const opening = handle.createWritable()
+  const opening = handle.createWritable().catch((error: unknown) => {
+    throw isError(error, 'InvalidStateError') && isLongName(handle.name) ? new LongNameError(handle.name) : error
+  })
   const abort = async () => (await opening).abort()
+  let writable: FileSystemWritableFileStream | undefined
+  let size = entry.size ?? 0
   try {
-    const writable = await wait(opening)
-    await wait(entry.writeTo(writable, signal))
+    writable = await wait(opening)
+    const isKnown = entry.size !== null
+    // The size of a new zip is only known while it is written.
+    await wait(isKnown ? entry.writeTo(writable, signal) : writeCounted(entry, writable, (count) => (size += count), signal))
     signal?.throwIfAborted()
     await wait(writable.close())
     release()
   } catch (error) {
+    const reason = writable && !signal?.aborted ? await realError(writable, error) : error
     // This can wait for ever too, for the same write. Until then, the file stays in use.
     const aborting = abort().catch(() => {}).then(release)
     await Promise.race([aborting, pause(ABORT_LIMIT)])
-    throw error
+    throw writable && !signal?.aborted && size >= FAT32_LIMIT && isAboutSize(reason) ? new LargeFileError(reason) : reason
   }
 }
 
 /** A real folder on this PC. Changes are made on disk straight away. */
 export class DiskFolder implements Folder {
   readonly name: string
+  unnamed = 0
 
   constructor(
     readonly handle: FileSystemDirectoryHandle,
@@ -258,19 +328,26 @@ export class DiskFolder implements Folder {
 
   async list(): Promise<Entry[]> {
     const pending: Promise<Entry>[] = []
-    for await (const child of this.handle.values()) {
+    let unnamed = 0
+    for await (const child of this.children()) {
+      // On Linux a name can have bytes that are not text. The browser gives "" and refuses every action.
+      if (!child.name) {
+        unnamed++
+        continue
+      }
       pending.push(
         child.kind === 'directory'
           ? Promise.resolve(this.folderEntry(child as FileSystemDirectoryHandle))
           : this.diskFileEntry(child as FileSystemFileHandle),
       )
     }
+    this.unnamed = unnamed
     return Promise.all(pending)
   }
 
   async names(): Promise<string[]> {
     const names: string[] = []
-    for await (const name of this.handle.keys()) names.push(name)
+    for await (const { name } of this.children()) if (name) names.push(name)
     return names
   }
 
@@ -285,7 +362,38 @@ export class DiskFolder implements Folder {
   }
 
   async createFolder(name: string): Promise<DiskFolder> {
-    return this.claim(name, () => this.openFolder(name))
+    return this.orLost(this.claim(name, () => this.openFolder(name)))
+  }
+
+  /** The folder that the user added, which can be this one. */
+  get addedFolder(): DiskFolder {
+    return this.handle === this.root ? this : new DiskFolder(this.root)
+  }
+
+  /** Why nothing works in this folder any more, or null when it can still be read. */
+  async whyLost(): Promise<AccessLostError | DiskGoneError | null> {
+    for (const handle of new Set([this.root, this.handle])) {
+      try {
+        await handle.values().next()
+      } catch (error) {
+        if (isError(error, 'NotAllowedError')) return new AccessLostError()
+        // This folder is there, but nobody may look in it.
+        if (!isError(error, 'NoModificationAllowedError')) return new DiskGoneError(handle.name)
+      }
+    }
+    return null
+  }
+
+  /** After a problem, gives the reason that goes for the whole folder when there is one. */
+  private async orLost<T>(step: Promise<T>, signal?: AbortSignal): Promise<T> {
+    try {
+      return await step
+    } catch (error) {
+      if (signal?.aborted || error instanceof NameTakenError) throw error
+      const lost = await this.whyLost()
+      if (!lost) throw error
+      throw error instanceof UnfinishedFileError ? new UnfinishedFileError(error.file, lost) : lost
+    }
   }
 
   /** Opens a folder, and makes it when it is missing. */
@@ -304,6 +412,10 @@ export class DiskFolder implements Folder {
   }
 
   async createFile(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
+    await this.orLost(this.writeNew(name, entry, signal), signal)
+  }
+
+  private async writeNew(name: string, entry: FileEntry, signal?: AbortSignal) {
     const make = () => this.handle.getFileHandle(name, { create: true })
     const handle = await this.claim(name, make, signal)
     try {
@@ -331,24 +443,28 @@ export class DiskFolder implements Folder {
     }
     try {
       // The browser would replace a file with this name without an error, so this checks it first.
-      return await target.claim(newName, move, signal, MOVE_LIMIT)
+      return await target.orLost(target.claim(newName, move, signal, MOVE_LIMIT), signal)
     } catch (error) {
       throw isStarted ? new UnclearMoveError(error) : error
     }
   }
 
   async put(name: string, entry: FileEntry, signal?: AbortSignal): Promise<void> {
+    await this.orLost(this.replace(name, entry, signal), signal)
+  }
+
+  private async replace(name: string, entry: FileEntry, signal?: AbortSignal) {
     const handle = await named(this.handle.getFileHandle(name)).catch((error: unknown) => {
       if (isError(error, 'NotFoundError')) return null
       throw error
     })
     if (handle) await write(handle, this.root, entry, signal)
-    else await this.createFile(name, entry, signal)
+    else await this.writeNew(name, entry, signal)
   }
 
   /** The path of the first thing called .git in this folder, or null. */
   async findGit(signal?: AbortSignal): Promise<string | null> {
-    for await (const child of this.handle.values()) {
+    for await (const child of this.children()) {
       signal?.throwIfAborted()
       if (isGitName(child.name)) return child.name
       if (child.kind !== 'directory') continue
@@ -413,11 +529,21 @@ export class DiskFolder implements Folder {
     throw new NameTakenError(name)
   }
 
+  /** The browser uses one error for a folder without read access and for a file in use. */
+  private async *children() {
+    try {
+      yield* this.handle.values()
+    } catch (error) {
+      throw isError(error, 'NoModificationAllowedError') ? new NoReadAccessError(this.name) : error
+    }
+  }
+
   private folderEntry(handle: FileSystemDirectoryHandle): FolderEntry {
     return {
       kind: 'directory',
       name: handle.name,
       open: async () => new DiskFolder(handle, this.root),
+      added: new DiskFolder(this.root),
     }
   }
 
@@ -448,6 +574,7 @@ export class DiskFolder implements Folder {
         await checkUnchanged()
       },
       version,
+      added: new DiskFolder(this.root),
     }
   }
 }
@@ -485,7 +612,7 @@ export class MemoryFolder implements Folder {
   }
 
   nameSet(names?: Iterable<string>): NameSet {
-    return new NameSet(names, exactly)
+    return new NameSet(names, exactRules)
   }
 
   async allowChanges(): Promise<boolean> {
@@ -505,7 +632,7 @@ export class MemoryFolder implements Folder {
   async put(name: string, entry: FileEntry): Promise<void> {
     if (this.items.get(name) instanceof MemoryFolder) throw new NameTakenError(name)
     // The working copy has its own life, also when the file on disk is changed or gone.
-    this.items.set(name, { ...entry, name, version: undefined })
+    this.items.set(name, { ...entry, name, version: undefined, added: undefined })
     this.claimed = null
   }
 

@@ -5,8 +5,10 @@ import { canChoosePlace, choosePlace, download, downloadedName, type Place, writ
 import type { Dropped } from '@/lib/drop'
 import { asEdited, type Edit, editsOf, filesIn, type FoundFile, isEdited, markNew } from '@/lib/edits'
 import {
+  AccessLostError,
   ChangedError,
   DiskFolder,
+  DiskGoneError,
   fileEntry,
   SourceError,
   folderFromFiles,
@@ -22,10 +24,12 @@ import {
   copyEntries,
   deleteEntries,
   explainError,
+  isDiskFull,
   leftBehind,
   makeNew,
   moveEntries,
   renameEntry,
+  StoppedError,
   type Failure,
   type JobOptions,
   type Placed,
@@ -72,6 +76,16 @@ interface Undoes {
   edits: Edit[]
 }
 
+/** Why the open folder can't be shown. */
+interface ListProblem {
+  kind: 'permission' | 'missing' | 'other'
+  /** The folder that can't be read. */
+  name: string
+  cause: unknown
+  /** True for the added folder itself, and false when only a folder in it can't be read. */
+  isWholeLocation: boolean
+}
+
 interface Action {
   label: string
   run(): void
@@ -97,6 +111,8 @@ const locations = shallowRef<Location[]>([])
 const current = shallowRef<Location | null>(null)
 const path = shallowRef<Level[]>([])
 const entries = shallowRef<Entry[]>([])
+/** Shown in place of the list, which would look as if the files are gone. */
+const listProblem = shallowRef<ListProblem | null>(null)
 const loading = ref(false)
 const selected = ref(new Set<string>())
 const opened = shallowRef<FileEntry | null>(null)
@@ -125,6 +141,8 @@ const NO_RISKS: RiskReport = { findings: [], checkedOnly: null }
 const archiveRisks = shallowRef(NO_RISKS)
 /** Files in the open folder that were never written completely. */
 const incomplete = shallowRef<Leftover[]>([])
+/** How many items in the open folder have a name that the browser can't read. */
+const unnamed = shallowRef(0)
 /** Changed files in each working copy that have not been downloaded yet. */
 const undownloaded = shallowRef<ReadonlyMap<Location, FoundFile[]>>(new Map())
 /**
@@ -325,17 +343,70 @@ async function refresh() {
     const list = await withoutOrigin(path.value.map((level) => level.folder), await folder.list())
     if (request !== listing) return
     entries.value = list
+    listProblem.value = null
+    if (retryNotice && notice.value === retryNotice) notice.value = null
+    unnamed.value = folder.unnamed ?? 0
     const names = new Set(list.map((entry) => entry.name))
     selected.value = new Set([...selected.value].filter((name) => names.has(name)))
     const found = folder instanceof DiskFolder ? await findLeftovers(folder, list) : []
     if (request === listing) incomplete.value = found
   } catch (error) {
     if (request !== listing) return
+    const found = await explainList(folder, error)
+    if (request !== listing) return
     entries.value = []
-    problem(t.value.cantOpen(folder.name, explainError(error)))
+    incomplete.value = []
+    unnamed.value = 0
+    // The same object for the same problem, so a screen reader doesn't repeat it at each visit.
+    const { kind, name } = listProblem.value ?? {}
+    if (found.kind !== kind || found.name !== name) listProblem.value = found
   } finally {
     if (request === listing) loading.value = false
   }
+}
+
+async function explainList(folder: Folder, error: unknown): Promise<ListProblem> {
+  const onDisk = folder instanceof DiskFolder ? folder : null
+  const whole = (await onDisk?.addedFolder.whyLost()) ?? null
+  const cause = whole ?? (await onDisk?.whyLost()) ?? error
+  const kind = cause instanceof AccessLostError ? 'permission' : cause instanceof DiskGoneError ? 'missing' : 'other'
+  const location = path.value[0]?.folder
+  const isWholeLocation = !!whole || folder === location
+  const name = isWholeLocation ? (current.value?.name ?? folder.name) : folder.name
+  return { kind, name, cause, isWholeLocation }
+}
+
+/** The message of `retry`, which goes away when the folder can be read again. */
+let retryNotice: Notice | null = null
+
+/** For a click on Refresh or Try again, which must always give an answer. */
+async function retry() {
+  await refresh()
+  const found = listProblem.value
+  if (!found) return
+  problem(t.value.cantOpen(found.name, explainError(found.cause)))
+  retryNotice = notice.value
+}
+
+/** The names in a folder, or null after telling why it can't be read. */
+async function namesOf(folder: Folder): Promise<string[] | null> {
+  try {
+    return await folder.names()
+  } catch (error) {
+    const { name, cause } = await explainList(folder, error)
+    if (folder === here.value) await refresh()
+    problem(t.value.cantOpen(name, explainError(cause)))
+    return null
+  }
+}
+
+/** Asks for access again. Must run soon after a click. */
+async function allowAccess() {
+  const folder = path.value[0]?.folder
+  if (!(folder instanceof DiskFolder)) return
+  await folder.handle.requestPermission({ mode: 'read' }).catch(() => {})
+  await refresh()
+  if (listProblem.value?.kind === 'permission') problem(t.value.allowOpen(folder.name))
 }
 
 /** Zips with unsaved edits that close when going to this path. */
@@ -359,14 +430,23 @@ function forgetUndo(place: ZipArchive | Location) {
   if (notice.value?.undoes?.place === place) notice.value = null
 }
 
+/** Takes away an error about something else than what opens now. Names of failed items and buttons stay. */
+function forgetError() {
+  const { kind, failures, action, otherAction } = notice.value ?? {}
+  if (kind === 'problem' && !failures && !action && !otherAction) notice.value = null
+}
+
 async function show(levels: Level[]) {
+  forgetError()
   opening?.stop()
   const left = changedZipsLeftBy(levels)
   changedZips.value = without(changedZips.value, ...left)
   left.forEach(forgetUndo)
   path.value = levels
   entries.value = []
+  listProblem.value = null
   incomplete.value = []
+  unnamed.value = 0
   selected.value = new Set()
   opened.value = null
   await refresh()
@@ -435,14 +515,17 @@ async function goTo(location: Location, isAgreed = false) {
   if (location.folder instanceof DiskFolder) {
     const handle = location.folder.handle
     const options = { mode: 'read' } as const
+    let refused = ''
     try {
       const granted =
         (await handle.queryPermission(options)) === 'granted' ||
         (await handle.requestPermission(options)) === 'granted'
-      if (!granted) return problem(t.value.allowOpen(location.name))
+      if (!granted) refused = t.value.allowOpen(location.name)
     } catch (error) {
-      return problem(t.value.cantOpen(location.name, explainError(error)))
+      refused = t.value.cantOpen(location.name, explainError(error))
     }
+    // Leaving would lose these edits for nothing. Otherwise the list shows what to do about it.
+    if (refused && changedZipsLeftBy([]).length) return problem(refused)
   }
   current.value = location
   await show([{ folder: location.folder }])
@@ -474,6 +557,7 @@ async function open(entry: Entry) {
     await openZip(entry, isAgreed)
   } else if (await unlocked(archive.value)) {
     opening?.stop()
+    forgetError()
     opened.value = entry
   }
 }
@@ -708,10 +792,9 @@ const diskLocation = (id: string, handle: FileSystemDirectoryHandle): Location =
   onDisk: true,
 })
 
-async function addDiskFolder(): Promise<Location | null> {
-  let handle: FileSystemDirectoryHandle
+async function pickDiskFolder(): Promise<FileSystemDirectoryHandle | null> {
   try {
-    handle = await window.showDirectoryPicker!({ id: 'web-files', mode: 'read' })
+    return await window.showDirectoryPicker!({ id: 'web-files', mode: 'read' })
   } catch (error) {
     const reason = error instanceof DOMException ? error.name : ''
     // The person didn't refuse: that is an AbortError.
@@ -719,11 +802,35 @@ async function addDiskFolder(): Promise<Location | null> {
     else if (reason !== 'AbortError') problem(t.value.cantAddFolder(explainError(error)))
     return null
   }
+}
+
+async function findLocation(handle: FileSystemDirectoryHandle): Promise<Location | null> {
   for (const location of locations.value) {
-    if (location.folder instanceof DiskFolder && (await location.folder.handle.isSameEntry(handle))) {
-      return location
-    }
+    if (location.folder instanceof DiskFolder && (await location.folder.handle.isSameEntry(handle))) return location
   }
+  return null
+}
+
+/** Puts another folder in the place of the open one, such as after it was moved or renamed. */
+async function chooseAgain() {
+  const old = current.value
+  const handle = old?.onDisk && (await pickDiskFolder())
+  if (!handle) return
+  const known = await findLocation(handle)
+  if (known) return goTo(known)
+  if (!(await mayLeaveFor([]))) return
+  const location = diskLocation(old.id, handle)
+  locations.value = locations.value.map((item) => (item === old ? location : item))
+  forgetUndo(old)
+  await saveFolder({ id: location.id, handle }).catch(() => {})
+  await goTo(location)
+}
+
+async function addDiskFolder(): Promise<Location | null> {
+  const handle = await pickDiskFolder()
+  if (!handle) return null
+  const known = await findLocation(handle)
+  if (known) return known
   const location = diskLocation(crypto.randomUUID(), handle)
   locations.value = [...locations.value, location]
   await saveFolder({ id: location.id, handle }).catch(() => {})
@@ -814,8 +921,9 @@ async function openFolderCopy(files: File[]) {
   const name = files[0]!.webkitRelativePath.split('/')[0]
   if (!name) {
     // Some browsers, mostly on phones, let you pick separate files instead of a folder.
-    problem(t.value.noFolderPick)
-    return openUploads(files.map((file) => fileEntry(file)))
+    await openUploads(files.map((file) => fileEntry(file)))
+    // After opening, because that takes away older errors.
+    return problem(t.value.noFolderPick)
   }
   const folder = folderFromFiles(name, files)
   const location = { id: crypto.randomUUID(), name, folder, onDisk: false }
@@ -882,17 +990,18 @@ async function startJob(
       notice.value = { kind: 'done', text, action: offer.undo?.() }
     }
   } catch (error) {
-    const text = withNote(controller.signal.aborted ? t.value.stopped : explainError(error))
-    const action = isMissingPart(error) ? reloadAction() : undefined
-    notice.value = { kind: 'problem', text, failures: leftBehind(error), action, otherAction: offer.undo?.() }
+    const finished = error instanceof StoppedError ? error.finished : ''
+    const reason = [explainError(error), finished].filter(Boolean).join(' ')
+    const text = withNote(controller.signal.aborted ? t.value.stopped : reason)
+    const failures = leftBehind(error)
+    const offered = failures && isDiskFull(error) ? offer.failed?.(failures) : undefined
+    const action = isMissingPart(error) ? reloadAction() : offered
+    notice.value = { kind: 'problem', text, failures, action, otherAction: offer.undo?.() }
   } finally {
     await findUndownloaded()
     running.value = null
     if (offer.undo?.()) notice.value = { ...notice.value!, undoes: offer.undoes }
-    const result = notice.value
     await refresh()
-    // Without access the list fails too, but what happened to the job matters more.
-    if (result?.kind === 'problem' && notice.value?.kind === 'problem') notice.value = result
   }
 }
 
@@ -934,13 +1043,15 @@ const withNewNames = (text: string) => (placed: Placed[], names: string[]) => {
 async function createFolder() {
   const folder = here.value
   if (!folder || (await explainsBlocked(folder))) return
-  const taken = folder.nameSet(await folder.names())
+  const names = await namesOf(folder)
+  if (!names) return
+  const taken = folder.nameSet(names)
   const name = await ask({
     title: t.value.newFolder,
     confirm: t.value.createFolder,
     input: {
       label: t.value.name,
-      check: (value) => nameProblem(value) ?? (taken.has(value) ? t.value.nameTaken : null),
+      check: (value) => taken.problem(value),
     },
   })
   if (name === null || !(await canChange(folder))) return
@@ -983,14 +1094,16 @@ async function addTo(folder: Folder | null, read: (options: JobOptions) => Promi
 async function rename(entry: Entry) {
   const folder = here.value
   if (!folder || (await explainsBlocked(folder))) return
-  const taken = folder.nameSet((await folder.names()).filter((name) => name !== entry.name))
+  const names = await namesOf(folder)
+  if (!names) return
+  const taken = folder.nameSet(names.filter((name) => name !== entry.name))
   const name = await ask({
     title: t.value.renameTitle(entry.name),
     confirm: t.value.rename,
     input: {
       label: t.value.newName,
       value: entry.name,
-      check: (value) => nameProblem(value) ?? (taken.has(value) ? t.value.nameTaken : null),
+      check: (value) => taken.problem(value),
     },
   })
   if (name === null || name === entry.name) return
@@ -1059,8 +1172,9 @@ async function remove(
     const changed = new Set(failures.flatMap((failure) => (failure.changed ? [failure.item] : [])))
     if (failures.every(({ item }) => changed.has(item))) return
     const removeRest = async () => {
-      const names = new Set(await folder.names())
-      const rest = items.filter(({ name }) => names.has(name) && !changed.has(name))
+      const names = await namesOf(folder)
+      if (!names) return
+      const rest = items.filter(({ name }) => names.includes(name) && !changed.has(name))
       await remove(rest, true, folder, level)
     }
     // For example when there is no room for a copy.
@@ -1345,7 +1459,9 @@ const putZip = async (
 async function createZip(items: Entry[]) {
   const folder = here.value
   if (!folder || !items.length || (await explainsBlocked(folder)) || !(await mayUse(items)) || !(await unlocked(archive.value))) return
-  const taken = folder.nameSet(await folder.names())
+  const names = await namesOf(folder)
+  if (!names) return
+  const taken = folder.nameSet(names)
   const only = items.length === 1 ? items[0]!.name.replace(/\.\w+$/, '') : folder.name.replace(/\.zip$/i, '')
   const withEnding = (name: string) => (/\.zip$/i.test(name) ? name : `${name}.zip`)
   const answer = await ask({
@@ -1353,9 +1469,9 @@ async function createZip(items: Entry[]) {
     confirm: t.value.createZip,
     input: {
       label: t.value.name,
-      value: folder.nameSet(await folder.names()).claim(`${only}.zip`),
+      value: folder.nameSet(names).claim(`${only}.zip`),
       check: (value) =>
-        nameProblem(value) ?? (taken.has(withEnding(value)) ? t.value.nameTaken : null),
+        nameProblem(value) ?? taken.problem(withEnding(value)),
     },
   })
   if (answer === null || !(await canChange(folder))) return
@@ -1363,21 +1479,29 @@ async function createZip(items: Entry[]) {
   let name = withEnding(answer)
   const level = container.value
   const source = passwordSource.value
-  await runJob(t.value.creatingZip, () => withNote(t.value.created(name), passwordNote(source)), async ({ signal, onProgress }) => {
+  const skipped: Failure[] = []
+  const action = async ({ signal, onProgress }: JobOptions) => {
     onProgress?.({ name, files: 0 })
-    const zip = zipFile(name, items, { source, onProgress })
+    const zip = zipFile(name, items, { source, onUnnamed: skipUnnamed(skipped), onProgress })
     const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
-    return []
-  })
+    return skipped
+  }
+  const created = () => withNote(t.value.created(name), passwordNote(source))
+  const problem = () => (skipped.length ? created() : undefined)
+  await runJob(t.value.creatingZip, created, action, { problem })
 }
+
+const skipUnnamed = (skipped: Failure[]) => (path: string, count: number) =>
+  // A zip is sometimes built again, for example under another name.
+  skipped.some(({ name }) => name === path) || skipped.push({ name: path, reason: t.value.unnamedItems(count) })
 
 const withPdfEnding = (name: string) => (/\.pdf$/i.test(name) ? name : `${name}.pdf`)
 
 /** Returns why a new PDF can't have this name here, or null when it can. */
 const newPdfProblem = (name: string, taken: NameSet) =>
-  nameProblem(name) ?? (taken.has(withPdfEnding(name)) ? t.value.nameTaken : null)
+  nameProblem(name) ?? taken.problem(withPdfEnding(name))
 
 /** More attached files than this are counted instead of named. */
 const MAX_NAMED = 3
@@ -1445,13 +1569,15 @@ async function combinePdfs(items: FileEntry[], name: string) {
 async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>) {
   const folder = here.value
   if (!folder || (await explainsBlocked(folder))) return
-  const taken = folder.nameSet(await folder.names())
+  const names = await namesOf(folder)
+  if (!names) return
+  const taken = folder.nameSet(names)
   const name = await ask({
     title: t.value.extractPages,
     confirm: t.value.save,
     input: {
       label: t.value.name,
-      value: folder.nameSet(await folder.names()).claim(suggestion),
+      value: folder.nameSet(names).claim(suggestion),
       check: (value) => newPdfProblem(value, taken),
     },
   })
@@ -1724,7 +1850,7 @@ async function sendItems(
   const send = async ({ signal, onProgress }: JobOptions) => {
     const [name, contents] = only
       ? [only.name, await readable(only, only.name, signal)]
-      : [zipName, await zipFile(zipName, items, { source, onSkip, onProgress }).read(signal)]
+      : [zipName, await zipFile(zipName, items, { source, onSkip, onUnnamed: skipUnnamed(skipped), onProgress }).read(signal)]
     const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
     const included = (await filesIn(items)).filter((found) => !isSkipped(found))
     if (skipped.length && !included.length) return skipped
@@ -1744,14 +1870,14 @@ async function sendItems(
   const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, source, 'rest', leftOut) }
   await runJob(t.value.preparingDownload, null, action, {
     problem: () => (isSent ? withNote(t.value.downloadedRest, note) : undefined),
-    failed: () => (only || sending === 'rest' ? undefined : others),
+    failed: () => (only || sending === 'rest' || isSent ? undefined : others),
   })
 }
 
 export const useFiles = () => ({
-  locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
-  offerReload, refresh, goTo, goToStart, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
+  locations, current, path, entries, listProblem, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
+  here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
+  offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,
   createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

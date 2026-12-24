@@ -52,6 +52,9 @@ export const fr: Messages = {
   onDiskHelp: (trash) =>
     `Ce sont les vrais fichiers de ce PC. Les modifications sont appliquées immédiatement. Les fichiers supprimés sont déplacés vers « ${trash} ».`,
   selectedCount: (count) => `Sélection : ${count}`,
+  selected: 'Sélectionné',
+  filesShown: (shown, total) => `Affichés : ${shown} sur ${total}`,
+  fileOpened: (name) => `${name} : ouvert`,
   selectionHelp: 'Cochez des fichiers pour les copier, les déplacer, les renommer ou les supprimer.',
   selectionActions: 'Actions pour la sélection',
   more: 'Plus',
@@ -90,6 +93,7 @@ export const fr: Messages = {
   emptyFolder: 'Ce dossier est vide.',
   dropHere: 'Déposez des fichiers ici pour les ajouter.',
   useAddFiles: 'Utilisez « Ajouter des fichiers » pour y mettre quelque chose.',
+  hiddenHere: 'Le navigateur peut masquer certains fichiers ici, comme les raccourcis et les noms qui commencent par un espace.',
   showMore: (left) => `Afficher plus (encore ${left})`,
 
   // Open file
@@ -153,6 +157,10 @@ export const fr: Messages = {
   renameTitle: (name) => `Renommer ${name}`,
   newName: 'Nouveau nom',
   deleteTitle: (what) => `Supprimer ${what} ?`,
+  unnamedItems: (count) =>
+    count === 1
+      ? '1 élément a un nom que le navigateur ne peut pas lire. Renommez-le dans votre gestionnaire de fichiers.'
+      : `${count} éléments ont un nom que le navigateur ne peut pas lire. Renommez-les dans votre gestionnaire de fichiers.`,
   incompleteFiles: (count) =>
     count === 1
       ? '1 fichier est incomplet ici, car son écriture a été interrompue :'
@@ -222,6 +230,10 @@ export const fr: Messages = {
 
   // Problems
   someFailed: 'Terminé, mais tout n’a pas fonctionné. Vérifiez les éléments ci-dessous.',
+  notDone: 'Non traité.',
+  partCopied: 'Seule une partie a été copiée.',
+  filesFinished: (count) => `Fichiers terminés avant cela : ${count}.`,
+  itemsFinished: (count) => `Éléments terminés avant cela : ${count}.`,
   opening: (name) => `Ouverture de ${name}`,
   reading: (name) => `Lecture de ${name}`,
   readingStopped: 'Arrêté. Rien n’a changé.',
@@ -229,6 +241,13 @@ export const fr: Messages = {
   cantOpen: (name, reason) => `Impossible d’ouvrir « ${name} ». ${reason}`,
   cantAddFolder: (reason) => `Impossible d’ajouter ce dossier. ${reason}`,
   cantSave: (name, reason) => `Impossible d’enregistrer ${name}. ${reason}`,
+  needsPermission: (name) => `Le navigateur a besoin de votre autorisation pour ouvrir « ${name} ».`,
+  cantFind: (name) => `« ${name} » est introuvable`,
+  cantFindHelp: 'Reconnectez le disque, ou vérifiez si le dossier a été déplacé ou renommé. Cette application n’a pas modifié vos fichiers.',
+  allowAccess: 'Autoriser l’accès',
+  tryAgain: 'Réessayer',
+  chooseFolderAgain: 'Choisir à nouveau le dossier',
+  removeFromListShort: 'Retirer de la liste',
   allowOpen: (name) => `Impossible d’ouvrir « ${name} » sans autorisation. Réessayez, et autorisez l’accès lorsque le navigateur le demande.`,
   allowChanges: (name) => `Cette action nécessite l’autorisation de modifier « ${name} ». Réessayez, et autorisez-la lorsque le navigateur le demande.`,
   archiveIncomplete: 'Certains éléments de cette archive ne peuvent pas être affichés.',
@@ -264,6 +283,8 @@ export const fr: Messages = {
   nameMissing: 'Entrez un nom.',
   nameCharacters: 'Un nom ne peut pas contenir < > : " / \\ | ? *',
   nameEnd: 'Un nom ne peut pas se terminer par un point ou un espace.',
+  nameStart: 'Un nom ne peut pas commencer par un espace ou ~.',
+  nameInvisible: 'Ce nom contient un caractère que le navigateur n’autorise pas, comme un emoji composé ou un caractère invisible.',
   nameReserved: 'Windows réserve ce nom. Choisissez-en un autre.',
   nameTooLong: 'Ce nom est trop long.',
   errors: {
@@ -276,9 +297,14 @@ export const fr: Messages = {
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
     refusedName: (name: string) => `Le navigateur ne laisse pas les sites créer « ${name} ». Faites-le dans votre gestionnaire de fichiers.`,
     changed: 'Un autre programme l’a modifié entre-temps.',
-    inUse: 'Un autre programme est en train de l’utiliser. Fermez ce programme et réessayez.',
+    inUse: 'La modification est impossible. Si un autre programme l’utilise, fermez ce programme et réessayez. Sinon, le fichier, le dossier ou le disque est peut-être en lecture seule ou protégé en écriture.',
+    noReadAccess: 'Ce dossier ne peut pas être lu. Vous n’y avez peut-être pas accès sur ce PC. Vérifiez-le dans votre gestionnaire de fichiers.',
+    diskGone: (folder) => `« ${folder} » a disparu ou est inaccessible. Vérifiez que le disque est connecté.`,
     noSpace: 'L’espace libre est insuffisant. Supprimez des fichiers, ou choisissez un autre lecteur.',
+    disk: 'Le disque a signalé une erreur. Réessayez ou utilisez un autre disque.',
+    largeFile: 'Ce disque n’accepte peut-être pas les fichiers de plus de 4 Go (FAT32). Utilisez un autre disque ou formatez-le en exFAT. Le formatage efface tout son contenu.',
     badName: 'Le navigateur n’autorise pas ce nom de fichier ou ce type de fichier.',
+    longName: 'Ce nom est trop long pour que le navigateur puisse l’écrire.',
     unsafe: 'Le navigateur a bloqué ce fichier, le jugeant dangereux.',
     otherPassword: 'Il a un autre mot de passe que celui que vous avez saisi. Ouvrez à nouveau l’archive avec ce mot de passe.',
     missingPart:
@@ -485,7 +511,7 @@ export const fr: Messages = {
   larger: 'Agrandir',
   smaller: 'Réduire',
   removeStamp: 'Retirer de la page',
-  done: 'Terminé',
+  backToPages: 'Retour à toutes les pages',
   unsupportedCharacters: (characters) => `Ces caractères ne peuvent pas être insérés dans un PDF ici : ${characters}`,
   signedTitle: 'Ce PDF comporte une signature numérique',
   signedBody: 'L’enregistrement des modifications rend cette signature invalide.',

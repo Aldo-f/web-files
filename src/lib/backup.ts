@@ -39,6 +39,8 @@ export const MAX_DAYS = 7
 
 /** After this time, what is still in use is offered later. */
 const PATIENCE = 1000
+/** After this time, the tab counts as open. Waiting longer would take the backup of a tab that is reloaded. */
+const MAX_WAIT = 15_000
 
 const inUse = (tab: string) => `backup ${tab}`
 /** Writing in one tab and clearing in another never happen at the same time. */
@@ -135,18 +137,19 @@ export class Backups {
 
   /**
    * Offers what tabs left behind that are gone. No other tab offers these while this one is open.
-   * The browser can free the locks of a tab some seconds after a crash, and the others are still
-   * open. Those are offered when they are gone.
+   * The browser can free the locks of a tab some seconds after a crash. What is in that tab is
+   * offered then.
    */
   async findLeft(offer: (left: Backup[]) => void): Promise<void> {
     const folder = await allBackups()
     if (!folder) return
     const tabs: string[] = []
     for await (const tab of folder.keys()) if (!this.claims.has(tab)) tabs.push(tab)
+    const giveUp = AbortSignal.timeout(MAX_WAIT)
     let isLate = false
     const found: Backup[] = []
     const checks = tabs.map(async (tab) => {
-      await this.claimTab(tab)
+      await this.claimTab(tab, giveUp)
       const backups = await this.readTab(tab)
       if (!backups.length) await alone(() => this.removeTab(tab))
       else if (isLate) offer(backups)
@@ -173,8 +176,8 @@ export class Backups {
     this.kept.clear()
   }
 
-  private async claimTab(tab: string) {
-    if (!this.claims.has(tab)) this.claims.set(tab, await claim(inUse(tab)))
+  private async claimTab(tab: string, signal?: AbortSignal) {
+    if (!this.claims.has(tab)) this.claims.set(tab, await claim(inUse(tab), signal))
   }
 
   private async keepOne(item: Unsaved): Promise<BackupProblem['reason'] | null> {

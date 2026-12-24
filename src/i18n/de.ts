@@ -52,6 +52,9 @@ export const de: Messages = {
   onDiskHelp: (trash) =>
     `Das sind die echten Dateien auf diesem PC. Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
   selectedCount: (count) => `${count} ausgewählt`,
+  selected: 'Ausgewählt',
+  filesShown: (shown, total) => `${shown} von ${total} angezeigt`,
+  fileOpened: (name) => `${name} geöffnet`,
   selectionHelp: 'Haken Sie Dateien an, um sie zu kopieren, zu verschieben, umzubenennen oder zu löschen.',
   selectionActions: 'Aktionen für die Auswahl',
   more: 'Mehr',
@@ -90,6 +93,7 @@ export const de: Messages = {
   emptyFolder: 'Dieser Ordner ist leer.',
   dropHere: 'Legen Sie Dateien hier ab, um sie hinzuzufügen.',
   useAddFiles: 'Verwenden Sie „Dateien hinzufügen“, um etwas hineinzulegen.',
+  hiddenHere: 'Der Browser kann hier Dateien verbergen, zum Beispiel Verknüpfungen und Namen, die mit einem Leerzeichen beginnen.',
   showMore: (left) => `Mehr anzeigen (noch ${left})`,
 
   // Open file
@@ -153,6 +157,10 @@ export const de: Messages = {
   renameTitle: (name) => `${name} umbenennen`,
   newName: 'Neuer Name',
   deleteTitle: (what) => `${what} löschen?`,
+  unnamedItems: (count) =>
+    count === 1
+      ? '1 Element hat einen Namen, den der Browser nicht lesen kann. Benennen Sie es in Ihrem Dateimanager um.'
+      : `${count} Elemente haben einen Namen, den der Browser nicht lesen kann. Benennen Sie sie in Ihrem Dateimanager um.`,
   incompleteFiles: (count) =>
     count === 1
       ? '1 Datei ist hier unvollständig, weil das Schreiben unterbrochen wurde:'
@@ -222,6 +230,10 @@ export const de: Messages = {
 
   // Problems
   someFailed: 'Fertig, aber nicht alles hat geklappt. Prüfen Sie die Elemente unten.',
+  notDone: 'Nicht erledigt.',
+  partCopied: 'Nur ein Teil wurde kopiert.',
+  filesFinished: (count) => `Davor abgeschlossene Dateien: ${count}.`,
+  itemsFinished: (count) => `Davor abgeschlossene Elemente: ${count}.`,
   opening: (name) => `${name} wird geöffnet`,
   reading: (name) => `${name} wird gelesen`,
   readingStopped: 'Abgebrochen. Es hat sich nichts geändert.',
@@ -229,6 +241,13 @@ export const de: Messages = {
   cantOpen: (name, reason) => `„${name}“ kann nicht geöffnet werden. ${reason}`,
   cantAddFolder: (reason) => `Dieser Ordner kann nicht hinzugefügt werden. ${reason}`,
   cantSave: (name, reason) => `${name} kann nicht gespeichert werden. ${reason}`,
+  needsPermission: (name) => `Der Browser benötigt Ihre Erlaubnis, um „${name}“ zu öffnen.`,
+  cantFind: (name) => `„${name}“ wurde nicht gefunden`,
+  cantFindHelp: 'Schließen Sie das Laufwerk wieder an oder prüfen Sie, ob der Ordner verschoben oder umbenannt wurde. Diese App hat Ihre Dateien nicht geändert.',
+  allowAccess: 'Zugriff erlauben',
+  tryAgain: 'Erneut versuchen',
+  chooseFolderAgain: 'Ordner erneut auswählen',
+  removeFromListShort: 'Aus der Liste entfernen',
   allowOpen: (name) => `„${name}“ kann ohne Zugriff nicht geöffnet werden. Versuchen Sie es erneut, und erlauben Sie den Zugriff, wenn der Browser danach fragt.`,
   allowChanges: (name) => `Dafür ist die Erlaubnis nötig, „${name}“ zu ändern. Versuchen Sie es erneut, und stimmen Sie zu, wenn der Browser danach fragt.`,
   archiveIncomplete: 'Einige Elemente in diesem Archiv können nicht angezeigt werden.',
@@ -264,6 +283,8 @@ export const de: Messages = {
   nameMissing: 'Geben Sie einen Namen ein.',
   nameCharacters: 'Ein Name darf diese Zeichen nicht enthalten: < > : " / \\ | ? *',
   nameEnd: 'Ein Name darf nicht mit einem Punkt oder einem Leerzeichen enden.',
+  nameStart: 'Ein Name darf nicht mit einem Leerzeichen oder ~ beginnen.',
+  nameInvisible: 'Dieser Name enthält ein Zeichen, das der Browser nicht zulässt, zum Beispiel ein zusammengesetztes Emoji oder ein unsichtbares Zeichen.',
   nameReserved: 'Windows reserviert diesen Namen. Wählen Sie einen anderen Namen.',
   nameTooLong: 'Dieser Name ist zu lang.',
   errors: {
@@ -276,9 +297,14 @@ export const de: Messages = {
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',
     refusedName: (name: string) => `Der Browser erlaubt Websites nicht, „${name}“ zu erstellen. Machen Sie das in Ihrem Dateimanager.`,
     changed: 'Ein anderes Programm hat die Datei inzwischen geändert.',
-    inUse: 'Ein anderes Programm verwendet die Datei gerade. Schließen Sie dieses Programm und versuchen Sie es erneut.',
+    inUse: 'Das Ändern ist nicht möglich. Wenn ein anderes Programm darauf zugreift, schließen Sie es und versuchen Sie es erneut. Andernfalls ist die Datei, der Ordner oder der Datenträger möglicherweise schreibgeschützt.',
+    noReadAccess: 'Dieser Ordner kann nicht gelesen werden. Möglicherweise haben Sie auf diesem PC keinen Zugriff darauf. Prüfen Sie das in Ihrem Dateimanager.',
+    diskGone: (folder) => `„${folder}“ ist nicht mehr vorhanden oder nicht erreichbar. Prüfen Sie, ob der Datenträger angeschlossen ist.`,
     noSpace: 'Es ist nicht genügend Speicherplatz vorhanden. Löschen Sie einige Dateien, oder wählen Sie ein anderes Laufwerk.',
+    disk: 'Der Datenträger hat einen Fehler gemeldet. Versuchen Sie es erneut oder verwenden Sie einen anderen Datenträger.',
+    largeFile: 'Dieser Datenträger akzeptiert möglicherweise keine Dateien über 4 GB (FAT32). Verwenden Sie einen anderen Datenträger oder formatieren Sie ihn als exFAT. Beim Formatieren wird alles darauf gelöscht.',
     badName: 'Der Browser lässt diesen Dateinamen oder Dateityp nicht zu.',
+    longName: 'Dieser Name ist zu lang. Der Browser kann ihn nicht schreiben.',
     unsafe: 'Der Browser hat diese Datei als unsicher blockiert.',
     otherPassword: 'Es hat ein anderes Passwort als das eingegebene. Öffnen Sie das Archiv noch einmal mit diesem Passwort.',
     missingPart:
@@ -485,7 +511,7 @@ export const de: Messages = {
   larger: 'Größer',
   smaller: 'Kleiner',
   removeStamp: 'Von der Seite entfernen',
-  done: 'Fertig',
+  backToPages: 'Zurück zu allen Seiten',
   unsupportedCharacters: (characters) => `Diese Zeichen können hier nicht in eine PDF-Datei eingefügt werden: ${characters}`,
   signedTitle: 'Diese PDF-Datei hat eine digitale Signatur',
   signedBody: 'Durch das Speichern der Änderungen wird diese Signatur ungültig.',

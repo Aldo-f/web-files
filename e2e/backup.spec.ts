@@ -47,10 +47,17 @@ test('edited files of every tab come back after a crash', async ({ context, brow
   // Opened after that, because tabs of one site can share a process.
   const page = await context.newPage()
   await page.goto('./')
-  const dialog = question(page, 'Bring back 2 edited files?')
-  await expect(dialog).toContainText('answers.txt')
-  await expect(dialog).toContainText('notes.txt')
-  await dialog.getByRole('button', { name: 'Bring back' }).click()
+  // The browser can keep a crashed tab for some seconds. Then its files come in a second question.
+  const offered: string[] = []
+  await expect(async () => {
+    const dialog = question(page, /^Bring back/)
+    if (await dialog.isVisible()) {
+      offered.push(await dialog.innerText())
+      await dialog.getByRole('button', { name: 'Bring back' }).click()
+    }
+    expect(offered.join()).toMatch(/answers\.txt/)
+    expect(offered.join()).toMatch(/notes\.txt/)
+  }).toPass({ timeout: 20_000 })
   await page.locator('[data-entry]').filter({ hasText: 'answers.txt' }).click()
   await expect(page.locator('.editor textarea')).toHaveValue('my answers')
   expect(await stored(page)).toContain('my answers')

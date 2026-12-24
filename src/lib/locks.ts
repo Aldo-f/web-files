@@ -24,9 +24,9 @@ export async function whenUnused<T>(name: string, action: () => Promise<T>): Pro
 }
 
 /** Waits until no other tab uses this name, and keeps it until the returned function is called or the tab closes. */
-export async function claim(name: string): Promise<() => void> {
+export async function claim(name: string, signal?: AbortSignal): Promise<() => void> {
   return new Promise((resolve, reject) => {
     const hold = () => new Promise<void>((release) => resolve(release))
-    navigator.locks.request(`${PREFIX} ${name}`, {}, hold).catch(reject)
+    navigator.locks.request(`${PREFIX} ${name}`, { signal }, hold).catch(reject)
   })
 }

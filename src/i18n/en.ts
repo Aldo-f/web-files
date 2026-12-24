@@ -51,6 +51,9 @@ export const en = {
   onDiskHelp: (trash: string) =>
     `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
+  selected: 'Selected',
+  filesShown: (shown: number, total: number) => `${shown} of ${total} shown`,
+  fileOpened: (name: string) => `${name} opened`,
   selectionHelp: 'Tick files to copy, move, rename or delete them.',
   selectionActions: 'Actions for the selection',
   more: 'More',
@@ -90,6 +93,7 @@ export const en = {
   emptyFolder: 'This folder is empty.',
   dropHere: 'Drop files here to add them.',
   useAddFiles: 'Use “Add files” to put something in it.',
+  hiddenHere: 'The browser can hide some files here, such as shortcuts, and names that start with a space.',
   showMore: (left: number) => `Show more (${left} left)`,
 
   // Open file
@@ -153,6 +157,10 @@ export const en = {
   renameTitle: (name: string) => `Rename ${name}`,
   newName: 'New name',
   deleteTitle: (what: string) => `Delete ${what}?`,
+  unnamedItems: (count: number) =>
+    count === 1
+      ? '1 item has a name that the browser can’t read. Rename it in the file manager.'
+      : `${count} items have a name that the browser can’t read. Rename them in the file manager.`,
   incompleteFiles: (count: number) =>
     count === 1
       ? '1 file here is incomplete, because writing it was interrupted:'
@@ -222,6 +230,10 @@ export const en = {
 
   // Problems
   someFailed: 'Finished, but not everything worked. Check the items below.',
+  notDone: 'Not done.',
+  partCopied: 'Only a part was copied.',
+  filesFinished: (count: number) => `Files finished before that: ${count}.`,
+  itemsFinished: (count: number) => `Items finished before that: ${count}.`,
   opening: (name: string) => `Opening ${name}`,
   reading: (name: string) => `Reading ${name}`,
   readingStopped: 'Stopped. Nothing has changed.',
@@ -229,6 +241,13 @@ export const en = {
   cantOpen: (name: string, reason: string) => `Can’t open “${name}”. ${reason}`,
   cantAddFolder: (reason: string) => `Can’t add this folder. ${reason}`,
   cantSave: (name: string, reason: string) => `Can’t save ${name}. ${reason}`,
+  needsPermission: (name: string) => `The browser needs your permission to open “${name}”.`,
+  cantFind: (name: string) => `Can’t find “${name}”`,
+  cantFindHelp: 'Connect the drive again, or check if the folder was moved or renamed. Your files were not changed by this app.',
+  allowAccess: 'Allow access',
+  tryAgain: 'Try again',
+  chooseFolderAgain: 'Choose the folder again',
+  removeFromListShort: 'Remove from list',
   allowOpen: (name: string) => `“${name}” can’t be opened without access. Try again, and allow it when the browser asks.`,
   allowChanges: (name: string) => `This needs permission to change “${name}”. Try again, and allow it when the browser asks.`,
   archiveIncomplete: 'Some items in this archive can’t be shown.',
@@ -264,6 +283,8 @@ export const en = {
   nameMissing: 'Enter a name.',
   nameCharacters: 'A name can’t contain < > : " / \\ | ? *',
   nameEnd: 'A name can’t end with a dot or a space.',
+  nameStart: 'A name can’t start with a space or ~.',
+  nameInvisible: 'This name has a character that the browser doesn’t allow, such as a joined emoji or an invisible character.',
   nameReserved: 'Windows reserves this name. Choose another one.',
   nameTooLong: 'This name is too long.',
   errors: {
@@ -276,9 +297,14 @@ export const en = {
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
     refusedName: (name: string) => `The browser doesn’t let sites create “${name}”. Do this in your file manager.`,
     changed: 'Another program changed it in the meantime.',
-    inUse: 'Another program is using it. Close that program and try again.',
+    inUse: 'It can’t be changed. If another program is using it, close that program and try again. Otherwise the file, folder or disk may be read-only or write-protected.',
+    noReadAccess: 'This folder can’t be read. You may not have access to it on this PC. Check that in your file manager.',
+    diskGone: (folder: string) => `“${folder}” is gone or can’t be reached. Check that the disk is connected.`,
     noSpace: 'There is not enough free space. Delete some files, or choose another drive.',
+    disk: 'The disk gave an error. Try again, or use another disk.',
+    largeFile: 'This disk may not accept files over 4 GB (FAT32). Use another disk or format it as exFAT. Formatting erases everything on it.',
     badName: 'The browser doesn’t allow this file name or file type.',
+    longName: 'This name is too long for the browser to write.',
     unsafe: 'The browser blocked this file as unsafe.',
     otherPassword: 'It has another password than the one you typed. Open the archive again with that password.',
     missingPart:
@@ -483,7 +509,7 @@ export const en = {
   larger: 'Larger',
   smaller: 'Smaller',
   removeStamp: 'Remove from page',
-  done: 'Done',
+  backToPages: 'Back to all pages',
   unsupportedCharacters: (characters: string) => `These characters can’t be put in a PDF here: ${characters}`,
   signedTitle: 'This PDF has a digital signature',
   signedBody: 'Saving changes makes that signature invalid.',
