@@ -69,6 +69,7 @@ async function showResult(page: Page) {
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   // Opens the file three times, and draws the page.
   await expect(page.getByRole('heading', { name: 'Check the result' })).toBeFocused({ timeout: 20_000 })
+  await expect(page.getByRole('list', { name: 'Pages' })).toHaveCount(0)
 }
 
 async function saveCopy(page: Page) {
