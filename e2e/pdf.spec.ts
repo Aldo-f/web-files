@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { PDFDocument, PDFName } from 'pdf-lib'
-import { expect, openFiles, test, testFile } from './fixtures'
+import { chooseAction, expect, openFiles, test, testFile } from './fixtures'
 
 const makePdf = async (count: number) => {
   const document = await PDFDocument.create()
@@ -293,4 +293,28 @@ test('says that text on a page is not saved yet, with one way back', async ({ pa
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved one.pdf.')).toBeVisible()
   await expect(status).toHaveCount(0)
+})
+
+test('puts a picture on an A4 page, or on one of its own size', async ({ page }) => {
+  const picture = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(1600, 800)
+    canvas.getContext('2d')!.fillRect(8, 8, 30, 20)
+    return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())]
+  })
+  await openFiles(page, testFile('photo.png', Buffer.from(picture)))
+  await page.getByRole('checkbox', { name: 'photo.png' }).check()
+  const create = async (size: string) => {
+    await chooseAction(page, 'Create PDF')
+    const dialog = page.getByRole('dialog')
+    const choice = dialog.getByRole('combobox', { name: 'Page size for photos and pictures' })
+    await expect(choice).toHaveValue('a4')
+    await choice.selectOption(size)
+    await dialog.getByRole('textbox', { name: 'Name' }).fill(`${size.slice(0, 2)}.pdf`)
+    await dialog.getByRole('button', { name: 'Create PDF' }).click()
+    await page.getByRole('button', { name: `${size.slice(0, 2)}.pdf Not downloaded`, exact: true }).click()
+    const { width, height } = (await PDFDocument.load(await downloadOpened(page))).getPage(0).getSize()
+    return [Math.round(width), Math.round(height)]
+  }
+  expect(await create('A4')).toEqual([842, 595])
+  expect(await create('Same as the picture')).toEqual([1200, 600])
 })

@@ -9,11 +9,13 @@ import { giveFocus } from '@/lib/focus'
 import { splitName, withEnding } from '@/lib/names'
 import { explainError, explainSaveError } from '@/lib/operations'
 import {
-  changePages, checkPdf, extractPages, formatPages, moveItems, parsePages, quarterTurns,
-  PdfError, type PageChoice, type Stamp,
+  changePages, checkPdf, extractPages, formatPages, isBox, moveItems, parsePages, quarterTurns,
+  PdfError, type PageChoice, type Placed, type Stamp,
 } from '@/lib/pdf'
+import { blackOut, type BlackedOut } from '@/lib/pdfBlackOut'
 import type { PdfDetails } from '@/lib/pdfDetails'
 import { openPages, type PdfPages } from '@/lib/pdfPages'
+import PdfBlackedOut from './PdfBlackedOut.vue'
 import PdfPage from './PdfPage.vue'
 import PdfStamp from './PdfStamp.vue'
 import UnsavedText from './UnsavedText.vue'
@@ -31,7 +33,7 @@ const pdf = shallowRef<PdfPages | null>(null)
 const choices = shallowRef<PageChoice[]>([])
 /** The pages in the original file that are selected, so a selection survives moving. */
 const selected = shallowRef<ReadonlySet<number>>(new Set())
-const stamps = shallowRef<Stamp[]>([])
+const stamps = shallowRef<Placed[]>([])
 const stamping = ref<number | null>(null)
 const range = ref<string | null>(null)
 const rangeProblem = ref(false)
@@ -64,6 +66,12 @@ const detailNames = computed(() => {
   if (attachments) names.push(t.value.attachedFiles(attachments))
   return names.join(', ')
 })
+
+/** Something is only blacked out in the result, which is shown before it is saved. */
+const result = shallowRef<(BlackedOut & { isPart: boolean }) | null>(null)
+const blackingOut = ref(false)
+/** Someone saw the result, and wants it in place of the original. */
+let isApproved = false
 
 const stampedPosition = computed(() => choices.value.findIndex(({ index }) => index === stamping.value))
 const pageStamps = computed({
@@ -231,23 +239,71 @@ function toggleExtract() {
   rangeProblem.value = false
 }
 
+const hasBoxes = (pages: PageChoice[]) => stamps.value.some((item) => isBox(item) && pages.some(({ index }) => index === item.page))
+const withoutBoxes = () => stamps.value.filter((item): item is Stamp => !isBox(item))
+
+async function showBlackedOut(pages: PageChoice[], isPart = false) {
+  if (blackingOut.value) return
+  problem.value = null
+  blackingOut.value = true
+  try {
+    const made = await blackOut(props.file, props.file.name, pages, stamps.value, isPart)
+    if (active) result.value = { ...made, isPart }
+  } catch (error) {
+    problem.value = () => explainSaveError(error)
+  } finally {
+    blackingOut.value = false
+  }
+}
+
+function closeResult() {
+  result.value = null
+  giveFocus(() => addButton.value)
+}
+
+async function saveBlackedOut() {
+  const { file, isPart } = result.value!
+  const suggestion = withEnding(splitName(props.file.name).base, ` - ${t.value.blackedOutName}.pdf`)
+  const isSaved = await savePdfCopy(suggestion, async (name) => new File([file], name, { type: file.type }))
+  if (!isSaved || !active) return
+  result.value = null
+  range.value = null
+  if (!isPart) startOver()
+}
+
+function replaceOriginal() {
+  isApproved = true
+  emit('save')
+}
+
 async function extract() {
   const chosen = parsePages(range.value ?? '', choices.value.length)
   rangeProblem.value = !chosen
   if (!chosen) return
   const pages = chosen.map((position) => choices.value[position]!)
+  if (hasBoxes(pages)) return showBlackedOut(pages, true)
   const list = formatPages(chosen)
   const { extractedPages, extractedCount } = t.value
   const ending = list.length > MAX_LIST ? extractedCount(chosen.length) : extractedPages(list)
   const suggestion = withEnding(splitName(props.file.name).base, ` - ${ending}.pdf`)
-  await savePdfCopy(suggestion, (name) => extractPages(props.file, name, pages, stamps.value))
+  await savePdfCopy(suggestion, (name) => extractPages(props.file, name, pages, withoutBoxes()))
 }
 
 async function makeFile(): Promise<File | null> {
+  const made = isApproved ? result.value : null
+  isApproved = false
+  if (hasBoxes(choices.value) && !made) {
+    stamping.value = null
+    // An open result can be of a part of the pages.
+    result.value = null
+    await showBlackedOut(choices.value)
+    return null
+  }
   if (signed && !(await mayBreakSignature())) return null
+  if (made) return made.file
   problem.value = null
   try {
-    return await changePages(props.file, props.file.name, choices.value, stamps.value, removesDetails.value)
+    return await changePages(props.file, props.file.name, choices.value, withoutBoxes(), removesDetails.value)
   } catch (error) {
     problem.value = () => explainSaveError(error)
     return null
@@ -263,8 +319,21 @@ defineExpose({ makeFile })
     <p v-if="problem" class="problem" role="alert">{{ problem() }}</p>
     <p v-else-if="!pdf" class="help" role="status">{{ t.loadingPreview }}</p>
 
+    <p v-if="blackingOut" class="help" role="status">{{ t.blackingOut }}</p>
+
+    <PdfBlackedOut
+      v-if="result"
+      :result="result"
+      :replaces="!result.isPart"
+      :saving="saving"
+      @copy="saveBlackedOut"
+      @replace="replaceOriginal"
+      @back="closeResult"
+      @error="(error) => { result = null; problem = () => explainError(error) }"
+    />
+
     <PdfStamp
-      v-if="pdf && stamping !== null"
+      v-else-if="pdf && stamping !== null"
       v-model="pageStamps"
       :pages="pdf"
       :index="stamping"
@@ -276,7 +345,7 @@ defineExpose({ makeFile })
       <span class="saving"><UnsavedText :shown="changed" /></span>
     </footer>
 
-    <template v-if="pdf && stamping === null">
+    <template v-if="pdf && stamping === null && !result">
       <div class="selecting">
         <p aria-live="polite">{{ positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
         <button ref="selectButton" type="button" class="button" :disabled="positions.length === choices.length" @click="selectAll(true); giveFocus(() => clearButton)">{{ t.selectAll }}</button>
@@ -357,7 +426,7 @@ defineExpose({ makeFile })
         </button>
         <span class="saving">
           <UnsavedText :shown="changed" />
-          <button type="button" class="button primary" :disabled="!changed || saving" @click="emit('save')">
+          <button type="button" class="button primary" :disabled="!changed || saving || blackingOut" @click="hasBoxes(choices) ? showBlackedOut(choices) : emit('save')">
             <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
           </button>
         </span>
