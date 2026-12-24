@@ -279,6 +279,7 @@ export const fr: Messages = {
     noSpace: 'L’espace libre est insuffisant. Supprimez des fichiers, ou choisissez un autre lecteur.',
     badName: 'Le navigateur n’autorise pas ce nom de fichier ou ce type de fichier.',
     unsafe: 'Le navigateur a bloqué ce fichier, le jugeant dangereux.',
+    otherPassword: 'Il a un autre mot de passe que celui que vous avez saisi. Ouvrez à nouveau l’archive avec ce mot de passe.',
     missingPart:
       'Une partie de Web Files ne peut pas être chargée. Le site a probablement été mis à jour, ou il n’y a pas de connexion. Enregistrez ou téléchargez votre travail, puis rechargez cette page.',
   },
