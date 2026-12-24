@@ -403,6 +403,17 @@ describe('what comes from an archive with a password', () => {
     await vi.waitFor(() => expect(contents()).toEqual([]))
   })
 
+  it('is not kept in a PDF that is made from it', async () => {
+    const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
+    await openLocked(tab, 'box.zip', 'a.txt')
+    await copyOut(tab, 'copy', 'a.txt')
+    await tab.files.open(find(tab, 'a.txt'))
+    const saving = tab.files.savePdfCopy('pages.pdf', async (name) => new File([SECRET], name))
+    await tab.answer('pages.pdf')
+    expect(await saving).toBe(true)
+    await expectNothing(tab, /no backup of pages\.pdf,/)
+  })
+
   it('is not kept when the archive hides its names, because a zip shows them', async () => {
     const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
     await openLocked(tab, 'box.zip', 'a.txt')
