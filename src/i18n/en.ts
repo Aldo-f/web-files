@@ -270,6 +270,7 @@ export const en = {
     noSpace: 'There is not enough free space.',
     badName: 'The browser doesn’t allow this file name or file type.',
     unsafe: 'The browser blocked this file as unsafe.',
+    otherPassword: 'It has another password than the one you typed. Open the archive again with that password.',
     missingPart:
       'A part of Web Files can’t be loaded. The site was probably updated, or there is no connection. Save or download your work, then reload this page.',
   },

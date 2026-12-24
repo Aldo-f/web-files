@@ -800,6 +800,19 @@ describe('saving another archive as a zip', () => {
   })
 })
 
+it('says that a file in a zip has another password', async () => {
+  const writer = new ZipWriter(new BlobWriter())
+  for (const name of ['one', 'two']) await writer.add(name, new TextReader(name), { password: name })
+  await files.openUploads([fileEntry(new File([await writer.close()], 'mixed.zip'))])
+  const downloading = files.downloadItems([entry('one'), entry('two')])
+  await answer('two')
+  await downloading
+  expect(files.notice.value).toMatchObject({
+    failures: [{ name: 'one', reason: expect.stringContaining('It has another password') }],
+    action: { label: 'Download the others' },
+  })
+})
+
 describe('a new zip of files in an archive', () => {
   const CONTENTS = { 'a.txt': 'a', 'dir/b.txt': 'b', 'dir/c.txt': 'c' }
 
