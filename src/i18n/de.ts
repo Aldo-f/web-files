@@ -100,7 +100,8 @@ export const de: Messages = {
   notSaved: 'Noch nicht gespeichert',
   contentsOf: (name) => `Inhalt von ${name}`,
   loadingPreview: 'Vorschau wird geladen…',
-  noPreview: 'Für diese Art von Datei gibt es keine Vorschau. Sie können sie dennoch herunterladen, kopieren oder verschieben.',
+  noPreview: 'Für diese Art von Datei gibt es keine Vorschau.',
+  canStillDownload: 'Sie können sie dennoch herunterladen, kopieren oder verschieben.',
   tooLargeInZip: 'Diese Datei ist zu groß, um sie direkt im Archiv anzuzeigen. Entpacken Sie sie bitte zuerst.',
   cantShow: (reason) => `Diese Datei kann nicht angezeigt werden. ${reason}`,
   onlySound:
@@ -295,9 +296,12 @@ export const de: Messages = {
 
   // Suspicious files
   risks: {
-    hiddenDirection: () => 'Der Name enthält versteckte Zeichen, um den Anschein zu erwecken, es handele sich um eine andere Art von Datei. Öffnen Sie die Datei nicht.',
-    doubleExtension: () => 'Ein Programm, das vorgibt, ein Dokument oder ein Bild zu sein. Öffnen Sie es nicht.',
-    hiddenProgram: () => 'Der Inhalt ist ein Programm, doch der Name lässt etwas anderes vermuten. Öffnen Sie die Datei nicht.',
+    hiddenDirection: () =>
+      'Der Name enthält versteckte Zeichen, um den Anschein zu erwecken, es handele sich um eine andere Art von Datei. Hier ansehen ist sicher, aber öffnen Sie die Datei nicht auf Ihrem PC. Am besten löschen Sie sie.',
+    doubleExtension: () =>
+      'Ein Programm, das vorgibt, ein Dokument oder ein Bild zu sein. Hier ansehen ist sicher, aber öffnen Sie die Datei nicht auf Ihrem PC. Am besten löschen Sie sie.',
+    hiddenProgram: () =>
+      'Der Inhalt ist ein Programm, doch der Name lässt etwas anderes vermuten. Hier ansehen ist sicher, aber öffnen Sie die Datei nicht auf Ihrem PC. Am besten löschen Sie sie.',
     program: () => 'Dies ist ein Programm. Führen Sie es nur aus, wenn Sie der Quelle vertrauen.',
     script: () => 'Dies ist ein Skript, das Änderungen an Ihrem PC vornehmen kann. Führen Sie es nur aus, wenn Sie der Quelle vertrauen.',
     shortcut: () => 'Dies ist eine Verknüpfung. Sie kann etwas anderes öffnen als angegeben.',
@@ -305,8 +309,10 @@ export const de: Messages = {
     diskImage: () => 'Dies ist ein Datenträgerabbild. Für Dateien darin zeigt Windows nicht die Warnung an, die es bei Downloads gibt.',
     loader: () => 'Diese Art von Dokument kann andere Programme starten oder herunterladen. Öffnen Sie es nur, wenn Sie der Quelle vertrauen.',
     macros: () => 'Dieses Dokument kann Makros enthalten, also kleine Programme.',
-    mismatch: (actual) => `Der Inhalt ist vom Typ ${actual}, was nicht zum Namen passt.`,
+    mismatch: (actual) =>
+      `Der Inhalt ist vom Typ ${actual}, was nicht zum Namen passt. Wenn Sie das nicht erwartet haben, fragen Sie den Absender.`,
   },
+  deleteOriginal: 'Löschen Sie auch das Original, zum Beispiel im Ordner „Downloads“.',
   riskLevels: { danger: 'Gefährlich', caution: 'Vorsicht' },
   risksTitle: (count) => (count === 1 ? '1 verdächtige Datei' : `${count} verdächtige Dateien`),
   risksBody: 'Dies ist eine kurze Überprüfung von Namen und Dateitypen, kein Virenscan.',
