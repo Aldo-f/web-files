@@ -34,7 +34,7 @@ test('two folders with the same name can be told apart, also after a reload', as
 
   await page.reload()
   await expect(names(page)).toHaveCount(2)
-  await page.getByRole('button', { name: /^disk \(2\) Real files/ }).click()
+  await page.getByRole('navigation', { name: 'Locations' }).getByRole('button', { name: /^disk \(2\) Real files/ }).click()
   await expect(page.locator('[data-entry]').filter({ hasText: 'inside2' })).toBeVisible()
 })
 

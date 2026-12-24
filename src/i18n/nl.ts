@@ -38,12 +38,15 @@ export const nl: Messages = {
 
   // Welcome
   welcomeTitle: 'Open een bestand, een zip of een map',
-  openFilesHelp:
-    'Bekijk of bewerk kopieën van bestanden en zips. De originelen veranderen niet, ook niet als je hier iets verwijdert, tenzij je er bij het opslaan zelf een vervangt. Download het resultaat om je wijzigingen te bewaren. Je kunt bestanden ook hierheen slepen.',
-  checkDownloadsHelp:
-    'Kies je map Downloads om een kopie ervan te bekijken. Als je hier iets verwijdert of bewerkt, verandert de echte map niet. De browser noemt dit ‘uploaden’, maar je bestanden blijven op deze pc.',
-  addFolderHelp:
-    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt met de bestanden zelf. De browser onthoudt de map meestal. De map Downloads zelf kun je niet toevoegen. Gebruik daarvoor ‘Downloads bekijken’.',
+  continueIn: 'Verdergaan in',
+  openFilesHelp: 'Bekijk of bewerk bestanden en zips. Download het resultaat om het te bewaren.',
+  checkDownloadsHelp: 'Bekijk je map Downloads en vind verdachte bestanden.',
+  workInFolder: 'Werken in een map of op een usb-stick',
+  workInFolderHelp: 'Hernoem, verplaats en verwijder de bestanden zelf.',
+  worksOnCopy: 'Werkt met een kopie',
+  changesRealFiles: 'Verandert de echte bestanden',
+  dropAnywhere: 'Of sleep bestanden naar deze pagina.',
+  uploadNote: 'De browser noemt het openen van bestanden soms ‘uploaden’, maar ze worden nooit naar een server gestuurd.',
   addFolderUnsupported:
     'Deze browser kan niet rechtstreeks in een map werken. Gebruik daarvoor Edge of Chrome op een computer.',
 
