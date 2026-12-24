@@ -515,13 +515,12 @@ td.name .label {
   text-align: end;
 }
 
+/* These go on to a second line for someone who sets wider text. */
 td.modified,
 td.size {
-  overflow: hidden;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 td.modified {

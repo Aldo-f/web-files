@@ -160,11 +160,15 @@ small {
 
 .add {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 
 .add :deep(.button) {
   justify-content: flex-start;
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .bottom {
