@@ -16,6 +16,7 @@ import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import { useBackButton } from '@/composables/useBackButton'
+import type { EntryDialogs } from '@/composables/useEntryActions'
 import { useDialogs } from '@/composables/useDialogs'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { useFocus } from '@/composables/useFocus'
@@ -128,6 +129,14 @@ function choose(target: Folder, level: Level) {
 async function restore(items: Entry[]) {
   const unknown = await files.restore(items)
   if (unknown.length) destination.value = { action: 'restore', items: unknown }
+}
+
+const dialogs: EntryDialogs = {
+  extract: (zip) => (destination.value = { action: 'extract', zip }),
+  combine: (items, title) => (combining.value = { items, title }),
+  copy: (items) => (destination.value = { action: 'copy', items }),
+  move: (items) => (destination.value = { action: 'move', items }),
+  restore,
 }
 
 // --- Place on the page ---------------------------------------------------
@@ -382,7 +391,7 @@ onBeforeUnmount(() => {
           </div>
 
           <SearchResults v-if="searchesBelow" :search="search" :refreshes="refreshes" />
-          <FileList v-else ref="list" :search="search" :grid="grid" @search-below="searchBelow" />
+          <FileList v-else ref="list" :search="search" :grid="grid" :dialogs="dialogs" :blocked="isFolderBlocked" @search-below="searchBelow" />
         </template>
 
         <div v-else class="welcome">
@@ -403,11 +412,7 @@ onBeforeUnmount(() => {
         :inert="!!job"
         :blocked="isFolderBlocked"
         :can-tick="!searchesBelow && files.entries.value.length > 0"
-        @extract="(zip) => (destination = { action: 'extract', zip })"
-        @combine="(items, title) => (combining = { items, title })"
-        @copy="(items) => (destination = { action: 'copy', items })"
-        @move="(items) => (destination = { action: 'move', items })"
-        @restore="restore"
+        :dialogs="dialogs"
       />
 
       <FilePane v-if="opened" ref="pane" :blocked="isFolderBlocked" :inert="!!job" @keydown.f6="goToRow" />
