@@ -43,6 +43,7 @@ export const nl: Messages = {
   reload: 'Herladen',
   zipChanged: 'Deze zip heeft wijzigingen die nog niet zijn opgeslagen.',
   insideZip: 'Je bent in een zip. Je kunt hem bewerken zoals een map.',
+  zipBlocked: 'Deze browser staat geen wijzigingen toe in de map van dit bestand. Je kunt het daar dus niet opslaan. Downloaden wat erin zit, kan wel.',
   extractAll: 'Alles uitpakken',
   saveZip: 'Zip opslaan',
   saveAndDownloadZip: 'Zip opslaan en downloaden',
@@ -91,6 +92,7 @@ export const nl: Messages = {
   close: 'Sluiten',
   closeFile: 'Bestand sluiten',
   save: 'Opslaan',
+  saving: 'Bezig met opslaan…',
   notSaved: 'Nog niet opgeslagen',
   contentsOf: (name) => `Inhoud van ${name}`,
   loadingPreview: 'Voorbeeld laden…',
@@ -105,6 +107,7 @@ export const nl: Messages = {
   viewOnly: {
     large: 'Dit bestand is groot. Alleen de eerste 512 KB wordt getoond.',
     encoding: 'Dit tekstbestand is opgeslagen in een oudere indeling (geen UTF-8). Je kunt het bekijken, maar niet bewerken.',
+    blocked: 'Deze browser staat geen wijzigingen toe in deze map. Je kunt het bestand alleen bekijken.',
   },
 
   // Choosing a destination
@@ -124,6 +127,10 @@ export const nl: Messages = {
   discardZip: 'Je wijzigingen zijn nog niet opgeslagen in de zip.',
   discard: 'Wijzigingen weggooien',
   keepEditing: 'Verder bewerken',
+  saveFirstTitle: (name) => `${name} eerst opslaan?`,
+  saveFirstBody: 'Je laatste wijzigingen zijn nog niet opgeslagen. Zonder die wijzigingen krijg je de oude inhoud.',
+  saveAndDownload: 'Opslaan en downloaden',
+  saveAndExtract: 'Opslaan en uitpakken',
   hasPassword: (name) => `${name} heeft een wachtwoord`,
   password: 'Wachtwoord',
   unlock: 'Ontgrendelen',
@@ -216,6 +223,10 @@ export const nl: Messages = {
   cantSave: (name, reason) => `${name} kan niet worden opgeslagen. ${reason}`,
   allowOpen: (name) => `Geef toegang om ‘${name}’ te openen.`,
   allowChanges: (name) => `Sta hiervoor wijzigingen in ‘${name}’ toe.`,
+  changesBlocked:
+    'Je kunt de bestanden in deze map bekijken, maar deze browser staat hier geen wijzigingen toe. Misschien heeft de beheerder van deze pc dat ingesteld.',
+  foldersBlocked:
+    'Deze browser laat sites geen mappen openen. Misschien heeft de beheerder van deze pc dat ingesteld. Bestanden openen en Downloads bekijken werken wel.',
   zipDamaged: 'Misschien is het archief beschadigd.',
   zipSourceGone:
     'Het origineel op deze pc is misschien gewijzigd, vervangen of verwijderd nadat je het opende, dus deze zip kan niet worden gemaakt. De bestanden die je erin hebt bewerkt, kun je nog wel downloaden.',
@@ -243,6 +254,7 @@ export const nl: Messages = {
   errors: {
     unknown: 'Er ging iets mis.',
     notAllowed: 'De browser heeft hier geen toestemming voor. Klik opnieuw op de toegevoegde map in de lijst en geef toegang.',
+    notAsked: 'De browser kon niet op tijd om toegang vragen. Probeer het opnieuw en sta toegang toe.',
     noAnswer: 'De browser gaf geen antwoord. Probeer het opnieuw.',
     notInTrash: 'Het staat niet meer bij de verwijderde bestanden en kan dus niet worden teruggezet.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
@@ -355,6 +367,9 @@ export const nl: Messages = {
   width: 'Breedte',
   height: 'Hoogte',
   imageFailed: 'Deze afbeelding kan niet worden gewijzigd. Misschien is het bestand te groot.',
+  webpNotWritable:
+    'Deze browser kan geen WebP-afbeeldingen opslaan. Daarom kun je deze hier niet aanpassen. In Chrome, Edge en Firefox op een computer werkt het wel.',
+  animatedImage: 'Deze afbeelding is geanimeerd. Je kunt ze hier niet aanpassen, want dan blijft alleen het eerste beeld over.',
 
   // Editing PDFs
   combinePdfs: 'Pdf’s samenvoegen',
@@ -401,7 +416,7 @@ export const nl: Messages = {
   addText: 'Tekst toevoegen',
   addSignature: 'Handtekening toevoegen',
   text: 'Tekst',
-  textSize: 'Tekstgrootte',
+  textSize: (min, max) => `Tekstgrootte (${min} tot ${max})`,
   signature: 'Handtekening',
   signatureHelp: 'Teken hier je handtekening.',
   signatureNote: 'Dit is een tekening, geen gecertificeerde digitale handtekening.',

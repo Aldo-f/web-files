@@ -119,3 +119,17 @@ test('Shift and a click on empty space in a row selects too', async ({ page }) =
   await page.getByRole('row').filter({ hasText: 'c.txt' }).getByRole('cell').last().click({ modifiers: ['Shift'] })
   expect(await ticked(page)).toEqual(['a.txt', 'b.txt', 'c.txt'])
 })
+
+test('a click beside the checkbox of a tile counts once', async ({ page }) => {
+  await page.getByRole('button', { name: 'Thumbnails', exact: true }).click()
+  const edge = (name: string) =>
+    page.locator('[data-row]').filter({ hasText: name }).locator('label').click({ position: { x: 2, y: 2 }, modifiers })
+  let modifiers: ('Shift' | 'ControlOrMeta')[] = []
+  await edge('a.txt')
+  modifiers = ['Shift']
+  await edge('c.txt')
+  expect(await ticked(page)).toEqual(['a.txt', 'b.txt', 'c.txt'])
+  modifiers = ['ControlOrMeta']
+  await edge('b.txt')
+  expect(await ticked(page)).toEqual(['a.txt', 'c.txt'])
+})

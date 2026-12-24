@@ -104,6 +104,8 @@ function pick(event: MouseEvent, entry: Entry) {
     if ((event.target as HTMLElement).matches('input')) toggle(entry.name)
     return
   }
+  // The label around a checkbox would give the checkbox a second click.
+  if ((event.target as HTMLElement).matches('label')) event.preventDefault()
   if (event.shiftKey) toggleTo(entry.name)
   else toggle(entry.name)
   // A click with Shift gives no focus, and the keys should go on from here.
@@ -350,12 +352,14 @@ defineExpose({ focusRow, focusEntry })
             <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
           </button>
-          <input
-            type="checkbox"
-            tabindex="-1"
-            :aria-label="t.select(entry.name)"
-            :checked="selected.has(entry.name)"
-          />
+          <label class="tick">
+            <input
+              type="checkbox"
+              tabindex="-1"
+              :aria-label="t.select(entry.name)"
+              :checked="selected.has(entry.name)"
+            />
+          </label>
           <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
         </li>
       </ul>
@@ -551,13 +555,12 @@ td.name .label {
   text-align: end;
 }
 
+/* These go on to a second line for someone who sets wider text. */
 td.modified,
 td.size {
-  overflow: hidden;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 td.modified {
@@ -648,12 +651,18 @@ td.modified {
   color: var(--muted);
 }
 
-.grid input {
+/* Larger than the box, because a tap just beside it would open the file. */
+.tick {
   position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  width: 1.25rem;
-  height: 1.25rem;
+  top: 0;
+  left: 0;
+  padding: 0.5rem 0.75rem 0.75rem 0.5rem;
+}
+
+.tick input {
+  display: block;
+  width: 1.625rem;
+  height: 1.625rem;
   margin: 0;
 }
 
