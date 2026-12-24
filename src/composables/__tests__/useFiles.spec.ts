@@ -218,6 +218,80 @@ describe('text that is not saved', () => {
   })
 })
 
+describe('downloading or extracting text that is not saved', () => {
+  /** Opens a.txt, which has typed text that saving puts in the file. */
+  async function typeIn(content: string) {
+    await files.open(entry('a.txt'))
+    files.editorChanged.value = true
+    files.saveOpened.value = () => files.saveFile(async () => new File([content], 'a.txt'))
+  }
+  const contents = async (file: File) => {
+    const found: Record<string, string> = {}
+    for (const item of await new ZipReader(new BlobReader(file)).getEntries()) {
+      if (!item.directory) found[item.filename] = await (await item.getData(new BlobWriter())).text()
+    }
+    return found
+  }
+
+  it('saves it first, for one file and for a zip', async () => {
+    await files.openUploads([text('a.txt', 'old'), text('b.txt', 'b')])
+    await typeIn('new')
+    const downloading = files.downloadItems([entry('a.txt')])
+    expect((await answer()).question.title).toContain('a.txt')
+    await downloading
+    expect(await downloads[0]!.text()).toBe('new')
+    expect(files.editorChanged.value).toBe(false)
+
+    await typeIn('newer')
+    const zipping = files.downloadItems([entry('a.txt'), entry('b.txt')])
+    await answer()
+    await zipping
+    expect(await contents(downloads[1]!)).toEqual({ 'a.txt': 'newer', 'b.txt': 'b' })
+  })
+
+  it('stops when that is cancelled or fails', async () => {
+    await files.openUploads([text('a.txt', 'old'), text('b.txt', 'b')])
+    await typeIn('new')
+    for (const [value, save] of [[null, files.saveOpened.value], ['', async () => false]] as const) {
+      files.saveOpened.value = save
+      const downloading = files.downloadItems([entry('a.txt')])
+      await answer(value)
+      await downloading
+    }
+    expect(downloads).toEqual([])
+    expect(files.editorChanged.value).toBe(true)
+  })
+
+  it('asks nothing for other files', async () => {
+    await files.openUploads([text('a.txt', 'old'), text('b.txt', 'b')])
+    await typeIn('new')
+    await files.downloadItems([entry('b.txt')])
+    expect(await downloads[0]!.text()).toBe('b')
+    expect(files.editorChanged.value).toBe(true)
+  })
+
+  it('saves it before all of the zip is extracted', async () => {
+    await openDisk()
+    const [level] = files.path.value
+    await files.openUploads([await makeZip('box.zip', { 'a.txt': 'old' })])
+    await typeIn('new')
+    const extracting = files.extract(null, level!.folder, level!)
+    expect((await answer()).question.confirm).toBe('Save and extract')
+    await extracting
+    expect(disk.contents()).toEqual({ 'box/a.txt': 'new' })
+  })
+
+  it('saves it before the edited files are downloaded', async () => {
+    await files.openUploads([text('a.txt', 'old')])
+    await files.saveFile(new File(['edited'], 'a.txt'))
+    await typeIn('newer')
+    const downloading = files.downloadEdited()
+    await answer()
+    await downloading
+    expect(await downloads[0]!.text()).toBe('newer')
+  })
+})
+
 it('does nothing when the open file with typed text is clicked after a refresh', async () => {
   disk.write('a.txt', 'a')
   disk.write('b.txt', 'b')
@@ -558,6 +632,17 @@ describe('saving a file that another program changed', () => {
     expect(files.notice.value?.text).toBe('Saved a (2).txt.')
     expect(await save('mine again')).toBe(true)
     expect(disk.contents()).toEqual({ 'a.txt': 'other', 'a (2).txt': 'mine again' })
+  })
+
+  it('downloads the copy with the typed text', async () => {
+    files.saveOpened.value = () => files.saveFile(async () => new File(['mine'], 'a.txt'))
+    change('other')
+    const downloading = files.downloadItems([entry('a.txt')])
+    await answer()
+    await answer('copy')
+    await downloading
+    expect(downloads.map(({ name }) => name)).toEqual(['a (2).txt'])
+    expect(await downloads[0]!.text()).toBe('mine')
   })
 
   it('overwrites only after a question, and asks again for every new change', async () => {

@@ -33,7 +33,7 @@ type Preview =
   | { kind: 'document'; word: WordPreview }
   | { kind: 'sheet'; sheets: Sheet[] }
 
-const { opened, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, isJustSaved, downloadItems } = useFiles()
+const { opened, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, saveOpened, isJustSaved, downloadItems } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
@@ -135,16 +135,18 @@ onBeforeUnmount(() => {
 })
 
 async function save() {
-  if (saving.value || !editor.value) return
+  if (saving.value || !editor.value) return false
   const current = request
   const button = document.activeElement
   saving.value = true
-  await saveFile(editor.value.makeFile)
-  if (current !== request) return
+  const isSaved = await saveFile(editor.value.makeFile)
+  if (current !== request) return isSaved
   saving.value = false
   // The editor can't have focus while it is saved. It is still open when that is cancelled or fails.
   giveFocus(() => (button instanceof HTMLElement ? button : null))
+  return isSaved
 }
+saveOpened.value = save
 
 function failed() {
   clear()
@@ -165,7 +167,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
       <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" @click="rename(opened)">
         <Pencil aria-hidden="true" />
       </button>
-      <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" :disabled="editorChanged" @click="downloadItems([opened])">
+      <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" @click="downloadItems([opened])">
         <Download aria-hidden="true" />
       </button>
       <button type="button" class="icon-button" :title="t.close" :aria-label="t.closeFile" @click="closeFile">
