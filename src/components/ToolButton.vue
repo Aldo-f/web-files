@@ -25,6 +25,8 @@ const name = computed(() => {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
+  /* Keeps the icons in one line when some texts take two. */
+  align-self: flex-start;
   justify-content: flex-start;
   gap: 0.25rem;
   /* As wide as its longest word needs. */
