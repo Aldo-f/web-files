@@ -24,6 +24,7 @@ const COLUMNS = [
 const props = defineProps<{ search: string; grid: boolean }>()
 const { entries, editedHere, selected, selection, opened, loading, here, path, archive, open, goUp, rename, remove, undoDelete } =
   useFiles()
+const locked = computed(() => !!archive.value?.locked)
 
 // Newest first, because checking recent downloads is the main job.
 const column = ref<Column>('modified')
@@ -53,6 +54,7 @@ const allSelected = computed(
 
 watch([here, () => props.search], () => (limit.value = PAGE))
 watch(visible, () => (range = null))
+watch([here, () => props.search, column, descending], () => (anchor = null))
 
 function sortBy(key: Column) {
   if (column.value === key) descending.value = !descending.value
@@ -62,19 +64,58 @@ function sortBy(key: Column) {
   }
 }
 
+/** The item that was ticked or cleared last. Shift and a click handles everything from here. */
+let anchor: string | null = null
+
 function toggle(name: string) {
   range = null
+  anchor = name
   if (!selected.value.delete(name)) selected.value.add(name)
+}
+
+function toggleTo(name: string) {
+  const names = visible.value.map((entry) => entry.name)
+  const [first, last] = [names.indexOf(anchor ?? name), names.indexOf(name)].sort((a, b) => a - b)
+  const select = !selected.value.has(name)
+  toggle(name)
+  // The item that was ticked last can be gone.
+  if (first! < 0) return
+  for (const between of names.slice(first, last! + 1)) {
+    if (select) selected.value.add(between)
+    else selected.value.delete(between)
+  }
 }
 
 function selectAll(select: boolean) {
   range = null
+  anchor = null
   selected.value = new Set(select ? matches.value.map((entry) => entry.name) : [])
 }
 
 /** The list can move or change after one click, so the second of a double-click may hit another item. */
 function clicked(event: MouseEvent, entry: Entry) {
-  if (event.detail < 2) open(entry)
+  if (event.detail < 2 && !isPick(event)) open(entry)
+}
+
+/** A key also gives a click, without a count. Enter always opens. */
+const isPick = ({ detail, shiftKey, ctrlKey, metaKey }: MouseEvent) => detail > 0 && (shiftKey || ctrlKey || metaKey)
+
+function pick(event: MouseEvent, entry: Entry) {
+  if (!isPick(event)) {
+    if ((event.target as HTMLElement).matches('input')) toggle(entry.name)
+    return
+  }
+  // The label around a checkbox would give the checkbox a second click.
+  if ((event.target as HTMLElement).matches('label')) event.preventDefault()
+  if (event.shiftKey) toggleTo(entry.name)
+  else toggle(entry.name)
+  // A click with Shift gives no focus, and the keys should go on from here.
+  focusEntry(entry.name)
+}
+
+/** Shift would select the text between two clicks. */
+function keepTextUnselected(event: MouseEvent) {
+  if (event.shiftKey) event.preventDefault()
 }
 
 const details = (entry: Entry) => {
@@ -278,7 +319,7 @@ defineExpose({ focusRow, focusEntry })
 </script>
 
 <template>
-  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @click="rememberClick" @focusin="remember" @keydown="keydown" @keyup="keyup">
+  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @click="rememberClick" @mousedown="keepTextUnselected" @focusin="remember" @keydown="keydown" @keyup="keyup">
     <p class="visually-hidden" role="status">{{ tickedCount === null ? '' : t.selectedCount(tickedCount) }}</p>
     <template v-if="matches.length && grid">
       <div class="sort">
@@ -305,10 +346,15 @@ defineExpose({ focusRow, focusEntry })
           :key="entry.name"
           data-row
           :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name }"
+          @click="pick($event, entry)"
         >
           <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="entry.name" :aria-describedby="risks.has(entry.name) ? riskId(index) : undefined" @click="clicked($event, entry)">
-            <!-- A changed file gets a new thumbnail. -->
-            <FileThumbnail :key="entry.kind === 'file' ? `${entry.modified}${entry.size}` : ''" :entry="entry" />
+            <!-- A changed or unlocked file gets a new thumbnail. -->
+            <FileThumbnail
+              :key="entry.kind === 'file' ? `${entry.modified}${entry.size}${locked}` : ''"
+              :entry="entry"
+              :locked="locked"
+            />
             <span class="label">{{ entry.name }}</span>
             <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
@@ -319,7 +365,6 @@ defineExpose({ focusRow, focusEntry })
               tabindex="-1"
               :aria-label="t.select(entry.name)"
               :checked="selected.has(entry.name)"
-              @change="toggle(entry.name)"
             />
           </label>
           <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
@@ -357,6 +402,7 @@ defineExpose({ focusRow, focusEntry })
           :key="entry.name"
           data-row
           :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
+          @click="pick($event, entry)"
         >
           <td class="check" :class="{ 'marked row': opened?.name === entry.name }">
             <input
@@ -364,7 +410,6 @@ defineExpose({ focusRow, focusEntry })
               tabindex="-1"
               :aria-label="t.select(entry.name)"
               :checked="selected.has(entry.name)"
-              @change="toggle(entry.name)"
             />
           </td>
           <td class="name">

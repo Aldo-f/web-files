@@ -218,12 +218,22 @@ export const nl: Messages = {
 
   // Problems
   someFailed: 'Niet alles is gelukt.',
+  opening: (name) => `Bezig met openen van ${name}`,
+  reading: (name) => `Bezig met lezen van ${name}`,
+  readingStopped: 'Gestopt. Er is niets veranderd.',
   stopped: 'Gestopt. Wat al klaar was, blijft zo.',
   cantOpen: (name, reason) => `‘${name}’ kan niet worden geopend. ${reason}`,
   cantAddFolder: (reason) => `Deze map kan niet worden toegevoegd. ${reason}`,
   cantSave: (name, reason) => `${name} kan niet worden opgeslagen. ${reason}`,
   allowOpen: (name) => `Geef toegang om ‘${name}’ te openen.`,
   allowChanges: (name) => `Sta hiervoor wijzigingen in ‘${name}’ toe.`,
+  archiveIncomplete: 'Niet alles in dit archief kan worden getoond.',
+  linksLeftOut: (count) =>
+    count === 1 ? '1 koppeling naar een ander bestand is weggelaten.' : `${count} koppelingen naar andere bestanden zijn weggelaten.`,
+  fileDamaged: 'Het is beschadigd.',
+  methodUnsupported: 'Het is gecomprimeerd op een manier die hier niet wordt ondersteund.',
+  noWebAssembly:
+    'Deze browser kan alleen zips openen, omdat een onderdeel dat nodig is voor andere archieven (WebAssembly) is uitgeschakeld.',
   changesBlocked:
     'Je kunt de bestanden in deze map bekijken, maar deze browser staat hier geen wijzigingen toe. Misschien heeft de beheerder van deze pc dat ingesteld.',
   foldersBlocked:
@@ -404,6 +414,17 @@ export const nl: Messages = {
   pagesDeleted: (count, left) => `${count === 1 ? '1 pagina' : `${count} pagina’s`} verwijderd, nog ${left} over.`,
   pageIncomplete: 'Een deel van deze pagina kan hier niet worden getoond.',
   pagesHelp: 'Selecteer pagina’s om ze te wijzigen. Sleep om de volgorde te veranderen.',
+  pdfDetails: (names: string) => `Gegevens in dit bestand: ${names}`,
+  pdfDetailKinds: {
+    author: 'auteur',
+    title: 'titel',
+    path: 'een pad op een pc',
+    program: 'gegevens van het programma waarmee het gemaakt is',
+    scripts: 'scripts',
+  },
+  attachedFiles: (count: number) => (count === 1 ? '1 bijlage' : `${count} bijlagen`),
+  removePdfDetails: 'Gegevens verwijderen',
+  pdfDetailsRemoved: 'De gegevens worden verwijderd als u opslaat.',
   pagesSelected: (count) => (count === 1 ? '1 pagina geselecteerd' : `${count} pagina’s geselecteerd`),
   moveEarlier: 'Naar voren',
   moveLater: 'Naar achteren',

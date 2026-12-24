@@ -11,7 +11,8 @@ import { fileEntry, type FileEntry } from '../folders'
 import { OfficeTooLargeError, readDocument } from '../office'
 import { readText, TEXT_LIMIT } from '../preview'
 import { contentRisk, nameRisk } from '../risk'
-import type { UnpackResult } from '../sevenZip.worker'
+import type { UnpackResult } from '../sevenZip'
+import { blamesPassword } from '../sevenZipLog'
 import { forgetFolder, loadFolders, saveFolder } from '../storage'
 import { ZipArchive } from '../zip'
 
@@ -66,13 +67,37 @@ describe('Word preview', () => {
   })
 })
 
+describe('messages of 7-Zip', () => {
+  const NAME = '/wrong password.7z'
+
+  it.each([
+    'ERROR: Wrong password',
+    'ERROR: Wrong password : a.txt',
+    'ERROR: Data Error in encrypted file. Wrong password? : a.txt',
+    'ERROR: CRC Failed in encrypted file. Wrong password? : a.txt',
+    `ERROR: ${NAME} : Cannot open encrypted archive. Wrong password?`,
+    'Cannot open encrypted archive. Wrong password?',
+  ])('ask for a password: %s', (message) => {
+    expect(blamesPassword(`Extracting archive: ${NAME}\n--\n${message}\n`, NAME)).toBe(true)
+  })
+
+  it.each([
+    `ERROR: ${NAME} : ${NAME}\nOpen ERROR: Cannot open the file as [7z] archive`,
+    `ERROR: ${NAME}\n${NAME}\nOpen ERROR: Cannot open the file as [7z] archive`,
+    'ERROR: Data Error : Wrong password.txt',
+    'ERROR: CRC Failed : notes. Wrong password.txt',
+  ])('do not blame the password for a name: %s', (message) => {
+    expect(blamesPassword(`Extracting archive: ${NAME}\n--\n${message}\n`, NAME)).toBe(false)
+  })
+})
+
 describe('archives read by 7-Zip', () => {
   const answer = (result: UnpackResult) => (fakes.unpacked = result)
   const archive = new File(['x'], 'a.7z')
 
   it('get safe names', async () => {
     const file = new File(['x'], 'con.txt')
-    answer({ status: 'done', files: [{ path: ['a:b', 'con.txt'], file }], folders: [['nul']] })
+    answer({ status: 'done', links: 0, failed: [], files: [{ path: ['a:b', 'con.txt'], file }], folders: [['nul']] })
     const { root } = await openArchive(archive, 'a.7z')
     expect((await root.names()).sort()).toEqual(['_nul', 'a_b'])
     expect(await root.descend(['a_b']).names()).toEqual(['_con.txt'])
@@ -83,6 +108,30 @@ describe('archives read by 7-Zip', () => {
     const error = await openArchive(archive, 'a.7z').catch((reason: unknown) => reason)
     expect(error).toBeInstanceOf(ArchiveError)
     expect(error).toMatchObject({ problem: status })
+  })
+
+  it('are refused at once without WebAssembly, and no worker is started', async () => {
+    const before = fakes.terminated
+    vi.stubGlobal('WebAssembly', undefined)
+    await expect(openArchive(archive, 'a.7z')).rejects.toMatchObject({ problem: 'unavailable' })
+    const zip = await openArchive(await makeZip({ 'a.txt': 'a' }), 'a.zip')
+    vi.unstubAllGlobals()
+    expect(await zip.root.names()).toEqual(['a.txt'])
+    expect(fakes.terminated).toBe(before)
+  })
+
+  it('always get an answer from the worker', async () => {
+    const postMessage = vi.fn()
+    const worker: { postMessage: typeof postMessage; onmessage?(event: unknown): Promise<void> } = { postMessage }
+    vi.stubGlobal('self', worker)
+    await import('../sevenZip.worker')
+    const data = { file: archive, name: 'a.7z', password: '', limit: 1000 }
+    await worker.onmessage!({ data })
+    expect(postMessage).toHaveBeenLastCalledWith({ status: 'damaged' })
+    vi.stubGlobal('WebAssembly', undefined)
+    await worker.onmessage!({ data })
+    vi.unstubAllGlobals()
+    expect(postMessage).toHaveBeenLastCalledWith({ status: 'unavailable' })
   })
 
   it('stop unpacking when that is cancelled', async () => {
@@ -99,13 +148,58 @@ describe('archives read by 7-Zip', () => {
   it('are refused above the size limit, without reading them', async () => {
     const large = new File(['x'], 'a.7z')
     Object.defineProperty(large, 'size', { value: 500 * 1024 * 1024 + 1 })
-    answer({ status: 'done', files: [], folders: [] })
+    answer({ status: 'done', links: 0, failed: [], files: [], folders: [] })
     await expect(openArchive(large, 'a.7z')).rejects.toMatchObject({ problem: 'large' })
   })
 })
 
 describe('zips', () => {
   const only = async (zip: ZipArchive) => (await zip.root.list())[0] as FileEntry
+
+  describe('with a difference between the two descriptions of a file', () => {
+    const UTF8 = 0x800
+    const DATA_AFTER = 0x8
+
+    /** Changes the flags of a.txt in the list at the end of the zip, and maybe a size before its contents. */
+    async function changed(flags: number, { name = 'a.txt', size = 0, password = '' } = {}) {
+      const zip = await makeZip({ [name]: 'good text' }, { level: 0, dataDescriptor: false, password: password || undefined })
+      const bytes = Buffer.from(await zip.arrayBuffer())
+      const listed = bytes.indexOf('PK\x01\x02', 'latin1') + 8
+      bytes.writeUInt16LE(bytes.readUInt16LE(listed) ^ flags, listed)
+      bytes.writeUInt32LE(bytes.readUInt32LE(22) + size, 22)
+      return bytes
+    }
+    const open = (bytes: Buffer) => ZipArchive.open(new File([bytes as Buffer<ArrayBuffer>], 'a.zip'))
+
+    it('open when only the kind of letters in a plain name differs', async () => {
+      const file = await only(await open(await changed(UTF8)))
+      expect(await (await file.read()).text()).toBe('good text')
+      const chunks: Uint8Array[] = []
+      await file.writeTo(new WritableStream({ write: (chunk) => void chunks.push(chunk) }))
+      expect(Buffer.concat(chunks).toString()).toBe('good text')
+    })
+
+    it('open with a password too', async () => {
+      const zip = await open(await changed(UTF8, { password: 'pass' }))
+      expect(await zip.unlock('wrong')).toBe('wrong')
+      expect(await zip.unlock('pass')).toBe('open')
+      expect(await (await (await only(zip)).read()).text()).toBe('good text')
+    })
+
+    it('are still refused when it can matter', async () => {
+      const damaged = await changed(UTF8)
+      damaged.write('evil', damaged.indexOf('good text'))
+      const refused = [
+        damaged,
+        await changed(DATA_AFTER),
+        await changed(UTF8 | DATA_AFTER),
+        await changed(0, { size: 1 }),
+        await changed(UTF8, { size: 1 }),
+        await changed(UTF8, { name: 'é.txt' }),
+      ]
+      for (const bytes of refused) await expect((await only(await open(bytes))).read()).rejects.toThrow()
+    })
+  })
 
   it('refuse damaged contents', async () => {
     const bytes = Buffer.from(await (await makeZip({ 'a.txt': 'good text' }, { level: 0 })).arrayBuffer())
