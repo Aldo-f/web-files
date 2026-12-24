@@ -41,6 +41,15 @@ export function parsePlace(reference: string): { row: number; column: number } |
   return parts && { row: Number(parts[2]), column: columnNumber(parts[1]!) }
 }
 
+/** The name of a column, such as "AB" for the 28th. */
+export function columnLetters(column: number): string {
+  let letters = ''
+  for (let left = column; left > 0; left = Math.floor((left - 1) / 26)) {
+    letters = String.fromCharCode(65 + ((left - 1) % 26)) + letters
+  }
+  return letters
+}
+
 /**
  * Leaves out the rows and cells that are not shown. Formatting a whole column can put a cell
  * in the very last row, and the Excel library makes room for everything up to there.
