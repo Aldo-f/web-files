@@ -52,6 +52,37 @@ test('blocks the photo editor while the photo is saved', async ({ page }) => {
   await expect(page.locator('section .editor')).not.toHaveAttribute('inert')
 })
 
+test('saves a crop frame or size that was not applied', async ({ page }) => {
+  await openFiles(page, testFile('photo.png', await makePhoto(page, 60, 40)))
+  const image = page.locator('.stage img')
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  await page.getByRole('button', { name: 'Crop' }).click()
+  await expect(save).toBeDisabled()
+  await page.getByLabel('Width').fill('30')
+  await page.getByLabel('Height').fill('20')
+  await save.click()
+  await expect(image).toHaveJSProperty('naturalWidth', 30)
+  await expect(image).toHaveJSProperty('naturalHeight', 20)
+
+  await page.getByRole('button', { name: 'Resize' }).click()
+  await expect(save).toBeDisabled()
+  await page.getByLabel('Width').fill('')
+  await expect(save).toBeDisabled()
+  await page.getByLabel('Width').fill('15')
+  await save.click()
+  await expect(image).toHaveJSProperty('naturalWidth', 15)
+  await expect(image).toHaveJSProperty('naturalHeight', 10)
+})
+
+test('saves only the rotation when Crop is open without a frame', async ({ page }) => {
+  await openFiles(page, testFile('photo.png', await makePhoto(page, 60, 40)))
+  await page.getByRole('button', { name: 'Rotate right' }).click()
+  await page.getByRole('button', { name: 'Crop' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 40)
+  await expect(page.locator('.stage img')).toHaveJSProperty('naturalHeight', 60)
+})
+
 test('puts focus back on Save when saving fails', async ({ page }) => {
   await openFiles(page, testFile('photo.png', await makePhoto(page, 60, 40)))
   await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 60)
