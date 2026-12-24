@@ -1,6 +1,6 @@
 import { fileEntry, MemoryFolder, type Entry } from './folders'
 import { extensionOf, safeName } from './names'
-import type { UnpackRequest, UnpackResult } from './sevenZip.worker'
+import type { UnpackRequest, UnpackResult } from './sevenZip'
 import { ZipArchive } from './zip'
 
 /** Besides zip. These are unpacked into memory as a whole. */
