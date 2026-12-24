@@ -179,6 +179,8 @@ export class ZipArchive {
   readonly encryption = shallowRef<Encryption>()
   /** True when some files can't be read here, because of the way they are compressed. */
   hasUnknownMethod = false
+  /** True when the zip itself came out of an archive with a password. */
+  isSecret = false
   private readonly encrypted: ZipFileEntry[] = []
   /** Files and folders as they are in the zip itself. Anything that is added or edited isn't here. */
   private readonly files = new WeakMap<FileEntry['read'], ZipFileEntry>()

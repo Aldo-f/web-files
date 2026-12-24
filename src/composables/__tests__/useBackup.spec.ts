@@ -145,7 +145,7 @@ describe('backups', () => {
 
   it('are offered later when the browser still keeps the lock of a tab that is gone', async () => {
     disk.write('web-files-backup/gone/id', 'text')
-    disk.write('web-files-backup/gone/id.json', JSON.stringify({ name: 'a.txt', time: Date.now() }))
+    disk.write('web-files-backup/gone/id.json', JSON.stringify({ name: 'a.txt', time: Date.now(), isChecked: true }))
     const { claim } = await import('@/lib/locks')
     const release = await claim('backup gone')
     const tab = await openTab()
@@ -265,6 +265,194 @@ describe('an edited zip', () => {
     const [entry] = await new ZipReader(new BlobReader(await stored())).getEntries()
     expect(entry).toMatchObject({ filename: 'a.txt', encrypted: true })
     expect(JSON.stringify(disk.contents())).not.toMatch(/hunter2|secret text/)
+  })
+})
+
+describe('what comes from an archive with a password', () => {
+  const PASSWORD = 'hunter2'
+  const SECRET = 'secret text'
+  beforeEach(agree)
+
+  async function makeZip(files: Record<string, string | File>, password?: string) {
+    const { BlobWriter, ZipWriter } = await import('@zip.js/zip.js')
+    const writer = new ZipWriter(new BlobWriter(), { password })
+    for (const [name, content] of Object.entries(files)) await writer.add(name, new BlobReader(new Blob([content])))
+    return new File([await writer.close()], 'box.zip')
+  }
+
+  type Tab = Awaited<ReturnType<typeof openTab>>
+
+  async function openWith(files: Record<string, string | File>, password?: string) {
+    const zip = await makeZip(files, password)
+    const tab = await openTab()
+    await tab.backup.start()
+    await tab.files.openUploads([fileEntry(zip), text('plain.txt', 'plain')])
+    return tab
+  }
+
+  const find = (tab: Tab, name: string) => {
+    const found = tab.files.entries.value.find((entry) => entry.name === name)
+    if (found?.kind !== 'file') throw new Error(`No ${name} in ${tab.names()}`)
+    return found
+  }
+
+  /** Does something that asks for the password. */
+  async function unlock(tab: Tab, action: () => Promise<unknown>) {
+    const doing = action()
+    const { input } = await tab.asked()
+    expect(await input!.check!(PASSWORD)).toBeNull()
+    await tab.answer(PASSWORD)
+    await doing
+  }
+
+  /** The names in a zip can be seen without the password, so only the first file asks for it. */
+  async function openLocked(tab: Tab, zip: string, first: string) {
+    await tab.files.open(find(tab, zip))
+    await unlock(tab, () => tab.files.open(find(tab, first)))
+  }
+
+  const copyOut = async (tab: Tab, action: 'copy' | 'move', name: string) => {
+    const [top] = tab.files.path.value
+    await tab.files.transfer(action, [find(tab, name)], top!.folder, top!)
+    await tab.files.goUp(0)
+  }
+
+  /** A backup of something else shows that the rest was looked at. */
+  async function expectNothing(tab: Tab, about: RegExp) {
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(about))
+    await tab.edit('plain.txt', 'plain edit')
+    await vi.waitFor(() => expect(backedUp()).toContain('plain edit'))
+    for (const [path, content] of contents()) {
+      expect(path + content).not.toMatch(/secret|a\.txt|hunter2/)
+      expect(content).toMatch(/plain/)
+    }
+  }
+
+  it('is not kept after extracting, and after an edit or another name', async () => {
+    const tab = await openWith({ 'a.txt': SECRET, 'b.txt': SECRET }, PASSWORD)
+    const [top] = tab.files.path.value
+    await unlock(tab, () => tab.files.extract(find(tab, 'box.zip'), top!.folder, top!))
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of .\.txt and 1 other file, .*password/))
+    await tab.files.open(tab.files.entries.value.find(({ name }) => name === 'box')!)
+    await tab.edit('a.txt', `${SECRET} 2`)
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/Saved a\.txt\. There is no backup of a\.txt, .*changes are lost/))
+    const renaming = tab.files.rename(find(tab, 'a.txt'))
+    await tab.answer('c.txt')
+    await renaming
+    await tab.edit('c.txt', `${SECRET} 3`)
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of c\.txt,/))
+    await tab.files.goUp(0)
+    await expectNothing(tab, /./)
+  })
+
+  it.each(['copy', 'move'] as const)('is not kept after a %s out of the archive', async (action) => {
+    const tab = await openWith({ 'a.txt': SECRET, 'b.txt': 'b' }, PASSWORD)
+    await openLocked(tab, 'box.zip', 'a.txt')
+    const [top] = tab.files.path.value
+    await tab.files.transfer(action, [find(tab, 'a.txt')], top!.folder, top!)
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of a\.txt,/))
+    await tab.files.goUp(0)
+    await tab.edit('a.txt', `${SECRET} 2`)
+    await expectNothing(tab, /no backup of a\.txt,/)
+  })
+
+  it('is not kept in a zip without a password inside the archive', async () => {
+    const inner = await makeZip({ 'a.txt': SECRET })
+    const tab = await openWith({ 'inner.zip': inner }, PASSWORD)
+    await openLocked(tab, 'box.zip', 'inner.zip')
+    await tab.edit('a.txt', `${SECRET} 2`)
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of inner\.zip,/))
+    expect(contents()).toEqual([])
+  })
+
+  it('is not kept in such a zip after copying it out and saving it', async () => {
+    const inner = await makeZip({ 'a.txt': SECRET })
+    const tab = await openWith({ 'inner.zip': inner }, PASSWORD)
+    await openLocked(tab, 'box.zip', 'inner.zip')
+    await tab.files.goUp(1)
+    await copyOut(tab, 'copy', 'inner.zip')
+    await tab.files.open(find(tab, 'inner.zip'))
+    await tab.edit('a.txt', `${SECRET} 2`)
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of inner\.zip,/))
+    expect(contents()).toEqual([])
+  })
+
+  it('stays protected in an archive with a password inside another zip', async () => {
+    const inner = await makeZip({ 'a.txt': SECRET }, PASSWORD)
+    const tab = await openWith({ 'inner.zip': inner })
+    await tab.files.open(find(tab, 'box.zip'))
+    await openLocked(tab, 'inner.zip', 'a.txt')
+    await tab.edit('a.txt', `${SECRET} 2`)
+    await vi.waitFor(() => expect(contents()).toHaveLength(2))
+    // Back in the outer zip, the inner one still has its password.
+    await tab.files.saveZip()
+    await vi.waitFor(async () => expect(JSON.stringify(disk.contents())).toContain('box.zip'))
+    expect(JSON.stringify(disk.contents())).not.toMatch(/secret text|hunter2/)
+  })
+
+  it('is not kept in another zip that it is put in', async () => {
+    const inner = await makeZip({ 'a.txt': SECRET }, PASSWORD)
+    const tab = await openWith({ 'inner.zip': inner, 'own.txt': 'own' })
+    await tab.files.open(find(tab, 'box.zip'))
+    await tab.edit('own.txt', 'own edit')
+    await vi.waitFor(() => expect(contents()).toHaveLength(2))
+    const [, box] = tab.files.path.value
+    await unlock(tab, () => tab.files.extract(find(tab, 'inner.zip'), box!.folder, box!))
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of box\.zip,/))
+    // Also not the backup from before that.
+    await vi.waitFor(() => expect(contents()).toEqual([]))
+  })
+
+  it('is not kept when the archive hides its names, because a zip shows them', async () => {
+    const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
+    await openLocked(tab, 'box.zip', 'a.txt')
+    Object.assign(tab.files.archive.value!, { hidesNames: true })
+    await tab.edit('a.txt', `${SECRET} 2`)
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of box\.zip,/))
+    expect(contents()).toEqual([])
+  })
+
+  it('is told after a job, whose own message would take its place', async () => {
+    const inner = await makeZip({ 'a.txt': SECRET }, PASSWORD)
+    const tab = await openWith({ 'inner.zip': inner })
+    await tab.files.open(find(tab, 'box.zip'))
+    const [, box] = tab.files.path.value
+    await unlock(tab, () => tab.files.extract(find(tab, 'inner.zip'), box!.folder, box!))
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/^Extracted.* no backup of box\.zip,/))
+  })
+
+  it('is not kept in a new zip without a password', async () => {
+    const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
+    const [top] = tab.files.path.value
+    await openLocked(tab, 'box.zip', 'a.txt')
+    await tab.files.transfer('copy', [find(tab, 'a.txt')], top!.folder, top!)
+    await tab.files.goUp(0)
+    const creating = tab.files.createZip([find(tab, 'a.txt')])
+    await tab.answer('new.zip')
+    await creating
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of new\.zip,/))
+    await tab.files.open(find(tab, 'new.zip'))
+    await tab.edit('a.txt', `${SECRET} 2`)
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of new\.zip,/))
+    expect(contents()).toEqual([])
+  })
+
+  it('does not lead to the question about the PC when there is nothing else to keep', async () => {
+    localStorage.clear()
+    const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
+    const [top] = tab.files.path.value
+    await unlock(tab, () => tab.files.extract(find(tab, 'box.zip'), top!.folder, top!))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(tab.question.value).toBeNull()
+  })
+
+  it('is removed when it was kept before the app left it out', async () => {
+    disk.write('web-files-backup/tab/id', SECRET)
+    disk.write('web-files-backup/tab/id.json', JSON.stringify({ name: 'a.txt', time: Date.now() }))
+    const tab = await openTab()
+    await tab.backup.start()
+    expect(tab.question.value).toBeNull()
+    expect(disk.contents()).toEqual({})
   })
 })
 

@@ -124,8 +124,16 @@ Let Edge save downloads in a folder that sites may open, then add that folder in
 
 Edited copies only exist in the tab until you download them. At the first save, the app asks whether it is your own PC.
 
-- **Yes:** the browser keeps a backup of each edited copy, and of each changed zip up to 200 MB, in its private storage on this PC. After a crash or a reload, the app offers to bring them back. A backup goes away when you download the file or close it, and otherwise when you open the app after 7 days. Passwords are never kept. A zip with a password is kept with that password on it, but a file you extracted from it is not protected.
+- **Yes:** the browser keeps a backup of each edited copy, and of each changed zip up to 200 MB, in its private storage on this PC. After a crash or a reload, the app offers to bring them back. A backup goes away when you download the file or close it, and otherwise when you open the app after 7 days. Passwords are never kept.
 - **No:** nothing of a file is kept in the browser.
+
+What comes from an archive with a password is never kept without one. A changed zip with a password is kept with that password on it, although the names in it can be seen, as in every zip. There is no backup of:
+
+- a file that you extract, copy or move out of an archive with a password, also after you rename or edit it
+- a zip or PDF without a password that is made with such a file, and a zip without a password that was inside such an archive
+- a changed archive that hides the names of its files, because a zip can't do that
+
+The app tells you when it leaves something out. Those changes are lost when the tab or the PC stops, so download them soon. The app can't recognize such a file after you put it on this PC and open it again from there, or text that you copy into another file.
 
 **Clear everything**, under the choice of language, closes all files and removes the backups of every tab, the list of added folders and the settings. After that, the app asks again. Tabs that are still open keep what is on their screen, so close those too. The offline copy of the site itself stays, and has nothing of yours in it.
 

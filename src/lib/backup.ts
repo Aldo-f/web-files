@@ -7,8 +7,9 @@ export interface Unsaved {
   name: string
   /** Changes with the contents. */
   version: unknown[]
-  /** Null when it is too large to keep. */
-  read: (() => Promise<File>) | null
+  /** Why it may not be kept. */
+  refused?: 'large' | 'secret'
+  read(): Promise<File>
 }
 
 export interface Backup {
@@ -28,7 +29,10 @@ interface Kept extends Place {
   version: unknown[]
 }
 
-export type BackupProblem = { name: string; reason: 'full' | 'large' | 'failed' }
+export type BackupProblem = { name: string; reason: 'full' | 'large' | 'secret' | 'failed' }
+
+/** Something from an archive with a password got in while the backup was made. */
+export class SecretError extends Error {}
 
 const CHOICE = 'web-files-backup'
 /** Other pages of this address can have their own files in the private storage. */
@@ -181,18 +185,22 @@ export class Backups {
   }
 
   private async keepOne(item: Unsaved): Promise<BackupProblem['reason'] | null> {
-    const { key, name, version, read } = item
+    const { key, name, version, refused, read } = item
     const isSame = (other?: unknown[]) =>
       other?.length === version.length && other.every((part, index) => part === version[index])
     const old = this.kept.get(key)
+    if (refused === 'secret' && old) {
+      await alone(() => remove(old))
+      this.kept.delete(key)
+    }
     // It can be cleared in another tab.
-    if (old && isSame(old.version) && (await exists(old))) return null
+    if (!refused && old && isSame(old.version) && (await exists(old))) return null
     if (isSame(this.failed.get(key))) return null
     const fail = async (reason: BackupProblem['reason']) => {
       this.failed.set(key, version)
       return reason
     }
-    if (!read) return fail('large')
+    if (refused) return fail(refused)
     const place = { tab: this.tab, id: crypto.randomUUID() }
     try {
       const file = await read()
@@ -200,6 +208,7 @@ export class Backups {
       if (!isWritten) return null
     } catch (error) {
       await alone(() => remove(place)).catch(() => {})
+      if (error instanceof SecretError) return this.keepOne({ ...item, refused: 'secret' })
       return fail(hasError(error, 'QuotaExceededError') ? 'full' : 'failed')
     }
     this.kept.set(key, { ...place, name, version })
@@ -213,7 +222,7 @@ export class Backups {
     const all = await (await storage()).getDirectoryHandle(FOLDER, { create: true })
     const folder = await all.getDirectoryHandle(tab, { create: true })
     await write(folder, id, file)
-    await write(folder, id + INFO, new Blob([JSON.stringify({ name, time: Date.now() })]))
+    await write(folder, id + INFO, new Blob([JSON.stringify({ name, time: Date.now(), isChecked: true })]))
     return true
   }
 
@@ -228,8 +237,8 @@ export class Backups {
     for (const name of names.filter(isLoose)) await alone(() => folder.removeEntry(name).catch(missingAsNull))
     for (const id of names.filter((name) => names.includes(name + INFO))) {
       const place = { tab, id }
-      const { name, time } = await readInfo(folder, id)
-      if (Date.now() - time > MAX_DAYS * DAY) await alone(() => remove(place))
+      const { name, time, isChecked } = await readInfo(folder, id)
+      if (!isChecked || Date.now() - time > MAX_DAYS * DAY) await alone(() => remove(place))
       else found.push({ name, time, file: await (await folder.getFileHandle(id)).getFile(), place })
     }
     return found
@@ -243,14 +252,21 @@ export class Backups {
   }
 }
 
+interface Info {
+  name: string
+  time: number
+  /** False for backups from before the app left out what came from an archive with a password. */
+  isChecked: boolean
+}
+
 /** Without a date it counts as too old. */
-async function readInfo(folder: FileSystemDirectoryHandle, id: string): Promise<{ name: string; time: number }> {
+async function readInfo(folder: FileSystemDirectoryHandle, id: string): Promise<Info> {
   const text = await (await (await folder.getFileHandle(id + INFO)).getFile()).text()
   try {
-    const { name, time } = JSON.parse(text)
-    return { name: String(name), time: Number(time) || 0 }
+    const { name, time, isChecked } = JSON.parse(text)
+    return { name: String(name), time: Number(time) || 0, isChecked: isChecked === true }
   } catch {
-    return { name: id, time: 0 }
+    return { name: id, time: 0, isChecked: false }
   }
 }
 

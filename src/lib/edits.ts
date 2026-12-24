@@ -15,6 +15,8 @@ export interface TrackedFile extends FileEntry {
   edited?: Edit
   /** Moved, renamed or copied: only the name or folder is new, the original has the contents. */
   moved?: Edit
+  /** It came out of an archive with a password, so it is never kept anywhere without one. */
+  secret?: boolean
 }
 
 export const asEdited = (entry: FileEntry): TrackedFile => ({ ...entry, edited: { kept: false } })
@@ -39,6 +41,13 @@ export async function filesIn(items: Entry[], path: string[] = []): Promise<Foun
   }
   return found
 }
+
+/** Marks these files before they are copied, because a backup can be made halfway. */
+export async function markSecret(items: Entry[]) {
+  for (const { file } of await filesIn(items)) file.secret = true
+}
+
+export const hasSecret = async (items: Entry[]) => (await filesIn(items)).some(({ file }) => file.secret)
 
 /** Marks every file that the action puts in the folder, also when it fails or stops halfway. */
 export async function markNew<T>(

@@ -9,10 +9,11 @@ import {
   clearBackups,
   entryOf,
   MAX_DAYS,
+  SecretError,
   supportsBackup,
   type Unsaved,
 } from '@/lib/backup'
-import { filesIn, isEdited, type TrackedFile } from '@/lib/edits'
+import { filesIn, hasSecret, isEdited, type TrackedFile } from '@/lib/edits'
 import { holdFile } from '@/lib/hold'
 import { formatDate, splitName } from '@/lib/names'
 import { explainError, type Failure } from '@/lib/operations'
@@ -26,7 +27,7 @@ const SHOWN_NAMES = 20
 const PERMISSIONS_HELP = 'https://github.com/KobeBrandt/web-files#backups-and-clear-everything'
 
 const { ask } = useDialogs()
-const { undownloaded, changedZips, opened, editorChanged, notice, supportsDisk, bringBack, closeAll } = useFiles()
+const { undownloaded, changedZips, opened, editorChanged, notice, job, supportsDisk, bringBack, closeAll } = useFiles()
 
 const backups = new Backups()
 
@@ -38,27 +39,64 @@ function inTurn<T>(action: () => Promise<T>): Promise<T> {
   return turn
 }
 
+/** Waits for the message of what the person did, because that takes the place of an earlier one. */
+async function jobDone() {
+  if (job.value) {
+    await new Promise<void>((resolve) => {
+      const stop = watch(job, (running) => {
+        if (running) return
+        stop()
+        resolve()
+      })
+    })
+  }
+  await new Promise((resolve) => setTimeout(resolve))
+}
+
 const editedFiles = () => [...undownloaded.value.values()].flat().map(({ file }) => file).filter(isEdited)
+
+/** Whether a zip of this has contents that were behind a password, but are not any more. */
+async function isSecret(zip: ZipArchive): Promise<boolean> {
+  // The backup is a zip, and that always shows the names.
+  if (zip.hasPassword) return zip.hidesNames
+  return zip.isSecret || hasSecret(await zip.root.list())
+}
 
 async function unsavedZip(zip: ZipArchive): Promise<Unsaved> {
   const found = await filesIn(await zip.root.list())
   const size = found.reduce((total, { file }) => total + (file.size ?? 0), 0)
   const name = zip.isZip ? zip.name : `${splitName(zip.name).base}.zip`
   // With the password of the zip itself, so what is in it stays closed here too.
-  const read = async () => (await zip.toFile(name)).read()
+  const read = async () => {
+    const file = await (await zip.toFile(name)).read()
+    // It can change while it is read.
+    if (await isSecret(zip)) throw new SecretError()
+    return file
+  }
+  const refused = (await isSecret(zip)) ? 'secret' : size > MAX_ZIP_SIZE ? 'large' : undefined
   return {
     key: zip,
     name,
     version: found.flatMap(({ file, path }) => [[...path, file.name].join('/'), file.read]),
-    read: size > MAX_ZIP_SIZE ? null : read,
+    refused,
+    read,
   }
 }
 
 async function findUnsaved(): Promise<Unsaved[]> {
   // Copies share the mark and the contents, so one of them is enough.
-  const files = new Map(editedFiles().map((file) => [file.edited!, file]))
+  const edited = editedFiles()
+  const files = new Map(edited.map((file) => [file.edited!, file]))
+  const secrets = new Set(edited.filter(({ secret }) => secret).map((file) => file.edited))
   const zips = await Promise.all([...changedZips.value].map(unsavedZip))
-  return [...[...files].map(([key, file]) => ({ key, name: file.name, version: [file.name], read: () => file.read() })), ...zips]
+  const loose = [...files].map(([key, file]): Unsaved => ({
+    key,
+    name: file.name,
+    version: [file.name],
+    refused: secrets.has(key) ? 'secret' : undefined,
+    read: () => file.read(),
+  }))
+  return [...loose, ...zips]
 }
 
 async function askChoice() {
@@ -74,7 +112,10 @@ async function askChoice() {
 /** Next to what the app was telling, because that can have the Undo button. */
 function tell(problems: BackupProblem[]) {
   const texts = { full: t.value.backupFull, large: t.value.backupLarge, failed: t.value.backupFailed }
-  const text = problems.map(({ name, reason }) => texts[reason](name)).join(' ')
+  // Unpacking can give very many of them at once.
+  const [secret, ...otherSecrets] = problems.filter(({ reason }) => reason === 'secret')
+  const others = problems.flatMap(({ name, reason }) => (reason === 'secret' ? [] : texts[reason](name)))
+  const text = [...others, ...(secret ? [t.value.backupSecret(secret.name, otherSecrets.length)] : [])].join(' ')
   const before = notice.value ?? { kind: 'problem' as const, text: '' }
   if (text) notice.value = { ...before, text: `${before.text} ${text}`.trim() }
 }
@@ -82,7 +123,7 @@ function tell(problems: BackupProblem[]) {
 async function keep() {
   if (backupChoice() === 'no') return
   const unsaved = await findUnsaved()
-  if (unsaved.length && backupChoice() === null) await askChoice()
+  if (unsaved.some(({ refused }) => refused !== 'secret') && backupChoice() === null) await askChoice()
   tell(await backups.keep(unsaved))
 }
 
@@ -122,7 +163,7 @@ async function putBack(left: Backup[]) {
 
 async function start() {
   if (!(await supportsBackup())) return
-  watch([undownloaded, changedZips], () => inTurn(keep).catch(() => {}))
+  watch([undownloaded, changedZips], () => jobDone().then(() => inTurn(keep)).catch(() => {}))
   const offerAndTell = (left: Backup[]) =>
     offer(left).catch((error: unknown) => {
       notice.value = { kind: 'problem', text: `${t.value.someFailed} ${explainError(error)}` }

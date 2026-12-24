@@ -564,6 +564,8 @@ export const nl: Messages = {
     `Er is geen back-up van ${name}, omdat de browser geen ruimte meer heeft.`,
   backupLarge: (name) =>
     `Er is geen back-up van ${name}, omdat het groter is dan 200 MB.`,
+  backupSecret: (name, others) =>
+    `Er is geen back-up van ${name}${others ? ` en ${others} ${others === 1 ? 'ander bestand' : 'andere bestanden'}` : ''}, omdat de inhoud uit een archief met een wachtwoord komt en een back-up niet zo beschermd zou zijn. Als het tabblad of de pc stopt voordat je downloadt, ben je je wijzigingen kwijt.`,
   backupFailed: (name) =>
     `Er is geen back-up van ${name}, omdat het de browser niet lukte.`,
   bringBackTitle: (count) => (count === 1 ? '1 bewerkt bestand terughalen?' : `${count} bewerkte bestanden terughalen?`),

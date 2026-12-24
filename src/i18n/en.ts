@@ -562,6 +562,8 @@ export const en = {
     `There is no backup of ${name}, because the browser has no more room.`,
   backupLarge: (name: string) =>
     `There is no backup of ${name}, because it is larger than 200 MB.`,
+  backupSecret: (name: string, others: number) =>
+    `There is no backup of ${name}${others ? ` and ${others} other ${others === 1 ? 'file' : 'files'}` : ''}, because the contents come from an archive with a password, and a backup wouldn’t be protected like that. If the tab or the PC stops before you download, your changes are lost.`,
   backupFailed: (name: string) =>
     `There is no backup of ${name}, because the browser couldn’t make one.`,
   bringBackTitle: (count: number) => (count === 1 ? 'Bring back 1 edited file?' : `Bring back ${count} edited files?`),

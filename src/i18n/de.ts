@@ -564,6 +564,8 @@ export const de: Messages = {
     `Es gibt keine Sicherung von ${name}, weil der Browser keinen Platz mehr hat.`,
   backupLarge: (name) =>
     `Es gibt keine Sicherung von ${name}, weil die Größe 200 MB überschreitet.`,
+  backupSecret: (name, others) =>
+    `Es gibt keine Sicherung von ${name}${others ? ` und ${others} ${others === 1 ? 'weiteren Datei' : 'weiteren Dateien'}` : ''}, weil der Inhalt aus einem Archiv mit Passwort stammt und eine Sicherung nicht so geschützt wäre. Wenn der Tab oder der PC vor dem Herunterladen ausfällt, gehen Ihre Änderungen verloren.`,
   backupFailed: (name) =>
     `Es gibt keine Sicherung von ${name}, weil der Browser sie nicht erstellen konnte.`,
   bringBackTitle: (count) => (count === 1 ? '1 bearbeitete Datei zurückholen?' : `${count} bearbeitete Dateien zurückholen?`),

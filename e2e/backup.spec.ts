@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js'
 import { expect, openFiles, test, testFile } from './fixtures'
 
 test.use({ answersBackup: false })
@@ -78,6 +79,43 @@ test('Delete leaves nothing of the file behind', async ({ page, context }) => {
   await page.goto('./')
   await question(page, 'Bring back 1 edited file?').getByRole('button', { name: 'Delete' }).click()
   await expect.poll(() => stored(page)).toEqual(['web-files-backup', 'yes', 'web-files'])
+})
+
+test('what comes out of a zip with a password is not kept, and the app says so', async ({ page, context }) => {
+  const writer = new ZipWriter(new BlobWriter(), { password: 'hunter2' })
+  await writer.add('grades.txt', new TextReader('secret grades'))
+  const zip = Buffer.from(await (await writer.close()).arrayBuffer())
+  await page.goto('./')
+  await edit(page, 'answers.txt', 'my answers')
+  await page.getByRole('button', { name: 'Yes, keep a backup in this browser' }).click()
+  await expect.poll(() => stored(page)).toContain('my answers')
+
+  await openFiles(page, testFile('locked.zip', zip))
+  await page.getByRole('button', { name: 'Extract all' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Opened files' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Extract here' }).click()
+  await page.getByRole('dialog').getByRole('textbox').fill('hunter2')
+  await page.getByRole('dialog').getByRole('button', { name: 'Unlock' }).click()
+  const warning = page.getByText(/There is no backup of grades\.txt, .*password/)
+  await expect(warning).toBeVisible()
+
+  await page.getByRole('navigation', { name: 'Path' }).getByRole('button', { name: 'Opened files' }).click()
+  await page.locator('[data-entry]').filter({ hasText: /locked(?!\.zip)/ }).click()
+  await page.locator('[data-entry]').filter({ hasText: 'grades.txt' }).click()
+  await page.locator('.editor textarea').fill('secret grades, edited')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Saved grades.txt.')).toBeVisible()
+  await expect(warning).toBeVisible()
+  const kept = await stored(page)
+  expect(kept).toContain('my answers')
+  expect(kept.join('\n')).not.toMatch(/grades|secret|hunter2/)
+
+  await page.close()
+  const next = await context.newPage()
+  await next.goto('./')
+  const dialog = question(next, 'Bring back 1 edited file?')
+  await expect(dialog).toContainText('answers.txt')
+  await expect(dialog).not.toContainText('grades')
 })
 
 test('on a shared PC nothing of a file is kept', async ({ page }) => {

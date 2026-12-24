@@ -564,6 +564,8 @@ export const fr: Messages = {
     `Il n’y a pas de sauvegarde de ${name}, car le navigateur n’a plus de place.`,
   backupLarge: (name) =>
     `Il n’y a pas de sauvegarde de ${name}, car sa taille dépasse 200 Mo.`,
+  backupSecret: (name, others) =>
+    `Il n’y a pas de sauvegarde de ${name}${others ? ` et de ${others} ${others === 1 ? 'autre fichier' : 'autres fichiers'}` : ''}, car le contenu vient d’une archive avec mot de passe et une sauvegarde ne serait pas protégée ainsi. Si l’onglet ou le PC s’arrête avant le téléchargement, vos modifications sont perdues.`,
   backupFailed: (name) =>
     `Il n’y a pas de sauvegarde de ${name}, car le navigateur n’a pas pu la créer.`,
   bringBackTitle: (count) => (count === 1 ? 'Récupérer 1 fichier modifié ?' : `Récupérer ${count} fichiers modifiés ?`),
