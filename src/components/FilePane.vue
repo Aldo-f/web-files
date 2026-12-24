@@ -88,8 +88,8 @@ async function read(entry: FileEntry): Promise<Preview> {
   if (kind === 'document') return { kind, word: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
   if (mime === 'image/heic') {
-    const jpeg = new File([await heicToJpeg({ file })], entry.name)
-    return { kind: 'image', mime, url: URL.createObjectURL(jpeg), file: jpeg, isAnimated: false }
+    const jpeg = new File([await heicToJpeg({ file })], entry.name, { type: 'image/jpeg' })
+    return { kind: 'image', mime, url: await previewUrl(jpeg), file: jpeg, isAnimated: false }
   }
   // Changed pages and photos are saved from this file, also when its original was changed or replaced meanwhile.
   const canChange = entry.version || !location.value?.onDisk

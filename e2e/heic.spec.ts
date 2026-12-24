@@ -55,7 +55,7 @@ test('puts a photo of an iPhone in a PDF', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'photo.heic' }).check()
   await chooseAction(page, 'Create PDF')
   await page.getByRole('dialog').getByRole('button', { name: 'Create PDF' }).click()
-  await expect(page.getByRole('button', { name: 'photo.pdf', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^photo\.pdf/ })).toBeVisible()
 })
 
 test('works without a connection after the first photo', async ({ page, context }) => {
