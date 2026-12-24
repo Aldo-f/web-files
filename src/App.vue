@@ -3,7 +3,7 @@ import {
   Archive, ChevronRight, Download, FilePlus, FolderPlus, LayoutGrid, List, RefreshCw, Save, Trash2,
   TriangleAlert, X,
 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
@@ -31,6 +31,15 @@ const { current, path, here, archive, archiveChanged, selection, selected, opene
 
 const search = ref('')
 const below = ref(false)
+const belowBox = useTemplateRef('belowBox')
+
+/** The button that asks for this disappears, so the ticked box gets the focus. */
+async function searchBelow() {
+  below.value = true
+  await nextTick()
+  belowBox.value?.focus()
+}
+
 /** Counts clicks on Refresh, because the search below it has to start again. */
 const refreshes = ref(0)
 
@@ -372,13 +381,13 @@ onBeforeUnmount(() => {
                 </button>
               </span>
               <label v-if="search.trim()" class="below">
-                <input v-model="below" type="checkbox" />{{ t.searchBelow }}
+                <input ref="belowBox" v-model="below" type="checkbox" />{{ t.searchBelow }}
               </label>
             </div>
           </div>
 
           <SearchResults v-if="searchesBelow" :search="search" :refreshes="refreshes" />
-          <FileList v-else ref="list" :search="search" :grid="grid" />
+          <FileList v-else ref="list" :search="search" :grid="grid" @search-below="searchBelow" />
         </template>
 
         <div v-else class="welcome">

@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
 test('does not edit a damaged PDF that would lose pages', async ({ page }) => {
   await openFiles(page, await pdfWithDamagedPage())
   await page.getByRole('button', { name: 'Edit pages' }).click()
-  await expect(page.getByText('This PDF may be damaged.')).toBeVisible()
+  await expect(page.getByText('This PDF may be damaged, so it can’t be changed here.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
 })
 
@@ -45,7 +45,7 @@ test('asks before it combines a damaged PDF', async ({ page }) => {
   }
   await combine()
   await page.getByRole('button', { name: 'Cancel' }).click()
-  await expect(page.getByText('This PDF may be damaged.')).toBeVisible()
+  await expect(page.getByText('This PDF may be damaged, so it can’t be changed here.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Combined.pdf', exact: true })).toHaveCount(0)
   await combine()
   await page.getByRole('button', { name: 'Continue anyway' }).click()

@@ -87,7 +87,9 @@ export const de: Messages = {
   select: (name) => `${name} auswählen`,
   loadingFiles: 'Dateien werden geladen…',
   noMatches: (search) => `Keiner der Namen hier enthält „${search}“.`,
-  emptyFolder: 'Dieser Ordner ist leer. Legen Sie Dateien hier ab, um sie hinzuzufügen.',
+  emptyFolder: 'Dieser Ordner ist leer.',
+  dropHere: 'Legen Sie Dateien hier ab, um sie hinzuzufügen.',
+  useAddFiles: 'Verwenden Sie „Dateien hinzufügen“, um etwas hineinzulegen.',
   showMore: (left) => `Mehr anzeigen (noch ${left})`,
 
   // Open file
@@ -103,9 +105,9 @@ export const de: Messages = {
   cantShow: (reason) => `Diese Datei kann nicht angezeigt werden. ${reason}`,
   onlySound:
     'Der Browser kann nur den Ton dieses Videos abspielen, oder das Video enthält nur Ton. Wenn es ein Bild geben sollte, öffnen Sie es in einem anderen Programm.',
-  previewFailed: 'Der Browser kann diese Datei nicht anzeigen. Möglicherweise ist sie beschädigt oder liegt in einem anderen Format vor.',
+  previewFailed: 'Der Browser kann diese Datei nicht anzeigen. Möglicherweise ist sie beschädigt oder eine andere Art von Datei, als ihr Name angibt. Laden Sie sie herunter, um ein anderes Programm zu versuchen.',
   viewOnly: {
-    large: 'Da diese Datei groß ist, werden nur die ersten 512 KB angezeigt.',
+    large: (limit) => `Da diese Datei groß ist, werden nur die ersten ${limit} angezeigt.`,
     encoding: 'Diese Textdatei ist in einem älteren Format gespeichert (nicht UTF-8). Sie können sie ansehen, aber nicht bearbeiten.',
     blocked: 'Dieser Browser erlaubt keine Änderungen in diesem Ordner, daher kann die Datei nur angezeigt werden.',
   },
@@ -118,7 +120,7 @@ export const de: Messages = {
   folders: 'Ordner',
   noSubfolders: 'In diesem Ordner befinden sich keine Unterordner.',
   noDestinations: 'Fügen Sie einen Ordner auf diesem PC hinzu, in dem die Dateien abgelegt werden sollen.',
-  allowUse: (name) => `Lassen Sie Änderungen an „${name}“ zu, um diesen Ordner zu verwenden.`,
+  allowUse: (name) => `„${name}“ kann ohne die Erlaubnis für Änderungen nicht verwendet werden. Versuchen Sie es erneut, und stimmen Sie zu, wenn der Browser danach fragt.`,
 
   // Questions
   cancel: 'Abbrechen',
@@ -218,7 +220,7 @@ export const de: Messages = {
     'Downloads sind auf diesem PC vielleicht gesperrt. Fragen Sie den Administrator, oder speichern Sie in einem Ordner mit „Ordner hinzufügen“.',
 
   // Problems
-  someFailed: 'Einige Elemente konnten nicht fertiggestellt werden.',
+  someFailed: 'Fertig, aber nicht alles hat geklappt. Prüfen Sie die Elemente unten.',
   opening: (name) => `${name} wird geöffnet`,
   reading: (name) => `${name} wird gelesen`,
   readingStopped: 'Abgebrochen. Es hat sich nichts geändert.',
@@ -226,8 +228,8 @@ export const de: Messages = {
   cantOpen: (name, reason) => `„${name}“ kann nicht geöffnet werden. ${reason}`,
   cantAddFolder: (reason) => `Dieser Ordner kann nicht hinzugefügt werden. ${reason}`,
   cantSave: (name, reason) => `${name} kann nicht gespeichert werden. ${reason}`,
-  allowOpen: (name) => `Lassen Sie den Zugriff zu, um „${name}“ zu öffnen.`,
-  allowChanges: (name) => `Lassen Sie dazu Änderungen an „${name}“ zu.`,
+  allowOpen: (name) => `„${name}“ kann ohne Zugriff nicht geöffnet werden. Versuchen Sie es erneut, und erlauben Sie den Zugriff, wenn der Browser danach fragt.`,
+  allowChanges: (name) => `Dafür ist die Erlaubnis nötig, „${name}“ zu ändern. Versuchen Sie es erneut, und stimmen Sie zu, wenn der Browser danach fragt.`,
   archiveIncomplete: 'Einige Elemente in diesem Archiv können nicht angezeigt werden.',
   linksLeftOut: (count) =>
     count === 1 ? '1 Link auf eine andere Datei wurde ausgelassen.' : `${count} Links auf andere Dateien wurden ausgelassen.`,
@@ -239,7 +241,7 @@ export const de: Messages = {
     'Sie können die Dateien in diesem Ordner ansehen, aber dieser Browser erlaubt hier keine Änderungen. Vielleicht hat der Administrator dieses PCs das so eingestellt.',
   foldersBlocked:
     'Dieser Browser lässt Websites keine Ordner öffnen. Vielleicht hat der Administrator dieses PCs das so eingestellt. „Dateien öffnen“ und „Downloads ansehen“ funktionieren weiterhin.',
-  zipDamaged: 'Das Archiv ist möglicherweise beschädigt.',
+  zipDamaged: 'Das Archiv ist möglicherweise beschädigt oder nicht vollständig heruntergeladen. Laden Sie es erneut herunter, oder bitten Sie den Absender um eine neue Kopie.',
   zipSourceGone:
     'Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Deshalb kann diese ZIP-Datei nicht erstellt werden. Die Dateien, die Sie darin bearbeitet haben, können Sie noch herunterladen.',
   pdfSourceGone:
@@ -264,7 +266,7 @@ export const de: Messages = {
   nameReserved: 'Windows reserviert diesen Namen. Wählen Sie einen anderen Namen.',
   nameTooLong: 'Dieser Name ist zu lang.',
   errors: {
-    unknown: 'Es ist ein Fehler aufgetreten.',
+    unknown: 'Es ist ein Fehler aufgetreten. Versuchen Sie es erneut. Falls es wieder passiert, laden Sie Ihre Änderungen herunter und laden Sie die Seite neu.',
     notAllowed: 'Der Browser verfügt hierfür nicht über die erforderlichen Berechtigungen. Klicken Sie in der Liste erneut auf den hinzugefügten Ordner und erlauben Sie den Zugriff.',
     notAsked: 'Der Browser konnte nicht rechtzeitig nach dem Zugriff fragen. Versuchen Sie es erneut, und erlauben Sie den Zugriff.',
     noAnswer: 'Der Browser hat nicht geantwortet. Versuchen Sie es erneut.',
@@ -274,7 +276,7 @@ export const de: Messages = {
     refusedName: (name: string) => `Der Browser erlaubt Websites nicht, „${name}“ zu erstellen. Machen Sie das in Ihrem Dateimanager.`,
     changed: 'Ein anderes Programm hat die Datei inzwischen geändert.',
     inUse: 'Ein anderes Programm verwendet die Datei gerade. Schließen Sie dieses Programm und versuchen Sie es erneut.',
-    noSpace: 'Es ist nicht genügend Speicherplatz vorhanden.',
+    noSpace: 'Es ist nicht genügend Speicherplatz vorhanden. Löschen Sie einige Dateien, oder wählen Sie ein anderes Laufwerk.',
     badName: 'Der Browser lässt diesen Dateinamen oder Dateityp nicht zu.',
     unsafe: 'Der Browser hat diese Datei als unsicher blockiert.',
     missingPart:
@@ -326,7 +328,9 @@ export const de: Messages = {
   trashEmptied: 'Alle gelöschten Dateien wurden endgültig gelöscht.',
 
   // Archives
-  archiveLarge: 'Die Datei ist zu groß, um sie hier zu öffnen.',
+  archiveLarge: (limit) =>
+    `Die Datei ist zu groß, um sie hier zu öffnen. Die Grenze liegt entpackt bei ${limit}.`,
+  use7Zip: 'Verwenden Sie dafür ein Programm wie 7-Zip.',
   insideArchive: 'Sie befinden sich in einem Archiv. Änderungen werden als neue ZIP-Datei gespeichert.',
   saveAsZip: 'Als ZIP-Datei speichern',
   createZip: 'ZIP-Datei erstellen',
@@ -338,6 +342,7 @@ export const de: Messages = {
   view: 'Ansicht',
   sortBy: 'Sortieren nach',
   searchBelow: 'Auch in Unterordnern und ZIP-Dateien',
+  searchBelowToo: 'Auch in Unterordnern und ZIP-Dateien suchen',
   searching: 'Wird gesucht…',
   resultCount: (count) => (count === 1 ? '1 Ergebnis' : `${count} Ergebnisse`),
   tooManyResults: (count) => `Die ersten ${count} Ergebnisse werden angezeigt. Geben Sie mehr ein, um die Suche einzugrenzen.`,
@@ -354,8 +359,10 @@ export const de: Messages = {
   documentIncomplete:
     'Einige Teile, zum Beispiel Formeln oder Diagramme, können hier nicht angezeigt werden. Öffnen Sie die Datei in Word, um alles zu sehen.',
   formula: '[Formel]',
-  officeLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
-  sheetCut: 'Es werden nur die ersten 500 Zeilen und 50 Spalten angezeigt.',
+  officeLarge: 'Laden Sie sie herunter, um sie in Word oder Excel zu öffnen.',
+  fileLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
+  pictureLarge: 'Laden Sie sie herunter, um sie in einem anderen Programm zu öffnen.',
+  sheetCut: (rows, columns) => `Es werden nur die ersten ${rows} Zeilen und ${columns} Spalten angezeigt.`,
   emptySheet: 'Dieses Blatt ist leer.',
   hiddenSheet: (name: string) => `${name} (ausgeblendet)`,
   chartSheet: 'Dieses Blatt ist ein Diagramm, das hier nicht angezeigt werden kann.',
@@ -386,7 +393,7 @@ export const de: Messages = {
   top: 'Oben',
   width: 'Breite',
   height: 'Höhe',
-  imageFailed: 'Dieses Bild kann nicht geändert werden. Möglicherweise ist es zu groß.',
+  imageFailed: 'Dieses Bild ist zu groß, um es im Browser zu ändern. Verkleinern Sie es zuerst, oder verwenden Sie ein anderes Programm.',
   webpNotWritable:
     'Dieser Browser kann keine WebP-Bilder speichern. Deshalb können Sie dieses hier nicht ändern. In Chrome, Edge und Firefox auf einem Computer funktioniert es.',
   animatedImage: 'Dieses Bild ist animiert. Sie können es hier nicht ändern, weil nur das erste Einzelbild erhalten bliebe.',
@@ -468,7 +475,7 @@ export const de: Messages = {
     `Nur ${readable} von ${total} Seiten können gelesen werden. Die anderen werden fehlen.`,
   pdfProblems: {
     password: 'Diese PDF-Datei ist passwortgeschützt, daher kann sie hier nicht geändert werden.',
-    damaged: 'Diese PDF-Datei ist möglicherweise beschädigt.',
+    damaged: 'Diese PDF-Datei ist möglicherweise beschädigt und kann hier deshalb nicht geändert werden. Öffnen Sie sie in einem PDF-Programm, speichern Sie sie erneut, und versuchen Sie es mit dieser Kopie.',
     browser: 'Diese PDF-Datei kann in diesem Browser nicht geöffnet werden. Ein Update des Browsers kann helfen.',
     unreadable: 'Ein Teil dieser PDF-Datei kann hier nicht gelesen werden. Es wurde nichts geändert, weil Text verschwinden könnte.',
     characters: 'Der Text enthält Zeichen, die hier nicht in eine PDF-Datei eingefügt werden können.',
