@@ -359,7 +359,14 @@ function forgetUndo(place: ZipArchive | Location) {
   if (notice.value?.undoes?.place === place) notice.value = null
 }
 
+/** Takes away an error about something else than what opens now. Names of failed items and buttons stay. */
+function forgetError() {
+  const { kind, failures, action, otherAction } = notice.value ?? {}
+  if (kind === 'problem' && !failures && !action && !otherAction) notice.value = null
+}
+
 async function show(levels: Level[]) {
+  forgetError()
   opening?.stop()
   const left = changedZipsLeftBy(levels)
   changedZips.value = without(changedZips.value, ...left)
@@ -474,6 +481,7 @@ async function open(entry: Entry) {
     await openZip(entry, isAgreed)
   } else if (await unlocked(archive.value)) {
     opening?.stop()
+    forgetError()
     opened.value = entry
   }
 }
@@ -796,8 +804,9 @@ async function openFolderCopy(files: File[]) {
   const name = files[0]!.webkitRelativePath.split('/')[0]
   if (!name) {
     // Some browsers, mostly on phones, let you pick separate files instead of a folder.
-    problem(t.value.noFolderPick)
-    return openUploads(files.map((file) => fileEntry(file)))
+    await openUploads(files.map((file) => fileEntry(file)))
+    // After opening, because that takes away older errors.
+    return problem(t.value.noFolderPick)
   }
   const folder = folderFromFiles(name, files)
   const location = { id: crypto.randomUUID(), name, folder, onDisk: false }
