@@ -40,7 +40,12 @@ test('edited files of every tab come back after a crash', async ({ context, brow
   await edit(second, 'notes.txt', 'my notes')
   await expect.poll(() => stored(second)).toContain('my notes')
 
-  if (browserName === 'chromium') await first.goto('chrome://crash').catch(() => {})
+  if (browserName === 'chromium') {
+    // The address answers before the tab is really gone.
+    const crash = first.waitForEvent('crash')
+    await first.goto('chrome://crash').catch(() => {})
+    await crash
+  }
   await first.close()
   await second.close()
 
