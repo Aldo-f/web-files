@@ -1295,6 +1295,18 @@ describe('moving, renaming and extracting', () => {
     expect(files.notice.value?.text).toBe('Extracted to “a (2)”.')
   })
 
+  it.each([
+    ['report .zip', 'report'],
+    ['report..zip', 'report'],
+    ['con.zip', '_con'],
+    [' .zip', 'Extracted'],
+  ])('extracts %s to a name that works on every PC', async (zip, folder) => {
+    await openDisk()
+    await files.extract(await makeZip(zip, { 'a.txt': 'a' }), level(), files.path.value[0]!)
+    expect(disk.contents()).toEqual({ [`${folder}/a.txt`]: 'a' })
+    expect(files.notice.value?.text).toBe(`Extracted to “${folder}”.`)
+  })
+
   it('says which names changed inside a folder', async () => {
     await openDisk()
     const top = files.path.value[0]!

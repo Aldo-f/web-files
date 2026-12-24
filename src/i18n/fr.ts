@@ -98,6 +98,8 @@ export const fr: Messages = {
   noPreview: 'Il n’y a pas d’aperçu pour ce type de fichier. Vous pouvez néanmoins le télécharger, le copier ou le déplacer.',
   tooLargeInZip: 'Ce fichier est trop volumineux pour être consulté dans l’archive. Veuillez d’abord l’extraire.',
   cantShow: (reason) => `Impossible d’afficher ce fichier. ${reason}`,
+  onlySound:
+    'Le navigateur ne peut lire que le son de cette vidéo, ou la vidéo ne contient que du son. S’il devrait y avoir une image, ouvrez-la dans un autre programme.',
   previewFailed: 'Le navigateur ne peut pas afficher ce fichier. Il est peut-être endommagé ou dans un autre format.',
   viewOnly: {
     large: 'Ce fichier est volumineux, seuls les 512 premiers KB sont affichés.',

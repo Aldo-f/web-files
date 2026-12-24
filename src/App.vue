@@ -283,6 +283,8 @@ onBeforeUnmount(() => {
     <main ref="work" class="work">
       <div ref="folder" class="folder" tabindex="-1" :inert="!!job">
         <template v-if="here">
+          <!-- The path shows this name, but isn't a heading that a screen reader can jump to. -->
+          <h2 id="folder-title" class="visually-hidden">{{ path.length > 1 ? here.name : current?.name }}</h2>
           <div ref="above" class="above">
             <nav class="path" :aria-label="t.path">
               <ol>
