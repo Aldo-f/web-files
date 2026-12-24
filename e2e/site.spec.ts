@@ -345,6 +345,17 @@ test('shows which files are not downloaded yet', async ({ page }) => {
   for (const part of [row, banner, sidebar]) await expect(part).toBeHidden()
 })
 
+test('downloads the text that is on screen', async ({ page }) => {
+  await openFiles(page, testFile('notes.txt', 'old'))
+  await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('typed')
+  await page.locator('section').getByRole('button', { name: 'Download' }).click()
+  await expect(page.getByRole('heading', { name: 'Save notes.txt first?' })).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save and download' }).click()
+  expect(await readFile(await (await download).path(), 'utf8')).toBe('typed')
+  await expect(page.getByText('Not saved yet')).toHaveCount(0)
+})
+
 test.describe('coming back with the Back button', () => {
   /** Playwright turns off the cache behind Back, so this tells the page about it. */
   async function goAwayFor(page: Page, time: string) {

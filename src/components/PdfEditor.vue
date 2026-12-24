@@ -21,7 +21,7 @@ const THUMBNAIL_WIDTH = 280
 const MAX_LIST = 40
 
 const props = defineProps<{ file: File; saving: boolean }>()
-const emit = defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
+const emit = defineEmits<{ change: [changed: boolean]; save: [] }>()
 const { savePdfCopy } = useFiles()
 const { announcement, announce } = useAnnouncement()
 
@@ -35,7 +35,6 @@ const range = ref<string | null>(null)
 const rangeProblem = ref(false)
 /** A function, so the message follows the language. */
 const problem = shallowRef<(() => string) | null>(null)
-const building = ref(false)
 let signed = false
 let active = true
 
@@ -82,7 +81,6 @@ onBeforeUnmount(() => {
 
 const pageList = useTemplateRef('pageList')
 const addButton = useTemplateRef('addButton')
-const saveButton = useTemplateRef('saveButton')
 const selectButton = useTemplateRef('selectButton')
 const clearButton = useTemplateRef('clearButton')
 const focusPage = (position: number) => giveFocus(() => pageList.value?.querySelectorAll('button')[position])
@@ -229,23 +227,22 @@ async function extract() {
   await savePdfCopy(suggestion, (name) => extractPages(props.file, name, pages, stamps.value))
 }
 
-async function save() {
-  if (signed && !(await mayBreakSignature())) return
-  building.value = true
+async function makeFile(): Promise<File | null> {
+  if (signed && !(await mayBreakSignature())) return null
   problem.value = null
   try {
-    emit('save', await changePages(props.file, props.file.name, choices.value, stamps.value))
+    return await changePages(props.file, props.file.name, choices.value, stamps.value)
   } catch (error) {
     problem.value = () => explainSaveError(error)
-    giveFocus(() => saveButton.value)
-  } finally {
-    building.value = false
+    return null
   }
 }
+
+defineExpose({ makeFile })
 </script>
 
 <template>
-  <div class="editor" :inert="building">
+  <div class="editor">
     <p class="visually-hidden" role="status">{{ announcement }}</p>
     <p v-if="problem" class="problem" role="alert">{{ problem() }}</p>
     <p v-else-if="!pdf" class="help" role="status">{{ t.loadingPreview }}</p>
@@ -333,8 +330,8 @@ async function save() {
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!changed" @click="startOver">
           <Undo2 aria-hidden="true" />
         </button>
-        <button ref="saveButton" type="button" class="button primary" :disabled="!changed || saving || building" @click="save">
-          <Save aria-hidden="true" />{{ t.save }}
+        <button type="button" class="button primary" :disabled="!changed || saving" @click="emit('save')">
+          <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
         </button>
       </footer>
     </template>

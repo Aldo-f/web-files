@@ -12,7 +12,7 @@ const QUALITY = 0.92
 const MAX_SIDE = 16_384
 
 const props = defineProps<{ name: string; url: string; mime: string; changed: boolean; saving: boolean }>()
-const emit = defineEmits<{ change: [changed: boolean]; save: [file: File]; failed: [] }>()
+const emit = defineEmits<{ change: [changed: boolean]; save: []; failed: [] }>()
 
 const { announcement, announce } = useAnnouncement()
 const image = useTemplateRef('image')
@@ -153,17 +153,15 @@ function startOver() {
   emit('change', false)
 }
 
-function save() {
-  canvas.value!.toBlob(
-    (blob) => {
-      // The browser falls back to PNG for formats it can't write.
-      if (blob?.type === props.mime) emit('save', new File([blob], props.name, { type: props.mime }))
-      else problem.value = true
-    },
-    props.mime,
-    QUALITY,
-  )
+async function makeFile(): Promise<File | null> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.value!.toBlob(resolve, props.mime, QUALITY))
+  // The browser falls back to PNG for formats it can't write.
+  if (blob?.type === props.mime) return new File([blob], props.name, { type: props.mime })
+  problem.value = true
+  return null
 }
+
+defineExpose({ makeFile })
 
 const observer = new ResizeObserver(measure)
 onMounted(() => observer.observe(stage.value!))
@@ -222,8 +220,8 @@ onBeforeUnmount(() => observer.disconnect())
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!edited" @click="startOver">
           <Undo2 aria-hidden="true" />
         </button>
-        <button type="button" class="button primary" :disabled="!changed || saving" @click="save">
-          <Save aria-hidden="true" />{{ t.save }}
+        <button type="button" class="button primary" :disabled="!changed || saving" @click="emit('save')">
+          <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
         </button>
       </footer>
     </template>
