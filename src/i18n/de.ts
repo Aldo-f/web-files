@@ -424,7 +424,7 @@ export const de: Messages = {
   addText: 'Text hinzufügen',
   addSignature: 'Unterschrift hinzufügen',
   text: 'Text',
-  textSize: 'Schriftgröße',
+  textSize: (min, max) => `Schriftgröße (${min} bis ${max})`,
   signature: 'Unterschrift',
   signatureHelp: 'Zeichnen Sie hier Ihre Unterschrift.',
   signatureNote: 'Dies ist eine Zeichnung, keine zertifizierte digitale Signatur.',
