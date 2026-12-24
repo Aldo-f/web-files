@@ -500,6 +500,7 @@ onBeforeUnmount(() => {
     v-if="combining"
     :items="combining.items"
     :title="combining.title"
+    :locked="!!archive?.locked"
     @combine="files.combinePdfs"
     @close="combining = null"
   />
