@@ -83,8 +83,8 @@ async function read(entry: FileEntry): Promise<Preview> {
     if (await isBlocked(here.value)) content.viewOnly ??= 'blocked'
     return { kind, content, file, isTable: isTable(entry.name) }
   }
-  if (kind === 'document') return { kind, word: await readDocument(file) }
-  if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
+  if (kind === 'document') return { kind, word: await readDocument(file, entry.name) }
+  if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value, entry.name) }
   // Changed pages and photos are saved from this file, also when its original was changed or replaced meanwhile.
   const canChange = entry.version || !location.value?.onDisk
   const isHeld = (kind === 'pdf' || mime === 'image/jpeg') && canChange && fitsInMemory(file.size)
