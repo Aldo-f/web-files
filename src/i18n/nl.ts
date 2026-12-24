@@ -275,6 +275,7 @@ export const nl: Messages = {
     noSpace: 'Er is niet genoeg vrije ruimte.',
     badName: 'De browser staat deze bestandsnaam of dit bestandstype niet toe.',
     unsafe: 'De browser heeft dit bestand geblokkeerd omdat het onveilig kan zijn.',
+    otherPassword: 'Het heeft een ander wachtwoord dan je hebt ingevuld. Open het archief opnieuw met dat wachtwoord.',
     missingPart:
       'Een deel van Web Files kan niet worden geladen. De site is waarschijnlijk bijgewerkt, of er is geen verbinding. Bewaar of download je werk en herlaad daarna deze pagina.',
   },

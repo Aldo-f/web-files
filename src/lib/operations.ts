@@ -100,6 +100,8 @@ export function explainError(error: unknown): string {
       return t.value.errors.noAnswer
     case 'AbortError':
       return t.value.errors.unsafe
+    case 'OtherPasswordError':
+      return t.value.errors.otherPassword
     default:
       // Other messages are technical and always in English, so they are only logged.
       console.error(error)
