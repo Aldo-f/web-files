@@ -5,6 +5,7 @@ import {
 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import ArchiveRisks from '@/components/ArchiveRisks.vue'
+import BulkRenameDialog from '@/components/BulkRenameDialog.vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
@@ -93,6 +94,7 @@ const LABELS = { copy: 'copyHere', move: 'moveHere', restore: 'restoreHere', ext
 const TITLES = { copy: 'copyTo', move: 'moveTo', restore: 'restoreTo', extract: 'extractTo' } as const
 
 const combining = shallowRef<{ items: FileEntry[]; title: string } | null>(null)
+const renaming = shallowRef<Entry[] | null>(null)
 /** The zip sits directly in "Opened files", so saving also downloads the result. */
 const zipIsUpload = computed(
   () => !current.value?.onDisk && path.value.filter((level) => level.archive).length === 1,
@@ -142,12 +144,19 @@ async function restore(items: Entry[]) {
   if (unknown.length) destination.value = { action: 'restore', items: unknown }
 }
 
+function rename(items: Entry[]) {
+  if (items.length === 1) files.rename(items[0]!)
+  else if (isFolderBlocked.value) notice.value = { kind: 'problem', text: t.value.changesBlocked }
+  else renaming.value = list.value?.inOrder(items) ?? items
+}
+
 const dialogs: EntryDialogs = {
   extract: (zip) => (destination.value = { action: 'extract', zip }),
   combine: (items, title) => (combining.value = { items, title }),
   copy: (items) => (destination.value = { action: 'copy', items }),
   move: (items) => (destination.value = { action: 'move', items }),
   restore,
+  rename,
 }
 
 // --- Place on the page ---------------------------------------------------
@@ -526,6 +535,7 @@ onBeforeUnmount(() => {
     @combine="files.combinePdfs"
     @close="combining = null"
   />
+  <BulkRenameDialog v-if="renaming" :items="renaming" @rename="files.renameSeveral" @close="renaming = null" />
   <QuestionDialog />
 </template>
 

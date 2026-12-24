@@ -25,6 +25,8 @@ export interface EntryDialogs {
   copy(items: Entry[]): void
   move(items: Entry[]): void
   restore(items: Entry[]): void
+  /** Asks for one name, or how to change several. */
+  rename(items: Entry[]): void
 }
 
 const archiveIn = ([entry, ...others]: Entry[]) =>
@@ -37,12 +39,11 @@ function pdfSourcesIn(items: Entry[]) {
   return isUseful && sources.length === items.length ? sources : null
 }
 
-const { inTrash, downloadItems, createZip, rename, remove } = useFiles()
+const { inTrash, downloadItems, createZip, remove } = useFiles()
 
 /** What can be done with these items, for the bar below the list and the menu of a file. */
 export function entryActions(items: Entry[], dialogs: EntryDialogs): EntryAction[] {
-  const [first] = items
-  if (!first) return []
+  if (!items.length) return []
   const zip = archiveIn(items)
   const sources = pdfSourcesIn(items)
   const pdfLabel = sources?.some(({ name }) => isPdf(name)) ? t.value.combinePdfs : t.value.createPdf
@@ -54,7 +55,7 @@ export function entryActions(items: Entry[], dialogs: EntryDialogs): EntryAction
     !!sources && { id: 'pdf', icon: Files, label: pdfLabel, changes: true, run: () => dialogs.combine(sources, pdfLabel) },
     { id: 'copy', icon: Copy, label: t.value.copyTo, run: () => dialogs.copy(items) },
     { id: 'move', icon: FolderInput, label: t.value.moveTo, changes: true, run: () => dialogs.move(items) },
-    items.length === 1 && { id: 'rename', icon: Pencil, label: t.value.rename, key: 'F2', changes: true, run: () => rename(first) },
+    { id: 'rename', icon: Pencil, label: t.value.rename, key: 'F2', changes: true, run: () => dialogs.rename(items) },
     { id: 'delete', icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: t.value.deleteKey, changes: true, run: () => remove(items) },
   ]
   return actions.filter((action) => action !== false)

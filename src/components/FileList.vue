@@ -29,7 +29,7 @@ const COLUMNS = [
 
 const props = defineProps<{ search: string; grid: boolean; dialogs: EntryDialogs; blocked?: boolean }>()
 const emit = defineEmits<{ searchBelow: [] }>()
-const { entries, editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, rename, remove, undoDelete } =
+const { entries, editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, remove, undoDelete } =
   useFiles()
 const locked = computed(() => !!archive.value?.locked)
 
@@ -245,8 +245,8 @@ function keydown(event: KeyboardEvent) {
     toggle(focused.name)
   } else if (key === 'Delete' && targets.length) {
     remove(targets, event.shiftKey)
-  } else if (key === 'F2' && targets.length === 1) {
-    rename(targets[0]!)
+  } else if (key === 'F2' && targets.length) {
+    props.dialogs.rename(targets)
   } else if (isShortcut(event, 'a')) {
     selectAll(true)
   } else if (isShortcut(event, 'z') && !event.shiftKey) {
@@ -413,7 +413,10 @@ function focusEntry(name: string): boolean {
   return !!row && row === document.activeElement
 }
 
-defineExpose({ focusRow, focusEntry, matches })
+/** Files as they are on screen, for numbers that follow each other. */
+const inOrder = (items: Entry[]) => matches.value.filter((entry) => items.includes(entry))
+
+defineExpose({ inOrder, focusRow, focusEntry, matches })
 </script>
 
 <template>

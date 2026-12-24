@@ -35,6 +35,7 @@ import {
   type Placed,
   type Progress,
 } from '@/lib/operations'
+import { renameEntries, type NewName } from '@/lib/renameSeveral'
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
 import { combine, PdfError, type MissingPages } from '@/lib/pdf'
@@ -1073,6 +1074,13 @@ async function addTo(folder: Folder | null, read: (options: JobOptions) => Promi
   })
 }
 
+/** Shows the file again that was open before it got one of these names. */
+function reopen(folder: Folder, before: FileEntry | null, names: string[]) {
+  if (!before || here.value !== folder || opened.value !== before) return
+  const found = entries.value.findLast((item) => names.includes(item.name))
+  opened.value = found?.kind === 'file' ? { ...found } : null
+}
+
 async function rename(entry: Entry) {
   const folder = here.value
   if (!folder || (await explainsBlocked(folder))) return
@@ -1092,19 +1100,35 @@ async function rename(entry: Entry) {
   const before = opened.value
   const isOpen = before?.name === entry.name
   if (isOpen && !(await mayCloseEditor())) return
-  // Its text was given up, also when renaming fails.
-  const reopen = () => {
-    if (!isOpen || here.value !== folder || opened.value !== before) return
-    const found = entries.value.findLast((item) => item.name === name || item.name === entry.name)
-    opened.value = found?.kind === 'file' ? { ...found } : null
-  }
   if (!(await unlocked(archive.value)) || !(await canChange(folder))) return
   const level = container.value
   await runJob(t.value.renaming, t.value.renamed(name), (options) => {
     markChanged(level)
     return track(folder, level, 'moved', () => renameEntry(entry, name, folder, options))
   })
-  reopen()
+  // Its text was given up, also when renaming fails.
+  if (isOpen) reopen(folder, before, [name, entry.name])
+}
+
+/** The dialog already checked the names. */
+async function renameSeveral(changes: NewName[]) {
+  const folder = here.value
+  const before = opened.value
+  const openOne = changes.find(({ entry }) => entry.name === before?.name)
+  if (!folder || (openOne && !(await mayCloseEditor()))) return
+  if (!(await unlocked(archive.value)) || !(await canChange(folder))) return
+  const level = container.value
+  // Another file can have the old name by now.
+  let newName = openOne?.entry.name
+  await runJob(t.value.renaming, t.value.renamedSeveral(changes.length), (options) => {
+    markChanged(level)
+    const onDone = (item: Placed) => {
+      if (item.from === openOne?.entry.name) newName = item.to
+      options.onDone?.(item)
+    }
+    return track(folder, level, 'moved', () => renameEntries(changes, folder, { ...options, onDone }))
+  })
+  if (newName) reopen(folder, before, [newName])
 }
 
 /**
@@ -1867,5 +1891,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, addDropped, rename, renameSeveral, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
