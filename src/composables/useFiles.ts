@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { ArchiveError, isArchive, MEMORY_LIMIT, openArchive } from '@/lib/archives'
 import { canChoosePlace, choosePlace, download, downloadedName, type Place, writeTo } from '@/lib/download'
@@ -47,8 +47,8 @@ import {
   type TrashPlace,
 } from '@/lib/trash'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
-import { readable, type ZipArchive, zipFile } from '@/lib/zip'
-import { type CheckOptions, useDialogs } from './useDialogs'
+import { readable, ZipArchive, zipFile } from '@/lib/zip'
+import { type CheckOptions, useDialogs, type ZipChoices } from './useDialogs'
 
 export interface Location {
   id: string
@@ -1504,6 +1504,12 @@ async function createZip(items: Entry[]) {
   const taken = folder.nameSet(names)
   const only = items.length === 1 ? items[0]!.name.replace(/\.\w+$/, '') : folder.name.replace(/\.zip$/i, '')
   const withEnding = (name: string) => (/\.zip$/i.test(name) ? name : `${name}.zip`)
+  const source = passwordSource.value
+  const choices = reactive<ZipChoices>({
+    isProtected: !!source,
+    password: source?.password ?? '',
+    explorerPassword: source?.opensInExplorer ? source.password : null,
+  })
   const answer = await ask({
     title: t.value.createZip,
     confirm: t.value.createZip,
@@ -1513,24 +1519,33 @@ async function createZip(items: Entry[]) {
       check: (value) =>
         nameProblem(value) ?? taken.problem(withEnding(value)),
     },
+    zip: choices,
   })
   if (answer === null || !(await canChange(folder))) return
   closeDiscarded(items)
   let name = withEnding(answer)
   const level = container.value
-  const source = passwordSource.value
+  const { protection, note } = protectionFor(choices, source)
   const skipped: Failure[] = []
   const action = async ({ signal, onProgress }: JobOptions) => {
     onProgress?.({ name, files: 0 })
-    const zip = zipFile(name, items, { source, onUnnamed: skipUnnamed(skipped), onProgress })
+    const zip = zipFile(name, items, { source: protection, onUnnamed: skipUnnamed(skipped), onProgress })
     const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
     return skipped
   }
-  const created = () => withNote(t.value.created(name), passwordNote(source))
+  const created = () => withNote(t.value.created(name), note)
   const problem = () => (skipped.length ? created() : undefined)
   await runJob(t.value.creatingZip, created, action, { problem })
+}
+
+/** The archive whose password the new zip gets, and what to say about it. */
+function protectionFor({ isProtected, password }: ZipChoices, source: ZipArchive | null) {
+  if (!isProtected) return { protection: null, note: source ? t.value.noPassword : '' }
+  if (password === source?.password) return { protection: source, note: passwordNote(source) }
+  const protection = ZipArchive.fromFolder(new MemoryFolder(''), { password })
+  return { protection, note: t.value.explorerCantOpen }
 }
 
 const skipUnnamed = (skipped: Failure[]) => (path: string, count: number) =>
