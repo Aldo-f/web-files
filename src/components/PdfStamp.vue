@@ -131,7 +131,7 @@ function endTap(event: MouseEvent) {
   activeLayer()?.moveMiddleTo(event.clientX, event.clientY)
 }
 
-const labelOf = (stamp: Stamp) => (stamp.kind === 'text' ? `${t.value.text}: ${stamp.text}` : t.value.signature)
+const labelOf = (stamp: Stamp) => (stamp.kind === 'text' ? `${t.value.text}${t.value.colon}${stamp.text}` : t.value.signature)
 
 function done() {
   stamps.value = stamps.value.filter((stamp) => stamp.kind !== 'text' || stamp.text.trim())
