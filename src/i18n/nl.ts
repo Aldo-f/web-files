@@ -217,6 +217,9 @@ export const nl: Messages = {
 
   // Problems
   someFailed: 'Niet alles is gelukt.',
+  opening: (name) => `${name} openen`,
+  reading: (name) => `${name} lezen`,
+  readingStopped: 'Gestopt. Er is niets veranderd.',
   stopped: 'Gestopt. Wat al klaar was, blijft zo.',
   cantOpen: (name, reason) => `‘${name}’ kan niet worden geopend. ${reason}`,
   cantAddFolder: (reason) => `Deze map kan niet worden toegevoegd. ${reason}`,

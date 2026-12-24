@@ -214,6 +214,9 @@ export const fr: Messages = {
 
   // Problems
   someFailed: 'Certains éléments n’ont pas pu être traités.',
+  opening: (name) => `Ouverture de ${name}`,
+  reading: (name) => `Lecture de ${name}`,
+  readingStopped: 'Arrêté. Rien n’a changé.',
   stopped: 'Arrêté. Les éléments déjà terminés restent tels quels.',
   cantOpen: (name, reason) => `Impossible d’ouvrir « ${name} ». ${reason}`,
   cantAddFolder: (reason) => `Impossible d’ajouter ce dossier. ${reason}`,
