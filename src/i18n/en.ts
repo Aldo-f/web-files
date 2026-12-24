@@ -239,6 +239,7 @@ export const en = {
   errors: {
     unknown: 'Something went wrong.',
     notAllowed: 'The browser has no permission for this. Click the added folder in the list again and allow access.',
+    notAsked: 'The browser couldn’t ask for access in time. Try again, and allow access.',
     noAnswer: 'The browser didn’t answer. Try again.',
     notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',

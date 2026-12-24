@@ -241,6 +241,7 @@ export const fr: Messages = {
   errors: {
     unknown: 'Une erreur s’est produite.',
     notAllowed: 'Le navigateur ne dispose pas des autorisations nécessaires. Cliquez à nouveau sur le dossier ajouté dans la liste et autorisez l’accès.',
+    notAsked: 'Le navigateur n’a pas pu demander l’accès à temps. Réessayez et autorisez l’accès.',
     noAnswer: 'Le navigateur n’a pas répondu. Réessayez.',
     notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',

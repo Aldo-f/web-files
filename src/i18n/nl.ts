@@ -244,6 +244,7 @@ export const nl: Messages = {
   errors: {
     unknown: 'Er ging iets mis.',
     notAllowed: 'De browser heeft hier geen toestemming voor. Klik opnieuw op de toegevoegde map in de lijst en geef toegang.',
+    notAsked: 'De browser kon niet op tijd om toegang vragen. Probeer het opnieuw en sta toegang toe.',
     noAnswer: 'De browser gaf geen antwoord. Probeer het opnieuw.',
     notInTrash: 'Het staat niet meer bij de verwijderde bestanden en kan dus niet worden teruggezet.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
