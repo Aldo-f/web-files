@@ -13,6 +13,7 @@ import EntryIcon from './EntryIcon.vue'
 import FileLabel from './FileLabel.vue'
 import FileThumbnail from './FileThumbnail.vue'
 import RiskIcon from './RiskIcon.vue'
+import TypeLabel from './TypeLabel.vue'
 
 type Column = 'name' | 'modified' | 'size'
 
@@ -431,6 +432,7 @@ defineExpose({ focusRow, focusEntry, matches })
                 @click="clicked($event, entry)"
               >
                 <EntryIcon :entry="entry" />
+                <TypeLabel class="type" :entry="entry" />
                 <span class="label" :class="{ tight: editedHere.has(entry.name) }"><FileLabel :name="entry.name" :grid="grid" /></span>
                 <RiskIcon v-if="risks.get(entry.name)" class="sign" translate="yes" aria-hidden="true" word :risk="risks.get(entry.name)!" />
                 <span v-if="editedHere.has(entry.name)" class="edited" translate="yes" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
@@ -561,6 +563,11 @@ td.name button:focus-visible {
 td.name .label {
   flex-shrink: 1000;
   min-width: 0;
+}
+
+/* One narrow column between the icon and the name. */
+td.name .type {
+  margin-inline: -0.375rem;
 }
 
 /* Next to the name, closer than the other parts. */
@@ -772,6 +779,13 @@ td.modified {
   }
 
   .modified {
+    display: none;
+  }
+}
+
+/* On the smallest phones a long name needs the room more, and its ending always shows. */
+@container (max-width: 24rem) {
+  td.name .type {
     display: none;
   }
 }

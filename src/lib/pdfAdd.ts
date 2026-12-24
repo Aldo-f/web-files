@@ -35,7 +35,7 @@ export async function addToEnd(base: Blob, name: string, addition: Addition): Pr
   try {
     const start = new Uint8Array(await addition.slice(0, 1024).arrayBuffer())
     // The contents decide, because names are sometimes wrong.
-    if (!new TextDecoder('latin1').decode(start).includes('%PDF-')) await appendImage(lib, doc, addition)
+    if (!new TextDecoder('latin1').decode(start).includes('%PDF-')) await appendImage(lib, doc, addition, 'a4')
     else {
       const source = await openComplete(lib, addition, addition.name, {})
       await drawAnswers(lib, source)

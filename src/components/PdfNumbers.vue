@@ -87,12 +87,11 @@ label {
 }
 
 p {
-  flex: 1 1 14rem;
+  flex: 1 1 100%;
   color: var(--muted);
 }
 
 .problem {
-  flex-basis: 100%;
   color: var(--danger);
 }
 </style>

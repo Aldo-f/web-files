@@ -67,7 +67,7 @@ test('can stop, and keeps the pictures that are finished', async ({ page }) => {
   await show(page)
   await page.getByRole('combobox', { name: 'Quality' }).selectOption('For printing (300 dpi)')
   await save(page)
-  await expect(page.locator('.progress')).toHaveText(/letter \d{3}\.jpg/, { timeout: 15_000 })
+  await expect(page.locator('p.progress')).toHaveText(/letter \d{3}\.jpg/, { timeout: 15_000 })
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.getByText('Stopped. Items that were already finished stay as they are.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
