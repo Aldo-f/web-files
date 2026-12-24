@@ -29,7 +29,7 @@ const COLUMNS = [
 
 const props = defineProps<{ search: string; grid: boolean; dialogs: EntryDialogs; blocked?: boolean }>()
 const emit = defineEmits<{ searchBelow: [] }>()
-const { entries, editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, remove, undoDelete } =
+const { entries, editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, remove } =
   useFiles()
 const locked = computed(() => !!archive.value?.locked)
 
@@ -249,8 +249,6 @@ function keydown(event: KeyboardEvent) {
     props.dialogs.rename(targets)
   } else if (isShortcut(event, 'a')) {
     selectAll(true)
-  } else if (isShortcut(event, 'z') && !event.shiftKey) {
-    if (!undoDelete()) return
   } else if (key === 'Escape' && selection.value.length) {
     selectAll(false)
   } else if (key === 'Backspace' && path.value.length > 1) {

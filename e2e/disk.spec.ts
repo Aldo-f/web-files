@@ -388,7 +388,7 @@ test('renaming, deleting and undo keep the date of a file', async ({ page }) => 
 
   await page.getByRole('checkbox', { name: 'Select all' }).check()
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByText('Restored 2 items.')).toBeVisible()
   expect(await dates('photos', 'b.txt')).toEqual(before)
   expect(await readFolder(page, 'photos')).toEqual(['one'])

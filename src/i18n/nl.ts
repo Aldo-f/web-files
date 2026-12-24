@@ -308,6 +308,7 @@ export const nl: Messages = {
     noAnswer: 'De browser gaf geen antwoord. Probeer het opnieuw.',
     notInTrash: 'Het staat niet meer bij de verwijderde bestanden en kan dus niet worden teruggezet.',
     notFound: 'Het bestaat niet meer. Vernieuw de lijst.',
+    notEmpty: 'De map is niet leeg en blijft daarom staan.',
     notReadable: 'Het kan niet worden gelezen. Misschien is het gewijzigd of gebruikt een ander programma het.',
     refusedName: (name: string) => `De browser laat sites geen ‘${name}’ maken. Doe dit in je bestandsbeheer.`,
     changed: 'Een ander programma heeft het ondertussen gewijzigd.',
@@ -373,6 +374,15 @@ export const nl: Messages = {
 
   // Deleting with undo
   undo: 'Ongedaan maken',
+  undoKeys: 'Ctrl+Z',
+  undoing: 'Bezig met ongedaan maken',
+  undoDelete: (what) => `Verwijderen van ${what} ongedaan maken`,
+  undoRename: (what) => `Hernoemen van ${what} ongedaan maken`,
+  undoMove: (what, folder) => `Verplaatsen van ${what} naar ${folder} ongedaan maken`,
+  undoCreate: (name) => `Nieuwe map ${name} ongedaan maken`,
+  undoneRename: (what) => `Ongedaan gemaakt: ${what} hernoemd.`,
+  undoneMove: (what, folder) => `Ongedaan gemaakt: ${what} verplaatst naar ${folder}.`,
+  undoneCreate: (name) => `Ongedaan gemaakt: ${name} gemaakt.`,
   restoring: 'Bezig met terugzetten',
   restored: (what) => `Teruggezet: ${what}.`,
   movedToTrash: (what, folder) =>

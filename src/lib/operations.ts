@@ -519,9 +519,11 @@ export async function moveEntries(
   source: Folder,
   target: Folder,
   options: JobOptions = {},
+  /** The name that is wanted in the target. */
+  nameOf?: (entry: Entry) => string,
 ): Promise<Failure[]> {
   if ((await source.contains(target)) && (await target.contains(source))) return []
-  return transfer(entries, target, options, source)
+  return transfer(entries, target, options, source, nameOf)
 }
 
 /**
@@ -536,6 +538,7 @@ async function transfer(
   target: Folder,
   options: JobOptions,
   source?: Folder,
+  nameOf = ({ name }: Entry) => name,
 ): Promise<Failure[]> {
   const job = new Job(options)
   let started = 0
@@ -547,7 +550,7 @@ async function transfer(
         job.failures.push({ name: entry.name, reason: t.value.insideItself })
         continue
       }
-      if (source) await job.move(entry, source, target, entry.name, taken)
+      if (source) await job.move(entry, source, target, nameOf(entry), taken)
       else await job.copy(entry, target, entry.name, taken)
     }
     return job.failures

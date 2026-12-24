@@ -307,6 +307,7 @@ export const en = {
     noAnswer: 'The browser didn’t answer. Try again.',
     notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',
+    notEmpty: 'The folder isn’t empty, so it stays.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
     refusedName: (name: string) => `The browser doesn’t let sites create “${name}”. Do this in your file manager.`,
     changed: 'Another program changed it in the meantime.',
@@ -372,6 +373,15 @@ export const en = {
 
   // Deleting with undo
   undo: 'Undo',
+  undoKeys: 'Ctrl+Z',
+  undoing: 'Undoing',
+  undoDelete: (what: string) => `Undo delete of ${what}`,
+  undoRename: (what: string) => `Undo rename of ${what}`,
+  undoMove: (what: string, folder: string) => `Undo move of ${what} to ${folder}`,
+  undoCreate: (name: string) => `Undo new folder ${name}`,
+  undoneRename: (what: string) => `Undone: renamed ${what}.`,
+  undoneMove: (what: string, folder: string) => `Undone: moved ${what} to ${folder}.`,
+  undoneCreate: (name: string) => `Undone: created ${name}.`,
   restoring: 'Restoring',
   restored: (what: string) => `Restored ${what}.`,
   movedToTrash: (what: string, folder: string) =>

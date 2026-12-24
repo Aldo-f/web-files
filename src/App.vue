@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {
   Archive, ChevronRight, Download, FilePlus, FolderPlus, LayoutGrid, List, RefreshCw, Save, Trash2,
-  TriangleAlert, X,
+  TriangleAlert, Undo2, X,
 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import ArchiveRisks from '@/components/ArchiveRisks.vue'
@@ -28,6 +28,7 @@ import { t } from '@/i18n'
 import { takeDropped } from '@/lib/drop'
 import { isFocusLost } from '@/lib/focus'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
+import { isShortcut } from '@/lib/shortcut'
 import { coverWhileAway } from '@/lib/away'
 import { explainError } from '@/lib/operations'
 import { onMissingPart } from '@/lib/parts'
@@ -246,6 +247,23 @@ function placeAt(index: number): DropPlace {
   }
 }
 
+// --- Undo ----------------------------------------------------------------
+
+const undoLabel = computed(() => {
+  const label = files.lastStep.value?.label()
+  return label ? `${label} (${t.value.undoKeys})` : t.value.undo
+})
+
+const TEXT_FIELDS = 'textarea, select, [contenteditable], input:not([type=checkbox], [type=radio], [type=button])'
+
+function undoWithKeys(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.shiftKey || !isShortcut(event, 'z')) return
+  const target = event.target as HTMLElement
+  const isInEditor = files.editorChanged.value && pane.value?.$el.contains(target)
+  if (isInEditor || target.closest(TEXT_FIELDS) || document.querySelector('dialog[open]')) return
+  if (files.undoLast()) event.preventDefault()
+}
+
 // --- Dropping files ------------------------------------------------------
 
 type DropState = 'ready' | 'job' | 'dialog'
@@ -327,6 +345,7 @@ onMounted(() => {
   window.addEventListener('dragleave', dragLeave)
   window.addEventListener('drop', drop)
   window.addEventListener('focus', comeBack)
+  window.addEventListener('keydown', undoWithKeys)
   window.addEventListener('resize', reserveRoom)
   window.addEventListener('beforeunload', warnBeforeClosing)
 })
@@ -335,6 +354,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('dragleave', dragLeave)
   window.removeEventListener('drop', drop)
   window.removeEventListener('focus', comeBack)
+  window.removeEventListener('keydown', undoWithKeys)
   window.removeEventListener('resize', reserveRoom)
   window.removeEventListener('beforeunload', warnBeforeClosing)
 })
@@ -366,6 +386,9 @@ onBeforeUnmount(() => {
                   </button>
                 </li>
               </ol>
+              <button type="button" class="icon-button" aria-keyshortcuts="Control+Z" :disabled="!files.lastStep.value" :title="undoLabel" :aria-label="undoLabel" @click="files.undoLast">
+                <Undo2 aria-hidden="true" />
+              </button>
               <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="refresh">
                 <RefreshCw aria-hidden="true" />
               </button>

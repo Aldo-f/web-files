@@ -20,7 +20,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Drop files and folders** on the page to open them, or to add them to the folder you're in.
 - **Search** in the current folder, or also in its subfolders and zips.
 - **Thumbnails:** switch between a list and a grid with small previews of your images.
-- **Undo delete:** the Undo button puts deleted files back. It stays until you close the message or the next one comes. After that, files from an added folder are still in `Deleted files (Web Files)`, where **Restore** puts them back where they came from, but files from a working copy or a zip can't be put back.
+- **Undo:** the button next to Refresh takes back the last 20 deletions, new names, moves and new folders, one by one, as long as this tab is open. It never replaces a file: a name that is taken gets a number. Changes to the contents of a file can't be undone there. Closing a working copy or a zip forgets its actions. Deleted files from an added folder are also in `Deleted files (Web Files)`, where **Restore** puts them back where they came from.
 
 ### Zips and other archives
 
@@ -80,7 +80,7 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 | Shift + right click | Show the menu of the browser |
 | F2 | Rename, also several files at once |
 | Delete | Delete, with undo |
-| Ctrl + Z | Undo the last delete, while its message is shown |
+| Ctrl + Z | Undo the last delete, new name, move or new folder. While typing it undoes the typing |
 | Shift + Delete | Delete permanently from an added folder |
 | Backspace | Go up one folder |
 | Back in the browser, or a back gesture | Close the open file, then go to the previous folder |
