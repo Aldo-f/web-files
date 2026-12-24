@@ -410,7 +410,7 @@ export const en = {
   addText: 'Add text',
   addSignature: 'Add signature',
   text: 'Text',
-  textSize: 'Text size',
+  textSize: (min: number, max: number) => `Text size (${min} to ${max})`,
   signature: 'Signature',
   signatureHelp: 'Draw your signature here.',
   signatureNote: 'This is a drawing, not a certified digital signature.',
