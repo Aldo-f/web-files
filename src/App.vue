@@ -19,6 +19,7 @@ import SelectionBar from '@/components/SelectionBar.vue'
 import { useBackButton } from '@/composables/useBackButton'
 import type { EntryDialogs } from '@/composables/useEntryActions'
 import { useDialogs } from '@/composables/useDialogs'
+import { useDropPlaces, type DropPlace } from '@/composables/useEntryDrag'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { useFocus } from '@/composables/useFocus'
 import { t } from '@/i18n'
@@ -218,6 +219,22 @@ function reserveRoom() {
 onMounted(reserveRoom)
 onUpdated(reserveRoom)
 
+// --- Dragging files to a part of the path --------------------------------
+
+const { over, dropOn } = useDropPlaces()
+
+function placeAt(index: number): DropPlace {
+  const levels = path.value.slice(0, index + 1)
+  const { folder } = levels[index]!
+  return {
+    key: `path ${index}`,
+    location: current.value,
+    level: levels.findLast((level) => level.archive) ?? levels[0]!,
+    folder,
+    find: async () => folder,
+  }
+}
+
 // --- Dropping files ------------------------------------------------------
 
 type DropState = 'ready' | 'job' | 'dialog'
@@ -328,7 +345,9 @@ onBeforeUnmount(() => {
                   <ChevronRight v-if="index" aria-hidden="true" />
                   <button
                     type="button"
+                    :class="{ 'drop-target': over === `path ${index}` }"
                     :aria-current="index === path.length - 1 ? 'page' : undefined"
+                    v-on="dropOn(() => placeAt(index))"
                     @click="files.goUp(index)"
                   >
                     <FileName :name="index ? level.folder.name : (current?.name ?? '')" />

@@ -1289,13 +1289,19 @@ async function removeIncomplete() {
   await runJob(t.value.deleting, t.value.incompleteRemoved, () => removeLeftovers(folder, found))
 }
 
-/** `level` is the zip or location that `target` belongs to. */
-async function transfer(action: 'copy' | 'move', chosen: Entry[], target: Folder, level: Level) {
-  const source = here.value
-  if (!source || !(await mayUse(chosen)) || !(await unlocked(archive.value))) return
+/** `level` is the zip or location that `target` belongs to, and `from` is where the files are. */
+async function transfer(
+  action: 'copy' | 'move',
+  chosen: Entry[],
+  target: Folder,
+  level: Level,
+  from: { folder: Folder | null; archive: ZipArchive | null } = { folder: here.value, archive: archive.value },
+) {
+  const { folder: source, archive: zip } = from
+  if (!source || !(await mayUse(chosen)) || !(await unlocked(zip))) return
   const isMove = action === 'move'
   const checked =
-    archive.value && target instanceof DiskFolder
+    zip && target instanceof DiskFolder
       ? await withoutRisks(chosen, isMove ? t.value.moveEverything : t.value.copyEverything, isMove)
       : { items: chosen, leftOut: 0 }
   if (!checked) return
@@ -1303,7 +1309,7 @@ async function transfer(action: 'copy' | 'move', chosen: Entry[], target: Folder
   if (!(await canChange(target)) || (isMove && !(await canChange(source)))) return
   if (isOpenIn(items)) opened.value = null
   // What comes out of an archive, or leaves this PC, has no original outside this tab.
-  const mark = archive.value || source instanceof DiskFolder ? 'edited' : 'moved'
+  const mark = zip || source instanceof DiskFolder ? 'edited' : 'moved'
   if (isMove) {
     await runJob(t.value.moving, withLeftOut(withNewNames(t.value.moved(count(items), target.name)), leftOut), (options) => {
       markChanged(level)
@@ -1314,7 +1320,7 @@ async function transfer(action: 'copy' | 'move', chosen: Entry[], target: Folder
       markChanged(level)
       const copy = () => (level.archive ? copyEntries(items, target, options) : copyToKeep(items, target, options))
       // A copy from this PC is like adding a file: the original stays where it was.
-      const failures = await (source instanceof DiskFolder && !archive.value ? copy() : track(target, level, mark, copy))
+      const failures = await (source instanceof DiskFolder && !zip ? copy() : track(target, level, mark, copy))
       if (!failures.length) selected.value = new Set()
       return failures
     })
