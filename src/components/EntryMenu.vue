@@ -87,7 +87,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
+  <!-- The list scrolls and has its own place on the page, and both would hold the menu. -->
+  <Teleport to="main">
     <div ref="shade" class="shade" @click="close"></div>
     <div ref="menu" class="menu" popover="manual" :style="place" @keydown="keydown" @contextmenu.prevent>
       <p v-if="count > 1" aria-hidden="true">{{ t.selectedCount(count) }}</p>
