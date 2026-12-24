@@ -11,8 +11,12 @@ import { isArchive } from '@/lib/archives'
 import type { Entry, FileEntry } from '@/lib/folders'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
 
-/** Whether there are files on screen to tick. */
-defineProps<{ canTick: boolean }>()
+defineProps<{
+  /** Whether there are files on screen to tick. */
+  canTick: boolean
+  /** Whether the browser refuses changes in this folder. */
+  blocked?: boolean
+}>()
 const emit = defineEmits<{
   extract: [zip: FileEntry]
   combine: [items: FileEntry[], title: string]
@@ -34,7 +38,8 @@ const pdfSources = computed(() => {
   return isUseful && items.length === selection.value.length ? items : null
 })
 
-type Action = { icon: FunctionalComponent; label: string; short?: string; key?: string; isMain?: boolean; run: () => unknown }
+/** `changes` is for what changes this folder. */
+type Action = { icon: FunctionalComponent; label: string; short?: string; key?: string; isMain?: boolean; changes?: boolean; run: () => unknown }
 const actions = computed<Action[]>(() => {
   const items = selection.value
   const [first] = items
@@ -43,15 +48,15 @@ const actions = computed<Action[]>(() => {
   const sources = pdfSources.value
   const pdfLabel = sources?.some(({ name }) => isPdf(name)) ? t.value.combinePdfs : t.value.createPdf
   return [
-    ...(inTrash.value ? [{ icon: Undo2, label: t.value.restore, isMain: true, run: () => emit('restore', items) }] : []),
+    ...(inTrash.value ? [{ icon: Undo2, label: t.value.restore, isMain: true, changes: true, run: () => emit('restore', items) }] : []),
     ...(zip ? [{ icon: Archive, label: t.value.extract, run: () => emit('extract', zip) }] : []),
     { icon: Download, label: items.length > 1 ? t.value.downloadAsZip : t.value.download, short: t.value.download, run: () => downloadItems(items) },
-    { icon: PackagePlus, label: t.value.createZip, run: () => createZip(items) },
-    ...(sources ? [{ icon: Files, label: pdfLabel, run: () => emit('combine', sources, pdfLabel) }] : []),
+    { icon: PackagePlus, label: t.value.createZip, changes: true, run: () => createZip(items) },
+    ...(sources ? [{ icon: Files, label: pdfLabel, changes: true, run: () => emit('combine', sources, pdfLabel) }] : []),
     { icon: Copy, label: t.value.copyTo, run: () => emit('copy', items) },
-    { icon: FolderInput, label: t.value.moveTo, run: () => emit('move', items) },
-    ...(items.length === 1 ? [{ icon: Pencil, label: t.value.rename, key: 'F2', run: () => rename(first) }] : []),
-    { icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: 'Delete', run: () => remove(items) },
+    { icon: FolderInput, label: t.value.moveTo, changes: true, run: () => emit('move', items) },
+    ...(items.length === 1 ? [{ icon: Pencil, label: t.value.rename, key: 'F2', changes: true, run: () => rename(first) }] : []),
+    { icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: 'Delete', changes: true, run: () => remove(items) },
   ]
 })
 
@@ -144,6 +149,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
           data-action
           :title="action.key"
           :aria-label="action.label"
+          :disabled="blocked && action.changes"
           @click="action.run"
         >
           <component :is="action.icon" aria-hidden="true" />
@@ -156,7 +162,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
           </button>
           <ul v-show="isOpen" id="more-actions">
             <li v-for="action in others" :key="action.label">
-              <button type="button" class="button" @click="run(action)">
+              <button type="button" class="button" :disabled="blocked && action.changes" @click="run(action)">
                 <component :is="action.icon" aria-hidden="true" />{{ action.label }}
               </button>
             </li>
