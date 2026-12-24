@@ -7,6 +7,14 @@ export interface CheckOptions {
   onProgress?(part: number): void
 }
 
+/** Changed by the dialog, and read after the answer. */
+export interface ZipChoices {
+  isProtected: boolean
+  password: string
+  /** With this password the zip still opens in Windows File Explorer, because it keeps its older encryption. */
+  explorerPassword: string | null
+}
+
 export interface Question {
   title: string
   body?: string
@@ -29,6 +37,8 @@ export interface Question {
     /** Shown when the check takes a while. */
     checking?: string
   }
+  /** Shows the options for a new zip. Has to be reactive. */
+  zip?: ZipChoices
 }
 
 interface OpenQuestion extends Question {
