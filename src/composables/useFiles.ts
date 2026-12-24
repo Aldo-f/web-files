@@ -1023,9 +1023,10 @@ async function createZip(items: Entry[]) {
   closeDiscarded(items)
   let name = withEnding(answer)
   const level = container.value
-  await runJob(t.value.creatingZip, () => t.value.created(name), async ({ signal, onProgress }) => {
+  const source = passwordSource.value
+  await runJob(t.value.creatingZip, () => withNote(t.value.created(name), passwordNote(source)), async ({ signal, onProgress }) => {
     onProgress?.({ name, files: 0 })
-    const zip = zipFile(name, items)
+    const zip = zipFile(name, items, source)
     const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
@@ -1234,8 +1235,8 @@ async function choosePassword(zip: ZipArchive, source: ZipArchive): Promise<{ ke
   return answer === null ? null : { keep: answer !== 'without' }
 }
 
-const passwordNote = (source: ZipArchive) =>
-  withNote(t.value.samePassword(source.name), source.opensInExplorer ? '' : t.value.explorerCantOpen)
+const passwordNote = (source: ZipArchive | null) =>
+  source ? withNote(t.value.samePassword(source.name), source.opensInExplorer ? '' : t.value.explorerCantOpen) : ''
 
 /** The zip on this PC, that the other files in it are read from, is not the one that was opened. */
 const isSourceGone = (error: unknown) =>
@@ -1339,7 +1340,7 @@ async function downloadItems(items: Entry[]) {
   const latest = await withTypedText(items)
   if (!latest || (archive.value && !(await acceptsRisks(latest)))) return
   const zipName = latest.length === 1 ? latest[0]!.name : here.value?.name.replace(/\.zip$/i, '')
-  await sendItems(latest, zipName ?? t.value.downloadName)
+  await sendItems(latest, zipName ?? t.value.downloadName, passwordSource.value)
 }
 
 /** Downloads every edited file in this working copy, and nothing else. */
@@ -1360,10 +1361,17 @@ async function downloadEdited() {
  */
 type Sending = 'normal' | 'zip' | 'rest'
 
-async function sendItems(items: Entry[], baseName: string, sending: Sending = 'normal') {
+/** `source` is the archive that the items come from, if a new zip of them gets its password. */
+async function sendItems(
+  items: Entry[],
+  baseName: string,
+  source: ZipArchive | null = null,
+  sending: Sending = 'normal',
+) {
   const [first] = items
   const only = items.length === 1 && first?.kind === 'file' && sending !== 'zip' ? first : null
   const zipName = `${downloadedName(baseName) || t.value.downloadName}.zip`
+  const note = only ? '' : passwordNote(source)
   const skipped: Failure[] = []
   const onSkip = sending === 'rest' ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
   let isSent = false
@@ -1371,7 +1379,7 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
   const send = async ({ signal }: JobOptions) => {
     const [name, contents] = only
       ? [only.name, await readable(only, only.name, signal)]
-      : [zipName, await zipFile(zipName, items, undefined, onSkip).read(signal)]
+      : [zipName, await zipFile(zipName, items, source, onSkip).read(signal)]
     const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
     const included = (await filesIn(items)).filter((found) => !isSkipped(found))
     if (skipped.length && !included.length) return skipped
@@ -1379,8 +1387,8 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
     const prepared = new File([contents], name, { type: 'application/octet-stream' })
     const { file, place } = await chooseFor(prepared, signal)
     if (place === 'cancelled') return []
-    const downloadAsZip = () => sendItems(items, baseName, 'zip')
-    isSent = await deliver(file, place, edits, { what: count(items), downloadAsZip }, signal)
+    const downloadAsZip = () => sendItems(items, baseName, source, 'zip')
+    isSent = await deliver(file, place, edits, { what: count(items), note, downloadAsZip }, signal)
     return isSent ? skipped : []
   }
   const action = (options: JobOptions) =>
@@ -1388,9 +1396,9 @@ async function sendItems(items: Entry[], baseName: string, sending: Sending = 'n
       if (error instanceof SourceError) return leftBehind(error)!
       throw error
     })
-  const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, 'rest') }
+  const others = { label: t.value.downloadOthers, run: () => sendItems(items, baseName, source, 'rest') }
   await runJob(t.value.preparingDownload, null, action, {
-    problem: () => (isSent ? t.value.downloadedRest : undefined),
+    problem: () => (isSent ? withNote(t.value.downloadedRest, note) : undefined),
     failed: () => (only || sending === 'rest' ? undefined : others),
   })
 }

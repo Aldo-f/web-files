@@ -93,6 +93,16 @@ async function makeZip(name: string, contents: Record<string, string>, options =
   return fileEntry(new File([await writer.close()], name))
 }
 
+const readZip = async (file: File, password?: string) => {
+  const found: Record<string, string> = {}
+  for (const item of await new ZipReader(new BlobReader(file), { password }).getEntries()) {
+    if (item.directory) continue
+    expect(item).toMatchObject({ encrypted: !!password, zipCrypto: false })
+    found[item.filename] = await (await item.getData(new BlobWriter())).text()
+  }
+  return found
+}
+
 /** Lets the dialog pick a file on the disk, or fail. Like the browser, it empties that file. */
 function offerDialog(error?: string) {
   const picker = vi.fn(async ({ suggestedName }: { suggestedName: string }) => {
@@ -541,16 +551,6 @@ describe('saving another archive as a zip', () => {
   const NOTE =
     'The zip has the same password as box.7z. Windows File Explorer can’t open it. Use 7-Zip or this app.'
 
-  const readZip = async (file: File, password?: string) => {
-    const found: Record<string, string> = {}
-    for (const item of await new ZipReader(new BlobReader(file), { password }).getEntries()) {
-      if (item.directory) continue
-      expect(item).toMatchObject({ encrypted: !!password, zipCrypto: false })
-      found[item.filename] = await (await item.getData(new BlobWriter())).text()
-    }
-    return found
-  }
-
   async function openAndEdit(archive: FakeArchive) {
     unpacked.archive = archive
     const opening = files.openUploads([text('box.7z', '7z')])
@@ -667,6 +667,114 @@ describe('saving another archive as a zip', () => {
     expect(await readZip(await made.read(), password)).toEqual({ 'a.txt': 'edited' })
     // The zip around it keeps its own password.
     expect(files.archive.value).toMatchObject({ name: 'outer.zip', hasPassword: true })
+  })
+})
+
+describe('a new zip of files in an archive', () => {
+  const CONTENTS = { 'a.txt': 'a', 'dir/b.txt': 'b', 'dir/c.txt': 'c' }
+
+  async function openZip(name: string, contents: Record<string, string>, password?: string) {
+    await files.openUploads([await makeZip(name, contents, { password })])
+  }
+
+  it('keeps the password in a download, and says so', async () => {
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const downloading = files.downloadItems([entry('dir')])
+    await answer('pass')
+    await downloading
+    expect(downloads[0]!.name).toBe('dir.zip')
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'dir/b.txt': 'b', 'dir/c.txt': 'c' })
+    expect(files.notice.value?.text).toBe('Downloading dir. The zip has the same password as prot.zip. Windows File Explorer can’t open it. Use 7-Zip or this app.')
+
+    await files.downloadItems([entry('a.txt')])
+    expect(await downloads[1]!.text()).toBe('a')
+    expect(files.notice.value?.text).toBe('Downloading a.txt.')
+  })
+
+  it('keeps the password when the save dialog is used, and says so', async () => {
+    offerDialog()
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const saving = files.downloadItems([entry('dir')])
+    await answer('pass')
+    await saving
+    const made = await (await disk.root.getFileHandle('dir.zip')).getFile()
+    expect(await readZip(made, 'pass')).toEqual({ 'dir/b.txt': 'b', 'dir/c.txt': 'c' })
+    expect(files.notice.value?.text).toBe('Saved dir.zip. The zip has the same password as prot.zip. Windows File Explorer can’t open it. Use 7-Zip or this app.')
+
+    await files.downloadItems([entry('a.txt')])
+    expect(files.notice.value?.text).toBe('Saved a.txt.')
+  })
+
+  it('keeps the password when a file is downloaded as a zip after all', async () => {
+    await openZip('prot.zip', { '.env': 'secret', 'a.txt': 'a' }, 'pass')
+    const downloading = files.downloadItems([entry('.env')])
+    await answer('pass')
+    await downloading
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(downloads).toHaveLength(2))
+    expect(await readZip(downloads[1]!, 'pass')).toEqual({ '.env': 'secret' })
+    expect(files.notice.value?.text).toContain('the same password as prot.zip. Windows File Explorer can’t open it. Use 7-Zip or this app.')
+  })
+
+  it('keeps the password when unreadable files are left out, and says so', async () => {
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const items = [entry('a.txt'), fileEntry(goneFile('gone.txt'))]
+    const downloading = files.downloadItems(items)
+    await answer('pass')
+    await downloading
+    expect(downloads).toEqual([])
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(downloads).toHaveLength(1))
+    await vi.waitFor(() => expect(files.job.value).toBeNull())
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'a.txt': 'a' })
+    expect(files.notice.value!.text).toContain('without these files. The zip has the same password as prot.zip.')
+  })
+
+  it('gives edited uploads no password when a protected zip is open', async () => {
+    await files.openUploads([text('one.txt', '1'), text('two.txt', '2'), await makeZip('prot.zip', CONTENTS, { password: 'pass' })])
+    for (const name of ['one.txt', 'two.txt']) {
+      await files.open(entry(name))
+      await files.saveFile(new File(['edited'], name))
+    }
+    await files.open(entry('prot.zip'))
+    const opening = files.open(entry('a.txt'))
+    await answer('pass')
+    await opening
+    await files.downloadEdited()
+    expect(await readZip(downloads[0]!)).toEqual({ 'one.txt': 'edited', 'two.txt': 'edited' })
+    expect(files.downloadNotes.value).toEqual([])
+  })
+
+  it('keeps the password in a created zip, and says so', async () => {
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const zipping = files.createZip([entry('a.txt'), entry('dir')])
+    await answer('pass')
+    await vi.waitFor(() => expect(dialogs.question.value?.title).toBe('Create zip'))
+    await answer('made.zip')
+    await zipping
+    expect(files.notice.value?.text).toBe('Created made.zip. The zip has the same password as prot.zip. Windows File Explorer can’t open it. Use 7-Zip or this app.')
+    await files.downloadItems([entry('made.zip')])
+    expect(await readZip(downloads[0]!, 'pass')).toEqual(CONTENTS)
+  })
+
+  it('uses the password of the archive around a zip without one', async () => {
+    const inner = await (await makeZip('inner.zip', CONTENTS)).read()
+    const writer = new ZipWriter(new BlobWriter(), { password: 'pass' })
+    await writer.add('inner.zip', new BlobReader(inner))
+    await files.openUploads([fileEntry(new File([await writer.close()], 'outer.zip'))])
+    const opening = files.open(entry('inner.zip'))
+    await answer('pass')
+    await opening
+    await files.downloadItems([entry('dir')])
+    expect(await readZip(downloads[0]!, 'pass')).toEqual({ 'dir/b.txt': 'b', 'dir/c.txt': 'c' })
+    expect(files.notice.value?.text).toContain('the same password as outer.zip.')
+  })
+
+  it('has no password when the archive has none', async () => {
+    await openZip('open.zip', CONTENTS)
+    await files.downloadItems([entry('dir')])
+    expect(await readZip(downloads[0]!)).toEqual({ 'dir/b.txt': 'b', 'dir/c.txt': 'c' })
+    expect(files.notice.value?.text).toBe('Downloading dir.')
   })
 })
 
