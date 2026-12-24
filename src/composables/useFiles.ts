@@ -1287,7 +1287,7 @@ async function createZip(items: Entry[]) {
   const source = passwordSource.value
   await runJob(t.value.creatingZip, () => withNote(t.value.created(name), passwordNote(source)), async ({ signal, onProgress }) => {
     onProgress?.({ name, files: 0 })
-    const zip = zipFile(name, items, source)
+    const zip = zipFile(name, items, { source, onProgress })
     const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
@@ -1529,10 +1529,10 @@ async function saveZip() {
   const note = newZipNote ?? undefined
 
   const done = isUpload ? null : () => withNote(t.value.saved(name), note)
-  await runJob(t.value.savingZip, done, async ({ signal }) => {
+  await runJob(t.value.savingZip, done, async ({ signal, onProgress }) => {
     // The save dialog shows the name, so it has to be known before that.
     if (isUpload && !zip.isZip) name = parent.nameSet(await parent.names()).claim(name)
-    const zipped = await zip.toFile(name, source)
+    const zipped = await zip.toFile(name, { source, onProgress })
     let contents: File | null = null
     try {
       if (!current.value?.onDisk) contents = await zipped.read(signal)
@@ -1637,10 +1637,10 @@ async function sendItems(
   const onSkip = sending === 'rest' ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
   let isSent = false
 
-  const send = async ({ signal }: JobOptions) => {
+  const send = async ({ signal, onProgress }: JobOptions) => {
     const [name, contents] = only
       ? [only.name, await readable(only, only.name, signal)]
-      : [zipName, await zipFile(zipName, items, source, onSkip).read(signal)]
+      : [zipName, await zipFile(zipName, items, { source, onSkip, onProgress }).read(signal)]
     const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
     const included = (await filesIn(items)).filter((found) => !isSkipped(found))
     if (skipped.length && !included.length) return skipped

@@ -3,7 +3,8 @@ import SevenZip from '7z-wasm'
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter, type Entry, type ZipWriterAddDataOptions } from '@zip.js/zip.js'
 import { describe, expect, it, vi } from 'vitest'
 import { fileEntry } from '../folders'
-import { readable, ZipArchive } from '../zip'
+import type { Progress } from '../operations'
+import { readable, ZipArchive, zipFile } from '../zip'
 
 const OLD = new Date(2021, 2, 4, 12, 30)
 const LONG = 'some text that gets smaller. '.repeat(200)
@@ -204,5 +205,39 @@ describe('a zip with more than one password', () => {
     expect(reading.mock.calls.length).toBeGreaterThan(0)
     expect(reading.mock.calls.length).toBeLessThan(500)
     reading.mockRestore()
+  })
+})
+
+describe('building a zip of many files', () => {
+  const COUNT = 1500
+  const many = () => makeZip(Array.from({ length: COUNT }, (_, index) => ({ name: `f${index}.txt` })))
+
+  it.each(['saved', 'new'])('tells which file is next and how many are done (%s)', async (kind) => {
+    const archive = await ZipArchive.open(await many())
+    const told: Progress[] = []
+    const onProgress = (progress: Progress) => told.push(progress)
+    const zip =
+      kind === 'saved'
+        ? await archive.toFile('a.zip', { onProgress })
+        : zipFile('a.zip', await archive.root.list(), { onProgress })
+    expect((await read(await zip.read())).entries.size).toBe(COUNT)
+    expect(told[0]).toEqual({ name: 'f0.txt', files: 0 })
+    expect(told.length).toBeGreaterThan(1)
+    for (const { name, files } of told) expect(name).toBe(`f${files}.txt`)
+  })
+
+  it('stops when asked, and can be saved after that', async () => {
+    const archive = await ZipArchive.open(await many())
+    const stop = new AbortController()
+    let last = 0
+    const zip = await archive.toFile('a.zip', {
+      onProgress: ({ files }) => {
+        last = files
+        if (files) stop.abort()
+      },
+    })
+    await expect(zip.read(stop.signal)).rejects.toThrow()
+    expect(last).toBeLessThan(COUNT - 1)
+    expect((await read(await save(archive))).entries.size).toBe(COUNT)
   })
 })
