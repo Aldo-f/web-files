@@ -249,6 +249,7 @@ function placeAt(index: number): DropPlace {
 
 // --- Undo ----------------------------------------------------------------
 
+/** Next to the name of the button, so that stays the same whatever file it is about. */
 const undoLabel = computed(() => {
   const label = files.lastStep.value?.label()
   return label ? `${label} (${t.value.undoKeys})` : t.value.undo
@@ -386,7 +387,7 @@ onBeforeUnmount(() => {
                   </button>
                 </li>
               </ol>
-              <button type="button" class="icon-button" aria-keyshortcuts="Control+Z" :disabled="!files.lastStep.value" :title="undoLabel" :aria-label="undoLabel" @click="files.undoLast">
+              <button type="button" class="icon-button" aria-keyshortcuts="Control+Z" :disabled="!files.lastStep.value" :title="undoLabel" :aria-label="t.undo" translate="no" @click="files.undoLast">
                 <Undo2 aria-hidden="true" />
               </button>
               <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="refresh">

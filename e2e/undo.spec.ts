@@ -30,15 +30,15 @@ test('Undo goes away with its working copy', async ({ page }) => {
 })
 
 test('the button takes back one action after the other, and says which', async ({ page }) => {
-  const undo = page.locator('.path').getByRole('button', { name: /^Undo/ })
+  const undo = page.locator('.path').getByRole('button', { name: 'Undo', exact: true })
   await page.getByRole('button', { name: 'b.txt', exact: true }).focus()
   await page.keyboard.press('F2')
   await page.getByRole('dialog').getByRole('textbox').fill('new.txt')
   await page.keyboard.press('Enter')
-  await expect(undo).toHaveAccessibleName('Undo rename of b.txt (Ctrl+Z)')
+  await expect(undo).toHaveAccessibleDescription('Undo rename of b.txt (Ctrl+Z)')
   await undo.click()
   await expect(page.getByText('Undone: renamed b.txt.')).toBeVisible()
-  await expect(undo).toHaveAccessibleName('Undo delete of a.txt (Ctrl+Z)')
+  await expect(undo).toHaveAccessibleDescription('Undo delete of a.txt (Ctrl+Z)')
   await undo.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'a.txt', exact: true })).toBeVisible()
