@@ -13,6 +13,7 @@ import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
+import { useBackButton } from '@/composables/useBackButton'
 import { useDialogs } from '@/composables/useDialogs'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { useFocus } from '@/composables/useFocus'
@@ -27,6 +28,7 @@ import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
 const { ask } = useDialogs()
+useBackButton()
 const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, atTrashTop, archiveRisks, incomplete, downloadsToCheck, downloadNotes } = files
 
 const search = ref('')
