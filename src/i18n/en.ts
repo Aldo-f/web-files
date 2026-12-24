@@ -90,6 +90,7 @@ export const en = {
   emptyFolder: 'This folder is empty.',
   dropHere: 'Drop files here to add them.',
   useAddFiles: 'Use “Add files” to put something in it.',
+  hiddenHere: 'The browser can hide some files here, such as shortcuts, and names that start with a space.',
   showMore: (left: number) => `Show more (${left} left)`,
 
   // Open file
@@ -264,6 +265,8 @@ export const en = {
   nameMissing: 'Enter a name.',
   nameCharacters: 'A name can’t contain < > : " / \\ | ? *',
   nameEnd: 'A name can’t end with a dot or a space.',
+  nameStart: 'A name can’t start with a space or ~.',
+  nameInvisible: 'This name has a character that the browser doesn’t allow, such as a joined emoji or an invisible character.',
   nameReserved: 'Windows reserves this name. Choose another one.',
   nameTooLong: 'This name is too long.',
   errors: {

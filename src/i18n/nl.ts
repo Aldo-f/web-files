@@ -91,6 +91,7 @@ export const nl: Messages = {
   emptyFolder: 'Deze map is leeg.',
   dropHere: 'Sleep bestanden hierheen om ze toe te voegen.',
   useAddFiles: 'Gebruik ‘Bestanden toevoegen’ om er iets in te zetten.',
+  hiddenHere: 'De browser kan hier bestanden verbergen, zoals snelkoppelingen en namen die met een spatie beginnen.',
   showMore: (left) => `Meer tonen (nog ${left})`,
 
   // Open file
@@ -265,6 +266,8 @@ export const nl: Messages = {
   nameMissing: 'Vul een naam in.',
   nameCharacters: 'Deze tekens mogen niet in een naam: < > : " / \\ | ? *',
   nameEnd: 'Een naam mag niet eindigen op een punt of een spatie.',
+  nameStart: 'Een naam mag niet beginnen met een spatie of ~.',
+  nameInvisible: 'In deze naam staat een teken dat de browser niet toestaat, zoals een samengestelde emoji of een onzichtbaar teken.',
   nameReserved: 'Windows gebruikt deze naam zelf. Kies een andere.',
   nameTooLong: 'Deze naam is te lang.',
   errors: {
