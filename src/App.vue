@@ -11,6 +11,7 @@ import FileList from '@/components/FileList.vue'
 import FileName from '@/components/FileName'
 import FilePane from '@/components/FilePane.vue'
 import FilePicker from '@/components/FilePicker.vue'
+import ListProblem from '@/components/ListProblem.vue'
 import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
@@ -19,6 +20,7 @@ import { useBackButton } from '@/composables/useBackButton'
 import { useDialogs } from '@/composables/useDialogs'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { useFocus } from '@/composables/useFocus'
+import { useListAnnouncements } from '@/composables/useListAnnouncements'
 import { t } from '@/i18n'
 import { takeDropped } from '@/lib/drop'
 import { isFocusLost } from '@/lib/focus'
@@ -31,7 +33,7 @@ import { TRASH } from '@/lib/trash'
 const files = useFiles()
 const { ask } = useDialogs()
 useBackButton()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, atTrashTop, incomplete, downloadsToCheck, downloadNotes } = files
+const { current, path, here, archive, archiveChanged, selection, selected, listProblem, opened, loading, job, notice, unsaved, inTrash, atTrashTop, incomplete, unnamed, downloadsToCheck, downloadNotes } = files
 
 const search = ref('')
 const below = ref(false)
@@ -49,8 +51,16 @@ const refreshes = ref(0)
 
 function refresh() {
   refreshes.value++
-  files.refresh()
+  files.retry()
 }
+
+async function removeLocation() {
+  await files.removeLocation(current.value!)
+  if (isFocusLost()) folder.value?.focus()
+}
+
+/** A screen reader reads them all, and the count says the rest. */
+const SHOWN_FAILURES = 50
 
 const GRID_KEY = 'web-files-grid'
 const grid = ref(readGrid())
@@ -161,6 +171,7 @@ watch([opened, here], ([file, folder], [fileBefore, folderBefore]) => {
 const folder = useTemplateRef('folder')
 const list = useTemplateRef('list')
 const pane = useTemplateRef('pane')
+const announcement = useListAnnouncements(search, () => list.value?.matches ?? null)
 
 useFocus(
   computed(() => !!job.value || loading.value),
@@ -296,6 +307,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="app" :class="{ 'with-pane': opened, 'with-bar': here }">
+    <p class="visually-hidden" role="status" translate="no">{{ announcement }}</p>
     <LocationList :inert="!!job" />
 
     <main ref="work" class="work">
@@ -339,6 +351,7 @@ onBeforeUnmount(() => {
                 <Download aria-hidden="true" />{{ t.downloadEdited }}
               </button>
             </div>
+            <template v-else-if="listProblem" />
             <p v-else-if="!current?.onDisk" class="zip">
               <Files aria-hidden="true" />
               <span><strong>{{ t.workingCopy }}.</strong> {{ t.workingCopyHelp }}</span>
@@ -371,7 +384,12 @@ onBeforeUnmount(() => {
               <button type="button" class="button" :disabled="isFolderBlocked" @click="files.removeIncomplete">{{ t.removeIncomplete }}</button>
             </div>
 
-            <div class="tools">
+            <div v-if="unnamed" class="risks">
+              <TriangleAlert aria-hidden="true" />
+              <p>{{ t.unnamedItems(unnamed) }}</p>
+            </div>
+
+            <div v-if="!listProblem" class="tools">
               <input v-model="search" class="field" type="search" spellcheck="false" autocomplete="off" writingsuggestions="false" :placeholder="t.search" :aria-label="t.search" />
               <FilePicker :disabled="isFolderBlocked" @pick="(picked) => files.addEntries(picked.map((file) => fileEntry(file)))"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
               <button type="button" class="button" :disabled="isFolderBlocked" @click="files.createFolder">
@@ -391,7 +409,8 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <SearchResults v-if="searchesBelow" :search="search" :refreshes="refreshes" />
+          <ListProblem v-if="listProblem" @remove="removeLocation" />
+          <SearchResults v-else-if="searchesBelow" :search="search" :refreshes="refreshes" />
           <FileList v-else ref="list" :search="search" :grid="grid" @search-below="searchBelow" />
         </template>
 
@@ -423,7 +442,8 @@ onBeforeUnmount(() => {
       <FilePane v-if="opened" ref="pane" :blocked="isFolderBlocked" :inert="!!job" @keydown.f6="goToRow" />
 
       <div class="status" aria-live="polite">
-        <div v-if="job" class="toast">
+        <!-- Changes with every file, so only the hidden status tells about it now and then. -->
+        <div v-if="job" class="toast" aria-live="off">
           <div>
             <strong>{{ job.label }}</strong>
             <p class="progress"><FileName :name="job.progress.name" /></p>
@@ -435,8 +455,11 @@ onBeforeUnmount(() => {
           <div>
             <p translate="no">{{ notice.text }}</p>
             <ul v-if="notice.failures">
-              <li v-for="failure in notice.failures" :key="failure.name" translate="no">
+              <li v-for="failure in notice.failures.slice(0, SHOWN_FAILURES)" :key="failure.name" translate="no">
                 <strong><FileName :name="failure.name" /></strong>{{ t.colon }}{{ failure.reason }}
+              </li>
+              <li v-if="notice.failures.length > SHOWN_FAILURES">
+                {{ t.andMore(notice.failures.length - SHOWN_FAILURES) }}
               </li>
             </ul>
           </div>

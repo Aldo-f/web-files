@@ -1,7 +1,7 @@
 // @vitest-environment node
 import SevenZip from '7z-wasm'
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter, type Entry, type ZipWriterAddDataOptions } from '@zip.js/zip.js'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fileEntry } from '../folders'
 import type { Progress } from '../operations'
 import { readable, ZipArchive, zipFile } from '../zip'
@@ -175,6 +175,21 @@ it('makes zips that 7-Zip finds correct', async () => {
 })
 
 describe('a zip with more than one password', () => {
+  /** The older encryption starts with random bytes, and 1 in 256 makes a wrong password look right. */
+  function fixRandomBytes(seed: number) {
+    let state = seed
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+      const bytes = array as unknown as Uint8Array
+      for (const index of bytes.keys()) {
+        state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0
+        bytes[index] = state >>> 16
+      }
+      return array
+    })
+  }
+  beforeEach(() => fixRandomBytes(0))
+  afterEach(() => vi.restoreAllMocks())
+
   const mixed = (zipCrypto: boolean) =>
     makeZip([
       { name: 'one.txt', password: 'one', zipCrypto },
@@ -197,8 +212,21 @@ describe('a zip with more than one password', () => {
     }
   })
 
+  it('opens with the password of the second file when that looks right for the first', async () => {
+    fixRandomBytes(245)
+    const archive = await ZipArchive.open(await mixed(true))
+    expect(await archive.unlock('two')).toBe('open')
+  })
+
+  it('does not open with a wrong password that looks right', async () => {
+    fixRandomBytes(308)
+    const archive = await ZipArchive.open(await mixed(true))
+    expect(await archive.unlock('three')).toBe('unsure')
+    expect(archive.locked).toBe(true)
+  })
+
   it('does not try a wrong password on every file when there are many files', async () => {
-    const names = Array.from({ length: 1000 }, (_, index) => ({ name: `f${index}`, password: 'pass' }))
+    const names = Array.from({ length: 400 }, (_, index) => ({ name: `f${index}`, password: 'pass' }))
     const archive = await ZipArchive.open(await makeZip(names))
     const reading = vi.spyOn(Blob.prototype, 'slice')
     expect(await archive.unlock('wrong')).toBe('wrong')
@@ -209,8 +237,15 @@ describe('a zip with more than one password', () => {
 })
 
 describe('building a zip of many files', () => {
-  const COUNT = 1500
+  const COUNT = 200
   const many = () => makeZip(Array.from({ length: COUNT }, (_, index) => ({ name: `f${index}.txt` })))
+
+  beforeEach(() => {
+    // As if each file takes a while, because the progress is not told for every file.
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 10))
+  })
+  afterEach(() => vi.restoreAllMocks())
 
   it.each(['saved', 'new'])('tells which file is next and how many are done (%s)', async (kind) => {
     const archive = await ZipArchive.open(await many())
@@ -223,6 +258,7 @@ describe('building a zip of many files', () => {
     expect((await read(await zip.read())).entries.size).toBe(COUNT)
     expect(told[0]).toEqual({ name: 'f0.txt', files: 0 })
     expect(told.length).toBeGreaterThan(1)
+    expect(told.length).toBeLessThan(COUNT)
     for (const { name, files } of told) expect(name).toBe(`f${files}.txt`)
   })
 

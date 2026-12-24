@@ -174,7 +174,7 @@ test('keeps focus in the PDF editor', async ({ page }) => {
   await press(page, 'ArrowLeft')
   expect((await signature.boundingBox())!.x).toBeLessThan(before)
 
-  await page.getByRole('button', { name: 'Done' }).press('Enter')
+  await page.getByRole('button', { name: 'Back to all pages' }).press('Enter')
   await expect(add).toBeFocused()
   await page.getByRole('button', { name: 'Save', exact: true }).press('Enter')
   await expect(page.getByText('Saved form.pdf.')).toBeVisible()
