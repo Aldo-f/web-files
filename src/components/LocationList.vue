@@ -5,6 +5,7 @@ import { useFiles, type Location } from '@/composables/useFiles'
 import { currentLanguage, LANGUAGES, t } from '@/i18n'
 import { fileEntry } from '@/lib/folders'
 import AddressLink from './AddressLink.vue'
+import FileName from './FileName'
 import FilePicker from './FilePicker.vue'
 
 const { locations, current, editedIn, supportsDisk, goTo, addDiskFolder, removeLocation, openUploads, openFolderCopy } =
@@ -38,7 +39,7 @@ async function remove(location: Location) {
 
     <nav v-if="locations.length" :aria-label="t.locations">
       <ul>
-        <li v-for="location in locations" :key="location.id" :class="{ current: location === current }">
+        <li v-for="location in locations" :key="location.id" :class="{ 'current marked row': location === current }">
           <button
             type="button"
             class="location"
@@ -47,13 +48,14 @@ async function remove(location: Location) {
           >
             <component :is="location.onDisk ? HardDrive : Files" aria-hidden="true" />
             <span>
-              {{ location.name }}
+              <FileName :name="location.name" />
               <small>{{ location.onDisk ? t.onThisPc : t.workingCopyState(editedIn(location).length) }}</small>
             </span>
           </button>
           <button
             type="button"
             class="icon-button"
+            translate="no"
             :aria-label="t.removeLocation(location.name)"
             :title="location.onDisk ? t.removeFromList : t.closeWorkingCopy"
             @click="remove(location)"
@@ -160,11 +162,15 @@ small {
 
 .add {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 
 .add :deep(.button) {
   justify-content: flex-start;
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .bottom {

@@ -89,6 +89,9 @@ export function explainError(error: unknown): string {
   switch (error.name) {
     case 'NotAllowedError':
       return t.value.errors.notAllowed
+    // The browser only asks for access shortly after a click.
+    case 'SecurityError':
+      return t.value.errors.notAsked
     case 'NotFoundError':
       return t.value.errors.notFound
     case 'NotReadableError':
@@ -103,6 +106,8 @@ export function explainError(error: unknown): string {
       return t.value.errors.noAnswer
     case 'AbortError':
       return t.value.errors.unsafe
+    case 'OtherPasswordError':
+      return t.value.errors.otherPassword
     default:
       // Other messages are technical and always in English, so they are only logged.
       console.error(error)
@@ -521,7 +526,7 @@ export async function renameEntry(
 
 export async function deleteEntries(
   entries: Entry[],
-  folder: Folder,
+  folder: Pick<Folder, 'remove'>,
   { signal, onProgress }: JobOptions = {},
 ): Promise<Failure[]> {
   const failures: Failure[] = []

@@ -2,10 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, shallowRef, useTemplateRef } from 'vue'
 import { followDrag, type Drag } from '@/lib/drag'
 import { handlePlace, handleSide, TARGET, type HandleSide } from '@/lib/handlePlace'
-import { LINE_HEIGHT, quarterTurns, type Stamp } from '@/lib/pdf'
+import { LINE_HEIGHT, quarterTurns, TEXT_SIZES, type Stamp } from '@/lib/pdf'
 
-const MIN_SIZE = 4
-const MAX_SIZE = 200
 const MIN_WIDTH = 0.03
 const STEP = 0.01
 /** Keeps a bit of everything on the page, so it can always be moved back. */
@@ -48,7 +46,7 @@ function resize(original: Stamp, factor: number, side?: HandleSide) {
     y: side?.below === false ? clamp(original.y + (before.height * (1 - real)) / layerSize.height, 0, EDGE) : original.y,
   })
   if (original.kind === 'text') {
-    const size = clamp(Math.round(original.size * factor * 2) / 2, MIN_SIZE, MAX_SIZE)
+    const size = clamp(Math.round(original.size * factor * 2) / 2, TEXT_SIZES.min, TEXT_SIZES.max)
     emit('change', { ...original, ...place(size / original.size), size })
   } else {
     const width = clamp(original.width * factor, MIN_WIDTH, 1)
@@ -146,7 +144,7 @@ defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor), mov
 </script>
 
 <template>
-  <div ref="layer" class="layer" :style="layerStyle">
+  <div ref="layer" class="layer" translate="no" :style="layerStyle">
     <div
       ref="item"
       class="stamp"

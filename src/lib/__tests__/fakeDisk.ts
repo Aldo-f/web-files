@@ -1,3 +1,5 @@
+import { ORIGIN } from '../trash'
+
 type Step = 'getFile' | 'create' | 'write' | 'late' | 'close' | 'remove' | 'move'
 
 interface FileNode {
@@ -44,6 +46,8 @@ export class FakeDisk {
   readonly tree = folderNode('disk')
   permission: PermissionState = 'granted'
   answer: PermissionState = 'granted'
+  /** The browser refuses to ask when the last click is too long ago. */
+  isTooLate = false
   private readonly failures = new Map<string, { error: string; times: number }>()
 
   /** Some browsers can move a file without copying it. */
@@ -156,6 +160,11 @@ export class FakeDisk {
     Object.assign(node, { link })
   }
 
+  /** Everything except the files that tell where deleted files came from. */
+  userContents(): Record<string, string> {
+    return Object.fromEntries(Object.entries(this.contents()).filter(([path]) => !path.endsWith(`/${ORIGIN}`)))
+  }
+
   /** Everything on the disk by path, hidden files included. Folders end with a slash. */
   contents(): Record<string, string> {
     const found: Record<string, string> = {}
@@ -210,6 +219,7 @@ class FakeHandle {
   }
 
   async requestPermission() {
+    if (this.disk.isTooLate) throw new DOMException('User activation is required', 'SecurityError')
     return (this.disk.permission = this.disk.answer)
   }
 }
