@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import {
-  Archive, ChevronRight, Download, FilePlus, FolderPlus, LayoutGrid, List, RefreshCw, Save,
+  Archive, ChevronRight, Download, FilePlus, FolderPlus, LayoutGrid, List, RefreshCw, Save, Trash2,
   TriangleAlert, X,
 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import ArchiveRisks from '@/components/ArchiveRisks.vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
@@ -28,10 +28,19 @@ import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
 const { ask } = useDialogs()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, incomplete, downloadsToCheck, downloadNotes } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, atTrashTop, incomplete, downloadsToCheck, downloadNotes } = files
 
 const search = ref('')
 const below = ref(false)
+const belowBox = useTemplateRef('belowBox')
+
+/** The button that asks for this disappears, so the ticked box gets the focus. */
+async function searchBelow() {
+  below.value = true
+  await nextTick()
+  belowBox.value?.focus()
+}
+
 /** Counts clicks on Refresh, because the search below it has to start again. */
 const refreshes = ref(0)
 
@@ -61,12 +70,12 @@ function showGrid(value: boolean) {
 }
 
 type Destination =
-  | { action: 'copy' | 'move'; items: Entry[] }
+  | { action: 'copy' | 'move' | 'restore'; items: Entry[] }
   | { action: 'extract'; zip: FileEntry | null }
 const destination = shallowRef<Destination | null>(null)
 
-const LABELS = { copy: 'copyHere', move: 'moveHere', extract: 'extractHere' } as const
-const TITLES = { copy: 'copyTo', move: 'moveTo', extract: 'extractTo' } as const
+const LABELS = { copy: 'copyHere', move: 'moveHere', restore: 'restoreHere', extract: 'extractHere' } as const
+const TITLES = { copy: 'copyTo', move: 'moveTo', restore: 'restoreTo', extract: 'extractTo' } as const
 
 const combining = shallowRef<{ items: FileEntry[]; title: string } | null>(null)
 /** The zip sits directly in "Opened files", so saving also downloads the result. */
@@ -99,16 +108,23 @@ watch(searchesBelow, (is) => {
 })
 
 watch(notice, (shown, _, onCleanup) => {
-  // Problems stay until they are dismissed.
-  if (shown?.kind !== 'done') return
-  const timer = setTimeout(() => (notice.value = null), shown.action ? 12_000 : 5000)
+  // Problems and messages with a button stay until they are dismissed, because not everyone can reach a button in time.
+  if (shown?.kind !== 'done' || shown.action) return
+  const timer = setTimeout(() => (notice.value = null), 5000)
   onCleanup(() => clearTimeout(timer))
 })
 
 function choose(target: Folder, level: Level) {
   const choice = destination.value
   if (choice?.action === 'extract') files.extract(choice.zip, target, level)
+  else if (choice?.action === 'restore') files.restore(choice.items, target)
   else if (choice) files.transfer(choice.action, choice.items, target, level)
+}
+
+/** Asks for a place for items that were deleted before the app remembered it. */
+async function restore(items: Entry[]) {
+  const unknown = await files.restore(items)
+  if (unknown.length) destination.value = { action: 'restore', items: unknown }
 }
 
 // --- Place on the page ---------------------------------------------------
@@ -324,7 +340,12 @@ onBeforeUnmount(() => {
               {{ t.workingCopyHelp }}
             </p>
             <p v-else-if="isFolderBlocked" class="zip">{{ t.changesBlocked }}</p>
-            <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
+            <div v-else-if="inTrash" class="zip">
+              <span>{{ t.inTrash }}</span>
+              <button v-if="atTrashTop" type="button" class="button" :disabled="!files.entries.value.length" @click="files.emptyOpenTrash">
+                <Trash2 aria-hidden="true" />{{ t.empty }}
+              </button>
+            </div>
             <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
 
             <ArchiveRisks v-if="archive" :key="archive.name" @vue:updated="reserveRoom" />
@@ -354,13 +375,13 @@ onBeforeUnmount(() => {
                 </button>
               </span>
               <label v-if="search.trim()" class="below">
-                <input v-model="below" type="checkbox" />{{ t.searchBelow }}
+                <input ref="belowBox" v-model="below" type="checkbox" />{{ t.searchBelow }}
               </label>
             </div>
           </div>
 
           <SearchResults v-if="searchesBelow" :search="search" :refreshes="refreshes" />
-          <FileList v-else ref="list" :search="search" :grid="grid" />
+          <FileList v-else ref="list" :search="search" :grid="grid" @search-below="searchBelow" />
         </template>
 
         <div v-else class="welcome">
@@ -385,6 +406,7 @@ onBeforeUnmount(() => {
         @combine="(items, title) => (combining = { items, title })"
         @copy="(items) => (destination = { action: 'copy', items })"
         @move="(items) => (destination = { action: 'move', items })"
+        @restore="restore"
       />
 
       <FilePane v-if="opened" ref="pane" :blocked="isFolderBlocked" :inert="!!job" @keydown.f6="goToRow" />
@@ -403,7 +425,7 @@ onBeforeUnmount(() => {
             <p>{{ notice.text }}</p>
             <ul v-if="notice.failures">
               <li v-for="failure in notice.failures" :key="failure.name">
-                <strong>{{ failure.name }}</strong>: {{ failure.reason }}
+                <strong>{{ failure.name }}</strong>{{ t.colon }}{{ failure.reason }}
               </li>
             </ul>
           </div>
@@ -444,7 +466,7 @@ onBeforeUnmount(() => {
     v-if="destination"
     :title="t[TITLES[destination.action]]"
     :confirm="t[LABELS[destination.action]]"
-    :move="destination.action === 'move'"
+    :move="destination.action === 'move' || destination.action === 'restore'"
     :outside="destination.action === 'extract' && !destination.zip"
     @choose="choose"
     @close="destination = null"

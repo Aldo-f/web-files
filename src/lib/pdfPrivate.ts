@@ -15,15 +15,15 @@ function keepOnly(dict: PDFDict, isKept: (key: string) => boolean) {
   for (const key of dict.keys()) if (!isKept(key.decodeText())) dict.delete(key)
 }
 
-function isScript(lib: Library, object: PDFObject | undefined) {
+export function isScript(lib: Library, object: PDFObject | undefined) {
   return object instanceof lib.PDFDict && object.lookup(lib.PDFName.of('S')) === lib.PDFName.of('JavaScript')
 }
 
 /** A list of fonts or pictures can use any name, also one of the private ones. */
-const isNamedList = (lib: Library, dict: PDFDict) =>
+export const isNamedList = (lib: Library, dict: PDFDict) =>
   !['Type', 'Subtype', 'FT', 'S'].some((key) => dict.lookup(lib.PDFName.of(key)) instanceof lib.PDFName)
 
-function removePrivate(lib: Library, { context }: PDFDocument) {
+export function removePrivate(lib: Library, { context }: PDFDocument) {
   const visit = (object: PDFObject) => {
     if (object instanceof lib.PDFStream) visit(object.dict)
     if (object instanceof lib.PDFArray) {

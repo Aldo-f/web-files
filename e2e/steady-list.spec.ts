@@ -8,7 +8,7 @@ const SIZES = [
   { width: 1920, height: 1080 },
 ]
 const LANGUAGES = ['en', 'nl', 'fr', 'de']
-const TRASH = 'Web Files - Deleted'
+const TRASH = 'Deleted files (Web Files)'
 
 /** A folder of the browser itself takes the place of a real one, which needs a dialog to pick. */
 async function openRealFolder(page: Page) {
