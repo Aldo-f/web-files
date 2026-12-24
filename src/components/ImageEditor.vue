@@ -222,8 +222,8 @@ onBeforeUnmount(() => observer.disconnect())
   <div class="editor">
     <p class="visually-hidden" role="status">{{ announcement }}</p>
     <div ref="stage" class="stage">
-      <img v-show="!edited" ref="image" :src="url" :alt="showName(name)" @load="ready" @error="emit('failed')" />
-      <canvas v-show="edited" ref="canvas" role="img" :aria-label="showName(name)"></canvas>
+      <img v-show="!edited" ref="image" translate="no" :src="url" :alt="showName(name)" @load="ready" @error="emit('failed')" />
+      <canvas v-show="edited" ref="canvas" translate="no" role="img" :aria-label="showName(name)"></canvas>
       <div v-if="tool === 'crop'" class="crop" @pointerdown.prevent="followDrag($event, () => drag($event))">
         <div
           :style="{

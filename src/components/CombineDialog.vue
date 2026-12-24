@@ -67,10 +67,10 @@ onMounted(async () => {
           <span class="number">{{ index + 1 }}</span>
           <span class="name"><FileName :name="item.name" /></span>
           <template v-if="order.length > 1">
-            <button type="button" class="icon-button" :title="t.moveUp(item.name)" :aria-label="t.moveUp(item.name)" :disabled="!index" @click="move(index, -1)">
+            <button type="button" class="icon-button" translate="no" :title="t.moveUp(item.name)" :aria-label="t.moveUp(item.name)" :disabled="!index" @click="move(index, -1)">
               <ArrowUp aria-hidden="true" />
             </button>
-            <button type="button" class="icon-button" :title="t.moveDown(item.name)" :aria-label="t.moveDown(item.name)" :disabled="index === order.length - 1" @click="move(index, 1)">
+            <button type="button" class="icon-button" translate="no" :title="t.moveDown(item.name)" :aria-label="t.moveDown(item.name)" :disabled="index === order.length - 1" @click="move(index, 1)">
               <ArrowDown aria-hidden="true" />
             </button>
           </template>
@@ -84,6 +84,7 @@ onMounted(async () => {
         class="field"
         autocomplete="off"
         spellcheck="false"
+        writingsuggestions="false"
         :aria-invalid="!!problem"
         aria-describedby="combine-problem"
         @input="problem = null"

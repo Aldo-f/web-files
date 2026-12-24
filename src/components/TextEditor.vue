@@ -171,11 +171,11 @@ defineExpose({ makeFile: async () => props.content.encode(text.value, props.name
     <form v-if="finding" class="find" @submit.prevent="findNext" @keydown.esc="toggleFind">
       <label>
         {{ t.find }}
-        <input ref="findField" v-model="find" class="field" autocomplete="off" spellcheck="false" />
+        <input ref="findField" v-model="find" class="field" autocomplete="off" spellcheck="false" writingsuggestions="false" />
       </label>
       <label v-if="!content.viewOnly">
         {{ t.replaceWith }}
-        <input v-model="replacement" class="field" autocomplete="off" spellcheck="false" />
+        <input v-model="replacement" class="field" autocomplete="off" spellcheck="false" writingsuggestions="false" />
       </label>
       <div class="options">
         <label class="case"><input v-model="matchCase" type="checkbox" />{{ t.matchCase }}</label>
@@ -199,7 +199,10 @@ defineExpose({ makeFile: async () => props.content.encode(text.value, props.name
       v-model="text"
       :aria-label="t.contentsOf(name)"
       :readonly="!!content.viewOnly || saving"
+      translate="no"
       spellcheck="false"
+      autocomplete="off"
+      writingsuggestions="false"
       @input="onInput"
       @beforeinput="onBeforeInput"
       @keydown="onKeydown"

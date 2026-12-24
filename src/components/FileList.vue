@@ -351,7 +351,7 @@ defineExpose({ focusRow, focusEntry })
           :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name }"
           @click="pick($event, entry)"
         >
-          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" :title="showName(entry.name)" :aria-describedby="risks.has(entry.name) ? riskId(index) : undefined" @click="clicked($event, entry)">
+          <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" translate="no" :title="showName(entry.name)" :aria-describedby="risks.has(entry.name) ? riskId(index) : undefined" @click="clicked($event, entry)">
             <!-- A changed or unlocked file gets a new thumbnail. -->
             <FileThumbnail
               :key="entry.kind === 'file' ? `${entry.modified}${entry.size}${locked}` : ''"
@@ -359,13 +359,14 @@ defineExpose({ focusRow, focusEntry })
               :locked="locked"
             />
             <span class="label"><FileLabel :name="entry.name" :grid="grid" /></span>
-            <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
+            <span v-if="editedHere.has(entry.name)" class="edited" translate="yes" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
             <small>{{ details(entry) }}</small>
           </button>
           <label class="tick">
             <input
               type="checkbox"
               tabindex="-1"
+              translate="no"
               :aria-label="t.select(entry.name)"
               :checked="selected.has(entry.name)"
             />
@@ -411,6 +412,7 @@ defineExpose({ focusRow, focusEntry })
             <input
               type="checkbox"
               tabindex="-1"
+              translate="no"
               :aria-label="t.select(entry.name)"
               :checked="selected.has(entry.name)"
             />
@@ -421,13 +423,14 @@ defineExpose({ focusRow, focusEntry })
                 type="button"
                 data-entry
                 :tabindex="entry.name === tabStop ? 0 : -1"
+                translate="no"
                 :title="showName(entry.name)"
                 :aria-describedby="risks.has(entry.name) ? `${riskId(index)} ${detailsId(index)}` : detailsId(index)"
                 @click="clicked($event, entry)"
               >
                 <EntryIcon :entry="entry" />
                 <span class="label" :class="{ tight: editedHere.has(entry.name) }"><FileLabel :name="entry.name" :grid="grid" /></span>
-                <span v-if="editedHere.has(entry.name)" class="edited" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
+                <span v-if="editedHere.has(entry.name)" class="edited" translate="yes" :title="t.notDownloadedHelp">{{ t.notDownloaded }}</span>
               </button>
               <RiskIcon v-if="risks.get(entry.name)" :id="riskId(index)" :risk="risks.get(entry.name)!" />
             </div>

@@ -10,11 +10,11 @@ const parts = computed(() => cutEnding(shown.value))
 
 <template>
   <!-- Screen readers and copying get only the full name. -->
-  <span v-if="!parts.ending" dir="auto">{{ shown }}</span>
-  <span v-else-if="grid" class="tile" dir="auto">
+  <span v-if="!parts.ending" dir="auto" translate="no">{{ shown }}</span>
+  <span v-else-if="grid" class="tile" dir="auto" translate="no">
     {{ shown }}<span class="ending" aria-hidden="true">…{{ parts.ending }}</span>
   </span>
-  <span v-else class="line" dir="auto">
+  <span v-else class="line" dir="auto" translate="no">
     <span class="visually-hidden">{{ shown }}</span>
     <span class="start" aria-hidden="true">{{ parts.start }}</span>
     <span class="ending" aria-hidden="true">{{ parts.ending }}</span>

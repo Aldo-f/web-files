@@ -362,7 +362,7 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="tools">
-              <input v-model="search" class="field" type="search" :placeholder="t.search" :aria-label="t.search" />
+              <input v-model="search" class="field" type="search" spellcheck="false" autocomplete="off" writingsuggestions="false" :placeholder="t.search" :aria-label="t.search" />
               <FilePicker :disabled="isFolderBlocked" @pick="(picked) => files.addEntries(picked.map((file) => fileEntry(file)))"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
               <button type="button" class="button" :disabled="isFolderBlocked" @click="files.createFolder">
                 <FolderPlus aria-hidden="true" />{{ t.newFolder }}
@@ -423,9 +423,9 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="notice" class="toast" :class="notice.kind">
           <div>
-            <p>{{ notice.text }}</p>
+            <p translate="no">{{ notice.text }}</p>
             <ul v-if="notice.failures">
-              <li v-for="failure in notice.failures" :key="failure.name">
+              <li v-for="failure in notice.failures" :key="failure.name" translate="no">
                 <strong><FileName :name="failure.name" /></strong>{{ t.colon }}{{ failure.reason }}
               </li>
             </ul>
@@ -442,8 +442,8 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="downloadsToCheck.length" class="toast">
           <div>
-            <p>{{ t.checkDownload(downloadsToCheck) }}</p>
-            <p v-for="note in downloadNotes" :key="note">{{ note }}</p>
+            <p translate="no">{{ t.checkDownload(downloadsToCheck) }}</p>
+            <p v-for="note in downloadNotes" translate="no" :key="note">{{ note }}</p>
             <div class="answers">
               <button type="button" class="button primary" @click="files.confirmDownloads">
                 {{ t.downloadArrived(downloadsToCheck.length) }}
@@ -459,7 +459,7 @@ onBeforeUnmount(() => {
       <template v-if="dropping === 'job'">{{ t.dropDuringJob }}</template>
       <template v-else-if="dropping === 'dialog'">{{ t.dropDuringDialog }}</template>
       <template v-else-if="isFolderBlocked">{{ t.changesBlocked }}</template>
-      <template v-else>{{ here ? t.dropToAdd(here.name) : t.dropToOpen }}</template>
+      <span v-else translate="no">{{ here ? t.dropToAdd(here.name) : t.dropToOpen }}</span>
     </div>
   </div>
 
