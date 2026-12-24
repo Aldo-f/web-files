@@ -4,14 +4,14 @@ import { t } from '@/i18n'
 import type { Sheet, WordPreview } from '@/lib/office'
 import { columnLetters, MAX_COLUMNS, MAX_ROWS } from '@/lib/sheetCells'
 
-/** The html of `word` is already cleaned by `readDocument`. */
-const props = defineProps<{ word?: WordPreview; sheets?: Sheet[] }>()
+/** The html of `word` is already cleaned by `readDocument`. `exact` is for values that are shown as they are. */
+const props = defineProps<{ word?: WordPreview; sheets?: Sheet[]; exact?: boolean }>()
 const index = ref(0)
 const sheet = computed(() => props.sheets?.[index.value])
 </script>
 
 <template>
-  <p class="note">{{ word ? t.documentNote : t.officeNote }}</p>
+  <p v-if="!exact" class="note">{{ word ? t.documentNote : t.officeNote }}</p>
   <p v-if="word?.isIncomplete" class="note">{{ t.documentIncomplete }}</p>
   <div v-if="sheets && sheets.length > 1" class="sheets" role="group" :aria-label="t.sheets">
     <button
