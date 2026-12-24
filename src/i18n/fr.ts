@@ -226,7 +226,7 @@ export const fr: Messages = {
   changesBlocked:
     'Vous pouvez consulter les fichiers de ce dossier, mais ce navigateur n’y autorise pas de modifications. L’administrateur de ce PC l’a peut-être configuré ainsi.',
   foldersBlocked:
-    'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir Téléchargements.',
+    'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir les téléchargements.',
   zipDamaged: 'L’archive est peut-être endommagée.',
   zipSourceGone:
     'L’original sur ce PC a peut-être été modifié, remplacé ou supprimé après son ouverture. Ce fichier ZIP ne peut donc pas être créé. Vous pouvez toujours télécharger les fichiers que vous y avez modifiés.',
