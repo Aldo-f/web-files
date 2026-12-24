@@ -2,7 +2,7 @@
 import { inflateSync } from 'node:zlib'
 import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString, type PDFPage } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { imageTurn, withoutDetails } from '../imageHead'
+import { densityOf, imageTurn, withoutDetails } from '../imageHead'
 import {
   changePages, checkPdf, combine, extractPages, fitsInPdf, formatPages, moveItems, parsePages,
   unsupportedCharacters, type MissingPages, type PageChoice, type Stamp,
@@ -350,6 +350,74 @@ describe('choosing pages', () => {
     expect(moveItems([...'abcde'], moving, 0).join('')).toBe('bdace')
     expect(moveItems([...'abcde'], moving, 5).join('')).toBe('acebd')
     expect(moveItems([...'abcde'], moving, 3).join('')).toBe('acbde')
+  })
+})
+
+describe('the page of a picture', () => {
+  const short = (...values: number[]) => values.flatMap((value) => [value >> 8, value & 255])
+  const long = (value: number) => [...short(value >>> 16), ...short(value & 0xffff)]
+  const part = (marker: number, contents: number[]) => [0xff, marker, ...short(contents.length + 2), ...contents]
+  const jfif = (unit: number, across: number, down = across) => part(0xe0, [0x4a, 0x46, 0x49, 0x46, 0, 1, 1, unit, ...short(across, down), 0, 0])
+  const field = (tag: number, kind: number, value: number[]) => [...short(tag, kind), ...long(1), ...value]
+  /** Orientation, and the density with its unit. */
+  const exif = (turned: number, density: number, unit = 2) => part(0xe1, [
+    0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, ...long(8), ...short(4),
+    ...field(0x0112, 3, [...short(turned), 0, 0]), ...field(0x011a, 5, long(62)), ...field(0x011b, 5, long(62)),
+    ...field(0x0128, 3, [...short(unit), 0, 0]), ...long(0), ...long(density), ...long(1),
+  ])
+  const jpg = (width: number, height: number, ...details: number[][]) =>
+    Uint8Array.from([0xff, 0xd8, ...details.flat(), ...part(0xc0, [8, ...short(height, width), 3, 1, 17, 0, 2, 17, 0, 3, 17, 0]), 0xff, 0xd9])
+  const png = (density?: number) => {
+    const chunk = (kind: string, contents: number[]) => [...long(contents.length), ...Buffer.from(kind), ...contents, 0, 0, 0, 0]
+    const size = density ? chunk('pHYs', [...long(density), ...long(density), 1]) : []
+    return Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, ...chunk('IHDR', Array(13).fill(0)), ...size, ...chunk('IDAT', [])])
+  }
+
+  async function pageOf(bytes: Uint8Array, pageSize?: 'a4' | 'image') {
+    const file = await combine([source(asFile(bytes, 'photo.jpg'))], 'a.pdf', { pageSize })
+    const doc = await load(file)
+    const page = doc.getPage(0)
+    const steps = [...(await drawings(file)).matchAll(/([\d.]+) 0 0 ([\d.]+) 0 0 cm/g)]
+    // The other steps only move the picture.
+    const [, across, down] = steps.find(([, scale]) => scale !== '1')!
+    const scale = [across, down].map((value) => Math.round(Number(value)))
+    const { width, height } = page.getSize()
+    return { page: [width, height].map(Math.round), image: scale, turn: page.getRotation().angle }
+  }
+
+  it('is A4 for an A4 scan of 300 dots per inch', async () => {
+    const scans = [jpg(2480, 3508, jfif(1, 300)), jpg(2480, 3508, jfif(2, 118)), jpg(2480, 3508, exif(1, 300)), jpg(2480, 3508, jfif(0, 1), exif(1, 300))]
+    for (const scan of scans) {
+      const { page } = await pageOf(scan)
+      expect(page[0]).toBeCloseTo(595, -1)
+      expect(page[1]).toBeCloseTo(842, -1)
+    }
+    expect((await pageOf(jpg(4961, 3508, jfif(1, 300)))).page).toEqual([1191, 842])
+  })
+
+  it('is A4 for a photo without a size, lying or standing like the photo', async () => {
+    expect(await pageOf(jpg(3000, 4000))).toEqual({ page: [595, 842], image: [595, 794], turn: 0 })
+    expect(await pageOf(jpg(12000, 9000, jfif(1, 72)))).toEqual({ page: [842, 595], image: [794, 595], turn: 0 })
+    // Not stretched.
+    expect(await pageOf(jpg(400, 400))).toEqual({ page: [595, 842], image: [300, 300], turn: 0 })
+  })
+
+  it('can be as large as the picture', async () => {
+    expect(await pageOf(jpg(1200, 800), 'image')).toEqual({ page: [900, 600], image: [900, 600], turn: 0 })
+    expect((await pageOf(jpg(2480, 3508, jfif(1, 300)), 'image')).page).toEqual([595, 842])
+  })
+
+  it('still turns photos upright', async () => {
+    expect(await pageOf(jpg(4000, 3000, exif(6, 72)))).toEqual({ page: [842, 595], image: [794, 595], turn: 90 })
+  })
+
+  it('uses the size in a PNG, and ignores a damaged or unlikely one', () => {
+    expect(densityOf(png(11811))!.across).toBeCloseTo(300)
+    expect(densityOf(png(3780))).toBeNull()
+    expect(densityOf(png())).toBeNull()
+    expect(densityOf(jpg(10, 10, exif(1, 300)).slice(0, 60))).toBeNull()
+    expect(densityOf(jpg(10, 10, jfif(1, 300, 0)))).toBeNull()
+    expect(densityOf(new Uint8Array())).toBeNull()
   })
 })
 
