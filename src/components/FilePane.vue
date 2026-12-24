@@ -41,11 +41,15 @@ const message = shallowRef<(() => string) | null>(null)
 const saving = ref(false)
 const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
 
+/** The browser gives no error when it can play the sound of a video, but not the picture. */
+const hasOnlySound = ref(false)
+
 let request = 0
 
 function clear() {
   if (preview.value && 'url' in preview.value) URL.revokeObjectURL(preview.value.url)
   preview.value = null
+  hasOnlySound.value = false
 }
 
 /** Returns why a file can't be shown, or null when it can be tried. */
@@ -197,9 +201,17 @@ defineExpose({ focusTitle: () => title.value?.focus() })
           @save="save"
           @failed="failed"
         />
-        <div v-else-if="preview.kind === 'video'" class="media">
-          <video :src="preview.url" controls @error="failed"></video>
-        </div>
+        <template v-else-if="preview.kind === 'video'">
+          <p v-if="hasOnlySound" class="note" role="status">{{ t.onlySound }}</p>
+          <div class="media">
+            <video
+              :src="preview.url"
+              controls
+              @loadedmetadata="hasOnlySound = ($event.target as HTMLVideoElement).videoWidth === 0"
+              @error="failed"
+            ></video>
+          </div>
+        </template>
         <div v-else-if="preview.kind === 'audio'" class="media">
           <audio :src="preview.url" controls @error="failed"></audio>
         </div>
@@ -308,6 +320,11 @@ audio {
 .risk.danger {
   border-color: var(--danger);
   background: var(--danger-surface);
+}
+
+.note {
+  padding: 0 1rem 0.75rem;
+  color: var(--muted);
 }
 
 .message {
