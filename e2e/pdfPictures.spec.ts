@@ -12,9 +12,9 @@ const pixels = (page: Page, places: [number, number][]) =>
     return { width: image.naturalWidth, height: image.naturalHeight, dark: wanted.map(at) }
   }, places)
 
-async function openPages(page: Page, count: number) {
+async function openPages(page: Page, count: number, size: [number, number] = [200, 100]) {
   const document = await PDFDocument.create()
-  for (let number = 1; number <= count; number++) document.addPage([200, 100]).drawText(`Page ${number}`, { x: 5, y: 5, size: 8 })
+  for (let number = 1; number <= count; number++) document.addPage(size).drawText(`Page ${number}`, { x: 5, y: 5, size: 8 })
   await page.goto('./')
   await openFiles(page, testFile('letter.pdf', await document.save()))
   await page.getByRole('button', { name: 'Edit pages' }).click()
@@ -61,12 +61,13 @@ test('saves more pages in a folder, numbered in the right order', async ({ page 
 })
 
 test('can stop, and keeps the pictures that are finished', async ({ page }) => {
-  await openPages(page, 100)
+  // As large as A4, so there is time to press Stop.
+  await openPages(page, 100, [595, 842])
   await page.getByRole('button', { name: 'Select all' }).click()
   await show(page)
   await page.getByRole('combobox', { name: 'Quality' }).selectOption('For printing (300 dpi)')
   await save(page)
-  await expect(page.getByText('letter 003.jpg')).toBeVisible()
+  await expect(page.locator('.progress')).toHaveText(/letter \d{3}\.jpg/, { timeout: 15_000 })
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.getByText('Stopped. Items that were already finished stay as they are.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
