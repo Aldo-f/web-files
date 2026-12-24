@@ -309,7 +309,13 @@ export const en = {
   movedToTrash: (what: string, folder: string) => `Moved ${what} to “${folder}”.`,
   restInTrash: (folder: string) => `What was deleted is in “${folder}”.`,
   deleteForGood: 'Delete permanently',
-  inTrash: 'These are deleted files. Deleting them here is permanent.',
+  inTrash: 'These are deleted files. Restore them, or delete them permanently to free up space.',
+  restore: 'Restore',
+  restoreTo: 'Restore to',
+  restoreHere: 'Restore here',
+  empty: 'Empty',
+  emptyTrashTitle: 'Permanently delete all deleted files?',
+  trashEmptied: 'All deleted files are permanently deleted.',
 
   // Archives
   archiveLarge: 'It is too large to open here.',

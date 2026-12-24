@@ -314,7 +314,13 @@ export const nl: Messages = {
   movedToTrash: (what, folder) => `Verplaatst naar ‘${folder}’: ${what}.`,
   restInTrash: (folder) => `Wat is verwijderd, staat in ‘${folder}’.`,
   deleteForGood: 'Definitief verwijderen',
-  inTrash: 'Dit zijn verwijderde bestanden. Als je ze hier verwijdert, is dat definitief.',
+  inTrash: 'Dit zijn verwijderde bestanden. Zet ze terug, of verwijder ze definitief om ruimte vrij te maken.',
+  restore: 'Terugzetten',
+  restoreTo: 'Terugzetten naar',
+  restoreHere: 'Hier terugzetten',
+  empty: 'Leegmaken',
+  emptyTrashTitle: 'Alle verwijderde bestanden definitief verwijderen?',
+  trashEmptied: 'Alle verwijderde bestanden zijn definitief verwijderd.',
 
   // Archives
   archiveLarge: 'Het is te groot om hier te openen.',

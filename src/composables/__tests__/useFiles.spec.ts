@@ -1136,7 +1136,7 @@ describe('deleting', () => {
     expect(notice.action?.label).toBe('Delete permanently')
     expect(notice.otherAction?.label).toBe('Undo')
     disk.repair()
-    expect(Object.keys(disk.contents())).toHaveLength(3)
+    expect(Object.keys(disk.userContents())).toHaveLength(3)
     expect(disk.contents()).toMatchObject({ 'b.txt': 'b' })
     notice.otherAction!.run()
     await vi.waitFor(() => expect(names()).toEqual(['a.txt', 'b.txt', 'c.txt']))
@@ -1212,7 +1212,7 @@ describe('deleting', () => {
     expect(disk.contents()).toHaveProperty([earlier!], 'a')
     files.notice.value!.action!.run()
     await vi.waitFor(() => expect(names()).toEqual(['Web Files - Deleted', 'b.txt']))
-    expect(disk.contents()).toEqual({ [earlier!]: 'a', 'b.txt': 'b' })
+    expect(disk.userContents()).toEqual({ [earlier!]: 'a', 'b.txt': 'b' })
   })
 
   it('of only the deleted files is permanent, and says what that means', async () => {
@@ -1304,7 +1304,7 @@ describe('deleting', () => {
     files.notice.value!.action!.run()
     expect((await answer()).question.title).toContain('b.txt')
     await vi.waitFor(() => expect(disk.contents()).not.toHaveProperty('b.txt'))
-    expect(Object.values(disk.contents())).toEqual(['a'])
+    expect(Object.values(disk.userContents())).toEqual(['a'])
   })
 })
 
@@ -1501,7 +1501,7 @@ describe('a USB stick that is pulled out', () => {
     expect(names()).toEqual(['Web Files - Deleted'])
     expect(files.incomplete.value).toEqual([])
     // The full file is still there.
-    expect(Object.values(disk.contents())).toEqual(['big'])
+    expect(Object.values(disk.userContents())).toEqual(['big'])
   })
 
   it('shows nothing about it in another folder', async () => {

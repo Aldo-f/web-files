@@ -311,7 +311,13 @@ export const fr: Messages = {
   movedToTrash: (what, folder) => `Déplacé vers « ${folder} » : ${what}.`,
   restInTrash: (folder) => `Ce qui a été supprimé se trouve dans « ${folder} ».`,
   deleteForGood: 'Supprimer définitivement',
-  inTrash: 'Il s’agit de fichiers supprimés. Si vous les supprimez ici, c’est définitif.',
+  inTrash: 'Il s’agit de fichiers supprimés. Restaurez-les, ou supprimez-les définitivement pour libérer de l’espace.',
+  restore: 'Restaurer',
+  restoreTo: 'Restaurer vers',
+  restoreHere: 'Restaurer ici',
+  empty: 'Vider',
+  emptyTrashTitle: 'Supprimer définitivement tous les fichiers supprimés ?',
+  trashEmptied: 'Tous les fichiers supprimés ont été définitivement effacés.',
 
   // Archives
   archiveLarge: 'Le fichier est trop volumineux pour être ouvert ici.',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  Archive, ChevronRight, Download, FilePlus, FolderPlus, LayoutGrid, List, RefreshCw, Save,
+  Archive, ChevronRight, Download, FilePlus, FolderPlus, LayoutGrid, List, RefreshCw, Save, Trash2,
   TriangleAlert, X,
 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
@@ -27,7 +27,7 @@ import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
 const { ask } = useDialogs()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, archiveRisks, incomplete, downloadsToCheck, downloadNotes } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, atTrashTop, archiveRisks, incomplete, downloadsToCheck, downloadNotes } = files
 
 const search = ref('')
 const below = ref(false)
@@ -60,12 +60,12 @@ function showGrid(value: boolean) {
 }
 
 type Destination =
-  | { action: 'copy' | 'move'; items: Entry[] }
+  | { action: 'copy' | 'move' | 'restore'; items: Entry[] }
   | { action: 'extract'; zip: FileEntry | null }
 const destination = shallowRef<Destination | null>(null)
 
-const LABELS = { copy: 'copyHere', move: 'moveHere', extract: 'extractHere' } as const
-const TITLES = { copy: 'copyTo', move: 'moveTo', extract: 'extractTo' } as const
+const LABELS = { copy: 'copyHere', move: 'moveHere', restore: 'restoreHere', extract: 'extractHere' } as const
+const TITLES = { copy: 'copyTo', move: 'moveTo', restore: 'restoreTo', extract: 'extractTo' } as const
 
 const combining = shallowRef<{ items: FileEntry[]; title: string } | null>(null)
 /** The zip sits directly in "Opened files", so saving also downloads the result. */
@@ -107,7 +107,14 @@ watch(notice, (shown, _, onCleanup) => {
 function choose(target: Folder, level: Level) {
   const choice = destination.value
   if (choice?.action === 'extract') files.extract(choice.zip, target, level)
+  else if (choice?.action === 'restore') files.restore(choice.items, target)
   else if (choice) files.transfer(choice.action, choice.items, target, level)
+}
+
+/** Asks for a place for items that were deleted before the app remembered it. */
+async function restore(items: Entry[]) {
+  const unknown = await files.restore(items)
+  if (unknown.length) destination.value = { action: 'restore', items: unknown }
 }
 
 // --- Place on the page ---------------------------------------------------
@@ -323,7 +330,12 @@ onBeforeUnmount(() => {
               {{ t.workingCopyHelp }}
             </p>
             <p v-else-if="isFolderBlocked" class="zip">{{ t.changesBlocked }}</p>
-            <p v-else-if="inTrash" class="zip">{{ t.inTrash }}</p>
+            <div v-else-if="inTrash" class="zip">
+              <span>{{ t.inTrash }}</span>
+              <button v-if="atTrashTop" type="button" class="button" :disabled="!files.entries.value.length" @click="files.emptyOpenTrash">
+                <Trash2 aria-hidden="true" />{{ t.empty }}
+              </button>
+            </div>
             <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
 
             <div v-if="archive && archiveRisks.length" class="risks">
@@ -391,6 +403,7 @@ onBeforeUnmount(() => {
         @combine="(items, title) => (combining = { items, title })"
         @copy="(items) => (destination = { action: 'copy', items })"
         @move="(items) => (destination = { action: 'move', items })"
+        @restore="restore"
       />
 
       <FilePane v-if="opened" ref="pane" :blocked="isFolderBlocked" :inert="!!job" @keydown.f6="goToRow" />
@@ -450,7 +463,7 @@ onBeforeUnmount(() => {
     v-if="destination"
     :title="t[TITLES[destination.action]]"
     :confirm="t[LABELS[destination.action]]"
-    :move="destination.action === 'move'"
+    :move="destination.action === 'move' || destination.action === 'restore'"
     :outside="destination.action === 'extract' && !destination.zip"
     @choose="choose"
     @close="destination = null"

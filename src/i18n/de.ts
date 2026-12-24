@@ -311,7 +311,13 @@ export const de: Messages = {
   movedToTrash: (what, folder) => `Nach „${folder}“ verschoben: ${what}.`,
   restInTrash: (folder) => `Was gelöscht wurde, liegt in „${folder}“.`,
   deleteForGood: 'Endgültig löschen',
-  inTrash: 'Dies sind gelöschte Dateien. Wenn Sie sie hier löschen, ist dies endgültig.',
+  inTrash: 'Dies sind gelöschte Dateien. Stellen Sie sie wieder her, oder löschen Sie sie endgültig, um Speicherplatz freizugeben.',
+  restore: 'Wiederherstellen',
+  restoreTo: 'Wiederherstellen nach',
+  restoreHere: 'Hier wiederherstellen',
+  empty: 'Leeren',
+  emptyTrashTitle: 'Alle gelöschten Dateien endgültig löschen?',
+  trashEmptied: 'Alle gelöschten Dateien wurden endgültig gelöscht.',
 
   // Archives
   archiveLarge: 'Die Datei ist zu groß, um sie hier zu öffnen.',
