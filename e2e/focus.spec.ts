@@ -150,10 +150,10 @@ test('does not take focus back after a click on an empty place', async ({ page }
 test('keeps focus in the PDF editor', async ({ page }) => {
   await openFiles(page, await makePdf())
   await page.getByRole('button', { name: 'Edit pages' }).press('Enter')
-  const first = page.getByRole('button', { name: 'Page 1', exact: true })
+  const first = page.getByRole('button', { name: /^Page 1\b/ })
   await first.press('Enter')
   await page.getByRole('button', { name: 'Delete pages' }).press('Enter')
-  await expect(page.getByRole('button', { name: 'Page 3' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Page 3/ })).toHaveCount(0)
   await expect(first).toBeFocused()
 
   await first.press('Enter')
@@ -201,8 +201,8 @@ test('keeps focus in the image editor', async ({ page }) => {
 
 test('keeps focus on the checksum button, and announces the result', async ({ page }) => {
   await openFiles(page, ...files('a.txt'))
-  await page.getByText('Checksum', { exact: true }).click()
-  const button = page.getByRole('button', { name: 'Calculate SHA-256' })
+  await page.getByText('Check that a download is intact').click()
+  const button = page.getByRole('button', { name: 'Show the code of this file (SHA-256)' })
   await button.press('Enter')
   await expect(page.locator('[aria-live=polite]').filter({ hasText: '982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1' })).toBeVisible()
   await expect(button).toBeFocused()
@@ -275,6 +275,40 @@ for (const view of ['List', 'Thumbnails']) {
     await expect(page.locator('.opened [data-entry]')).toBeFocused()
   })
 }
+
+test('F6 goes from the opened file to its row, and stays a key of the browser elsewhere', async ({ page }) => {
+  /** Whether the app keeps the key from the browser. */
+  const pressF6 = async (options: { shiftKey?: boolean } = {}) =>
+    page.evaluate((init) => {
+      const event = new KeyboardEvent('keydown', { key: 'F6', bubbles: true, cancelable: true, ...init })
+      return !document.activeElement!.dispatchEvent(event)
+    }, options)
+  await openFiles(page, ...files('a.txt', 'b.txt', 'c.txt'))
+  await row(page, 'b.txt').press('Enter')
+  const editor = page.getByRole('textbox', { name: 'Contents of b.txt' })
+  await expect(editor).toBeVisible()
+  await row(page, 'a.txt').focus()
+  expect(await pressF6()).toBe(false)
+  await expect(row(page, 'a.txt')).toBeFocused()
+
+  await editor.fill('new')
+  expect(await pressF6({ shiftKey: true })).toBe(false)
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('F6')
+  await expect(row(page, 'b.txt')).toBeFocused()
+  await expect(editor).toHaveValue('new')
+
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await editor.focus()
+  expect(await pressF6()).toBe(false)
+  await expect(editor).toBeFocused()
+
+  await page.setViewportSize({ width: 1366, height: 700 })
+  await page.getByRole('searchbox').fill('a.txt')
+  await editor.focus()
+  expect(await pressF6()).toBe(false)
+  await expect(editor).toBeFocused()
+})
 
 test('Space ticks the focused file and does not open it', async ({ page }) => {
   await openList(page, 'a.txt', 'b.txt')

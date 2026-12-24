@@ -4,6 +4,10 @@ import { locale, t } from '@/i18n'
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f]/
 
+const MAX_LENGTH = 255
+/** Room for a number such as " (12)", when the name is already used. */
+const NUMBER_ROOM = 8
+
 /**
  * For searching. An é can be one character or an e with a separate accent, as in names from a
  * Mac. Without accents both are found, also by someone who types a plain e.
@@ -28,6 +32,20 @@ export function splitName(name: string): { base: string; extension: string } {
   return { base: name.slice(0, dot), extension: name.slice(dot) }
 }
 
+/** Puts an ending behind a name, and cuts off the name when it would get too long. */
+export function withEnding(name: string, ending: string): string {
+  const room = MAX_LENGTH - NUMBER_ROOM - ending.length
+  if (name.length <= room) return name + ending
+  // Not in the middle of a character that takes two places.
+  return name.slice(0, room).replace(/[\ud800-\udbff]$/, '').trimEnd() + ending
+}
+
+/** Everything after the number that a duplicate gets, so "a.tar.gz" stays an archive that opens. */
+function endingOf(name: string, isFolder: boolean): string {
+  if (isFolder) return ''
+  return /.(\.tar\.(gz|bz2|xz))$/i.exec(name)?.[1] ?? splitName(name).extension
+}
+
 export const extensionOf = (name: string) => splitName(name).extension.slice(1).toLowerCase()
 
 /** Returns why a name cannot be used, or null when it is fine. */
@@ -36,7 +54,7 @@ export function nameProblem(name: string): string | null {
   if (FORBIDDEN.test(name)) return t.value.nameCharacters
   if (/[. ]$/.test(name)) return t.value.nameEnd
   if (WINDOWS_RESERVED.test(name)) return t.value.nameReserved
-  if (name.length > 255) return t.value.nameTooLong
+  if (name.length > MAX_LENGTH) return t.value.nameTooLong
   return null
 }
 
@@ -46,22 +64,47 @@ export function safeName(name: string): string {
   return WINDOWS_RESERVED.test(cleaned) ? `_${cleaned}` : cleaned
 }
 
-/** The names in a folder, compared the way Windows and macOS do. */
+/** For a place that can hold both "README" and "readme". */
+export const exactly = (name: string) => name
+
+/** The names in a folder, by default compared the way Windows and macOS do. */
 export class NameSet {
   private readonly names: Set<string>
+  /** The last number given to each name, so many equal names don't all count from 2 again. */
+  private readonly numbers = new Map<string, number>()
 
-  constructor(names: Iterable<string> = []) {
-    this.names = new Set([...names].map(nameKey))
+  constructor(
+    names: Iterable<string> = [],
+    /** Names with the same key are equal. */
+    private readonly key: (name: string) => string = nameKey,
+  ) {
+    this.names = new Set([...names].map(key))
   }
 
-  has = (name: string) => this.names.has(nameKey(name))
+  has = (name: string) => this.names.has(this.key(name))
 
-  /** Reserves a free name by adding a number: "photo.jpg" becomes "photo (2).jpg". */
-  claim(name: string): string {
-    const { base, extension } = splitName(name)
-    let free = name
-    for (let number = 2; this.has(free); number++) free = `${base} (${number})${extension}`
-    this.names.add(nameKey(free))
+  add(name: string) {
+    this.names.add(this.key(name))
+  }
+
+  /**
+   * Reserves a free name by adding a number: "photo.jpg" becomes "photo (2).jpg". A folder has no
+   * extension: "app-1.2" becomes "app-1.2 (2)".
+   */
+  claim(name: string, isFolder = false): string {
+    const free = this.has(name) ? this.numbered(name, endingOf(name, isFolder)) : name
+    this.add(free)
+    return free
+  }
+
+  private numbered(name: string, ending: string): string {
+    const base = name.slice(0, name.length - ending.length)
+    const key = `${this.key(base)}/${this.key(ending)}`
+    let number = this.numbers.get(key) ?? 1
+    let free: string
+    do free = `${base} (${++number})${ending}`
+    while (this.has(free))
+    this.numbers.set(key, number)
     return free
   }
 }

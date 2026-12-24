@@ -1,5 +1,5 @@
 import { markInUse, withLock } from './locks'
-import { isGitName, NameSet } from './names'
+import { exactly, isGitName, NameSet } from './names'
 
 export type ByteSink = WritableStream<Uint8Array<ArrayBuffer>>
 
@@ -53,6 +53,18 @@ export class SourceError extends Error {
   }
 }
 
+/** The browser didn't say if a file was moved, so it can be in either place. */
+export class UnclearMoveError extends Error {
+  constructor(override readonly cause: unknown) {
+    super('Unclear')
+  }
+}
+
+/** Not in the standard yet, and browsers can refuse it. */
+interface MovableHandle extends FileSystemFileHandle {
+  move?(folder: FileSystemDirectoryHandle, name: string): Promise<void>
+}
+
 /** The browser never lets a site make something with this name. */
 export class RefusedNameError extends Error {}
 
@@ -63,6 +75,8 @@ export interface Folder {
   readonly name: string
   list(): Promise<Entry[]>
   names(): Promise<string[]>
+  /** Names that are compared the way this folder does. */
+  nameSet(names?: Iterable<string>): NameSet
   /** Asks for edit access when needed. Must run soon after a click. */
   allowChanges(): Promise<boolean>
   /** Makes a new folder. Fails with a `NameTakenError` when something has this name. */
@@ -145,6 +159,8 @@ const RETRIES = [50, 150, 300]
 const STOP_LIMIT = 400
 const ABORT_LIMIT = 200
 const ACCESS_CHECK = 2000
+/** Moving takes no time on one disk, but the browser can wait for a check of the file. */
+const MOVE_LIMIT = 5000
 
 const pause = (time: number) => new Promise<void>((done) => setTimeout(done, time))
 
@@ -157,10 +173,13 @@ async function answered<T>(
   root: FileSystemDirectoryHandle,
   mode: 'read' | 'readwrite',
   signal?: AbortSignal,
+  limit?: number,
 ): Promise<T> {
   let stop = () => {}
+  let ending: ReturnType<typeof setTimeout> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   const givenUp = new Promise<never>((_, reject) => {
+    if (limit) ending = setTimeout(() => reject(new DOMException('No answer', 'TimeoutError')), limit)
     stop = () => void pause(STOP_LIMIT).then(() => reject(signal!.reason))
     if (signal?.aborted) stop()
     else signal?.addEventListener('abort', stop)
@@ -173,6 +192,7 @@ async function answered<T>(
     return await Promise.race([step, givenUp])
   } finally {
     clearInterval(timer)
+    clearTimeout(ending)
     signal?.removeEventListener('abort', stop)
   }
 }
@@ -254,6 +274,11 @@ export class DiskFolder implements Folder {
     return names
   }
 
+  /** The browser doesn't say which names the disk sees as equal, so this is the careful answer. */
+  nameSet(names?: Iterable<string>): NameSet {
+    return new NameSet(names)
+  }
+
   async allowChanges(): Promise<boolean> {
     if ((await this.root.queryPermission({ mode: 'readwrite' })) === 'granted') return true
     return (await this.root.requestPermission({ mode: 'readwrite' })) === 'granted'
@@ -285,6 +310,30 @@ export class DiskFolder implements Folder {
       await write(handle, this.root, entry, signal)
     } catch (error) {
       throw (await removeMade(this, name)) ? error : new UnfinishedFileError(name, error)
+    }
+  }
+
+  /**
+   * Moves a file without copying it, so it keeps its date and needs no space. Returns false when
+   * the browser can't do that. Then nothing has changed.
+   */
+  async moveFile(name: string, target: DiskFolder, newName: string, signal?: AbortSignal): Promise<boolean> {
+    // Not the handle of an entry, because that one would follow the file.
+    const handle: MovableHandle = await this.handle.getFileHandle(name)
+    if (!handle.move) return false
+    let isStarted = false
+    const move = async () => {
+      isStarted = true
+      return handle.move!(target.handle, newName).then(
+        () => true,
+        () => false,
+      )
+    }
+    try {
+      // The browser would replace a file with this name without an error, so this checks it first.
+      return await target.claim(newName, move, signal, MOVE_LIMIT)
+    } catch (error) {
+      throw isStarted ? new UnclearMoveError(error) : error
     }
   }
 
@@ -341,14 +390,14 @@ export class DiskFolder implements Folder {
    * Makes an empty item when the name is free. Other tabs wait for that, but not for the
    * contents, because by then the name is taken.
    */
-  private claim<T>(name: string, make: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  private claim<T>(name: string, make: () => Promise<T>, signal?: AbortSignal, limit?: number): Promise<T> {
     const checkAndMake = async () => {
       await this.checkFree(name)
       return make().catch((error: unknown) => {
         throw isError(error, 'SecurityError') ? new RefusedNameError(name) : error
       })
     }
-    const take = () => answered(named(checkAndMake()), this.root, 'readwrite', signal)
+    const take = () => answered(named(checkAndMake()), this.root, 'readwrite', signal, limit)
     return withLock('new name', take, signal)
   }
 
@@ -408,8 +457,10 @@ export class DiskFolder implements Folder {
  * to the original contents, so editing it never touches the originals.
  */
 export class MemoryFolder implements Folder {
-  private readonly folders = new Map<string, MemoryFolder>()
-  private readonly files = new Map<string, FileEntry>()
+  /** One list, so a file and a folder never have the same name. */
+  private readonly items = new Map<string, FileEntry | MemoryFolder>()
+  /** Only kept while an archive is read. Any other change makes it out of date. */
+  private claimed: NameSet | null = null
 
   /** Pass a function for a name that follows the language of the app. */
   constructor(private readonly label: string | (() => string)) {}
@@ -419,18 +470,22 @@ export class MemoryFolder implements Folder {
   }
 
   async list(): Promise<Entry[]> {
-    const folders = [...this.folders.values()].map(
-      (folder): FolderEntry => ({
-        kind: 'directory',
-        name: folder.name,
-        open: async () => folder,
-      }),
-    )
-    return [...folders, ...this.files.values()]
+    const folders: FolderEntry[] = []
+    const files: FileEntry[] = []
+    for (const item of this.items.values()) {
+      if (item instanceof MemoryFolder) {
+        folders.push({ kind: 'directory', name: item.name, open: async () => item })
+      } else files.push(item)
+    }
+    return [...folders, ...files]
   }
 
   async names(): Promise<string[]> {
-    return [...this.folders.keys(), ...this.files.keys()]
+    return [...this.items.keys()]
+  }
+
+  nameSet(names?: Iterable<string>): NameSet {
+    return new NameSet(names, exactly)
   }
 
   async allowChanges(): Promise<boolean> {
@@ -448,18 +503,20 @@ export class MemoryFolder implements Folder {
   }
 
   async put(name: string, entry: FileEntry): Promise<void> {
+    if (this.items.get(name) instanceof MemoryFolder) throw new NameTakenError(name)
     // The working copy has its own life, also when the file on disk is changed or gone.
-    this.files.set(name, { ...entry, name, version: undefined })
+    this.items.set(name, { ...entry, name, version: undefined })
+    this.claimed = null
   }
 
   async remove(name: string): Promise<void> {
-    this.folders.delete(name)
-    this.files.delete(name)
+    this.items.delete(name)
+    this.claimed = null
   }
 
   async removeSingle(name: string): Promise<void> {
-    const folder = this.folders.get(name)
-    if (folder && (await folder.names()).length) {
+    const item = this.items.get(name)
+    if (item instanceof MemoryFolder && item.items.size) {
       throw new DOMException('Not empty', 'InvalidModificationError')
     }
     await this.remove(name)
@@ -467,30 +524,43 @@ export class MemoryFolder implements Folder {
 
   async contains(other: Folder): Promise<boolean> {
     if (other === this) return true
-    for (const folder of this.folders.values()) {
-      if (await folder.contains(other)) return true
+    for (const item of this.items.values()) {
+      if (item instanceof MemoryFolder && (await item.contains(other))) return true
     }
     return false
   }
 
   private checkFree(name: string) {
-    if (this.folders.has(name) || this.files.has(name)) throw new NameTakenError(name)
+    if (this.items.has(name)) throw new NameTakenError(name)
   }
 
   /** Adds a file under a path, creating the folders on the way. Never replaces a file. */
   add(path: string[], entry: FileEntry) {
-    const { files } = this.descend(path)
-    const name = files.has(entry.name) ? new NameSet(files.keys()).claim(entry.name) : entry.name
-    files.set(name, { ...entry, name })
+    const folder = this.descend(path)
+    const name = folder.freeName(entry.name)
+    folder.items.set(name, { ...entry, name })
   }
 
-  /** Opens the folder at a path, creating what is missing. */
+  private freeName(name: string): string {
+    this.claimed ??= this.nameSet(this.items.keys())
+    return this.claimed.claim(name)
+  }
+
+  /** Opens the folder at a path, creating what is missing. A file that is in the way gets a number. */
   descend(path: string[]): MemoryFolder {
-    return path.reduce<MemoryFolder>((folder, name) => {
-      const child = folder.folders.get(name) ?? new MemoryFolder(name)
-      folder.folders.set(name, child)
-      return child
-    }, this)
+    return path.reduce<MemoryFolder>((folder, name) => folder.subfolder(name), this)
+  }
+
+  private subfolder(name: string): MemoryFolder {
+    const known = this.items.get(name)
+    if (known instanceof MemoryFolder) return known
+    if (known) {
+      const free = this.freeName(name)
+      this.items.set(free, { ...known, name: free })
+    } else this.claimed?.add(name)
+    const child = new MemoryFolder(name)
+    this.items.set(name, child)
+    return child
   }
 }
 

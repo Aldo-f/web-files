@@ -152,8 +152,25 @@ describe('copying and moving on disk', () => {
     const source = new MemoryFolder('zip')
     source.add(['sub'], text('README', 'upper'))
     source.add(['sub'], text('readme', 'lower'))
-    expect(await copyEntries(await source.list(), folder)).toEqual([])
+    const newNames: string[] = []
+    const onNewName = (path: string) => newNames.push(path)
+    expect(await copyEntries(await source.list(), folder, { onNewName })).toEqual([])
     expect(disk.contents()).toEqual({ 'sub/README': 'upper', 'sub/readme (2)': 'lower' })
+    expect(newNames).toEqual(['sub/readme (2)'])
+  })
+
+  it('keeps such names on a disk of Linux after rename, delete and Undo', async () => {
+    disk = new FakeDisk('linux')
+    folder = new DiskFolder(disk.root)
+    for (const path of ['proj/README', 'proj/readme', 'A.txt', 'a.txt']) disk.write(path, path)
+    expect(await renameEntry(await find(folder, 'proj'), 'other', folder)).toEqual([])
+    expect(await renameEntry(await find(folder, 'a.txt'), 'A.txt', folder)).toHaveLength(1)
+    const before = disk.contents()
+    expect(before).toMatchObject({ 'other/README': 'proj/README', 'other/readme': 'proj/readme' })
+    const trash = new DiskTrash(disk.root)
+    expect(await trash.take(await folder.list(), folder, {})).toEqual([])
+    expect(await trash.restore(folder, {})).toEqual([])
+    expect(disk.contents()).toEqual(before)
   })
 
   it('leaves the original in place when one file in a folder fails', async () => {
@@ -809,5 +826,143 @@ describe('files that were never written completely', () => {
   it('are found again when the write has ended', async () => {
     await (await folder.openFolder('to')).createFile('big.bin', text('big.bin', 'big'))
     expect(await findAll()).toHaveLength(1)
+  })
+})
+
+describe('a browser that can move files', () => {
+  const OLD = Date.UTC(2001, 1, 3)
+  const dateOf = async (where: Folder, name: string) => {
+    const entry = await find(where, name)
+    return entry.kind === 'file' ? entry.modified?.getTime() : null
+  }
+
+  beforeEach(() => {
+    disk.canMove = true
+    for (const name of ['1', '2', '3']) disk.write(`from/${name}.txt`, name, OLD)
+  })
+  afterEach(() => void vi.useRealTimers())
+
+  const from = async () => [await find(folder, 'from')]
+  const ORIGINAL = { 'from/1.txt': '1', 'from/2.txt': '2', 'from/3.txt': '3' }
+  const MOVED = { 'to/from/1.txt': '1', 'to/from/2.txt': '2', 'to/from/3.txt': '3' }
+
+  it('keeps the date, and copies nothing', async () => {
+    disk.write('a.txt', 'a', OLD)
+    disk.fail('create', 'a.txt', 'QuotaExceededError')
+    for (const name of ['1', '2', '3']) disk.fail('create', `${name}.txt`, 'QuotaExceededError')
+    const to = await folder.openFolder('to')
+    expect(await moveEntries([await find(folder, 'a.txt'), ...(await from())], folder, to)).toEqual([])
+    expect(disk.contents()).toEqual({ 'to/a.txt': 'a', ...MOVED })
+    expect(await dateOf(to, 'a.txt')).toBe(OLD)
+    expect(await dateOf(await openFolder(to, 'from'), '2.txt')).toBe(OLD)
+  })
+
+  it.each(['b.txt', 'A.txt'])('keeps the date after renaming to %s', async (name) => {
+    disk.write('a.txt', 'a', OLD)
+    expect(await renameEntry(await find(folder, 'a.txt'), name, folder)).toEqual([])
+    expect((await folder.names()).sort()).toEqual([name, 'from'].sort())
+    expect(await dateOf(folder, name)).toBe(OLD)
+  })
+
+  it('keeps the date after deleting and undo', async () => {
+    const trash = new DiskTrash(disk.root)
+    expect(await trash.take(await from(), folder, {})).toEqual([])
+    expect(await trash.restore(folder, {})).toEqual([])
+    expect(disk.contents()).toEqual(ORIGINAL)
+    expect(await dateOf(await openFolder(folder, 'from'), '1.txt')).toBe(OLD)
+  })
+
+  it('never replaces a file, also when two tabs move the same name', async () => {
+    vi.stubGlobal('navigator', { locks: fakeLocks() })
+    disk.write('one/a.txt', 'one')
+    disk.write('two/a.txt', 'two')
+    const to = await folder.openFolder('to')
+    const move = async (name: string) => {
+      const source = await openFolder(folder, name)
+      return moveEntries(await source.list(), source, to)
+    }
+    expect(await Promise.all([move('one'), move('two')])).toEqual([[], []])
+    vi.unstubAllGlobals()
+    const { 'to/a.txt': first, 'to/a (2).txt': second } = disk.contents()
+    expect([first, second].sort()).toEqual(['one', 'two'])
+  })
+
+  it('copies a file that the browser refuses to move, and every program', async () => {
+    disk.write('from/run.sh', 'sh')
+    disk.fail('move', '2.txt', 'InvalidModificationError')
+    const moved = vi.spyOn(disk, 'move')
+    expect(await moveEntries(await from(), folder, await folder.openFolder('to'))).toEqual([])
+    expect(disk.contents()).toEqual({ ...MOVED, 'to/from/run.sh': 'sh' })
+    expect(moved.mock.calls.map(([, , name]) => name)).toEqual(['1.txt', '2.txt', '3.txt'])
+  })
+
+  it('leaves a hidden file in place', async () => {
+    disk.write('from/x.dll', 'x')
+    const failures = await moveEntries(await from(), folder, await folder.openFolder('to'))
+    expect(failures).toMatchObject([{ name: 'from', reason: expect.stringContaining('browser hides') }])
+    expect(disk.contents()).toEqual({ ...MOVED, 'from/x.dll': 'x' })
+  })
+
+  it('moves everything back when one file fails', async () => {
+    disk.fail('move', '3.txt', 'NoModificationAllowedError')
+    disk.fail('getFile', '3.txt', 'NotReadableError')
+    const failures = await moveEntries(await from(), folder, await folder.openFolder('to'))
+    expect(failures).toMatchObject([{ name: 'from/3.txt' }])
+    expect(disk.contents()).toEqual({ ...ORIGINAL, 'to/': '' })
+    expect(await dateOf(await openFolder(folder, 'from'), '1.txt')).toBe(OLD)
+  })
+
+  it('moves everything back after Stop', async () => {
+    const stop = new AbortController()
+    disk.when('move', '2.txt', () => stop.abort())
+    const moving = moveEntries(await from(), folder, await folder.openFolder('to'), { signal: stop.signal })
+    await expect(moving).rejects.toThrow(StoppedError)
+    expect(disk.contents()).toEqual({ ...ORIGINAL, 'to/': '' })
+  })
+
+  it('never removes a file that can not be moved back', async () => {
+    const to = await folder.openFolder('to')
+    disk.when('move', '3.txt', () => {
+      disk.fail('move', '1.txt', 'NotAllowedError')
+      disk.fail('move', '3.txt', 'NotAllowedError')
+      disk.fail('getFile', '3.txt', 'NotReadableError')
+    })
+    const failures = await moveEntries(await from(), folder, to)
+    expect(disk.contents()).toEqual({ 'to/from/1.txt': '1', 'from/2.txt': '2', 'from/3.txt': '3' })
+    expect(failures.at(-1)!.reason).toContain('Some files are already in “to”')
+    expect(failures.at(-1)!.reason).not.toContain('Delete')
+  })
+
+  it('loses nothing when the browser answers much later, and copies the next time', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    disk.write('from/2.slow', 'slow')
+    const go = disk.delayMove('2.slow')
+    const to = await folder.openFolder('to')
+    const moving = moveEntries(await from(), folder, to)
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(await moving).toMatchObject([
+      { name: 'from/2.slow', reason: 'The browser didn’t answer. Try again.' },
+    ])
+    expect(disk.contents()).toEqual({ ...ORIGINAL, 'from/2.slow': 'slow', 'to/': '' })
+
+    const again = moveEntries(await from(), folder, to)
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(await again).toEqual([])
+    go()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(disk.contents()).toEqual({ ...MOVED, 'to/from/2.slow': 'slow' })
+  })
+
+  it('still has the file when that answer comes right after giving up', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    disk.write('b.late', 'late')
+    const go = disk.delayMove('b.late')
+    const moving = moveEntries([await find(folder, 'b.late')], folder, await folder.openFolder('to'))
+    await vi.advanceTimersByTimeAsync(4999)
+    go()
+    await vi.advanceTimersByTimeAsync(2000)
+    await moving
+    const places = Object.entries(disk.contents()).filter(([, content]) => content === 'late')
+    expect(places).toHaveLength(1)
   })
 })

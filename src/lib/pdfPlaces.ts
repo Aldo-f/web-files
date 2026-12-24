@@ -1,4 +1,4 @@
-import type { PDFDict, PDFDocument, PDFObject, PDFPage, PDFRef } from 'pdf-lib'
+import type { PDFArray, PDFDict, PDFDocument, PDFObject, PDFPage, PDFRef } from 'pdf-lib'
 import type { Library } from './pdf'
 import { discard, itemsOf, replaceItems, type Removed } from './pdfCleanup'
 
@@ -82,6 +82,59 @@ function removeNames(lib: Library, doc: PDFDocument, dead: DeadEnds, removedName
   const list = doc.catalog.lookup(key)
   if (!(list instanceof lib.PDFDict)) return
   for (const [name, place] of list.entries()) if (isGone(name, place)) list.delete(name)
+}
+
+/** The places that have a name, from the list that newer files have and the one of older files. */
+function placesByName(lib: Library, { catalog, context }: PDFDocument) {
+  const found = new Map<string, PDFArray>()
+  const seen = new Set<PDFDict>()
+  const add = (name: PDFObject, place: PDFObject) => {
+    const object = context.lookup(place)
+    const list = object instanceof lib.PDFDict ? object.lookup(lib.PDFName.of('D')) : object
+    if (list instanceof lib.PDFArray) found.set(keyOf(lib, context.lookup(name)) ?? '', list)
+  }
+  const visit = (node: PDFObject | undefined) => {
+    if (!(node instanceof lib.PDFDict) || seen.has(node)) return
+    seen.add(node)
+    const pairs = itemsOf(lib, node, 'Names')
+    for (let index = 0; index + 1 < pairs.length; index += 2) add(pairs[index]!, pairs[index + 1]!)
+    for (const branch of itemsOf(lib, node, 'Kids')) visit(context.lookup(branch))
+  }
+  const key = lib.PDFName.of('Dests')
+  const list = catalog.lookup(key)
+  if (list instanceof lib.PDFDict) for (const [name, place] of list.entries()) add(name, place)
+  const names = catalog.lookup(lib.PDFName.of('Names'))
+  if (names instanceof lib.PDFDict) visit(names.lookup(key))
+  return found
+}
+
+/**
+ * Lets links lead to a page itself instead of to a name or page number. Those only mean something
+ * in their own file, and two files can use the same name.
+ */
+export function linkDirectly(lib: Library, doc: PDFDocument) {
+  const names = placesByName(lib, doc)
+  const pages = doc.getPages()
+  const seen = new Set<PDFObject>()
+  const resolve = (dict: PDFDict, key: string) => {
+    const name = lib.PDFName.of(key)
+    const place = dict.lookup(name)
+    const list = place instanceof lib.PDFArray ? place : names.get(keyOf(lib, place) ?? '')
+    if (!list) return
+    const [page, ...view] = list.asArray()
+    const target = page instanceof lib.PDFNumber ? pages[page.asNumber()]?.ref : page
+    if (target) dict.set(name, doc.context.obj([target, ...view]))
+  }
+  const visit = (object: PDFObject) => {
+    if (seen.has(object)) return
+    seen.add(object)
+    if (object instanceof lib.PDFArray) object.asArray().forEach(visit)
+    if (!(object instanceof lib.PDFDict)) return
+    if (object.lookup(lib.PDFName.of('Subtype')) === lib.PDFName.of('Link')) resolve(object, 'Dest')
+    if (object.lookup(lib.PDFName.of('S')) === lib.PDFName.of('GoTo')) resolve(object, 'D')
+    object.values().forEach(visit)
+  }
+  for (const [, object] of doc.context.enumerateIndirectObjects()) visit(object)
 }
 
 // --- Bookmarks -----------------------------------------------------------

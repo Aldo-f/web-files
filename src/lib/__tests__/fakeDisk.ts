@@ -1,4 +1,4 @@
-type Step = 'getFile' | 'create' | 'write' | 'close' | 'remove'
+type Step = 'getFile' | 'create' | 'write' | 'close' | 'remove' | 'move'
 
 interface FileNode {
   kind: 'file'
@@ -35,7 +35,7 @@ export function goneFile(name: string, reason = 'NotFoundError') {
 
 /**
  * A disk in memory with the File System Access API. Names ignore case, as on Windows, or also
- * the way accents are written, as on macOS. `fail` makes one step go wrong.
+ * the way accents are written, as on macOS. Linux ignores nothing. `fail` makes one step go wrong.
  */
 export class FakeDisk {
   readonly tree = folderNode('disk')
@@ -43,14 +43,17 @@ export class FakeDisk {
   answer: PermissionState = 'granted'
   private readonly failures = new Map<string, { error: string; times: number }>()
 
+  /** Some browsers can move a file without copying it. */
+  canMove = false
   private readonly stalled = new Set<string>()
+  private readonly delays = new Map<string, Promise<void>>()
   private readonly events = new Map<string, () => void>()
 
-  constructor(private readonly system: 'windows' | 'mac' = 'windows') {}
+  constructor(private readonly system: 'windows' | 'mac' | 'linux' = 'windows') {}
 
   /** Names with the same key are the same file. */
   key(name: string) {
-    return this.stored(name).toUpperCase()
+    return this.system === 'linux' ? name : this.stored(name).toUpperCase()
   }
 
   /** Older Mac disks keep every name in this form, whatever a program asks for. */
@@ -79,6 +82,33 @@ export class FakeDisk {
   /** Never answers a write to this file, as when access is withdrawn in the browser. */
   stall(name: string) {
     this.stalled.add(this.key(name))
+  }
+
+  /** Moves this file only after the returned function is called. */
+  delayMove(name: string): () => void {
+    let go = () => {}
+    this.delays.set(this.key(name), new Promise((done) => (go = done)))
+    return go
+  }
+
+  /** Like the browser, this replaces a file that has the name. */
+  async move(node: DiskNode, target: FolderNode, name: string) {
+    this.check('move', node.name)
+    await this.delays.get(this.key(node.name))
+    const parent = this.parentOf(node, this.tree)
+    if (!parent) throw missing()
+    parent.children.delete(this.key(node.name))
+    node.name = this.stored(name)
+    target.children.set(this.key(name), node)
+  }
+
+  private parentOf(node: DiskNode, folder: FolderNode): FolderNode | null {
+    for (const child of folder.children.values()) {
+      if (child === node) return folder
+      const found = child.kind === 'directory' && this.parentOf(node, child)
+      if (found) return found
+    }
+    return null
   }
 
   async answered(name: string) {
@@ -183,6 +213,12 @@ class FakeHandle {
 
 class FakeFileHandle extends FakeHandle {
   declare readonly node: FileNode
+  readonly move?: (folder: FakeFolderHandle, name: string) => Promise<void>
+
+  constructor(disk: FakeDisk, node: FileNode) {
+    super(disk, node)
+    if (disk.canMove) this.move = (folder, name) => disk.move(node, folder.node, name)
+  }
 
   async getFile() {
     this.disk.check('getFile', this.name)
