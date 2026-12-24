@@ -57,7 +57,7 @@ test('tells what happened to the pages of a PDF, and what each page was', async 
 
 test('tells where a text is once the arrow keys stop', async ({ page }) => {
   await openPdf(page)
-  await press(page, 'Add text or signature')
+  await press(page, 'Add text or signature, or black out')
   await press(page, 'Add text')
   const { heard } = await listen(page)
   await page.getByRole('button', { name: 'Text: Text' }).focus()
