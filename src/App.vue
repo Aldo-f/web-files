@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  Archive, ChevronRight, Download, FilePlus, FolderPlus, LayoutGrid, List, RefreshCw, Save, Trash2,
+  Archive, ChevronRight, Download, FilePlus, Files, FolderPlus, HardDrive, LayoutGrid, List, RefreshCw, Save, Trash2,
   TriangleAlert, X,
 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
@@ -372,6 +372,7 @@ onBeforeUnmount(() => {
             </nav>
 
             <div v-if="archive" class="zip">
+              <Archive aria-hidden="true" />
               <span>{{ isBlocked ? t.zipBlocked : archiveChanged ? t.zipChanged : archive.isZip ? t.insideZip : t.insideArchive }}</span>
               <button type="button" class="button" @click="destination = { action: 'extract', zip: null }">
                 <Archive aria-hidden="true" />{{ t.extractAll }}
@@ -381,23 +382,32 @@ onBeforeUnmount(() => {
               </button>
             </div>
             <div v-else-if="files.editedIn(current).length" class="zip">
-              <span>{{ t.onlyInTab(files.editedIn(current).length) }}</span>
+              <Files aria-hidden="true" />
+              <span><strong>{{ t.workingCopy }}.</strong> {{ t.onlyInTab(files.editedIn(current).length) }}</span>
               <button type="button" class="button primary" @click="files.downloadEdited">
                 <Download aria-hidden="true" />{{ t.downloadEdited }}
               </button>
             </div>
             <template v-else-if="listProblem" />
             <p v-else-if="!current?.onDisk" class="zip">
-              {{ t.workingCopyHelp }}
+              <Files aria-hidden="true" />
+              <span><strong>{{ t.workingCopy }}.</strong> {{ t.workingCopyHelp }}</span>
             </p>
-            <p v-else-if="isFolderBlocked" class="zip">{{ t.changesBlocked }}</p>
-            <div v-else-if="inTrash" class="zip">
-              <span>{{ t.inTrash }}</span>
+            <p v-else-if="isFolderBlocked" class="zip real">
+              <HardDrive aria-hidden="true" />
+              <span><strong>{{ t.realFiles }}.</strong> {{ t.changesBlocked }}</span>
+            </p>
+            <div v-else-if="inTrash" class="zip real">
+              <Trash2 aria-hidden="true" />
+              <span><strong>{{ t.deletedFiles }}.</strong> {{ t.inTrash }}</span>
               <button v-if="atTrashTop" type="button" class="button" :disabled="!files.entries.value.length" @click="files.emptyOpenTrash">
                 <Trash2 aria-hidden="true" />{{ t.empty }}
               </button>
             </div>
-            <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
+            <p v-else class="zip real">
+              <HardDrive aria-hidden="true" />
+              <span><strong>{{ t.realFiles }}.</strong> {{ t.onDiskHelp(TRASH) }}</span>
+            </p>
 
             <ArchiveRisks v-if="archive" :key="archive.name" @vue:updated="reserveRoom" />
 
@@ -647,12 +657,32 @@ onBeforeUnmount(() => {
   gap: 0.5rem;
   margin: 0 1rem 0.5rem;
   padding: 0.5rem 0.75rem;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   background: var(--selected);
 }
 
+.zip.real {
+  border-color: var(--caution);
+  background: var(--surface);
+}
+
+.zip > svg {
+  flex: none;
+  width: 1.125rem;
+  color: var(--accent);
+}
+
+.zip.real > svg {
+  color: var(--caution);
+}
+
 .zip span {
   flex: 1 1 14rem;
+}
+
+.zip strong {
+  font-weight: 600;
 }
 
 .risks {

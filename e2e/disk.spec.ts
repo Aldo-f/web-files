@@ -258,7 +258,7 @@ test('a folder that is gone does not look empty, and comes back with Try again',
 
   await expect(page.getByRole('alert')).toContainText('Can’t find “USB”')
   await expect(page.getByText('This folder is empty')).toHaveCount(0)
-  await expect(page.getByText('These are the real files')).toHaveCount(0)
+  await expect(page.getByText('Changes are made right away.')).toHaveCount(0)
   await expect(page.getByRole('searchbox')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'New folder' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Choose the folder again' })).toBeVisible()

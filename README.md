@@ -37,11 +37,12 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 ### Edit PDFs
 
-- **Combine** PDFs, JPGs and PNGs into one PDF, in the order you choose. You can also turn a single image into a PDF. Details of a photo, such as the place and the camera, are left out.
+- **Combine** PDFs, JPGs and PNGs into one PDF, in the order you choose. You can also turn a single image into a PDF. Photos go on an A4 page, unless you choose otherwise, and scans keep their size on paper. Details of a photo, such as the place and the camera, are left out.
 - **Edit pages:** rotate, delete and reorder pages. Select a range with `Shift` and a click or an arrow key, or all pages with `Ctrl` + `A`.
 - **Save pages as a new PDF**, such as `1-3, 5`.
 - **Fill in forms** and save them. Calculations and checks in the form don't run.
 - **Add text or a drawn signature** to a page. The signature is a drawing, not a certified digital signature.
+- **Black out** private parts of a page. What is under a box is really removed from the new file, not only covered. That page becomes a picture, so its text can no longer be searched or read by a screen reader, and its links and form fields are gone. Attachments, bookmarks, the author and other details are removed from the whole file. You see the result before you save it.
 
 ### Check downloads
 
