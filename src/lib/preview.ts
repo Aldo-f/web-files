@@ -27,7 +27,11 @@ const TYPES: Record<string, [PreviewKind, string]> = {
   flac: ['audio', 'audio/flac'],
   pdf: ['pdf', 'application/pdf'],
   docx: ['document', ''],
+  pptx: ['document', ''],
+  odt: ['document', ''],
+  odp: ['document', ''],
   xlsx: ['sheet', ''],
+  ods: ['sheet', ''],
 }
 
 const TEXT_EXTENSIONS = new Set(
