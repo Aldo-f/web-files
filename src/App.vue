@@ -3,7 +3,7 @@ import {
   Archive, ChevronRight, Download, FilePlus, FolderPlus, LayoutGrid, List, RefreshCw, Save,
   TriangleAlert, X,
 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
@@ -18,7 +18,7 @@ import { useFiles, type Level } from '@/composables/useFiles'
 import { useFocus } from '@/composables/useFocus'
 import { t } from '@/i18n'
 import { droppedEntries } from '@/lib/drop'
-import { giveFocus, isFocusLost } from '@/lib/focus'
+import { isFocusLost } from '@/lib/focus'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { coverWhileAway } from '@/lib/away'
 import { explainError } from '@/lib/operations'
@@ -34,9 +34,10 @@ const below = ref(false)
 const belowBox = useTemplateRef('belowBox')
 
 /** The button that asks for this disappears, so the ticked box gets the focus. */
-function searchBelow() {
+async function searchBelow() {
   below.value = true
-  giveFocus(() => belowBox.value)
+  await nextTick()
+  belowBox.value?.focus()
 }
 
 /** Counts clicks on Refresh, because the search below it has to start again. */
@@ -361,7 +362,7 @@ onBeforeUnmount(() => {
           </div>
 
           <SearchResults v-if="searchesBelow" :search="search" :refreshes="refreshes" />
-          <FileList v-else ref="list" :search="search" :grid="grid" />
+          <FileList v-else ref="list" :search="search" :grid="grid" @search-below="searchBelow" />
         </template>
 
         <div v-else class="welcome">
