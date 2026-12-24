@@ -221,6 +221,8 @@ export const en = {
   archiveIncomplete: 'Some items in this archive can’t be shown.',
   linksLeftOut: (count: number) =>
     count === 1 ? '1 link to another file is left out.' : `${count} links to other files are left out.`,
+  fileDamaged: 'It is damaged.',
+  methodUnsupported: 'It is compressed in a way that isn’t supported here.',
   changesBlocked:
     'You can look at the files in this folder, but this browser doesn’t allow changes here. The administrator of this PC may have set that.',
   foldersBlocked:

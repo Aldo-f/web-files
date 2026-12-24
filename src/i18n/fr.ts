@@ -223,6 +223,8 @@ export const fr: Messages = {
   archiveIncomplete: 'Certains éléments de cette archive ne peuvent pas être affichés.',
   linksLeftOut: (count) =>
     count === 1 ? '1 lien vers un autre fichier a été omis.' : `${count} liens vers d’autres fichiers ont été omis.`,
+  fileDamaged: 'Il est endommagé.',
+  methodUnsupported: 'La méthode de compression utilisée n’est pas prise en charge ici.',
   changesBlocked:
     'Vous pouvez consulter les fichiers de ce dossier, mais ce navigateur n’y autorise pas de modifications. L’administrateur de ce PC l’a peut-être configuré ainsi.',
   foldersBlocked:

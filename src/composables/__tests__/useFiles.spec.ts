@@ -22,6 +22,7 @@ interface FakeArchive {
   hidesNames?: boolean
   files: Record<string, string>
   links?: number
+  failed?: { path: string; problem: string }[]
 }
 
 const unpacked = vi.hoisted(() => ({ archive: null as unknown, ready: Promise.resolve() }))
@@ -31,14 +32,14 @@ vi.mock('@/lib/sevenZip.worker?worker&inline', () => ({
   default: class {
     onmessage?: (event: { data: unknown }) => void
     postMessage(request: { password: string }) {
-      const { password, hidesNames, files, links = 0 } = unpacked.archive as FakeArchive
+      const { password, hidesNames, files, links = 0, failed = [] } = unpacked.archive as FakeArchive
       const contents = Object.entries(files).map(([name, content]) => ({
         path: [name],
         file: new File([content], name),
       }))
       const data =
         request.password === password
-          ? { status: 'done', files: contents, folders: [], links }
+          ? { status: 'done', files: contents, folders: [], links, failed }
           : { status: 'password', hidesNames }
       unpacked.ready.then(() => this.onmessage?.({ data }))
     }
@@ -2172,9 +2173,21 @@ describe('showing what is not downloaded', () => {
 
 describe('an archive that can only be shown in part', () => {
   it('says so when it is opened and when it is extracted', async () => {
-    unpacked.archive = { password: '', files: { 'a.txt': 'a' }, links: 2 }
+    unpacked.archive = {
+      password: '',
+      files: { 'a.txt': 'a' },
+      links: 2,
+      failed: [
+        { path: 'dir/b.txt', problem: 'damaged' },
+        { path: 'c.txt', problem: 'unsupported' },
+      ],
+    }
     await files.openUploads([text('box.tar', 'tar'), text('b.txt', 'b')])
-    const failures = [{ name: 'box.tar', reason: '2 links to other files are left out.' }]
+    const failures = [
+      { name: 'dir/b.txt', reason: 'It is damaged.' },
+      { name: 'c.txt', reason: 'It is compressed in a way that isn’t supported here.' },
+      { name: 'box.tar', reason: '2 links to other files are left out.' },
+    ]
 
     const [level] = files.path.value
     await files.extract(entry('box.tar') as FileEntry, level!.folder, level!)

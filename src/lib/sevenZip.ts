@@ -8,6 +8,11 @@ export interface UnpackRequest {
   limit: number
 }
 
+export interface FailedItem {
+  path: string
+  problem: 'damaged' | 'unsupported'
+}
+
 interface UnpackedFile {
   path: string[]
   file: File
@@ -20,8 +25,10 @@ export type UnpackResult =
       folders: string[][]
       /** The number of links that can't be shown. */
       links: number
+      /** Files that are left out, because their contents can't be trusted. */
+      failed: FailedItem[]
     }
-  | { status: 'password' | 'large' | 'damaged'; hidesNames?: boolean }
+  | { status: 'password' | 'large' | 'damaged' | 'unsupported'; hidesNames?: boolean }
 
 const OUTPUT = '/out'
 const FATAL = 2
@@ -75,24 +82,40 @@ export async function unpack(
     const result = withLimit(program, limit, () => run('x', input, `-o${output}`, '-aou', '-snl-'))
     if (!result) return { status: 'large' }
     if (blamesPassword(result.text, input)) return { status: 'password' }
-    if (result.code > 1 && !isComplete(result.text, items, output)) return { status: 'damaged' }
+    const failed = result.code > 1 ? failedItems(result.text, items, output) : []
+    if (!failed) return { status: 'damaged' }
     FS.unlink(input)
 
     const names = list(program, output)
-    if (layer === 0 && names.length === 1 && isTar(program, `${output}/${names[0]}`)) {
+    if (!failed.length && layer === 0 && names.length === 1 && isTar(program, `${output}/${names[0]}`)) {
       input = `${output}/${names[0]}`
       continue
     }
-    const { files, folders } = collect(program, output)
+    const { files: found, folders } = collect(program, output)
+    const files = failed.length ? onlyGood(found, items, failed) : found
     const { linked, missing } = readLinks(items, files)
     const all = [...files.filter(({ path }) => !linked.has(path.join('/'))), ...linked.values()]
     if (all.reduce((sum, { file }) => sum + file.size, 0) > limit) return { status: 'large' }
-    return { status: 'done', files: all, folders, links: missing }
+    if (failed.length && !all.length) {
+      return { status: failed.every(({ problem }) => problem === 'unsupported') ? 'unsupported' : 'damaged' }
+    }
+    return { status: 'done', files: all, folders, links: missing, failed }
   }
 }
 
-/** Whether every file is there. Links are read from the listing instead. */
-function isComplete(log: string, items: ListedItem[], folder: string): boolean {
+const cleanPath = (path: string) => path.split('/').filter((part) => part && part !== '.').join('/')
+
+function countPaths(items: ListedItem[]): Map<string, number> {
+  const times = new Map<string, number>()
+  for (const path of items.map((item) => cleanPath(item.path))) times.set(path, (times.get(path) ?? 0) + 1)
+  return times
+}
+
+/**
+ * The files that could not be unpacked well. Links don't count, because those are read from the
+ * listing. Null when it isn't sure which files have a problem.
+ */
+function failedItems(log: string, items: ListedItem[], folder: string): FailedItem[] | null {
   const isHarmless = ({ reason, about }: ItemError, index: number, all: ItemError[]) => {
     switch (reason) {
       // Extra bytes after a .gz don't change what was in it.
@@ -113,7 +136,31 @@ function isComplete(log: string, items: ListedItem[], folder: string): boolean {
         return false
     }
   }
-  return !!itemErrors(log)?.every(isHarmless)
+  const errors = itemErrors(log)?.filter((error, index, all) => !isHarmless(error, index, all))
+  if (!errors) return null
+  if (!errors.length) return []
+
+  // Files with the same name get a number, and then the message can be about any of them.
+  const times = countPaths(items)
+  const isClear = [...times.values()].every((count) => count === 1) && errors.every(({ about }) => times.has(cleanPath(about)))
+  if (!isClear) return null
+  return errors.map(({ reason, about }) => ({
+    path: cleanPath(about),
+    problem: reason === 'Unsupported Method' ? 'unsupported' : 'damaged',
+  }))
+}
+
+/** After an error, only files that are certainly fine. Others are added to `failed`. */
+function onlyGood(files: UnpackedFile[], items: ListedItem[], failed: FailedItem[]): UnpackedFile[] {
+  const bad = new Set(failed.map(({ path }) => path))
+  const known = countPaths(items)
+  return files.filter((file) => {
+    const path = file.path.join('/')
+    if (bad.has(path)) return false
+    if (known.has(path)) return true
+    failed.push({ path, problem: 'damaged' })
+    return false
+  })
 }
 
 /**
@@ -122,17 +169,14 @@ function isComplete(log: string, items: ListedItem[], folder: string): boolean {
  */
 function readLinks(items: ListedItem[], files: UnpackedFile[]) {
   const isSafe = (path: string) => !path.split('/').includes('..')
-  const clean = (path: string) => path.split('/').filter((part) => part && part !== '.').join('/')
   const known = new Map(files.map(({ path, file }) => [path.join('/'), file]))
-  const times = new Map<string, number>()
-  for (const { path } of items) times.set(clean(path), (times.get(clean(path)) ?? 0) + 1)
-
+  const times = countPaths(items)
   const linked = new Map<string, UnpackedFile>()
   let missing = items.filter((item) => item.isSymbolicLink).length
   for (const item of items) {
     if (!item.sameAs) continue
-    const path = clean(item.path)
-    const target = clean(item.sameAs)
+    const path = cleanPath(item.path)
+    const target = cleanPath(item.sameAs)
     // With two files of that name it isn't clear which one is meant.
     const original = times.get(target) === 1 ? known.get(target) : undefined
     if (!original || !isSafe(item.path) || !isSafe(item.sameAs)) {

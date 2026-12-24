@@ -223,6 +223,8 @@ export const de: Messages = {
   archiveIncomplete: 'Einige Elemente in diesem Archiv können nicht angezeigt werden.',
   linksLeftOut: (count) =>
     count === 1 ? '1 Link auf eine andere Datei wurde ausgelassen.' : `${count} Links auf andere Dateien wurden ausgelassen.`,
+  fileDamaged: 'Sie ist beschädigt.',
+  methodUnsupported: 'Die verwendete Komprimierung wird hier nicht unterstützt.',
   changesBlocked:
     'Sie können die Dateien in diesem Ordner ansehen, aber dieser Browser erlaubt hier keine Änderungen. Vielleicht hat der Administrator dieses PCs das so eingestellt.',
   foldersBlocked:

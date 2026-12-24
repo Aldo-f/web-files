@@ -449,7 +449,12 @@ async function readArchive(entry: FileEntry, isWanted: () => boolean): Promise<Z
     }
     const reason =
       error instanceof ArchiveError
-        ? { damaged: t.value.zipDamaged, large: t.value.archiveLarge, password: t.value.wrongPassword }[error.problem]
+        ? {
+            damaged: t.value.zipDamaged,
+            large: t.value.archiveLarge,
+            password: t.value.wrongPassword,
+            unsupported: t.value.methodUnsupported,
+          }[error.problem]
         : explainError(error)
     problem(t.value.cantOpen(entry.name, reason))
     return null
@@ -491,8 +496,13 @@ async function readArchive(entry: FileEntry, isWanted: () => boolean): Promise<Z
 }
 
 /** What is in the original archive, but can't be shown here. */
-const missingFrom = (zip: ZipArchive): Failure[] =>
-  zip.links ? [{ name: zip.name, reason: t.value.linksLeftOut(zip.links) }] : []
+const missingFrom = (zip: ZipArchive): Failure[] => [
+  ...zip.failed.map(({ path, problem }) => ({
+    name: path,
+    reason: problem === 'damaged' ? t.value.fileDamaged : t.value.methodUnsupported,
+  })),
+  ...(zip.links ? [{ name: zip.name, reason: t.value.linksLeftOut(zip.links) }] : []),
+]
 
 /** `isAgreed` when the person already chose to lose the typed text. */
 async function openZip(entry: FileEntry, isAgreed: boolean) {
