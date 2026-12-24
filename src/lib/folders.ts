@@ -37,6 +37,9 @@ export class UnfinishedFileError extends Error {
   }
 }
 
+/** The disk doesn't let this user look in a folder. */
+export class NoReadAccessError extends Error {}
+
 /** Another program changed a file while the app was copying it. */
 export class ChangedError extends Error {}
 
@@ -315,7 +318,7 @@ export class DiskFolder implements Folder {
   async list(): Promise<Entry[]> {
     const pending: Promise<Entry>[] = []
     let unnamed = 0
-    for await (const child of this.handle.values()) {
+    for await (const child of this.children()) {
       // On Linux a name can have bytes that are not text. The browser gives "" and refuses every action.
       if (!child.name) {
         unnamed++
@@ -333,7 +336,7 @@ export class DiskFolder implements Folder {
 
   async names(): Promise<string[]> {
     const names: string[] = []
-    for await (const name of this.handle.keys()) if (name) names.push(name)
+    for await (const { name } of this.children()) if (name) names.push(name)
     return names
   }
 
@@ -411,7 +414,7 @@ export class DiskFolder implements Folder {
 
   /** The path of the first thing called .git in this folder, or null. */
   async findGit(signal?: AbortSignal): Promise<string | null> {
-    for await (const child of this.handle.values()) {
+    for await (const child of this.children()) {
       signal?.throwIfAborted()
       if (isGitName(child.name)) return child.name
       if (child.kind !== 'directory') continue
@@ -474,6 +477,15 @@ export class DiskFolder implements Folder {
       if (!isError(error, 'TypeMismatchError')) throw error
     }
     throw new NameTakenError(name)
+  }
+
+  /** The browser uses one error for a folder without read access and for a file in use. */
+  private async *children() {
+    try {
+      yield* this.handle.values()
+    } catch (error) {
+      throw isError(error, 'NoModificationAllowedError') ? new NoReadAccessError(this.name) : error
+    }
   }
 
   private folderEntry(handle: FileSystemDirectoryHandle): FolderEntry {

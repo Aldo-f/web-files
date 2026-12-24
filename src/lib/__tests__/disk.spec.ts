@@ -213,6 +213,26 @@ describe('copying and moving on disk', () => {
     expect(disk.contents()).toEqual({ 'a.txt': 'old', 'from/b.txt': 'b' })
   })
 
+  it('names write protection, and also another program', async () => {
+    disk.fail('create', 'a.txt', 'NoModificationAllowedError')
+    const [failure] = await copyEntries([text('a.txt', 'a')], folder)
+    for (const cause of ['another program is using it', 'read-only', 'write-protected']) expect(failure!.reason).toContain(cause)
+  })
+
+  it('says nothing about other programs for a folder without read access', async () => {
+    disk.write('private/a.txt', 'a')
+    disk.write('target/b.txt', 'b')
+    disk.fail('list', 'private', 'NoModificationAllowedError')
+    const reason = 'This folder can’t be read. You may not have access to it on this PC. Check that in your file manager.'
+    const closed = await openFolder(folder, 'private')
+    for (const look of [closed.list(), closed.names()]) {
+      expect(explainError(await look.catch((error: unknown) => error))).toBe(reason)
+    }
+    const target = await openFolder(folder, 'target')
+    expect(await copyEntries([await find(folder, 'private')], target)).toMatchObject([{ name: 'private', reason }])
+    expect(disk.contents()).toEqual({ 'private/a.txt': 'a', 'target/b.txt': 'b' })
+  })
+
   it('names the limit of 4 GB when a larger file fails, and only then', async () => {
     const limit = 'This disk may not accept files over 4 GB (FAT32). Use another disk or format it as exFAT. Formatting erases everything on it.'
     const reasonFor = async (error: string, size: number) => {
