@@ -5,9 +5,11 @@ import { NameSet, sameName } from './names'
 import { deleteEntries, makeNew, moveEntries, type Failure, type JobOptions } from './operations'
 
 /** Holds deleted files, at the top of an added folder. The name is the same in every language. */
-export const TRASH = 'Web Files - Deleted'
+export const TRASH = 'Deleted files (Web Files)'
+/** Older versions used this name. Such a folder stays where it is until it is empty. */
+export const OLD_TRASH = 'Web Files - Deleted'
 
-export const isTrashName = (name: string) => name === TRASH
+export const isTrashName = (name: string) => name === TRASH || name === OLD_TRASH
 
 /** Tells where the files of one deletion came from. It is in the folder of that deletion. */
 export const ORIGIN = 'web-files-origin.json'

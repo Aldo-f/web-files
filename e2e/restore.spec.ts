@@ -3,7 +3,8 @@ import { expect, test } from './fixtures'
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chrome and Edge can add a folder')
 
-const TRASH = 'Web Files - Deleted'
+const TRASH = 'Deleted files (Web Files)'
+const OLD_TRASH = 'Web Files - Deleted'
 
 /** The browser's private folder stands in for a picked one, because tests can't use the picker. */
 async function openDisk(page: Page) {
@@ -76,9 +77,9 @@ test('a deleted file goes back to its folder after a reload', async ({ page }) =
 
 test('an older deletion is restored to a folder that the user picks', async ({ page }) => {
   await openDisk(page)
-  await writeFiles(page, { [`${TRASH}/2025-01-02 03.04.05/a.txt`]: 'old', 'Work/a.txt': 'new' })
+  await writeFiles(page, { [`${OLD_TRASH}/2025-01-02 03.04.05/a.txt`]: 'old', 'Work/a.txt': 'new' })
   await addFolder(page)
-  await openItem(page, TRASH)
+  await openItem(page, OLD_TRASH)
   await openItem(page, '2025-01-02 03.04.05')
   await selectAll(page)
   await page.getByRole('button', { name: 'Restore', exact: true }).click()
