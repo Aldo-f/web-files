@@ -1,3 +1,5 @@
+import { ORIGIN } from '../trash'
+
 type Step = 'getFile' | 'create' | 'write' | 'close' | 'remove' | 'move'
 
 interface FileNode {
@@ -155,6 +157,11 @@ export class FakeDisk {
     Object.assign(node, { link })
   }
 
+  /** Everything except the files that tell where deleted files came from. */
+  userContents(): Record<string, string> {
+    return Object.fromEntries(Object.entries(this.contents()).filter(([path]) => !path.endsWith(`/${ORIGIN}`)))
+  }
+
   /** Everything on the disk by path, hidden files included. Folders end with a slash. */
   contents(): Record<string, string> {
     const found: Record<string, string> = {}
@@ -307,7 +314,7 @@ class FakeFolderHandle extends FakeHandle {
   }
 
   private async get(name: string, options: { create?: boolean } | undefined, make: () => DiskNode) {
-    if (/[:/\\]/.test(name)) throw new TypeError('Name is not allowed')
+    if (/[:/\\]|^\.\.?$/.test(name)) throw new TypeError('Name is not allowed')
     const wanted = make()
     let node = this.node.children.get(this.disk.key(name))
     if (!node) {
