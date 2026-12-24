@@ -1,9 +1,9 @@
 // @vitest-environment node
 import SevenZip from '7z-wasm'
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter, type Entry, type ZipWriterAddDataOptions } from '@zip.js/zip.js'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fileEntry } from '../folders'
-import { ZipArchive } from '../zip'
+import { readable, ZipArchive } from '../zip'
 
 const OLD = new Date(2021, 2, 4, 12, 30)
 const LONG = 'some text that gets smaller. '.repeat(200)
@@ -171,4 +171,38 @@ it('makes zips that 7-Zip finds correct', async () => {
     program.callMain(['t', `-p${password}`, 'saved.zip'])
     expect(log.join('\n')).toContain('Everything is Ok')
   }
+})
+
+describe('a zip with more than one password', () => {
+  const mixed = (zipCrypto: boolean) =>
+    makeZip([
+      { name: 'one.txt', password: 'one', zipCrypto },
+      { name: 'two.txt', text: LONG, password: 'two', zipCrypto },
+    ])
+
+  it.each([false, true])('opens with each of them, and names a file with another one (older encryption: %s)', async (zipCrypto) => {
+    for (const [password, own, other] of [['one', 'one.txt', 'two.txt'], ['two', 'two.txt', 'one.txt']] as const) {
+      const archive = await ZipArchive.open(await mixed(zipCrypto))
+      expect(await archive.unlock('three')).toBe('wrong')
+      expect(await archive.unlock(password)).toBe('open')
+      const files = (await archive.root.list()).filter((item) => item.kind === 'file')
+      await expect(readable(files.find(({ name }) => name === own)!)).resolves.toBeInstanceOf(File)
+      await expect(readable(files.find(({ name }) => name === other)!)).rejects.toMatchObject({ file: other, cause: { name: 'OtherPasswordError' } })
+
+      await edit(archive, [own], 'new')
+      const { entries } = await read(await save(archive))
+      expect(await contents(entries.get(own), password)).toBe('new')
+      expect(await contents(entries.get(other), other.slice(0, 3))).not.toBe('')
+    }
+  })
+
+  it('does not try a wrong password on every file when there are many files', async () => {
+    const names = Array.from({ length: 1000 }, (_, index) => ({ name: `f${index}`, password: 'pass' }))
+    const archive = await ZipArchive.open(await makeZip(names))
+    const reading = vi.spyOn(Blob.prototype, 'slice')
+    expect(await archive.unlock('wrong')).toBe('wrong')
+    expect(reading.mock.calls.length).toBeGreaterThan(0)
+    expect(reading.mock.calls.length).toBeLessThan(500)
+    reading.mockRestore()
+  })
 })

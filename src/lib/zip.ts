@@ -65,6 +65,15 @@ export function zipPath(filename: string): string[] {
     .map(safeName)
 }
 
+/** Each file in a zip can have its own password. */
+class OtherPasswordError extends Error {
+  override name = 'OtherPasswordError'
+}
+
+const aboutPassword = (error: unknown): never => {
+  throw error instanceof Error && error.message === ERR_INVALID_PASSWORD ? new OtherPasswordError() : error
+}
+
 const UTF8_FLAG = 0x800
 
 /** Whether the only difference is a flag about the letters in a name that has only plain ones. */
@@ -99,6 +108,9 @@ async function readEntry<T>(
     return data
   }
 }
+
+/** How many other files a refused password is tried on. More would make a typing mistake slow. */
+const MAX_OTHERS = 100
 
 const BUSY_LIMIT = 50
 
@@ -200,14 +212,43 @@ export class ZipArchive {
       }
       results.push(result)
     }
+    // Each file can have its own password.
+    if (!results.includes('unsure')) {
+      for (const rawPassword of passwordForms(password)) {
+        if (!(await this.opensAnother(rawPassword, options.signal))) continue
+        this.encryption.value = { rawPassword, zipCrypto: this.encrypted.every((entry) => entry.zipCrypto) }
+        return 'open'
+      }
+    }
     return results.includes('unsure') ? 'unsure' : 'wrong'
+  }
+
+  /** Whether it is the password of another file than the one that was checked first. */
+  private async opensAnother(rawPassword: Uint8Array, signal?: AbortSignal): Promise<boolean> {
+    const first = this.firstToCheck()
+    const others = this.encrypted.filter((entry) => entry !== first && entry.uncompressedSize > 0)
+    for (const entry of others.slice(0, MAX_OTHERS)) {
+      try {
+        // Reads the whole file when the quick check accepts the password, because more checks give
+        // a wrong one more chances.
+        await readEntry(entry, new WritableStream(), { rawPassword, checkSignature: true, signal })
+        return true
+      } catch {
+        signal?.throwIfAborted()
+      }
+    }
+    return false
+  }
+
+  private firstToCheck(): ZipFileEntry {
+    return this.encrypted.find((entry) => !entry.zipCrypto) ?? this.smallestToCheck()
   }
 
   private async check(
     rawPassword: Uint8Array,
     { signal, onProgress }: UnlockOptions,
   ): Promise<UnlockResult> {
-    const checked = this.encrypted.find((entry) => !entry.zipCrypto) ?? this.smallestToCheck()
+    const checked = this.firstToCheck()
     const letPageRespond = pauses()
     try {
       await readEntry(checked, new WritableStream(), {
@@ -263,7 +304,7 @@ export class ZipArchive {
     })
     if (entry.encrypted) this.encrypted.push(entry)
     const read = async (signal?: AbortSignal) =>
-      new File([await readEntry<Blob>(entry, new BlobWriter(), options(signal))], name, {
+      new File([await readEntry<Blob>(entry, new BlobWriter(), options(signal)).catch(aboutPassword)], name, {
         lastModified: entry.lastModDate.getTime(),
       })
     this.files.set(read, entry)
@@ -274,7 +315,7 @@ export class ZipArchive {
       modified: entry.lastModDate,
       read,
       writeTo: async (target, signal) => {
-        await readEntry(entry, target, { ...options(signal), preventClose: true })
+        await readEntry(entry, target, { ...options(signal), preventClose: true }).catch(aboutPassword)
       },
     })
   }
