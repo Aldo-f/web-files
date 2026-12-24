@@ -104,9 +104,15 @@ function toggleBoxing() {
   if (boxing.value) activeId.value = null
 }
 
+/** The arrow keys can then move and resize it. */
+async function focusBox() {
+  await nextTick()
+  activeLayer()?.item?.focus()
+}
+
 function addBox() {
   add({ ...place(0.3, 0.45), kind: 'box', width: 0.4, height: 0.05 })
-  giveFocus(() => activeLayer()?.item)
+  focusBox()
 }
 
 function startBox(event: PointerEvent) {
@@ -132,7 +138,7 @@ function startBox(event: PointerEvent) {
           return
         }
         announceBox(last)
-        giveFocus(() => activeLayer()?.item)
+        focusBox()
       },
     }
   })
