@@ -16,6 +16,9 @@ const TYPES: Record<string, [PreviewKind, string]> = {
   bmp: ['image', 'image/bmp'],
   ico: ['image', 'image/x-icon'],
   svg: ['image', 'image/svg+xml'],
+  // Shown as a JPG that is made of it. See heic.ts.
+  heic: ['image', 'image/heic'],
+  heif: ['image', 'image/heic'],
   mp4: ['video', 'video/mp4'],
   m4v: ['video', 'video/mp4'],
   webm: ['video', 'video/webm'],

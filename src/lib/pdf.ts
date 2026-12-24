@@ -1,6 +1,7 @@
 import type {
   PDFContext, PDFDocument, PDFFont, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
 } from 'pdf-lib'
+import { HeicError, heicToJpeg, isHeic } from './heic'
 import { imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
 import { drawAnswers } from './pdfAnswers'
@@ -72,7 +73,7 @@ const PDF_TYPE = 'application/pdf'
 const POINTS_PER_PIXEL = 72 / 96
 const MAX_PAGE_SIDE = 14_400
 
-const PICTURES = new Set(['jpg', 'jpeg', 'png'])
+const PICTURES = new Set(['jpg', 'jpeg', 'png', 'heic', 'heif'])
 export const isPdf = (name: string) => extensionOf(name) === 'pdf'
 export const fitsInPdf = (name: string) => isPdf(name) || PICTURES.has(extensionOf(name))
 
@@ -220,6 +221,12 @@ function copyForScreenReaders(lib: Library, target: PDFDocument, pdfs: Appended[
   }
 }
 
+/** A PDF says nothing about the colors of a picture, so it gets ordinary ones. */
+const fromHeic = (file: Blob) =>
+  heicToJpeg({ file, isPlain: true }).catch((error: unknown) => {
+    throw error instanceof HeicError ? new PdfError('image') : error
+  })
+
 async function appendImage(lib: Library, target: PDFDocument, file: Blob) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   // The contents decide, because names are sometimes wrong.
@@ -282,7 +289,7 @@ export async function combine(
         const doc = await openComplete(lib, file, source.name, options)
         await drawAnswers(lib, doc)
         pdfs.push(appendPages(lib, target, doc))
-      } else await appendImage(lib, target, file)
+      } else await appendImage(lib, target, isHeic(source.name) ? await fromHeic(file) : file)
     } catch (error) {
       throw error instanceof PdfError ? new PdfError(error.problem, source.name) : error
     }

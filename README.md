@@ -33,6 +33,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Preview** images, video, audio, PDF and text.
 - **Word and Excel:** a simple, view-only preview of `.docx` and `.xlsx` files.
 - **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
+- **iPhone photos** (`.heic`): view them, save them as JPG, or put them in a PDF. Not included: `.tif` scans.
 - **Images:** rotate, crop and resize JPG, PNG and WebP. Saving makes a new picture: the date taken, the location and other photo details are removed, an animated image keeps only one frame, and JPG and WebP lose a little quality.
 
 ### Edit PDFs
@@ -48,7 +49,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Suspicious files:** warns about programs, scripts and files that pretend to be something else, such as `invoice.pdf.exe`. This is a quick check of names and file types, **not a virus scanner**.
 - **Checksums:** compare a file with the MD5, SHA-1, SHA-256, SHA-384 or SHA-512 checksum from a website, or with a list of checksums.
 
-The site also works offline after the first visit, and is available in English, Dutch, French and German. The texts are in `src/i18n`.
+The site also works offline after the first visit (for `.heic` photos after opening the first one), and is available in English, Dutch, French and German. The texts are in `src/i18n`.
 
 ## Browsers
 
@@ -168,5 +169,7 @@ Two copies of this site in different folders of one address also share the list 
 [MIT](LICENSE)
 
 Support for `.7z`, `.rar` and the other archives besides zip comes from [7z-wasm](https://www.npmjs.com/package/7z-wasm), a build of 7-Zip with its own license: GNU LGPL with the unRAR restriction. That code may not be used to develop a RAR (WinRAR) compatible archiver.
+
+Support for `.heic` photos comes from [libheif-js](https://www.npmjs.com/package/libheif-js) (GNU LGPL 3), a build of libheif and libde265. It is only downloaded when someone opens such a photo.
 
 The build makes `licenses.txt` with the notices of all software in the site, and the site links to it. Keep that file when you host a copy of `dist/`. Texts that no package has are in `licenses/`.

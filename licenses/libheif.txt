@@ -1,0 +1,18 @@
+  libheif-js 1.23.7 is a build of these libraries for the browser:
+
+    - libheif 1.23, Copyright (c) 2017-2026 Dirk Farin and struktur AG
+      Source code: https://github.com/strukturag/libheif
+    - libde265, Copyright (c) 2013-2026 Dirk Farin and struktur AG
+      Source code: https://github.com/strukturag/libde265
+
+  Both are under the GNU Lesser General Public License, version 3 or later. Its text
+  is below, with the GNU General Public License that it refers to.
+
+  The build itself is made with:
+
+    - https://github.com/catdad-experiments/libheif-js
+    - https://github.com/catdad-experiments/libheif-emscripten/releases/tag/v1.23.7
+
+  Web Files uses this build without changes. The source code of Web Files is on
+  https://github.com/KobeBrandt/web-files. With `npm install` and `npm run build` you can make
+  the site again with your own version of these libraries.

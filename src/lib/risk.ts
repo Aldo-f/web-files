@@ -40,7 +40,7 @@ const DISK_IMAGES = set('iso img vhd vhdx dmg')
 const LOADERS = set('one iqy slk')
 const MACROS = set('docm dotm xlsm xltm xlam xlsb pptm potm ppam ppsm')
 const HARMLESS_LOOKING =
-  /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|txt|csv|epub|eml|jpe?g|png|gif|webp|svg|heic|tiff?|bmp|mp[34]|m4a|wav|mov|avi|zip|rar|7z|html?)\s*$/i
+  /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|txt|csv|epub|eml|jpe?g|png|gif|webp|svg|hei[cf]|tiff?|bmp|mp[34]|m4a|wav|mov|avi|zip|rar|7z|html?)\s*$/i
 
 /** Characters that show as nothing or as an empty space. */
 const BLANK = /[\s\p{Cf}\u115f\u1160\u2800\u3164\uffa0]/gu
@@ -70,7 +70,7 @@ const TYPE_NAMES: Record<Type, string> = {
 /** What the contents may be for a given extension. Others are not checked. */
 const EXPECTED: Record<string, Type[]> = {
   pdf: ['pdf'],
-  png: ['png'], jpg: ['jpg'], jpeg: ['jpg'], gif: ['gif'], webp: [], bmp: [],
+  png: ['png'], jpg: ['jpg'], jpeg: ['jpg'], gif: ['gif'], webp: [], bmp: [], heic: [], heif: [],
   zip: ['zip'], rar: ['rar'], '7z': ['7z'], gz: ['gz'], tgz: ['gz'],
   // Office wraps documents with a password in the older container format.
   docx: ['zip', 'ole'], xlsx: ['zip', 'ole'], pptx: ['zip', 'ole'],

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Download, Pencil, X } from '@lucide/vue'
+import { Download, Pencil, Save, X } from '@lucide/vue'
 import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import { isAnimated } from '@/lib/animated'
 import type { FileEntry } from '@/lib/folders'
+import { HEIC_LIMIT, HeicError, heicToJpeg, isHeic } from '@/lib/heic'
 import { fitsInMemory, holdFile } from '@/lib/hold'
 import { giveFocus } from '@/lib/focus'
 import { formatSize } from '@/lib/names'
@@ -35,7 +36,7 @@ type Preview =
   | { kind: 'sheet'; sheets: Sheet[] }
 
 defineProps<{ blocked?: boolean }>()
-const { opened, here, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems } = useFiles()
+const { opened, here, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems, saveJpg, inTrash } = useFiles()
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
@@ -67,6 +68,7 @@ function obstacle(entry: FileEntry): (() => string) | null {
   if (!type) return () => t.value.noPreview + (isDangerous() ? '' : ` ${t.value.canStillDownload}`)
   if (archive.value && size > MEMORY_LIMIT) return () => (isDangerous() ? t.value.cantShow('').trim() : t.value.tooLargeInZip)
   if (type.mime === 'image/svg+xml' && size > SVG_LIMIT) return () => tooLarge(t.value.pictureLarge)
+  if (type.mime === 'image/heic' && size > HEIC_LIMIT) return () => tooLarge(t.value.pictureLarge)
   if ((type.kind === 'document' || type.kind === 'sheet') && size > OFFICE_LIMIT) {
     return () => tooLarge(t.value.officeLarge)
   }
@@ -84,6 +86,10 @@ async function read(entry: FileEntry): Promise<Preview> {
   }
   if (kind === 'document') return { kind, word: await readDocument(file) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
+  if (mime === 'image/heic') {
+    const jpeg = new File([await heicToJpeg({ file })], entry.name)
+    return { kind: 'image', mime, url: URL.createObjectURL(jpeg), file: jpeg, isAnimated: false }
+  }
   // Changed pages and photos are saved from this file, also when its original was changed or replaced meanwhile.
   const canChange = entry.version || !location.value?.onDisk
   const isHeld = (kind === 'pdf' || mime === 'image/jpeg') && canChange && fitsInMemory(file.size)
@@ -123,6 +129,10 @@ async function load(entry: FileEntry) {
     if (current !== request) return
     if (error instanceof OfficeTooLargeError) {
       message.value = () => tooLarge(t.value.officeLarge)
+      return
+    }
+    if (error instanceof HeicError && error.problem !== 'damaged') {
+      message.value = error.problem === 'slow' ? () => t.value.photoSlow : () => tooLarge(t.value.pictureLarge)
       return
     }
     const isBroken = !(error instanceof DOMException)
@@ -252,6 +262,12 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         <OfficePreview v-else-if="preview.kind === 'document'" :word="preview.word" />
         <OfficePreview v-else-if="preview.kind === 'sheet'" :key="request" :sheets="preview.sheets" />
       </template>
+      <div v-if="preview?.kind === 'image' && isHeic(opened.name) && !inTrash" class="photo">
+        <p>{{ t.photoNote }}</p>
+        <button type="button" class="button" @click="saveJpg(opened, preview.file)">
+          <Save aria-hidden="true" />{{ t.saveAsJpg }}
+        </button>
+      </div>
 
       <ChecksumBox :key="opened.name" :entry="opened" />
     </div>
@@ -300,6 +316,14 @@ small {
   font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
+}
+
+.photo {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 0 1rem 0.75rem;
+  color: var(--muted);
 }
 
 .media {

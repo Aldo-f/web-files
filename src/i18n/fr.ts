@@ -447,6 +447,10 @@ export const fr: Messages = {
   // Editing PDFs
   combinePdfs: 'Fusionner les PDF',
   createPdf: 'Créer un PDF',
+  saveAsJpg: 'Enregistrer en JPG',
+  savingJpg: 'Enregistrement en JPG',
+  photoNote: 'Les sites web et d’autres programmes n’acceptent souvent pas ce type de photo. Le JPG ne contient ni la date de prise de vue ni le lieu. La photo elle-même ne change pas.',
+  photoSlow: 'L’affichage de cette photo prend trop de temps ici. Téléchargez-la pour l’ouvrir dans un autre programme.',
   creatingPdf: 'Création du PDF',
   combineHelp: 'Les fichiers sont placés les uns à la suite des autres dans cet ordre. Les originaux sont conservés.',
   combineLoss: 'Les signets ne sont pas inclus, et il se peut que les formulaires ne puissent plus être remplis.',

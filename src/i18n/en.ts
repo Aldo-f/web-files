@@ -445,6 +445,10 @@ export const en = {
   // Editing PDFs
   combinePdfs: 'Combine PDFs',
   createPdf: 'Create PDF',
+  saveAsJpg: 'Save as JPG',
+  savingJpg: 'Saving as JPG',
+  photoNote: 'Websites and other programs often don’t accept this kind of photo. The JPG doesn’t have the date taken and the location. The photo itself stays the same.',
+  photoSlow: 'Showing this photo takes too long here. Download it to open it in another program.',
   creatingPdf: 'Creating PDF',
   combineHelp: 'The files are put after each other in this order. The originals stay.',
   combineLoss: 'Bookmarks are not included, and forms may no longer be fillable.',

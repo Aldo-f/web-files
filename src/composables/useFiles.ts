@@ -1489,23 +1489,30 @@ const newPdfProblem = (name: string, taken: NameSet) =>
 const MAX_NAMED = 3
 
 /** Puts a new PDF in the open folder. */
-async function addPdf(
-  typed: string,
+const addPdf = (typed: string, make: (name: string, options: JobOptions) => Promise<File>, more?: () => string) =>
+  addMade(withPdfEnding(typed), t.value.creatingPdf, make, more)
+
+/** Puts a JPG next to the photo that it is made of. */
+const saveJpg = (photo: FileEntry, jpeg: Blob) =>
+  addMade(`${splitName(photo.name).base}.jpg`, t.value.savingJpg, async (name) => new File([jpeg], name))
+
+async function addMade(
+  name: string,
+  label: string,
   make: (name: string, options: JobOptions) => Promise<File>,
   /** What else to say afterwards. */
   more = () => '',
 ) {
   const folder = here.value
   if (!folder || !(await canChange(folder))) return
-  let name = withPdfEnding(typed)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
-  await runJob(t.value.creatingPdf, () => `${t.value.created(name)} ${more()}`.trim(), async (options) => {
+  await runJob(label, () => `${t.value.created(name)} ${more()}`.trim(), async (options) => {
     try {
       const made = fileEntry(await make(name, options))
-      const pdf = inWorkingCopy ? asEdited(made) : made
+      const file = inWorkingCopy ? asEdited(made) : made
       const taken = folder.nameSet(await folder.names())
-      name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
+      name = await makeNew(name, taken, (free) => folder.createFile(free, file, options.signal))
     } catch (error) {
       if (error instanceof PdfError && error.file) return [{ name: error.file, reason: explainError(error) }]
       throw error
@@ -1861,5 +1868,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
