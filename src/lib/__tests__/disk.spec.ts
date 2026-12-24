@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ByteSink, DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type Folder } from '../folders'
 import { copyEntries, deleteEntries, explainError, moveEntries, renameEntry, StoppedError } from '../operations'
 import { findLeftovers, removeLeftovers } from '../leftovers'
-import { DiskTrash, TRASH } from '../trash'
+import { DiskTrash, ORIGIN, TRASH } from '../trash'
 import { zipFile } from '../zip'
 import { FakeDisk, goneFile } from './fakeDisk'
 import { fakeLocks } from './fakeLocks'
@@ -209,7 +209,7 @@ describe('copying and moving on disk', () => {
     disk.write('a.txt', 'old')
     disk.write('from/b.txt', 'b')
     for (const name of ['a.txt', 'b.txt', 'c.zip']) disk.fail('late', name, 'QuotaExceededError')
-    const full = 'There is not enough free space.'
+    const full = 'There is not enough free space. Delete some files, or choose another drive.'
     const zip = zipFile('c.zip', await folder.list())
     for (const save of [folder.put('a.txt', text('a.txt', 'new')), folder.createFile('c.zip', zip)]) {
       expect(explainError(await save.catch((error: unknown) => error))).toBe(full)
@@ -249,7 +249,7 @@ describe('copying and moving on disk', () => {
     }
     const large = 2 ** 32
     expect(await reasonFor('InvalidStateError', large)).toBe(`The disk gave an error. Try again, or use another disk. ${limit}`)
-    expect(await reasonFor('QuotaExceededError', large)).toBe(`There is not enough free space. ${limit}`)
+    expect(await reasonFor('QuotaExceededError', large)).toBe(`There is not enough free space. Delete some files, or choose another drive. ${limit}`)
     expect(await reasonFor('InvalidStateError', large - 1)).toBe('The disk gave an error. Try again, or use another disk.')
     expect(await reasonFor('NotFoundError', large)).toBe('It no longer exists. Refresh the list.')
     expect(disk.contents()).toEqual({})
@@ -277,7 +277,7 @@ describe('copying and moving on disk', () => {
     disk.write('a.txt', 'a')
     disk.fail('write', 'c.zip', 'QuotaExceededError')
     const error = await folder.createFile('c.zip', zipFile('c.zip', await folder.list())).catch((reason: unknown) => reason)
-    expect(explainError(error)).toBe('There is not enough free space.')
+    expect(explainError(error)).toBe('There is not enough free space. Delete some files, or choose another drive.')
   })
 
   it('writes long names from a zip in a shorter form', async () => {
@@ -605,7 +605,24 @@ describe('a write that the browser never answers', () => {
   const LIMIT = 2000
   let target: DiskFolder
 
+  /** Lets the clock of the test run until the job ends, so a busy PC makes no difference. */
+  async function endsWithin(limit: number, job: Promise<unknown>) {
+    let ended = false
+    job.catch(() => {}).finally(() => (ended = true))
+    for (let time = 0; !ended && time < limit; time += 50) {
+      await vi.advanceTimersByTimeAsync(50)
+      // What doesn't use the clock, such as reading a file, gets its turn too.
+      await new Promise((done) => setImmediate(done))
+    }
+    return ended
+  }
+  const isWriting = () => vi.waitFor(() => expect(disk.contents()).toHaveProperty('to/b.txt'))
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
     disk.write('from/a.txt', 'a')
     disk.write('from/b.txt', 'b')
     target = await folder.openFolder('to')
@@ -616,22 +633,16 @@ describe('a write that the browser never answers', () => {
 
   it.each(['copy', 'move'])('can be stopped during a %s', async (action) => {
     const controller = new AbortController()
-    let stopped = 0
-    const stop = () => {
-      stopped = Date.now()
-      controller.abort()
-    }
     const source = await openFolder(folder, 'from')
-    const options = {
-      signal: controller.signal,
-      onProgress: ({ name }: { name: string }) => name === 'b.txt' && setTimeout(stop, 100),
-    }
+    const options = { signal: controller.signal }
     const job =
       action === 'copy'
         ? copyEntries(await items(), target, options)
         : moveEntries(await items(), source, target, options)
+    await isWriting()
+    controller.abort()
+    expect(await endsWithin(LIMIT, job)).toBe(true)
     await expect(job).rejects.toThrow(StoppedError)
-    expect(Date.now() - stopped).toBeLessThan(LIMIT)
     const left = action === 'copy' ? { 'from/a.txt': 'a' } : {}
     expect(disk.contents()).toEqual({ ...left, 'from/b.txt': 'b', 'to/a.txt': 'a' })
   })
@@ -640,11 +651,10 @@ describe('a write that the browser never answers', () => {
     const controller = new AbortController()
     disk.fail('remove', 'b.txt', 'NoModificationAllowedError')
     const job = copyEntries(await items(), target, { signal: controller.signal })
-    await new Promise((done) => setTimeout(done, 100))
-    const stopped = Date.now()
+    await isWriting()
     controller.abort()
+    expect(await endsWithin(LIMIT, job)).toBe(true)
     await expect(job).rejects.toMatchObject({ failures: [{ name: 'b.txt' }] })
-    expect(Date.now() - stopped).toBeLessThan(LIMIT)
   })
 
   it('ends when access is withdrawn, without trying the other files', async () => {
@@ -652,6 +662,7 @@ describe('a write that the browser never answers', () => {
     const onProgress = vi.fn()
     const job = copyEntries(await items(), target, { onProgress })
     disk.permission = 'prompt'
+    expect(await endsWithin(5000, job)).toBe(true)
     const error = await job.catch((reason: unknown) => reason)
     expect(error).toBeInstanceOf(StoppedError)
     expect(explainError(error)).toContain('no permission')
@@ -744,7 +755,8 @@ describe('deleted files on disk', () => {
     disk.write('a.txt', 'a')
     const trash = new DiskTrash(disk.root)
     expect(await trash.take(await folder.list(), folder, {})).toEqual([])
-    expect(disk.contents()).toEqual({ [`${TRASH}/2026-12-23 15.04.05/a.txt`]: 'a' })
+    const dated = `${TRASH}/2026-12-23 15.04.05`
+    expect(disk.contents()).toEqual({ [`${dated}/a.txt`]: 'a', [`${dated}/${ORIGIN}`]: '{"from":[]}' })
     expect(await trash.restore(folder, {})).toEqual([])
     expect(disk.contents()).toEqual({ 'a.txt': 'a' })
   })
@@ -755,9 +767,9 @@ describe('deleted files on disk', () => {
     disk.write('a.txt', 'second')
     const second = new DiskTrash(disk.root)
     await second.take([await find(folder, 'a.txt')], folder, {})
-    expect(Object.values(disk.contents())).toEqual(['first', 'second'])
+    expect(Object.values(disk.userContents())).toEqual(['first', 'second'])
     await second.restore(folder, {})
-    expect(disk.contents()).toEqual({ [`${TRASH}/2026-12-23 15.04.05/a.txt`]: 'first', 'a.txt': 'second' })
+    expect(disk.userContents()).toEqual({ [`${TRASH}/2026-12-23 15.04.05/a.txt`]: 'first', 'a.txt': 'second' })
   })
 
   it.each(['tool.dll', '2026-12-23 15.04.05/tool.dll'])('leave a hidden file in place: %s', async (path) => {
@@ -798,7 +810,7 @@ describe('deleted files on disk', () => {
     disk.fail('write', 'a.txt', 'QuotaExceededError')
     expect(await failuresOf(trash.restore(folder, {}))).toHaveLength(1)
     expect(trash.canRestore).toBe(true)
-    expect(Object.values(disk.contents())).toEqual(['a'])
+    expect(Object.values(disk.userContents())).toEqual(['a'])
   })
 
   it('leave the original alone when there is no room for a copy', async () => {
@@ -1002,7 +1014,7 @@ describe('a disk that is gone or full', () => {
     disk.write('z.txt', 'z')
     usb.fail('write', '2.jpg', 'QuotaExceededError')
     const stop = await stopOf(copyEntries(await folder.list(), stick))
-    expect(stop).toMatchObject({ reason: 'There is not enough free space.', finished: 'Files finished before that: 1.' })
+    expect(stop).toMatchObject({ reason: 'There is not enough free space. Delete some files, or choose another drive.', finished: 'Files finished before that: 1.' })
     expect(stop.failures).toEqual([{ name: 'Photos', item: 'Photos', reason: 'Only a part was copied.' }, ...notDone(['z.txt'])])
     expect(usb.contents()).toEqual({ 'Photos/1.jpg': '1' })
   })

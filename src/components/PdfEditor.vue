@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowRight, FileOutput, PenLine, RotateCcw, RotateCw, Save, Trash2, Undo2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { useAnnouncement } from '@/composables/useAnnouncement'
 import { useFiles } from '@/composables/useFiles'
 import { mayBreakSignature } from '@/composables/useSignatureQuestion'
 import { t } from '@/i18n'
@@ -11,6 +12,7 @@ import {
   changePages, checkPdf, extractPages, formatPages, moveItems, parsePages, quarterTurns,
   PdfError, type PageChoice, type Stamp,
 } from '@/lib/pdf'
+import type { PdfDetails } from '@/lib/pdfDetails'
 import { openPages, type PdfPages } from '@/lib/pdfPages'
 import PdfPage from './PdfPage.vue'
 import PdfStamp from './PdfStamp.vue'
@@ -20,8 +22,9 @@ const THUMBNAIL_WIDTH = 280
 const MAX_LIST = 40
 
 const props = defineProps<{ file: File; saving: boolean }>()
-const emit = defineEmits<{ change: [changed: boolean]; save: [file: File] }>()
+const emit = defineEmits<{ change: [changed: boolean]; save: [] }>()
 const { savePdfCopy } = useFiles()
+const { announcement, announce } = useAnnouncement()
 
 const pdf = shallowRef<PdfPages | null>(null)
 const choices = shallowRef<PageChoice[]>([])
@@ -33,7 +36,8 @@ const range = ref<string | null>(null)
 const rangeProblem = ref(false)
 /** A function, so the message follows the language. */
 const problem = shallowRef<(() => string) | null>(null)
-const building = ref(false)
+const details = shallowRef<PdfDetails | null>(null)
+const removesDetails = ref(false)
 let signed = false
 let active = true
 
@@ -44,11 +48,20 @@ const positions = computed(() =>
 )
 const changed = computed(
   () =>
+    removesDetails.value ||
     stamps.value.length > 0 ||
     choices.value.length !== (pdf.value?.count ?? 0) ||
     choices.value.some(({ index, turn }, position) => index !== position || turn !== 0),
 )
 watch(changed, (value) => emit('change', value))
+
+const detailNames = computed(() => {
+  if (!details.value) return ''
+  const { kinds, attachments } = details.value
+  const names = kinds.map((kind) => t.value.pdfDetailKinds[kind])
+  if (attachments) names.push(t.value.attachedFiles(attachments))
+  return names.join(', ')
+})
 
 const stampedPosition = computed(() => choices.value.findIndex(({ index }) => index === stamping.value))
 const pageStamps = computed({
@@ -67,6 +80,7 @@ onMounted(async () => {
       // The two libraries read a damaged file differently, so saving would drop or mix up pages.
       throw new PdfError('damaged')
     }
+    details.value = checked.details
     pdf.value = opened
     choices.value = original()
   } catch (error) {
@@ -80,7 +94,6 @@ onBeforeUnmount(() => {
 
 const pageList = useTemplateRef('pageList')
 const addButton = useTemplateRef('addButton')
-const saveButton = useTemplateRef('saveButton')
 const selectButton = useTemplateRef('selectButton')
 const clearButton = useTemplateRef('clearButton')
 const focusPage = (position: number) => giveFocus(() => pageList.value?.querySelectorAll('button')[position])
@@ -140,18 +153,27 @@ function rotate(direction: 1 | -1) {
   choices.value = choices.value.map((choice) =>
     isSelected(choice) ? { ...choice, turn: quarterTurns(choice.turn + direction) } : choice,
   )
+  announce(t.value.pagesTurned(positions.value.map((position) => position + 1), direction > 0))
 }
 
 function remove() {
   const first = positions.value[0]!
+  const before = choices.value.length
   choices.value = choices.value.filter((choice) => !isSelected(choice))
   const kept = new Set(choices.value.map(({ index }) => index))
   stamps.value = stamps.value.filter(({ page }) => kept.has(page))
   selectAll(false)
   focusPage(Math.min(first, choices.value.length - 1))
+  announce(t.value.pagesDeleted(before - choices.value.length, choices.value.length))
 }
 
-const moveSelected = (position: number) => (choices.value = moveItems(choices.value, isSelected, position))
+function movePages(isMoving: (choice: PageChoice) => boolean, position: number) {
+  choices.value = moveItems(choices.value, isMoving, position)
+  const place = choices.value.findIndex(isMoving) + 1
+  announce(t.value.pagesMoved(choices.value.filter(isMoving).length, place, choices.value.length))
+}
+
+const moveSelected = (position: number) => movePages(isSelected, position)
 const moveEarlier = () => moveSelected(Math.max(0, positions.value[0]! - 1))
 const moveLater = () => moveSelected(Math.min(choices.value.length, positions.value.at(-1)! + 2))
 
@@ -180,7 +202,7 @@ function endDrag(moves: boolean) {
   if (moves && index !== null && target.value !== null) {
     // Dragging a selected page takes the whole selection along.
     const isMoving = selected.value.has(index) ? isSelected : (choice: PageChoice) => choice.index === index
-    choices.value = moveItems(choices.value, isMoving, target.value)
+    movePages(isMoving, target.value)
   }
   dragged.value = null
   target.value = null
@@ -191,6 +213,7 @@ function endDrag(moves: boolean) {
 function startOver() {
   choices.value = original()
   stamps.value = []
+  removesDetails.value = false
   selectAll(false)
   problem.value = null
   focusPage(0)
@@ -218,23 +241,23 @@ async function extract() {
   await savePdfCopy(suggestion, (name) => extractPages(props.file, name, pages, stamps.value))
 }
 
-async function save() {
-  if (signed && !(await mayBreakSignature())) return
-  building.value = true
+async function makeFile(): Promise<File | null> {
+  if (signed && !(await mayBreakSignature())) return null
   problem.value = null
   try {
-    emit('save', await changePages(props.file, props.file.name, choices.value, stamps.value))
+    return await changePages(props.file, props.file.name, choices.value, stamps.value, removesDetails.value)
   } catch (error) {
     problem.value = () => explainSaveError(error)
-    giveFocus(() => saveButton.value)
-  } finally {
-    building.value = false
+    return null
   }
 }
+
+defineExpose({ makeFile })
 </script>
 
 <template>
-  <div class="editor" :inert="building">
+  <div class="editor">
+    <p class="visually-hidden" role="status">{{ announcement }}</p>
     <p v-if="problem" class="problem" role="alert">{{ problem() }}</p>
     <p v-else-if="!pdf" class="help" role="status">{{ t.loadingPreview }}</p>
 
@@ -254,6 +277,12 @@ async function save() {
         <button ref="selectButton" type="button" class="button" :disabled="positions.length === choices.length" @click="selectAll(true); giveFocus(() => clearButton)">{{ t.selectAll }}</button>
         <button ref="clearButton" type="button" class="button" :disabled="!positions.length" @click="selectAll(false); giveFocus(() => selectButton)">{{ t.clearSelection }}</button>
       </div>
+      <div v-if="detailNames" class="details">
+        <p role="status">{{ removesDetails ? t.pdfDetailsRemoved : t.pdfDetails(detailNames) }}</p>
+        <button type="button" class="button" :aria-pressed="removesDetails" @click="removesDetails = !removesDetails">
+          {{ t.removePdfDetails }}
+        </button>
+      </div>
       <ol ref="pageList" class="pages" :aria-label="t.pages" @keydown="press">
         <li
           v-for="(choice, position) in choices"
@@ -265,8 +294,13 @@ async function save() {
           @drop.prevent="endDrag(true)"
           @dragend="endDrag(false)"
         >
-          <button type="button" :aria-pressed="isSelected(choice)" :aria-label="t.page(position + 1)" @click="click($event, position)">
-            <span class="thumbnail">
+          <button
+            type="button"
+            :aria-pressed="isSelected(choice)"
+            :aria-label="t.pageName(position + 1, choice.index + 1, choice.turn !== 0)"
+            @click="click($event, position)"
+          >
+            <span class="thumbnail" aria-hidden="true">
               <PdfPage
                 class="sheet"
                 :pages="pdf"
@@ -285,10 +319,10 @@ async function save() {
       <form v-if="range !== null" class="extract" @submit.prevent="extract">
         <label>
           {{ t.extractRange }}
-          <input v-model="range" class="field" autocomplete="off" :aria-invalid="rangeProblem" @input="rangeProblem = false" />
+          <input v-model="range" class="field" autocomplete="off" :aria-invalid="rangeProblem" aria-describedby="range-problem" @input="rangeProblem = false" />
         </label>
         <button class="button primary">{{ t.save }}</button>
-        <p class="problem" role="alert">{{ rangeProblem ? t.extractRangeWrong(choices.length) : '' }}</p>
+        <p id="range-problem" class="problem" role="alert">{{ rangeProblem ? t.extractRangeWrong(choices.length) : '' }}</p>
       </form>
 
       <footer>
@@ -316,8 +350,8 @@ async function save() {
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!changed" @click="startOver">
           <Undo2 aria-hidden="true" />
         </button>
-        <button ref="saveButton" type="button" class="button primary" :disabled="!changed || saving || building" @click="save">
-          <Save aria-hidden="true" />{{ t.save }}
+        <button type="button" class="button primary" :disabled="!changed || saving" @click="emit('save')">
+          <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
         </button>
       </footer>
     </template>
@@ -344,7 +378,8 @@ async function save() {
   color: var(--danger);
 }
 
-.selecting {
+.selecting,
+.details {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -355,6 +390,15 @@ async function save() {
 .selecting p {
   flex: 1 1 10rem;
   color: var(--muted);
+}
+
+.details p {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+
+.details [aria-pressed='true'] {
+  background: var(--selected);
 }
 
 .pages {
