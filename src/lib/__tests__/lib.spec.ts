@@ -670,6 +670,16 @@ describe('more kinds of suspicious files', () => {
   })
 })
 
+it('reads the start of a file only once, but tries again after a failure', async () => {
+  const file = text('a.pdf', 'MZ\0')
+  const { writeTo } = file
+  file.writeTo = vi.fn(() => Promise.reject(new Error('Locked')))
+  expect(await riskOf(file)).toBeNull()
+  const reading = (file.writeTo = vi.fn(writeTo))
+  for (let time = 0; time < 2; time++) expect((await riskOf(file))?.reason).toBe('hiddenProgram')
+  expect(reading).toHaveBeenCalledOnce()
+})
+
 describe('the limit on checking contents', () => {
   const program = (name: string) => text(name, 'MZ\0program')
 

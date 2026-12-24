@@ -101,6 +101,28 @@ async function makeZip(name: string, contents: Record<string, string>, options =
   return fileEntry(new File([await writer.close()], name))
 }
 
+describe('the warning above an archive', () => {
+  const warned = () => files.archiveRisks.value.findings.map(({ path }) => path)
+
+  it('follows deleting, undo, renaming and adding', async () => {
+    await files.openUploads([await makeZip('risk.zip', { 'setup.exe': 'x', 'a.txt': 'a', 'sub/b.txt': 'b' })])
+    await vi.waitFor(() => expect(warned()).toEqual(['setup.exe']))
+    await files.remove([entry('setup.exe')])
+    await vi.waitFor(() => expect(warned()).toEqual([]))
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(warned()).toEqual(['setup.exe']))
+
+    const renaming = files.rename(entry('setup.exe'))
+    await answer('tool.exe')
+    await renaming
+    await vi.waitFor(() => expect(warned()).toEqual(['tool.exe']))
+
+    await files.open(entry('sub'))
+    await files.addEntries([text('evil.pdf.exe', 'x')])
+    await vi.waitFor(() => expect(warned()).toEqual(['sub/evil.pdf.exe', 'tool.exe']))
+  })
+})
+
 const readZip = async (file: File, password?: string) => {
   const found: Record<string, string> = {}
   for (const item of await new ZipReader(new BlobReader(file), { password }).getEntries()) {

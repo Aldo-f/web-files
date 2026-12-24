@@ -148,15 +148,27 @@ async function hasMacros(entry: FileEntry) {
   return contents.includes(MACRO_PART) || MACRO_RECORD.test(contents)
 }
 
+/** Kept, because an archive is checked again after every change in it. */
+const checked = new WeakMap<FileEntry, Promise<Risk | null>>()
+
 /** Checks the name, and the start of the contents when those can be read. */
 export async function riskOf(entry: FileEntry): Promise<Risk | null> {
   const byName = nameRisk(entry.name)
   if (byName || !needsReading(entry.name)) return byName
-  const head = await readHead(entry, HEAD_LENGTH).catch(() => null)
-  if (!head) return null
+  const reading = checked.get(entry) ?? readRisk(entry)
+  checked.set(entry, reading)
+  return reading.catch(() => {
+    // It can be readable later, such as after unlocking.
+    checked.delete(entry)
+    return null
+  })
+}
+
+async function readRisk(entry: FileEntry): Promise<Risk | null> {
+  const head = await readHead(entry, HEAD_LENGTH)
   const risk = contentRisk(entry.name, head)
   if (risk || !OLD_OFFICE.has(extensionOf(entry.name)) || detectType(head) !== 'ole') return risk
-  return (await hasMacros(entry).catch(() => false)) ? { level: 'caution', reason: 'macros' } : null
+  return (await hasMacros(entry)) ? { level: 'caution', reason: 'macros' } : null
 }
 
 export interface Finding {

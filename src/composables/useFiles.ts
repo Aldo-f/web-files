@@ -375,13 +375,14 @@ async function show(levels: Level[]) {
 // The only place that forgets typed text, so it stays marked until its file is really closed.
 watch(opened, () => (editorChanged.value = false), { flush: 'sync' })
 
-// Checks again after unlocking, because the contents could not be read before.
+// Checks again after unlocking, because the contents could not be read before, and when a job
+// in the archive is done. That also happens in a subfolder, so it always looks at the whole.
 watch(
-  () => [archive.value, archive.value?.locked] as const,
-  async ([zip, locked], _, onCleanup) => {
+  () => [archive.value, archive.value?.locked, entries.value] as const,
+  async ([zip, locked], [zipBefore], onCleanup) => {
     let stopped = false
     onCleanup(() => (stopped = true))
-    archiveRisks.value = NO_RISKS
+    if (zip !== zipBefore) archiveRisks.value = NO_RISKS
     if (!zip) return
     const report = await findRisks(await zip.root.list(), !locked).catch(() => NO_RISKS)
     if (!stopped) archiveRisks.value = report
