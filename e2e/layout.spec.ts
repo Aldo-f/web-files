@@ -213,3 +213,15 @@ for (const viewport of SMALL_SCREENS) {
     await allReachable()
   })
 }
+
+test('the buttons in the sidebar stay inside it in every language', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  for (const language of ['en', 'nl', 'fr', 'de']) {
+    await page.getByRole('combobox').selectOption(language)
+    const outside = await page.locator('aside .add').evaluate((group) => {
+      const { right } = group.getBoundingClientRect()
+      return [...group.querySelectorAll('.button')].filter((button) => button.getBoundingClientRect().right > right + 0.5).length
+    })
+    expect(outside, language).toBe(0)
+  }
+})

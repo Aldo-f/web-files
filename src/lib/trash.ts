@@ -1,11 +1,110 @@
 import { t } from '@/i18n'
-import { DiskFolder, MemoryFolder, type Entry, type Folder } from './folders'
-import { withLock } from './locks'
+import { AccessLostError, DiskFolder, fileEntry, MemoryFolder, type Entry, type Folder } from './folders'
+import { whenUnused, withLock } from './locks'
 import { NameSet, sameName } from './names'
-import { makeNew, moveEntries, type Failure, type JobOptions } from './operations'
+import { deleteEntries, makeNew, moveEntries, type Failure, type JobOptions } from './operations'
 
 /** Holds deleted files, at the top of an added folder. The name is the same in every language. */
-export const TRASH = 'Web Files - Deleted'
+export const TRASH = 'Deleted files (Web Files)'
+/** Older versions used this name. Such a folder stays where it is until it is empty. */
+export const OLD_TRASH = 'Web Files - Deleted'
+
+export const isTrashName = (name: string) => name === TRASH || name === OLD_TRASH
+
+/** Tells where the files of one deletion came from. It is in the folder of that deletion. */
+export const ORIGIN = 'web-files-origin.json'
+const MAX_ORIGIN_SIZE = 100_000
+
+/** A folder in the deleted files, or the folder for deleted files itself. */
+export interface TrashPlace {
+  /** The folder that holds the deleted files. Null when the user added only the deleted files. */
+  base: DiskFolder | null
+  trash: DiskFolder
+  /** The folder of one deletion, and the opened folders below it. */
+  inside: DiskFolder[]
+}
+
+/** Null when these folders, from the added folder to the open one, are not in the deleted files. */
+export function trashPlaceOf(folders: Folder[]): TrashPlace | null {
+  const onDisk = folders.filter((folder) => folder instanceof DiskFolder)
+  const index = onDisk.findIndex(({ name }) => isTrashName(name))
+  if (index < 0 || onDisk.length < folders.length) return null
+  return { base: onDisk[index - 1] ?? null, trash: onDisk[index]!, inside: onDisk.slice(index + 1) }
+}
+
+/** The path from the folder that holds the deleted files. Null for a deletion by an older version. */
+export async function originOf(deletion: DiskFolder): Promise<string[] | null> {
+  if (!(await deletion.names()).includes(ORIGIN)) return null
+  const file = await deletion.fileNamed(ORIGIN).catch((error: unknown) => {
+    if (error instanceof DOMException && error.name === 'TypeMismatchError') return null
+    throw error
+  })
+  if (!file || file.size > MAX_ORIGIN_SIZE) return null
+  const text = await file.text()
+  try {
+    const { from } = JSON.parse(text)
+    return Array.isArray(from) && from.every((name) => typeof name === 'string' && name) ? from : null
+  } catch {
+    // The user's own file can have this name.
+    return null
+  }
+}
+
+/** The entries of an open folder, without the file that this app added. */
+export async function withoutOrigin(folders: Folder[], entries: Entry[]): Promise<Entry[]> {
+  if (!entries.some(({ name }) => name === ORIGIN)) return entries
+  const inside = trashPlaceOf(folders)?.inside ?? []
+  if (inside.length !== 1 || !(await originOf(inside[0]!).catch(() => null))) return entries
+  return entries.filter(({ name }) => name !== ORIGIN)
+}
+
+/** Only one tab at a time fills, restores or deletes the folder of one deletion. */
+export const usingDeletion = (name: string) => `deletion ${name}`
+
+/** Deletes for good, but not what another tab is moving in or out at that moment. */
+export const deletableIn = ({ inside }: TrashPlace, folder: Folder): Pick<Folder, 'remove'> => ({
+  remove: async (name) => {
+    const isDone = await whenUnused(usingDeletion(inside[0]?.name ?? name), async () => {
+      await folder.remove(name)
+      return true
+    })
+    if (!isDone) throw new DOMException('Busy', 'NoModificationAllowedError')
+  },
+})
+
+/** Deletes everything in the deleted files for good, and then the folder itself. */
+export async function emptyTrash({ base, trash }: TrashPlace, options: JobOptions): Promise<Failure[]> {
+  const place = { base, trash, inside: [] }
+  const failures = await deleteEntries(await trash.list(), deletableIn(place, trash), options)
+  if (!base) return failures
+  const itself: Entry = { kind: 'directory', name: trash.name, open: async () => trash }
+  // Another tab can have deleted something in the meantime.
+  const remove = () =>
+    withLock(TRASH, async () => {
+      if (!(await trash.names()).length) await base.remove(trash.name)
+    })
+  return [...failures, ...(await deleteEntries([itself], { remove }))]
+}
+
+/**
+ * Removes the folder of a deletion, and the folder for deleted files, when nothing is left in
+ * them. Only the disk knows if they are empty, because the browser hides some files.
+ */
+export function tidyTrash(base: DiskFolder | null, trash: DiskFolder, deletion?: string): Promise<void> {
+  // Otherwise another tab could just have made its own folder in here.
+  return withLock(TRASH, async () => {
+    if (deletion) await whenUnused(usingDeletion(deletion), () => tidyDeletion(trash, deletion))
+    await base?.removeSingle(trash.name).catch(() => {})
+  })
+}
+
+async function tidyDeletion(trash: DiskFolder, name: string) {
+  const deletion = await trash.findFolder(name)
+  if (!deletion) return
+  const names = await deletion.names()
+  if (names.length === 1 && (await originOf(deletion))) await deletion.removeSingle(ORIGIN)
+  await trash.removeSingle(name).catch(() => {})
+}
 
 /** Keeps the items of one deletion together, so their names stay the same. */
 export interface Trash {
@@ -72,8 +171,12 @@ export class DiskTrash extends Moved implements Trash {
 
   async take(items: Entry[], from: Folder, options: JobOptions) {
     const folder = await withLock(TRASH, () => this.create(), options.signal)
+    const move = async () => {
+      await this.writeOrigin(from, folder, options.signal)
+      return this.moveIn(items, from, folder, options)
+    }
     try {
-      return await this.moveIn(items, from, folder, options)
+      return await withLock(usingDeletion(this.name), move, options.signal)
     } finally {
       await this.tidy()
     }
@@ -82,7 +185,8 @@ export class DiskTrash extends Moved implements Trash {
   async restore(to: Folder, options: JobOptions) {
     const folder = await this.find()
     try {
-      return await this.moveBack(folder, to, options)
+      const move = () => this.moveBack(folder, to, options)
+      return await withLock(usingDeletion(this.name), move, options.signal)
     } finally {
       await this.tidy()
     }
@@ -96,23 +200,27 @@ export class DiskTrash extends Moved implements Trash {
     return trash.openFolder(this.name)
   }
 
+  /** Before the files, so they can also be restored when the tab closes halfway. */
+  private async writeOrigin(from: Folder, folder: DiskFolder, signal?: AbortSignal) {
+    const path = from instanceof DiskFolder && (await this.root.resolve(from.handle))
+    if (!path) return
+    const file = new File([JSON.stringify({ from: path })], ORIGIN)
+    try {
+      await folder.createFile(ORIGIN, fileEntry(file), signal)
+    } catch (error) {
+      if (signal?.aborted || error instanceof AccessLostError) throw error
+      // Without it, Restore asks for the place.
+    }
+  }
+
   private async find() {
     const trash = await new DiskFolder(this.root).findFolder(TRASH)
     return (await trash?.findFolder(this.name)) ?? null
   }
 
-  /**
-   * Removes the folders again when nothing is left in them. Only the disk knows if they are
-   * empty, because the browser hides some files.
-   */
-  private tidy() {
-    // Otherwise another tab could just have made its own folder in here.
-    return withLock(TRASH, async () => {
-      const root = new DiskFolder(this.root)
-      const trash = await root.findFolder(TRASH)
-      if (!trash) return
-      await trash.removeSingle(this.name).catch(() => {})
-      await root.removeSingle(TRASH).catch(() => {})
-    })
+  private async tidy() {
+    const root = new DiskFolder(this.root)
+    const trash = await root.findFolder(TRASH)
+    if (trash) await tidyTrash(root, trash, this.name)
   }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  Archive, Check, ChevronUp, Copy, Download, Files, FolderInput, PackagePlus, Pencil, Trash2, X,
+  Archive, Check, ChevronUp, Copy, Download, Files, FolderInput, PackagePlus, Pencil, Trash2, Undo2, X,
 } from '@lucide/vue'
 import {
   computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type FunctionalComponent,
@@ -22,6 +22,7 @@ const emit = defineEmits<{
   combine: [items: FileEntry[], title: string]
   copy: [items: Entry[]]
   move: [items: Entry[]]
+  restore: [items: Entry[]]
 }>()
 
 const { selection, selected, inTrash, downloadItems, createZip, rename, remove } = useFiles()
@@ -38,7 +39,7 @@ const pdfSources = computed(() => {
 })
 
 /** `changes` is for what changes this folder. */
-type Action = { icon: FunctionalComponent; label: string; short?: string; key?: string; changes?: boolean; run: () => unknown }
+type Action = { icon: FunctionalComponent; label: string; short?: string; key?: string; isMain?: boolean; changes?: boolean; run: () => unknown }
 const actions = computed<Action[]>(() => {
   const items = selection.value
   const [first] = items
@@ -47,6 +48,7 @@ const actions = computed<Action[]>(() => {
   const sources = pdfSources.value
   const pdfLabel = sources?.some(({ name }) => isPdf(name)) ? t.value.combinePdfs : t.value.createPdf
   return [
+    ...(inTrash.value ? [{ icon: Undo2, label: t.value.restore, isMain: true, changes: true, run: () => emit('restore', items) }] : []),
     ...(zip ? [{ icon: Archive, label: t.value.extract, run: () => emit('extract', zip) }] : []),
     { icon: Download, label: items.length > 1 ? t.value.downloadAsZip : t.value.download, short: t.value.download, run: () => downloadItems(items) },
     { icon: PackagePlus, label: t.value.createZip, changes: true, run: () => createZip(items) },
@@ -54,7 +56,7 @@ const actions = computed<Action[]>(() => {
     { icon: Copy, label: t.value.copyTo, run: () => emit('copy', items) },
     { icon: FolderInput, label: t.value.moveTo, changes: true, run: () => emit('move', items) },
     ...(items.length === 1 ? [{ icon: Pencil, label: t.value.rename, key: 'F2', changes: true, run: () => rename(first) }] : []),
-    { icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: 'Delete', changes: true, run: () => remove(items) },
+    { icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: t.value.deleteKey, changes: true, run: () => remove(items) },
   ]
 })
 
@@ -143,7 +145,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
           :key="action.label"
           type="button"
           class="button"
-          :class="{ extra: index >= fitting }"
+          :class="{ extra: index >= fitting, primary: action.isMain }"
           data-action
           :title="action.key"
           :aria-label="action.label"
