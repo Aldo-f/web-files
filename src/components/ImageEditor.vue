@@ -7,6 +7,7 @@ import { followDrag, type Drag } from '@/lib/drag'
 import { giveFocus } from '@/lib/focus'
 import { copyDetails, turnPhoto } from '@/lib/photoDetails'
 import { showName } from '@/lib/showName'
+import UnsavedText from './UnsavedText.vue'
 
 /** Formats the browser can write. GIF and vector images would lose what makes them special. */
 const EDITABLE = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -244,14 +245,14 @@ onBeforeUnmount(() => observer.disconnect())
           {{ t[side] }}
           <input v-model.number="area[side]" class="field" type="number" min="0" @change="keepInside" />
         </label>
-        <button class="button primary">{{ t.apply }}</button>
+        <button class="button">{{ t.apply }}</button>
       </form>
       <form v-else-if="tool === 'resize'" class="numbers" @submit.prevent="applySize">
         <label v-for="side in ['width', 'height'] as const" :key="side">
           {{ t[side] }}
           <input v-model.number="size[side]" class="field" type="number" min="1" :max="MAX_SIDE" required @input="keepRatio(side)" />
         </label>
-        <button class="button primary">{{ t.apply }}</button>
+        <button class="button">{{ t.apply }}</button>
       </form>
       <p v-if="problem" class="problem" role="alert">{{ t.imageFailed }}</p>
 
@@ -271,9 +272,12 @@ onBeforeUnmount(() => observer.disconnect())
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!edited" @click="startOver">
           <Undo2 aria-hidden="true" />
         </button>
-        <button type="button" class="button primary" :disabled="!(changed || isPending) || !isPossible || saving" @click="emit('save')">
-          <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
-        </button>
+        <span class="saving">
+          <UnsavedText :shown="changed || isPending" />
+          <button type="button" class="button primary" :disabled="!(changed || isPending) || !isPossible || saving" @click="emit('save')">
+            <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
+          </button>
+        </span>
       </footer>
     </template>
   </div>
@@ -355,7 +359,10 @@ footer {
   border-block-start: 1px solid var(--line);
 }
 
-footer .primary {
+.saving {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   margin-inline-start: auto;
 }
 

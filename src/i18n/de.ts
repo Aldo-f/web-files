@@ -508,7 +508,7 @@ export const de: Messages = {
   larger: 'Größer',
   smaller: 'Kleiner',
   removeStamp: 'Von der Seite entfernen',
-  done: 'Fertig',
+  backToPages: 'Zurück zu allen Seiten',
   unsupportedCharacters: (characters) => `Diese Zeichen können hier nicht in eine PDF-Datei eingefügt werden: ${characters}`,
   signedTitle: 'Diese PDF-Datei hat eine digitale Signatur',
   signedBody: 'Durch das Speichern der Änderungen wird diese Signatur ungültig.',

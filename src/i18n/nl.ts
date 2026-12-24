@@ -508,7 +508,7 @@ export const nl: Messages = {
   larger: 'Groter',
   smaller: 'Kleiner',
   removeStamp: 'Van pagina verwijderen',
-  done: 'Klaar',
+  backToPages: 'Terug naar alle pagina’s',
   unsupportedCharacters: (characters) => `Deze tekens kunnen hier niet in een pdf: ${characters}`,
   signedTitle: 'Deze pdf heeft een digitale handtekening',
   signedBody: 'Als je wijzigingen opslaat, is die handtekening niet meer geldig.',
