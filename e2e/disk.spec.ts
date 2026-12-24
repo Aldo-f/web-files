@@ -242,6 +242,49 @@ test('stops at once when the disk is gone, and shows at most 50 names', async ({
   await expect(message.getByRole('listitem').last()).toHaveText('And 7 more')
 })
 
+test('a folder that is gone does not look empty, and comes back with Try again', async ({ page }) => {
+  await openDisk(page)
+  await writeFiles(page, { 'USB/a.txt': 'a' })
+  await page.evaluate(() => {
+    const disk = navigator.storage.getDirectory()
+    Object.assign(window, { showDirectoryPicker: async () => (await disk).getDirectoryHandle('USB') })
+  })
+  await page.getByRole('button', { name: 'Add folder' }).first().click()
+  await expect(page.getByRole('button', { name: 'a.txt', exact: true })).toBeVisible()
+  await page.evaluate(async () => {
+    await (await navigator.storage.getDirectory()).removeEntry('USB', { recursive: true })
+    window.dispatchEvent(new Event('focus'))
+  })
+
+  await expect(page.getByRole('alert')).toContainText('Can’t find “USB”')
+  await expect(page.getByText('This folder is empty')).toHaveCount(0)
+  await expect(page.getByText('These are the real files')).toHaveCount(0)
+  await expect(page.getByRole('searchbox')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'New folder' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Choose the folder again' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Refresh' }).focus()
+  await page.keyboard.press('Tab')
+  const again = page.getByRole('button', { name: 'Try again' })
+  await expect(again).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Can’t open “USB”.')).toBeVisible()
+  await expect(again).toBeFocused()
+
+  await writeFiles(page, { 'USB/a.txt': 'a' })
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'a.txt', exact: true })).toBeVisible()
+  await expect(page.getByText('Can’t open “USB”.')).toHaveCount(0)
+
+  await page.evaluate(async () => {
+    await (await navigator.storage.getDirectory()).removeEntry('USB', { recursive: true })
+    window.dispatchEvent(new Event('focus'))
+  })
+  await page.getByRole('button', { name: 'Remove from list', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^USB/ })).toHaveCount(0)
+})
+
 for (const reason of ['Stop', 'withdrawing access'] as const) {
   test(`${reason} ends a copy when the browser never answers a write`, async ({ page }) => {
     await openDisk(page)

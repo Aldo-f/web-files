@@ -1361,8 +1361,8 @@ describe('deleting', () => {
     expect(files.notice.value!.text).toContain('is gone or can’t be reached')
     expect(files.notice.value!.text).toContain('Files finished before that: 1.')
 
-    await files.refresh()
-    expect(files.notice.value!.text).toBe('Can’t open “disk”. It no longer exists. Refresh the list.')
+    await files.retry()
+    expect(files.notice.value!.text).toBe('Can’t open “disk”. “disk” is gone or can’t be reached. Check that the disk is connected.')
   })
 
   it('can be undone again after an Undo that failed', async () => {
@@ -1499,6 +1499,89 @@ describe('deleting', () => {
     expect((await answer()).question.title).toContain('b.txt')
     await vi.waitFor(() => expect(disk.contents()).not.toHaveProperty('b.txt'))
     expect(Object.values(disk.userContents())).toEqual(['a'])
+  })
+})
+
+describe('a folder that can not be read', () => {
+  it('is not shown as empty, and comes back with Try again', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    disk.isGone = true
+    await files.refresh()
+    const shown = files.listProblem.value
+    expect(shown).toMatchObject({ kind: 'missing', name: 'disk', isWholeLocation: true })
+    expect(files.notice.value).toBeNull()
+    await files.refresh()
+    expect(files.listProblem.value).toBe(shown)
+
+    await files.retry()
+    expect(files.notice.value?.text).toContain('Can’t open “disk”.')
+    disk.isGone = false
+    await files.retry()
+    expect(files.listProblem.value).toBeNull()
+    expect(files.notice.value).toBeNull()
+    expect(names()).toEqual(['a.txt'])
+  })
+
+  it('gives a message for every action on what is still listed', async () => {
+    disk.write('a.txt', 'a')
+    await openDisk()
+    const old = entry('a.txt')
+    const actions = {
+      createFolder: () => files.createFolder(),
+      rename: () => files.rename(old),
+      createZip: () => files.createZip([old]),
+      savePdfCopy: () => files.savePdfCopy('a.pdf', async () => new File([], 'a.pdf')),
+      remove: () => files.remove([old]),
+      addEntries: () => files.addEntries([text('b.txt', 'b')]),
+      downloadItems: () => files.downloadItems([old]),
+    }
+    for (const [name, act] of Object.entries(actions)) {
+      disk.isGone = false
+      await files.refresh()
+      disk.isGone = true
+      files.notice.value = null
+      await act()
+      expect(files.notice.value, name).toMatchObject({ kind: 'problem' })
+      expect(files.listProblem.value, name).toMatchObject({ kind: 'missing' })
+    }
+  })
+
+  it('asks for permission with a button, also right after a reload', async () => {
+    disk.write('a.txt', 'a')
+    disk.permission = 'prompt'
+    disk.answer = 'denied'
+    await openDisk()
+    expect(files.listProblem.value).toMatchObject({ kind: 'permission', name: 'disk' })
+    await files.allowAccess()
+    expect(files.notice.value?.text).toContain('“disk” can’t be opened without access.')
+    disk.answer = 'granted'
+    await files.allowAccess()
+    expect(files.listProblem.value).toBeNull()
+    expect(names()).toEqual(['a.txt'])
+  })
+
+  it('can be replaced by the folder in its new place', async () => {
+    await openDisk()
+    const { id } = files.current.value!
+    disk.isGone = true
+    await files.refresh()
+    const moved = new FakeDisk()
+    moved.write('b.txt', 'b')
+    vi.stubGlobal('window', { showDirectoryPicker: async () => moved.root })
+    await files.chooseAgain()
+    expect(files.locations.value.map((location) => location.id)).toEqual([id])
+    expect(files.listProblem.value).toBeNull()
+    expect(names()).toEqual(['b.txt'])
+  })
+
+  it('names a folder in it when only that one is gone', async () => {
+    disk.write('sub/a.txt', 'a')
+    await openDisk()
+    await files.open(entry('sub'))
+    disk.fail('list', 'sub', 'NotFoundError')
+    await files.refresh()
+    expect(files.listProblem.value).toMatchObject({ kind: 'missing', name: 'sub', isWholeLocation: false })
   })
 })
 

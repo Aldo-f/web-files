@@ -365,6 +365,11 @@ export class DiskFolder implements Folder {
     return this.orLost(this.claim(name, () => this.openFolder(name)))
   }
 
+  /** The folder that the user added, which can be this one. */
+  get addedFolder(): DiskFolder {
+    return this.handle === this.root ? this : new DiskFolder(this.root)
+  }
+
   /** Why nothing works in this folder any more, or null when it can still be read. */
   async whyLost(): Promise<AccessLostError | DiskGoneError | null> {
     for (const handle of new Set([this.root, this.handle])) {
