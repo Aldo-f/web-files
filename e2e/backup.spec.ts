@@ -1,0 +1,97 @@
+import type { Page } from '@playwright/test'
+import { expect, openFiles, test, testFile } from './fixtures'
+
+test.use({ answersBackup: false })
+
+async function edit(page: Page, name: string, content: string) {
+  await openFiles(page, testFile(name, 'old'))
+  await page.locator('.editor textarea').fill(content)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+}
+
+const question = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name })
+
+/** Everything of the app in the browser, as text. `web-files` is the list of added folders. The offline copy of the site itself stays. */
+const stored = (page: Page) =>
+  page.evaluate(async () => {
+    const found: string[] = Object.entries(localStorage).flat()
+    const visit = async (folder: FileSystemDirectoryHandle) => {
+      for await (const child of folder.values()) {
+        found.push(child.name)
+        if (child.kind === 'directory') await visit(child as FileSystemDirectoryHandle)
+        else found.push(await (await (child as FileSystemFileHandle).getFile()).text())
+      }
+    }
+    // A file can go away while this reads it.
+    await visit(await navigator.storage.getDirectory()).catch(() => found.push('busy'))
+    return [...found, ...(await indexedDB.databases()).map(({ name }) => name!)]
+  })
+
+test('edited files of every tab come back after a crash', async ({ context, browserName }) => {
+  const first = await context.newPage()
+  await first.goto('./')
+  await edit(first, 'answers.txt', 'my answers')
+  await expect(question(first, 'Is this your own PC?')).toBeVisible()
+  expect(await stored(first)).toEqual(['web-files'])
+  await first.getByRole('button', { name: 'Yes, keep a backup in this browser' }).click()
+  await expect.poll(() => stored(first)).toContain('my answers')
+  const second = await context.newPage()
+  await second.goto('./')
+  await edit(second, 'notes.txt', 'my notes')
+  await expect.poll(() => stored(second)).toContain('my notes')
+
+  if (browserName === 'chromium') await first.goto('chrome://crash').catch(() => {})
+  await first.close()
+  await second.close()
+
+  // Opened after that, because tabs of one site can share a process.
+  const page = await context.newPage()
+  await page.goto('./')
+  const dialog = question(page, 'Bring back 2 edited files?')
+  await expect(dialog).toContainText('answers.txt')
+  await expect(dialog).toContainText('notes.txt')
+  await dialog.getByRole('button', { name: 'Bring back' }).click()
+  await page.locator('[data-entry]').filter({ hasText: 'answers.txt' }).click()
+  await expect(page.locator('.editor textarea')).toHaveValue('my answers')
+  expect(await stored(page)).toContain('my answers')
+})
+
+test('Delete leaves nothing of the file behind', async ({ page, context }) => {
+  const tab = await context.newPage()
+  await tab.goto('./')
+  await edit(tab, 'answers.txt', 'my answers')
+  await tab.getByRole('button', { name: 'Yes, keep a backup in this browser' }).click()
+  await expect.poll(() => stored(tab)).toContain('my answers')
+  await tab.close()
+  await page.goto('./')
+  await question(page, 'Bring back 1 edited file?').getByRole('button', { name: 'Delete' }).click()
+  await expect.poll(() => stored(page)).toEqual(['web-files-backup', 'yes', 'web-files'])
+})
+
+test('on a shared PC nothing of a file is kept', async ({ page }) => {
+  await page.goto('./')
+  await edit(page, 'answers.txt', 'my answers')
+  await page.getByRole('button', { name: 'No, shared PC' }).click()
+  await page.locator('.editor textarea').fill('more')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Saved answers.txt.')).toBeVisible()
+  expect(await stored(page)).toEqual(['web-files-backup', 'no', 'web-files'])
+})
+
+test('"Clear everything" leaves no names or contents', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('combobox').selectOption('nl')
+  await page.getByRole('combobox').selectOption('en')
+  await edit(page, 'answers.txt', 'my answers')
+  await page.getByRole('button', { name: 'Yes, keep a backup in this browser' }).click()
+  await expect.poll(() => stored(page)).toContain('my answers')
+  await page.getByRole('button', { name: 'Clear everything' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('answers.txt')
+  await dialog.getByRole('button', { name: 'Clear everything' }).click()
+  await expect(page.getByText('Everything is cleared.')).toBeVisible()
+  expect(await stored(page)).toEqual([])
+  await page.reload()
+  await expect(page.getByText('Open a file, a zip or a folder')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})

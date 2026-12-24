@@ -16,6 +16,7 @@ import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import { useBackButton } from '@/composables/useBackButton'
+import { useBackup } from '@/composables/useBackup'
 import { useDialogs } from '@/composables/useDialogs'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { useFocus } from '@/composables/useFocus'
@@ -266,8 +267,11 @@ async function askToContinue() {
   return answer === null
 }
 
-function closeEverything() {
+const backup = useBackup()
+
+async function closeEverything() {
   isClosing = true
+  await backup.forgetAll()
   location.reload()
 }
 
@@ -276,6 +280,7 @@ onBeforeUnmount(coverWhileAway(hasWork, askToContinue, closeEverything))
 onBeforeUnmount(onMissingPart(files.offerReload))
 onMounted(() => {
   files.restoreLocations()
+  backup.start()
   // On the window, because dialogs are outside the app element.
   window.addEventListener('dragover', dragOver)
   window.addEventListener('dragleave', dragLeave)

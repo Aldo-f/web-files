@@ -515,6 +515,34 @@ export const en = {
   checksumTooLarge:
     'This file is too large to check, because a part this browser needs for that (WebAssembly) is turned off. Files up to 500 MB do work.',
   checksumUnknown: 'This isn’t a full MD5, SHA-1, SHA-256, SHA-384 or SHA-512 checksum.',
+
+  // Backups
+  clearEverything: 'Clear everything',
+  clearTitle: 'Clear everything in this browser?',
+  clearBody:
+    'This closes everything, and removes backups, the list of added folders and your settings. Files in your folders and downloads stay.',
+  clearBodyUnsaved:
+    'This closes everything, and removes backups, the list of added folders and your settings. These changes aren’t downloaded and will be lost:',
+  cleared: 'Everything is cleared. The browser can still remember permission for a folder.',
+  cantClear: (reason: string) =>
+    `Not everything could be cleared. ${reason}`,
+  browserPermissions: 'Remove permissions',
+  backupTitle: 'Is this your own PC?',
+  backupBody: (days: number) =>
+    `This browser can keep a backup of files you change here, in case the tab or the PC stops. It is removed when you download the file, or after ${days} days. Anyone who uses this browser can open it. With “Clear everything” you can choose again.`,
+  backupYes: 'Yes, keep a backup in this browser',
+  backupNo: 'No, shared PC',
+  backupFull: (name: string) =>
+    `There is no backup of ${name}, because the browser has no more room.`,
+  backupLarge: (name: string) =>
+    `There is no backup of ${name}, because it is larger than 200 MB.`,
+  backupFailed: (name: string) =>
+    `There is no backup of ${name}, because the browser couldn’t make one.`,
+  bringBackTitle: (count: number) => (count === 1 ? 'Bring back 1 edited file?' : `Bring back ${count} edited files?`),
+  bringBackBody: (days: number) =>
+    `The app stopped before they were downloaded. Backups are removed after ${days} days.`,
+  bringBack: 'Bring back',
+  notNow: 'Not now',
 }
 
 export type Messages = typeof en

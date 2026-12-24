@@ -517,4 +517,32 @@ export const fr: Messages = {
   checksumTooLarge:
     'Ce fichier est trop volumineux pour être vérifié, car un composant nécessaire (WebAssembly) est désactivé dans ce navigateur. Les fichiers jusqu’à 500 Mo fonctionnent.',
   checksumUnknown: 'Il ne s’agit pas d’une somme de contrôle MD5, SHA-1, SHA-256, SHA-384 ou SHA-512 complète.',
+
+  // Backups
+  clearEverything: 'Tout effacer',
+  clearTitle: 'Tout effacer dans ce navigateur ?',
+  clearBody:
+    'Tout sera fermé. Les sauvegardes, la liste des dossiers ajoutés et vos réglages seront supprimés. Les fichiers de vos dossiers et vos téléchargements restent.',
+  clearBodyUnsaved:
+    'Tout sera fermé. Les sauvegardes, la liste des dossiers ajoutés et vos réglages seront supprimés. Ces modifications n’ont pas été téléchargées et seront perdues :',
+  cleared: 'Tout est effacé. Le navigateur peut encore garder l’autorisation d’accès à un dossier.',
+  cantClear: (reason) =>
+    `Tout n’a pas pu être effacé. ${reason}`,
+  browserPermissions: 'Supprimer les autorisations',
+  backupTitle: 'Est-ce votre propre PC ?',
+  backupBody: (days) =>
+    `Ce navigateur peut garder une sauvegarde des fichiers que vous modifiez ici, au cas où l’onglet ou le PC s’arrêterait. Elle est supprimée quand vous téléchargez le fichier, ou après ${days} jours. Toute personne qui utilise ce navigateur peut l’ouvrir. Avec « Tout effacer », vous pourrez choisir de nouveau.`,
+  backupYes: 'Oui, garder une sauvegarde dans ce navigateur',
+  backupNo: 'Non, PC partagé',
+  backupFull: (name) =>
+    `Il n’y a pas de sauvegarde de ${name}, car le navigateur n’a plus de place.`,
+  backupLarge: (name) =>
+    `Il n’y a pas de sauvegarde de ${name}, car sa taille dépasse 200 Mo.`,
+  backupFailed: (name) =>
+    `Il n’y a pas de sauvegarde de ${name}, car le navigateur n’a pas pu la créer.`,
+  bringBackTitle: (count) => (count === 1 ? 'Récupérer 1 fichier modifié ?' : `Récupérer ${count} fichiers modifiés ?`),
+  bringBackBody: (days) =>
+    `L’application s’est arrêtée avant leur téléchargement. Les sauvegardes sont supprimées après ${days} jours.`,
+  bringBack: 'Récupérer',
+  notNow: 'Pas maintenant',
 }

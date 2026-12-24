@@ -5,6 +5,7 @@ import { useFiles, type Location } from '@/composables/useFiles'
 import { currentLanguage, LANGUAGES, t } from '@/i18n'
 import { fileEntry } from '@/lib/folders'
 import AddressLink from './AddressLink.vue'
+import ClearEverything from './ClearEverything.vue'
 import FileName from './FileName'
 import FilePicker from './FilePicker.vue'
 
@@ -86,6 +87,7 @@ async function remove(location: Location) {
           </option>
         </select>
       </label>
+      <ClearEverything />
       <p>{{ t.privacy }}</p>
       <AddressLink address="https://github.com/KobeBrandt/web-files" :label="t.sourceCode">
         <CodeXml aria-hidden="true" />

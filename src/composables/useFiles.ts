@@ -791,6 +791,24 @@ async function putInUploads(items: Entry[], isAgreed: boolean) {
   if (only) await open(only)
 }
 
+/** Puts back what an earlier tab left. Their marks show later which ones are really in the list. */
+async function bringBack(items: Entry[]) {
+  await openUploads(items)
+  await findUndownloaded()
+}
+
+/** Asks nothing, so the person has to agree first. */
+async function closeAll() {
+  editorChanged.value = false
+  changedZips.value = new Set()
+  sent.value = []
+  notice.value = null
+  locations.value = []
+  current.value = null
+  await show([])
+  await findUndownloaded()
+}
+
 async function openFolderCopy(files: File[]) {
   if (!files.length) return problem(t.value.emptyPick)
   const name = files[0]!.webkitRelativePath.split('/')[0]
@@ -1734,6 +1752,6 @@ export const useFiles = () => ({
   locations, current, path, entries, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, goTo, goToStart, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
-  restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy,
+  restoreLocations, addDiskFolder, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,
   createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
