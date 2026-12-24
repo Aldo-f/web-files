@@ -1027,6 +1027,23 @@ describe('a new zip of files in an archive', () => {
     expect(await readZip(downloads[0]!, 'pass')).toEqual(CONTENTS)
   })
 
+  it.each([
+    { change: { isProtected: false }, password: undefined, note: 'The zip has no password.' },
+    { change: { password: 'other' }, password: 'other', note: 'Windows File Explorer can’t open it. Use 7-Zip or this app.' },
+  ])('changes the password of a created zip to $password', async ({ change, password, note }) => {
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const zipping = files.createZip([entry('a.txt')])
+    await answer('pass')
+    await vi.waitFor(() => expect(dialogs.question.value?.title).toBe('Create zip'))
+    expect(dialogs.question.value!.zip).toMatchObject({ isProtected: true, password: 'pass' })
+    Object.assign(dialogs.question.value!.zip!, change)
+    await answer('made.zip')
+    await zipping
+    expect(files.notice.value?.text).toBe(`Created made.zip. ${note}`)
+    await files.downloadItems([entry('made.zip')])
+    expect(await readZip(downloads[0]!, password)).toEqual({ 'a.txt': CONTENTS['a.txt'] })
+  })
+
   it('uses the password of the archive around a zip without one', async () => {
     const inner = await (await makeZip('inner.zip', CONTENTS)).read()
     const writer = new ZipWriter(new BlobWriter(), { password: 'pass' })

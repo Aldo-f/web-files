@@ -38,12 +38,15 @@ export const de: Messages = {
 
   // Welcome
   welcomeTitle: 'Öffnen Sie eine Datei, eine ZIP-Datei oder einen Ordner',
-  openFilesHelp:
-    'Sie können Kopien von Dateien und ZIP-Dateien anzeigen oder bearbeiten. Die Originale bleiben dabei unverändert, auch wenn Sie hier etwas löschen, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie das Ergebnis herunter, um Ihre Änderungen zu behalten. Sie können Dateien auch hier ablegen.',
-  checkDownloadsHelp:
-    'Wählen Sie Ihren Ordner „Downloads“ aus, um eine Kopie davon anzusehen. Das Löschen oder Bearbeiten hier hat keine Auswirkungen auf den eigentlichen Ordner. Der Browser bezeichnet dies als „Hochladen“, aber Ihre Dateien bleiben auf diesem PC.',
-  addFolderHelp:
-    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Die Dateien selbst werden direkt bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens. Den Ordner „Downloads“ selbst können Sie nicht hinzufügen. Verwenden Sie dafür „Downloads ansehen“.',
+  continueIn: 'Weitermachen in',
+  openFilesHelp: 'Dateien und ZIP-Dateien ansehen oder bearbeiten. Laden Sie das Ergebnis herunter, um es zu behalten.',
+  checkDownloadsHelp: 'Den Ordner „Downloads“ durchsehen und verdächtige Dateien erkennen.',
+  workInFolder: 'In einem Ordner oder auf einem USB-Stick arbeiten',
+  workInFolderHelp: 'Die Dateien selbst umbenennen, verschieben und löschen.',
+  worksOnCopy: 'Arbeitet mit einer Kopie',
+  changesRealFiles: 'Ändert die echten Dateien',
+  dropAnywhere: 'Oder legen Sie Dateien irgendwo auf dieser Seite ab.',
+  uploadNote: 'Der Browser bezeichnet das Öffnen von Dateien möglicherweise als „Hochladen“, doch sie werden nie an einen Server gesendet.',
   addFolderUnsupported:
     'Dieser Browser kann nicht direkt in einem Ordner arbeiten. Verwenden Sie dafür Edge oder Chrome auf einem Computer.',
 
@@ -206,6 +209,9 @@ export const de: Messages = {
   saved: (name) => `Gespeichert: ${name}.`,
   samePassword: (archive) => `Die ZIP-Datei hat dasselbe Passwort wie ${archive}.`,
   noPassword: 'Die ZIP-Datei hat kein Passwort.',
+  protectWithPassword: 'Mit einem Passwort schützen',
+  passwordHelp: 'Die Dateinamen kann weiterhin jeder sehen. Das Passwort kann nicht wiederhergestellt werden, notieren Sie es also.',
+  passwordKept: 'Diese ZIP-Datei hat ein Passwort. Es bleibt beim Speichern erhalten.',
   explorerCantOpen: 'Der Windows-Explorer kann sie nicht öffnen. Verwenden Sie 7-Zip oder diese App.',
   keepPasswordTitle: (archive) => `Passwort von ${archive} behalten?`,
   zipShowsNames: 'Eine ZIP-Datei kann die Namen ihrer Dateien nicht verbergen.',
@@ -412,9 +418,11 @@ export const de: Messages = {
   documentNote:
     'Einfache Ansicht: Das Layout kann abweichen, und Kopfzeilen, Fußzeilen und Kommentare fehlen.',
   documentIncomplete:
-    'Einige Teile, zum Beispiel Formeln oder Diagramme, können hier nicht angezeigt werden. Öffnen Sie die Datei in Word, um alles zu sehen.',
+    'Einige Teile, zum Beispiel Formeln oder Diagramme, können hier nicht angezeigt werden. Öffnen Sie die Datei in einem anderen Programm, um alles zu sehen.',
   formula: '[Formel]',
-  officeLarge: 'Laden Sie sie herunter, um sie in Word oder Excel zu öffnen.',
+  slide: (number) => `Folie ${number}`,
+  slidesNote: 'Einfache Ansicht: nur Text und Bilder jeder Folie, ohne Layout und Vortragsnotizen.',
+  officeLarge: 'Laden Sie sie herunter, um sie in einem anderen Programm zu öffnen.',
   fileLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
   pictureLarge: 'Laden Sie sie herunter, um sie in einem anderen Programm zu öffnen.',
   sheetCut: (rows, columns) => `Es werden nur die ersten ${rows} Zeilen und ${columns} Spalten angezeigt.`,

@@ -38,12 +38,15 @@ export const nl: Messages = {
 
   // Welcome
   welcomeTitle: 'Open een bestand, een zip of een map',
-  openFilesHelp:
-    'Bekijk of bewerk kopieën van bestanden en zips. De originelen veranderen niet, ook niet als je hier iets verwijdert, tenzij je er bij het opslaan zelf een vervangt. Download het resultaat om je wijzigingen te bewaren. Je kunt bestanden ook hierheen slepen.',
-  checkDownloadsHelp:
-    'Kies je map Downloads om een kopie ervan te bekijken. Als je hier iets verwijdert of bewerkt, verandert de echte map niet. De browser noemt dit ‘uploaden’, maar je bestanden blijven op deze pc.',
-  addFolderHelp:
-    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt met de bestanden zelf. De browser onthoudt de map meestal. De map Downloads zelf kun je niet toevoegen. Gebruik daarvoor ‘Downloads bekijken’.',
+  continueIn: 'Verdergaan in',
+  openFilesHelp: 'Bekijk of bewerk bestanden en zips. Download het resultaat om het te bewaren.',
+  checkDownloadsHelp: 'Bekijk je map Downloads en vind verdachte bestanden.',
+  workInFolder: 'Werken in een map of op een usb-stick',
+  workInFolderHelp: 'Hernoem, verplaats en verwijder de bestanden zelf.',
+  worksOnCopy: 'Werkt met een kopie',
+  changesRealFiles: 'Verandert de echte bestanden',
+  dropAnywhere: 'Of sleep bestanden naar deze pagina.',
+  uploadNote: 'De browser noemt het openen van bestanden soms ‘uploaden’, maar ze worden nooit naar een server gestuurd.',
   addFolderUnsupported:
     'Deze browser kan niet rechtstreeks in een map werken. Gebruik daarvoor Edge of Chrome op een computer.',
 
@@ -207,6 +210,9 @@ export const nl: Messages = {
   saved: (name) => `${name} is opgeslagen.`,
   samePassword: (archive) => `De zip heeft hetzelfde wachtwoord als ${archive}.`,
   noPassword: 'De zip heeft geen wachtwoord.',
+  protectWithPassword: 'Beveiligen met een wachtwoord',
+  passwordHelp: 'Iedereen kan de bestandsnamen nog zien. Het wachtwoord kan niet worden hersteld, dus schrijf het op.',
+  passwordKept: 'Deze zip heeft een wachtwoord. Dat blijft behouden als je opslaat.',
   explorerCantOpen: 'Windows Verkenner kan die niet openen. Gebruik 7-Zip of deze app.',
   keepPasswordTitle: (archive) => `Het wachtwoord van ${archive} behouden?`,
   zipShowsNames: 'Een zip kan de namen van de bestanden niet verbergen.',
@@ -412,9 +418,11 @@ export const nl: Messages = {
   officeNote: 'Eenvoudige weergave: de opmaak kan afwijken van het echte bestand, en sommige getallen staan er zonder hun notatie.',
   documentNote: 'Eenvoudige weergave: de opmaak kan afwijken, en kopteksten, voetteksten en opmerkingen zijn weggelaten.',
   documentIncomplete:
-    'Sommige onderdelen, zoals formules of grafieken, kunnen hier niet worden getoond. Open het bestand in Word om alles te zien.',
+    'Sommige onderdelen, zoals formules of grafieken, kunnen hier niet worden getoond. Open het bestand in een ander programma om alles te zien.',
   formula: '[formule]',
-  officeLarge: 'Download het om het in Word of Excel te openen.',
+  slide: (number) => `Dia ${number}`,
+  slidesNote: 'Eenvoudige weergave: alleen de tekst en afbeeldingen van elke dia, zonder de opmaak en sprekernotities.',
+  officeLarge: 'Download het om het in een ander programma te openen.',
   fileLarge: 'Dit bestand is te groot om hier te tonen.',
   pictureLarge: 'Download het om het in een ander programma te openen.',
   sheetCut: (rows, columns) => `Alleen de eerste ${rows} rijen en ${columns} kolommen worden getoond.`,

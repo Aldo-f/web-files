@@ -381,7 +381,8 @@ test('only draws the pictures to combine that are in view', async ({ page }) => 
   await expect(cards.first().locator('canvas')).toBeVisible()
   expect(await drawn()).toBeLessThan(60)
   await cards.last().scrollIntoViewIfNeeded()
-  await expect(cards.last().locator('canvas')).toBeVisible()
+  // Firefox can take 5 seconds for this on a busy computer.
+  await expect(cards.last().locator('canvas')).toBeVisible({ timeout: 15_000 })
 })
 
 test('shows the button to make a PDF without scrolling on a low window', async ({ page }) => {
@@ -392,6 +393,12 @@ test('shows the button to make a PDF without scrolling on a low window', async (
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('button', { name: 'Create PDF' })).toBeInViewport({ ratio: 1 })
   // A number of three digits stays on one line.
-  const heights = await dialog.locator('.number').evaluateAll((all) => all.map((number) => number.getBoundingClientRect().height))
+  const heights = await dialog.locator('.number').evaluateAll((all) =>
+    all.map((number) => {
+      const text = document.createRange()
+      text.selectNodeContents(number)
+      return text.getBoundingClientRect().height
+    }),
+  )
   expect(heights[99]).toBe(heights[0])
 })
