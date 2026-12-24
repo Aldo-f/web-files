@@ -96,6 +96,9 @@ export function explainError(error: unknown): string {
   switch (error.name) {
     case 'NotAllowedError':
       return t.value.errors.notAllowed
+    // The browser only asks for access shortly after a click.
+    case 'SecurityError':
+      return t.value.errors.notAsked
     case 'NotFoundError':
       return t.value.errors.notFound
     case 'NotReadableError':
@@ -110,6 +113,8 @@ export function explainError(error: unknown): string {
       return t.value.errors.noAnswer
     case 'AbortError':
       return t.value.errors.unsafe
+    case 'OtherPasswordError':
+      return t.value.errors.otherPassword
     default:
       // Other messages are technical and always in English, so they are only logged.
       console.error(error)
@@ -179,7 +184,7 @@ const isForAll = (error: unknown) =>
   isAccessLost(error) || isDiskFull(error) || causeOf(error) instanceof DiskGoneError
 
 /** The error that goes for everything, or null when it is only about this entry. */
-const findLoss = async (error: unknown, added?: Folder) =>
+const findLoss = async (error: unknown, added?: unknown) =>
   isForAll(error) ? error : added instanceof DiskFolder ? added.whyLost() : null
 
 /** Something the job made in the target. */
@@ -593,7 +598,7 @@ export async function renameEntry(
 
 export async function deleteEntries(
   entries: Entry[],
-  folder: Folder,
+  folder: Pick<Folder, 'remove'>,
   { signal, onProgress }: JobOptions = {},
 ): Promise<Failure[]> {
   const failures: Failure[] = []
