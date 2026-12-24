@@ -175,7 +175,7 @@ test('only draws the pages that are in view', async ({ page }) => {
   await page.getByRole('button', { name: 'Select all' }).click()
   await page.getByRole('button', { name: 'Rotate right' }).click()
   const textAtTopLeft = (number: number) =>
-    page.getByRole('img', { name: `Page ${number}`, exact: true }).evaluate((canvas: HTMLCanvasElement) => {
+    page.locator('.pages canvas').nth(number - 1).evaluate((canvas: HTMLCanvasElement) => {
       const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width / 2, canvas.height / 2)
       return data.some((value, place) => place % 4 === 3 && value > 0 && data[place - 1]! < 100)
     })
