@@ -15,6 +15,7 @@ import { contentRisk, findRisks, nameRisk, riskOf } from '../risk'
 import { searchBelow } from '../search'
 import { MemoryTrash } from '../trash'
 import { ZipArchive, zipPath } from '../zip'
+import { OLD_ZIPS, oldZipFile } from './oldZips'
 import { cpuTime } from './cpuTime'
 
 const text = (name: string, content: string) => fileEntry(new File([content], name))
@@ -381,21 +382,10 @@ describe('zips', () => {
     ])
   })
 
-  /** A wrong password that the quick check of the older encryption accepts, as 1 in 256 does. */
-  async function passwordPastQuickCheck(file: File): Promise<string> {
-    const [entry] = await new ZipReader(new BlobReader(file)).getEntries()
-    if (!entry || entry.directory) throw new Error('No file')
-    for (let number = 0; ; number++) {
-      const password = `w${number}`
-      const options = { password, checkPasswordOnly: true }
-      if (await entry.getData(new BlobWriter(), options).then(() => true, () => false)) return password
-    }
-  }
-
-  it.each(['secret', 'long text '.repeat(1000)])('refuses a wrong password past the quick check', async (content) => {
-    const file = await makeZip({ 'a.txt': content }, { password: 'pass', zipCrypto: true })
-    const zip = await ZipArchive.open(file)
-    expect(await zip.unlock(await passwordPastQuickCheck(file))).toBe('unsure')
+  it.each(OLD_ZIPS)('refuses a wrong password past the quick check ($kind)', async (made) => {
+    const zip = await ZipArchive.open(oldZipFile(made))
+    expect(await zip.unlock('w0')).toBe('wrong')
+    expect(await zip.unlock(made.guess)).toBe('unsure')
     expect(zip.locked).toBe(true)
     expect(await zip.unlock('pass')).toBe('open')
   })

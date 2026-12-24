@@ -86,7 +86,7 @@ interface Offer {
 
 const UPLOADS = 'uploads'
 
-const { ask } = useDialogs()
+const { ask, question } = useDialogs()
 
 const locations = shallowRef<Location[]>([])
 const current = shallowRef<Location | null>(null)
@@ -437,8 +437,11 @@ async function open(entry: Entry) {
   }
 }
 
-/** Opens an archive, asking for a password when its contents can't be listed without one. */
-async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
+/**
+ * Opens an archive, asking for a password when its contents can't be listed without one. That
+ * takes a moment, so it only asks when the archive is still wanted by then.
+ */
+async function readArchive(entry: FileEntry, isWanted: () => boolean): Promise<ZipArchive | null> {
   const fail = (error: unknown) => {
     if (isMissingPart(error)) {
       offerReload()
@@ -468,6 +471,7 @@ async function readArchive(entry: FileEntry): Promise<ZipArchive | null> {
       if (!(error instanceof ArchiveError && error.problem === 'password')) throw error
       hidesNames = error.hidesNames
     }
+    if (!isWanted()) return null
     let opened: ZipArchive | null = null
     let failure: unknown
     const answered = await askPassword(entry.name, async (password, options) => {
@@ -491,11 +495,11 @@ async function openZip(entry: FileEntry, isAgreed: boolean) {
   if (!(await unlocked(archive.value))) return
   const levels = path.value
   const openedBefore = opened.value
-  loading.value = true
-  const zip = await readArchive(entry)
-  loading.value = false
   // Opening can take a while. Don't pull away what was opened or typed in the meantime.
-  const isStillWanted = () => path.value === levels && opened.value === openedBefore
+  const isStillWanted = () => path.value === levels && opened.value === openedBefore && !question.value
+  loading.value = true
+  const zip = await readArchive(entry, isStillWanted)
+  loading.value = false
   if (zip && isStillWanted() && (isAgreed || (await mayCloseEditor())) && isStillWanted()) await show([...levels, { folder: zip.root, archive: zip }])
 }
 
@@ -977,7 +981,8 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   if (!(await unlocked(archive.value))) return
   // The open file is in this archive when all of it is extracted.
   if (!entry && !(await savedFirst(t.value.saveAndExtract))) return
-  const zip = entry ? await readArchive(entry) : archive.value
+  const levels = path.value
+  const zip = entry ? await readArchive(entry, () => path.value === levels) : archive.value
   if (!zip || !(await unlocked(zip)) || !(await acceptsRisks(await zip.root.list())) || !(await canChange(target))) return
   // Without ".zip", a name can end in a space, or be one that Windows keeps for itself.
   const folderName = zip.baseName.trim() ? safeName(zip.baseName) : t.value.extractedFolder
