@@ -321,6 +321,14 @@ export const en = {
   risksInArchive: (count: number) =>
     count === 1 ? '1 file in here looks suspicious:' : `${count} files in here look suspicious:`,
   continueAnyway: 'Continue anyway',
+  leaveOut: (count: number) => (count === 1 ? 'Leave out 1 file' : `Leave out ${count} files`),
+  extractEverything: 'Extract everything',
+  copyEverything: 'Copy everything',
+  moveEverything: 'Move everything',
+  downloadEverything: 'Download everything',
+  leftOut: (count: number) =>
+    count === 1 ? 'Left out 1 suspicious file.' : `Left out ${count} suspicious files.`,
+  showAllRisks: 'Show all',
   andMore: (count: number) => `And ${count} more`,
 
   // Deleting with undo

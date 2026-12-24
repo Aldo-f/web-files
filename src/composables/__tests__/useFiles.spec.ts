@@ -2,8 +2,9 @@
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.js/zip.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDisk, goneFile } from '@/lib/__tests__/fakeDisk'
+import { filesIn } from '@/lib/edits'
+import { fileEntry, type FileEntry, type Folder, MemoryFolder } from '@/lib/folders'
 import { OLD_ZIPS, oldZipFile } from '@/lib/__tests__/oldZips'
-import { fileEntry, MemoryFolder, type FileEntry } from '@/lib/folders'
 
 const downloads = vi.hoisted(() => [] as File[])
 
@@ -100,6 +101,96 @@ async function makeZip(name: string, contents: Record<string, string>, options =
   for (const [path, content] of Object.entries(contents)) await writer.add(path, new TextReader(content))
   return fileEntry(new File([await writer.close()], name))
 }
+
+describe('leaving out suspicious files', () => {
+  const openRisky = async () =>
+    files.openUploads([
+      await makeZip('risk.zip', { 'invoice.pdf.exe': 'x', 'a.txt': 'a', 'sub/b.txt': 'b', 'sub/run.exe': 'x', 'only/tool.exe': 'x' }),
+    ])
+  const pathsIn = async (folder: Folder) =>
+    (await filesIn(await folder.list())).map(({ file, path }) => [...path, file.name].join('/')).sort()
+
+  it('extracts everything else, also from subfolders', async () => {
+    await openRisky()
+    const target = new MemoryFolder('target')
+    const extracting = files.extract(null, target, files.path.value[0]!)
+    const { question } = await answer()
+    expect(question).toMatchObject({ confirm: 'Leave out 3 files', alternative: { label: 'Extract everything' } })
+    expect(question.danger).toBeFalsy()
+    await extracting
+    expect(await pathsIn(target)).toEqual(['risk/a.txt', 'risk/sub/b.txt'])
+    expect(await target.descend(['risk']).names()).toContain('only')
+    expect(files.notice.value?.text).toBe('Extracted to “risk”. Left out 3 suspicious files.')
+  })
+
+  it('extracts everything when that is chosen', async () => {
+    await openRisky()
+    const target = new MemoryFolder('target')
+    const extracting = files.extract(null, target, files.path.value[0]!)
+    await answer('everything')
+    await extracting
+    expect(await pathsIn(target)).toHaveLength(5)
+    expect(files.notice.value?.text).toBe('Extracted to “risk”.')
+  })
+
+  it('downloads and copies without them', async () => {
+    await openRisky()
+    const downloading = files.downloadItems([entry('a.txt'), entry('invoice.pdf.exe')])
+    await answer()
+    await downloading
+    expect(downloads.map(({ name }) => name)).toEqual(['a.txt'])
+    expect(files.notice.value?.text).toBe('Downloading a.txt. Left out 1 suspicious file.')
+
+    const target = (await files.addDiskFolder())!.folder
+    const copying = files.transfer('copy', [entry('sub')], target, files.path.value[0]!)
+    expect((await answer()).question.alternative?.label).toBe('Copy everything')
+    await copying
+    expect(disk.contents()).toEqual({ 'sub/b.txt': 'b' })
+  })
+
+  it('also says which names changed', async () => {
+    await files.openUploads([await makeZip('risk.zip', { README: '1', readme: '2', 'run.exe': 'x' })])
+    const target = (await files.addDiskFolder())!.folder
+    const extracting = files.extract(null, target, files.path.value[0]!)
+    await answer()
+    await extracting
+    expect(files.notice.value?.text).toBe(
+      'Extracted to “risk”. 1 name was changed: “risk/readme (2)”. Left out 1 suspicious file.',
+    )
+  })
+
+  it('still offers a zip for a name that loses its dot', async () => {
+    await files.openUploads([await makeZip('risk.zip', { '.env': 'secret', 'run.exe': 'x' })])
+    const downloading = files.downloadItems([entry('.env'), entry('run.exe')])
+    await answer()
+    await downloading
+    expect(files.notice.value?.text).toMatch(/Left out 1 suspicious file\.$/)
+    files.notice.value!.action!.run()
+    await vi.waitFor(() => expect(downloads.map(({ name }) => name)).toEqual(['.env', 'env.zip']))
+  })
+
+  it('does not lose a file that is left out of a move', async () => {
+    await openRisky()
+    const target = (await files.addDiskFolder())!.folder
+    const folderMove = files.transfer('move', [entry('sub')], target, files.path.value[0]!)
+    expect((await answer(null)).question.alternative).toBeUndefined()
+    await folderMove
+    const move = files.transfer('move', [entry('a.txt'), entry('invoice.pdf.exe')], target, files.path.value[0]!)
+    await answer()
+    await move
+    expect(disk.contents()).toEqual({ 'a.txt': 'a' })
+    expect(names()).toContain('invoice.pdf.exe')
+  })
+
+  it('offers no other way when nothing would be left', async () => {
+    await openRisky()
+    const downloading = files.downloadItems([entry('only')])
+    const { question } = await answer(null)
+    expect(question).toMatchObject({ confirm: 'Continue anyway', danger: true })
+    expect(question.alternative).toBeUndefined()
+    await downloading
+  })
+})
 
 describe('the warning above an archive', () => {
   const warned = () => files.archiveRisks.value.findings.map(({ path }) => path)

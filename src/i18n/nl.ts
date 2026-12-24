@@ -322,6 +322,14 @@ export const nl: Messages = {
   risksInArchive: (count) =>
     count === 1 ? '1 bestand hierin lijkt verdacht:' : `${count} bestanden hierin lijken verdacht:`,
   continueAnyway: 'Toch doorgaan',
+  leaveOut: (count) => (count === 1 ? '1 bestand weglaten' : `${count} bestanden weglaten`),
+  extractEverything: 'Alles uitpakken',
+  copyEverything: 'Alles kopiëren',
+  moveEverything: 'Alles verplaatsen',
+  downloadEverything: 'Alles downloaden',
+  leftOut: (count) =>
+    count === 1 ? '1 verdacht bestand is weggelaten.' : `${count} verdachte bestanden zijn weggelaten.`,
+  showAllRisks: 'Alles tonen',
   andMore: (count) => `En nog ${count}`,
 
   // Deleting with undo

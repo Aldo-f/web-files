@@ -29,21 +29,34 @@ async function openRealFolder(page: Page) {
   await page.getByRole('button', { name: 'Add folder' }).click()
 }
 
-async function makeZip() {
+async function makeZip(...names: string[]) {
   const writer = new ZipWriter(new BlobWriter())
-  for (const name of ['a.txt', 'b.txt', 'run.exe']) await writer.add(name, new TextReader('text'))
+  for (const name of names) await writer.add(name, new TextReader('text'))
   return testFile('box.zip', new Uint8Array(await (await writer.close()).arrayBuffer()))
 }
 
 const PLACES: Record<string, (page: Page) => Promise<unknown>> = {
   'a working copy': (page) => openFiles(page, testFile('a.txt', 'text'), testFile('b.txt', 'text')),
-  'a zip': async (page) => openFiles(page, await makeZip()),
+  'a zip': async (page) => openFiles(page, await makeZip('a.txt', 'b.txt', 'run.exe')),
   'a real folder': openRealFolder,
   'the folder for deleted files': async (page) => {
     await openRealFolder(page)
     await page.getByRole('button', { name: TRASH, exact: true }).click()
   },
 }
+
+test('the list stays in place after all suspicious files are shown', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]!)
+  await page.goto('./')
+  const programs = Array.from({ length: 5 }, (_, index) => `a-program-with-a-long-name-${index}.exe`)
+  await openFiles(page, await makeZip('a.txt', ...programs))
+  await page.getByRole('button', { name: 'Show all' }).click()
+  const row = page.locator('[data-entry]').filter({ hasText: 'a.txt' })
+  const before = (await row.boundingBox())!.y
+  await row.click()
+  await expect(page.locator('.editor textarea')).toBeVisible()
+  expect((await row.boundingBox())!.y).toBeCloseTo(before, 0)
+})
 
 for (const [place, open] of Object.entries(PLACES)) {
   test(`the list stays in place in ${place} when a file opens or closes`, async ({ page }) => {

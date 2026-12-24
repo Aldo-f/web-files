@@ -4,6 +4,7 @@ import {
   TriangleAlert, X,
 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import ArchiveRisks from '@/components/ArchiveRisks.vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
@@ -29,7 +30,7 @@ import { TRASH } from '@/lib/trash'
 const files = useFiles()
 const { ask } = useDialogs()
 useBackButton()
-const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, atTrashTop, archiveRisks, incomplete, downloadsToCheck, downloadNotes } = files
+const { current, path, here, archive, archiveChanged, selection, selected, opened, loading, job, notice, unsaved, inTrash, atTrashTop, incomplete, downloadsToCheck, downloadNotes } = files
 
 const search = ref('')
 const below = ref(false)
@@ -347,19 +348,7 @@ onBeforeUnmount(() => {
             </div>
             <p v-else class="zip">{{ t.onDiskHelp(TRASH) }}</p>
 
-            <div v-if="archive && (archiveRisks.findings.length || archiveRisks.checkedOnly)" class="risks">
-              <TriangleAlert aria-hidden="true" />
-              <p>
-                <template v-if="archiveRisks.findings.length">
-                  {{ t.risksInArchive(archiveRisks.findings.length) }}
-                  <strong>{{ archiveRisks.findings.slice(0, 3).map(({ path: file }) => file).join(', ') }}</strong>
-                  <template v-if="archiveRisks.findings.length > 3">&hellip;</template>
-                </template>
-                <template v-if="archiveRisks.checkedOnly">
-                  {{ t.checkedOnly(archiveRisks.checkedOnly) }}
-                </template>
-              </p>
-            </div>
+            <ArchiveRisks v-if="archive" :key="archive.name" @vue:updated="reserveRoom" />
 
             <div v-if="incomplete.length" class="risks incomplete">
               <TriangleAlert aria-hidden="true" />

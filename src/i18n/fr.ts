@@ -321,6 +321,14 @@ export const fr: Messages = {
   risksInArchive: (count) =>
     count === 1 ? '1 fichier présent ici semble suspect :' : `${count} fichiers présents ici semblent suspects :`,
   continueAnyway: 'Continuer quand même',
+  leaveOut: (count) => (count === 1 ? 'Exclure 1 fichier' : `Exclure ${count} fichiers`),
+  extractEverything: 'Tout extraire',
+  copyEverything: 'Tout copier',
+  moveEverything: 'Tout déplacer',
+  downloadEverything: 'Tout télécharger',
+  leftOut: (count) =>
+    count === 1 ? '1 fichier suspect a été exclu.' : `${count} fichiers suspects ont été exclus.`,
+  showAllRisks: 'Tout afficher',
   andMore: (count) => `Et ${count} de plus`,
 
   // Deleting with undo

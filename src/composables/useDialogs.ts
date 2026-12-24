@@ -16,7 +16,7 @@ export interface Question {
   confirm: string
   cancel?: string
   /** Another way to go on. Its value becomes the answer. */
-  alternative?: { label: string; value: string }
+  alternative?: { label: string; value: string; danger?: boolean }
   danger?: boolean
   /** Focuses the confirm button, so Enter chooses it. Otherwise the focus is on cancel. */
   prefersConfirm?: boolean
