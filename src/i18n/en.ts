@@ -18,6 +18,8 @@ export const en = {
     'You were away for a while, and there are changes that aren’t downloaded. Closing everything loses them.',
   continue: 'Continue',
   closeEverything: 'Close everything',
+  /** Between a name and what it says. */
+  colon: ': ',
   language: 'Language',
   sourceCode: 'Source code on GitHub',
   copyAddress: 'Copy address',
@@ -31,7 +33,7 @@ export const en = {
   checkDownloadsHelp:
     'Pick your Downloads folder to look through a copy of it. Deleting or editing here doesn’t change the real folder. The browser calls this “upload”, but your files stay on this PC.',
   addFolderHelp:
-    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser usually remembers the folder, and doesn’t allow this for Downloads itself.',
+    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on this PC itself. The browser usually remembers the folder. It doesn’t let you add the Downloads folder itself. Use “Check Downloads” for that.',
   addFolderUnsupported:
     'This browser can’t work directly in a folder. Use Edge or Chrome on a computer for that.',
 
@@ -48,6 +50,9 @@ export const en = {
   onDiskHelp: (trash: string) =>
     `These are the real files on this PC. Changes are made right away. Deleted files move to “${trash}”.`,
   selectedCount: (count: number) => `${count} selected`,
+  selectionHelp: 'Tick files to copy, move, rename or delete them.',
+  selectionActions: 'Actions for the selection',
+  more: 'More',
   extract: 'Extract',
   download: 'Download',
   downloadAsZip: 'Download as zip',
@@ -56,6 +61,8 @@ export const en = {
   extractTo: 'Extract to',
   rename: 'Rename',
   delete: 'Delete',
+  /** As printed on the keyboard. */
+  deleteKey: 'Delete',
   clearSelection: 'Clear selection',
   search: 'Search in this folder',
   addFiles: 'Add files',
@@ -72,6 +79,7 @@ export const en = {
   name: 'Name',
   changed: 'Changed',
   size: 'Size',
+  sizeUnits: ['B', 'KB', 'MB', 'GB', 'TB'],
   folder: 'Folder',
   file: 'File',
   selectAll: 'Select all',
@@ -93,10 +101,12 @@ export const en = {
   noPreview: 'There is no preview for this kind of file. You can still download, copy or move it.',
   tooLargeInZip: 'This file is too large to view inside the archive. Extract it first.',
   cantShow: (reason: string) => `Can’t show this file. ${reason}`,
+  onlySound:
+    'The browser can only play the sound of this video, or the video has only sound. If there should be a picture, open it in another program.',
   previewFailed: 'The browser can’t show this file. It may be damaged, or not be the kind of file its name says. Download it to try another program.',
   viewOnly: {
     large: (limit: string) => `This file is large, so only the first ${limit} is shown.`,
-    encoding: 'This file isn’t saved as UTF-8, so it can only be viewed.',
+    encoding: 'This text file is saved in an older format (not UTF-8), so you can view it but not edit it.',
   },
 
   // Choosing a destination
@@ -167,6 +177,16 @@ export const en = {
   extractedFolder: 'Extracted',
   savingZip: 'Saving zip',
   saved: (name: string) => `Saved ${name}.`,
+  samePassword: (archive: string) => `The zip has the same password as ${archive}.`,
+  noPassword: 'The zip has no password.',
+  explorerCantOpen: 'Windows File Explorer can’t open it. Use 7-Zip or this app.',
+  keepPasswordTitle: (archive: string) => `Keep the password of ${archive}?`,
+  zipShowsNames: 'A zip can’t hide the names of its files.',
+  withPassword:
+    'With the password, Windows File Explorer can’t open the zip and shows an error. 7-Zip and this app can.',
+  withoutPassword: 'Without the password, anyone who has the zip can open the files.',
+  keepPassword: 'Keep password',
+  saveWithoutPassword: 'Save without password',
   preparingDownload: 'Preparing download',
   losesDot: (name: string) =>
     `The browser saves this as “${name}”. Put the dot back, or download it as a zip.`,
@@ -206,6 +226,8 @@ export const en = {
   emptyPick: 'That folder is empty.',
   noFolderPick: 'This browser can’t open a whole folder here, only separate files.',
   insideItself: 'A folder can’t go inside itself.',
+  movedHalfway: (folder: string) =>
+    `Moving stopped halfway. Some files are already in “${folder}” and could not be moved back. The rest is still in the old place.`,
   unfinishedStays: 'An incomplete copy could not be removed. Delete it yourself.',
   renamedHalfway: (name: string) => `This is “${name}”. It has this name because renaming stopped halfway.`,
   originalInPlace: 'It stays where it is.',
@@ -223,6 +245,7 @@ export const en = {
   errors: {
     unknown: 'Something went wrong. Try again. If it keeps happening, download your edits and reload the page.',
     notAllowed: 'The browser has no permission for this. Click the added folder in the list again and allow access.',
+    noAnswer: 'The browser didn’t answer. Try again.',
     notInTrash: 'It is no longer in the deleted files, so it can’t be put back.',
     notFound: 'It no longer exists. Refresh the list.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
@@ -330,6 +353,9 @@ export const en = {
   apply: 'Apply',
   startOver: 'Undo all changes',
   cropHelp: 'Drag over the image, or fill in the numbers.',
+  imageTurned: (isRight: boolean) => `Turned ${isRight ? 'right' : 'left'}.`,
+  imageCropped: (width: number, height: number) => `Cropped to ${width} by ${height} pixels.`,
+  imageResized: (width: number, height: number) => `Resized to ${width} by ${height} pixels.`,
   left: 'Left',
   top: 'Top',
   width: 'Width',
@@ -342,13 +368,31 @@ export const en = {
   creatingPdf: 'Creating PDF',
   combineHelp: 'The files are put after each other in this order. The originals stay.',
   combineLoss: 'Bookmarks are not included, and forms may no longer be fillable.',
+  combineLossSeveral: 'Bookmarks and the structure for screen readers are not included, and forms may no longer be fillable.',
+  attachedNames: (names: string) => `It also contains files that were attached to the originals: ${names}.`,
+  attachedCount: (count: number) => `It also contains ${count} files that were attached to the originals.`,
   moveUp: (name: string) => `Move ${name} up`,
   moveDown: (name: string) => `Move ${name} down`,
+  fileMoved: (name: string, place: number, total: number) => `${name} is now at place ${place} of ${total}.`,
   combinedName: 'Combined',
   editPages: 'Edit pages',
   backToPreview: 'Back to preview',
+  fillForm: 'Fill in form',
+  viewerHelp: 'Text and drawings you add below are only saved with the download button inside the viewer.',
+  noViewerHelp: 'This browser can’t show PDFs itself, so the pages below are pictures. Links don’t work and text can’t be selected.',
+  formScripts: 'Calculations and checks in this form don’t run here.',
+  formXfa: 'This is an older kind of Adobe form (XFA), which can’t be filled in here.',
+  formField: 'Field',
   pages: 'Pages',
   page: (number: number) => `Page ${number}`,
+  pageName: (place: number, before: number, isTurned: boolean) =>
+    `Page ${place}${before === place ? '' : `, was page ${before}`}${isTurned ? ', turned' : ''}`,
+  pagesTurned: (pages: number[], isRight: boolean) =>
+    `${pages.length === 1 ? `Page ${pages[0]}` : `${pages.length} pages`} turned ${isRight ? 'right' : 'left'}.`,
+  pagesMoved: (count: number, place: number, total: number) =>
+    count === 1 ? `Now at place ${place} of ${total}.` : `The first of ${count} pages is now at place ${place} of ${total}.`,
+  pagesDeleted: (count: number, left: number) => `Deleted ${count === 1 ? '1 page' : `${count} pages`}, ${left} left.`,
+  pageIncomplete: 'Part of this page can’t be shown here.',
   pagesHelp: 'Select pages to change them. Drag to change the order.',
   pagesSelected: (count: number) => (count === 1 ? '1 page selected' : `${count} pages selected`),
   moveEarlier: 'Move earlier',
@@ -357,7 +401,8 @@ export const en = {
   extractPages: 'Save pages as a new PDF',
   extractRange: 'Pages, such as 1-3, 5',
   extractRangeWrong: (count: number) => `Enter pages from 1 to ${count}, such as 1-3, 5.`,
-  extractedName: (name: string) => `${name} - pages`,
+  extractedPages: (pages: string) => `pages ${pages}`,
+  extractedCount: (count: number) => `${count} pages`,
   addToPage: 'Add text or signature',
   addText: 'Add text',
   addSignature: 'Add signature',
@@ -368,7 +413,8 @@ export const en = {
   signatureNote: 'This is a drawing, not a certified digital signature.',
   clear: 'Clear',
   placeSignature: 'Place on page',
-  stampHelp: 'Drag to move, or use the arrow keys. Drag the corner to resize.',
+  stampHelp: 'Drag to move, tap an empty spot on the page, or use the arrow keys. Drag the dot to resize.',
+  stampPlace: (left: string, top: string) => `${left} from the left, ${top} from the top.`,
   larger: 'Larger',
   smaller: 'Smaller',
   removeStamp: 'Remove from page',
@@ -383,15 +429,19 @@ export const en = {
   pdfProblems: {
     password: 'This PDF is protected with a password, so it can’t be changed here.',
     damaged: 'This PDF may be damaged, so it can’t be changed here. Open it in a PDF program and save it again, then try that copy.',
+    browser: 'This PDF can’t be opened in this browser. Updating the browser may help.',
+    unreadable: 'This PDF has a part that can’t be read here. Nothing was changed, because text could disappear.',
     characters: 'The text has characters that can’t be put in a PDF here.',
     image: 'This image can’t be put in a PDF. It may be damaged or in another format.',
   },
 
   // Checksum
-  checksum: 'Checksum',
-  calculate: (algorithm: string) => `Calculate ${algorithm}`,
+  checksum: 'Check that a download is intact',
+  checksumHelp:
+    'Some websites show a long code (checksum) next to a download. Paste it here. If it matches, the file is complete and unchanged.',
+  calculate: (algorithm: string) => `Show the code of this file (${algorithm})`,
   calculating: 'Calculating…',
-  expectedChecksum: 'Compare with the checksum from the website',
+  expectedChecksum: 'Code from the website',
   checksumMatches: 'They match. The download is intact.',
   checksumDiffers: 'They don’t match. The file is damaged or not the one you expected.',
   checksumSeveral: 'This list has several checksums. Paste only the one for this file.',

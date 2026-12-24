@@ -14,20 +14,27 @@ export const isArchive = (entry: Entry) =>
 export type ArchiveProblem = 'password' | 'large' | 'damaged'
 
 export class ArchiveError extends Error {
-  constructor(readonly problem: ArchiveProblem) {
+  constructor(
+    readonly problem: ArchiveProblem,
+    /** True when the archive needs the password before it can show the names of its files. */
+    readonly hidesNames = false,
+  ) {
     super(problem)
   }
 }
 
 export interface OpenOptions {
+  /** Only when the archive can't be opened without it. */
   password?: string
+  /** From the error that asked for the password. */
+  hidesNames?: boolean
   signal?: AbortSignal
 }
 
 export async function openArchive(
   file: File,
   name: string,
-  { password = '', signal }: OpenOptions = {},
+  { password = '', hidesNames, signal }: OpenOptions = {},
 ): Promise<ZipArchive> {
   if (extensionOf(name) === 'zip') {
     return ZipArchive.open(file, name).catch((error: unknown) => {
@@ -36,14 +43,14 @@ export async function openArchive(
   }
   if (file.size > MEMORY_LIMIT) throw new ArchiveError('large')
   const result = await unpack({ file, name, password, limit: MEMORY_LIMIT }, signal)
-  if (result.status !== 'done') throw new ArchiveError(result.status)
+  if (result.status !== 'done') throw new ArchiveError(result.status, result.hidesNames)
 
   const root = new MemoryFolder(name)
   for (const path of result.folders) root.descend(path.map(safeName))
   for (const { path, file: item } of result.files) {
     root.add(path.slice(0, -1).map(safeName), fileEntry(item, safeName(item.name)))
   }
-  return ZipArchive.fromFolder(root)
+  return ZipArchive.fromFolder(root, password, hidesNames)
 }
 
 async function unpack(request: UnpackRequest, signal?: AbortSignal): Promise<UnpackResult> {

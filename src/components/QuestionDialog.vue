@@ -16,6 +16,14 @@ const checkedPart = ref<number | null>(null)
 const SHOW_CHECKING_AFTER = 500
 let check = new AbortController()
 
+/** What a screen reader reads after the title. It would read a long list without a pause, so not that one. */
+const MAX_READ_ITEMS = 5
+const description = computed(() => {
+  const { body, list = [], more = 0 } = question.value ?? {}
+  const hasShortList = list.length > 0 && list.length + more <= MAX_READ_ITEMS
+  return [body && 'question-body', hasShortList && 'question-list'].filter(Boolean).join(' ') || undefined
+})
+
 const isPassword = computed(() => question.value?.input?.type === 'password')
 /**
  * Browsers offer to save what is typed in a password field as the login of this site. The next
@@ -64,11 +72,17 @@ async function submit() {
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="question-title" @cancel.prevent="question?.answer(null)">
+  <dialog
+    ref="dialog"
+    :role="question?.danger ? 'alertdialog' : undefined"
+    aria-labelledby="question-title"
+    :aria-describedby="description"
+    @cancel.prevent="question?.answer(null)"
+  >
     <form v-if="question" @submit.prevent="submit">
       <h2 id="question-title">{{ question.title }}</h2>
-      <p v-if="question.body" class="body">{{ question.body }}</p>
-      <ul v-if="question.list?.length" class="details">
+      <p v-if="question.body" id="question-body" class="body">{{ question.body }}</p>
+      <ul v-if="question.list?.length" id="question-list" class="details">
         <li v-for="item in question.list" :key="item.name">
           <strong>{{ item.name }}</strong>
           {{ item.text }}
@@ -115,7 +129,12 @@ async function submit() {
         >
           {{ question.alternative.label }}
         </button>
-        <button class="button" :class="question.danger ? 'danger' : 'primary'" :disabled="checking">
+        <button
+          class="button"
+          :class="question.danger ? 'danger' : 'primary'"
+          :disabled="checking"
+          :autofocus="question.prefersConfirm"
+        >
           {{ question.confirm }}
         </button>
       </div>

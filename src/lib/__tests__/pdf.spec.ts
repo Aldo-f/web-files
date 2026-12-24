@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { inflateSync } from 'node:zlib'
-import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFString } from 'pdf-lib'
+import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString, type PDFPage } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { imageTurn } from '../imageHead'
+import { imageTurn, withoutDetails } from '../imageHead'
 import {
   changePages, checkPdf, combine, extractPages, fitsInPdf, formatPages, moveItems, parsePages,
   unsupportedCharacters, type MissingPages, type PageChoice, type Stamp,
@@ -82,6 +82,37 @@ async function repeatingPdf(): Promise<File> {
 
 const linksOf = (doc: PDFDocument, index: number) =>
   doc.getPage(index).node.Annots()!.asArray().map((note) => doc.context.lookup(note, PDFDict))
+
+/** The second page has a font whose name has a space, which the library can't read. */
+async function pdfWithUnreadableFont(): Promise<File> {
+  const doc = await load(await makePdf(3))
+  const file = doc.context.register(doc.context.flateStream('FONTFILE'))
+  const descriptor = doc.context.register(doc.context.obj({ Type: 'FontDescriptor', FontFile2: file }))
+  const font = doc.context.register(
+    doc.context.obj({ Type: 'Font', Subtype: 'TrueType', BaseFont: 'Arial_Unicode', FontDescriptor: descriptor }),
+  )
+  doc.getPage(1).node.setFontDictionary(PDFName.of('Odd'), font)
+  const text = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1')
+  return asFile(Buffer.from(text.replace('/Arial_Unicode', '/Arial,U code'), 'latin1'), 'space.pdf')
+}
+
+describe('a part that can not be read', () => {
+  const unreadable = { problem: 'unreadable' }
+
+  it('stops when the page that uses it would lose text', async () => {
+    const file = await pdfWithUnreadableFont()
+    await expect(changePages(file, 'a.pdf', keep(1, 2))).rejects.toMatchObject(unreadable)
+    await expect(extractPages(file, 'a.pdf', keep(1))).rejects.toMatchObject(unreadable)
+    await expect(combine([source(file)], 'a.pdf')).rejects.toMatchObject({ ...unreadable, file: 'space.pdf' })
+  })
+
+  it('does not matter for other pages, or when everything stays', async () => {
+    const file = await pdfWithUnreadableFont()
+    expect(await widths(await changePages(file, 'a.pdf', keep(0, 2)))).toEqual([101, 103])
+    const turned = await changePages(file, 'a.pdf', [{ index: 0, turn: 1 }, ...keep(1, 2)])
+    expect(await drawings(turned)).toContain('FONTFILE')
+  })
+})
 
 describe('combining', () => {
   it('keeps the order of the files', async () => {
@@ -271,6 +302,34 @@ describe('text and signatures', () => {
     expect(await drawings(result)).not.toContain(hex('line'))
   })
 
+  /** Where the text is on the shown page of 400 x 600, and how large, according to the other library. */
+  async function shownText(change: (page: PDFPage) => void, turn: number) {
+    const doc = await PDFDocument.create()
+    change(doc.addPage([400, 600]))
+    const stamp: Stamp = { id: 1, page: 0, turn, x: 0.1, y: 0.2, kind: 'text', text: 'X', size: 20 }
+    const file = asFile(await doc.save(), 'a.pdf')
+    const result = await changePages(file, 'a.pdf', [{ index: 0, turn }], [stamp])
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const task = getDocument({ data: await result.arrayBuffer(), verbosity: 0 })
+    const page = await (await task.promise).getPage(1)
+    const viewport = page.getViewport({ scale: 1 })
+    const [item] = (await page.getTextContent()).items as { transform: number[] }[]
+    const [a, b, , , x, y] = item!.transform
+    const place = viewport.convertToViewportPoint(x!, y!)
+    await task.destroy()
+    return [viewport.width, viewport.height, ...place, Math.hypot(a!, b!) * viewport.userUnit].map((value) => Math.round(value * 100) / 100)
+  }
+
+  it.each([
+    ['a crop box around the page', (page: PDFPage) => page.setCropBox(-50, -50, 500, 700)],
+    ['a crop box that is partly outside', (page: PDFPage) => (page.setMediaBox(0, 0, 900, 600), page.setCropBox(500, -100, 900, 900))],
+    ['a crop box next to the page', (page: PDFPage) => page.setCropBox(1000, 1000, 50, 50)],
+    ['a crop box with its corners swapped', (page: PDFPage) => (page.setMediaBox(0, 0, 900, 900), page.setCropBox(450, 650, -400, -600))],
+    ['units of 2 points', (page: PDFPage) => (page.setSize(200, 300), page.node.set(PDFName.of('UserUnit'), PDFNumber.of(2)))],
+  ])('puts text where it was shown, with %s', async (_, change) => {
+    for (const turn of [0, 1]) expect(await shownText(change, turn)).toEqual(await shownText(() => {}, turn))
+  })
+
   it('refuses characters the font does not have', async () => {
     expect(await unsupportedCharacters('Caf\u00e9 \u20ac\t5\n\u4f60\u{1f600}')).toEqual(['\u4f60', '\u{1f600}'])
     const stamp = { ...text, text: '\u4f60' }
@@ -299,6 +358,40 @@ describe('photo orientation', () => {
     const exif = [0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0]
     return Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, exif.length + 2, ...exif, 0xff, 0xda])
   }
+
+  const part = (marker: number, text: string) => {
+    const bytes = Buffer.from(text, 'latin1')
+    return Buffer.from([0xff, marker, 0, bytes.length + 2, ...bytes])
+  }
+  const orientation = Buffer.from(photo(6)).subarray(2, -2)
+  const size = Buffer.from([0xff, 0xc0, 0, 11, 8, 0, 20, 0, 10, 1, 1, 0x11, 0])
+  // With an ordinary 255, a divider, and a comment between two passes over the picture.
+  const firstScan = Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0, 0x12, 0xff, 0, 0xff, 0xd0, 0x34])
+  const secondScan = Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0, 0x56])
+  const end = Buffer.from([0xff, 0xd9])
+  const colours = [part(0xe0, 'JFIF\0'), part(0xe2, 'ICC_PROFILE\0'), part(0xee, 'Adobe\0')]
+  const picture = [size, firstScan, secondScan, end]
+  const start = Buffer.from([0xff, 0xd8])
+  const detailed = Buffer.concat([
+    start, colours[0]!, orientation, part(0xe1, 'http://ns.adobe.com/xap GPS'), part(0xe2, 'MPF\0'), ...colours.slice(1),
+    part(0xed, 'Photoshop AUTHOR'), part(0xfe, 'COMMENT'), size, firstScan, part(0xfe, 'BETWEEN'), secondScan, end,
+    start, part(0xe1, 'Exif SECOND PHOTO'), end,
+  ])
+
+  it('removes the details of a photo, and what comes after it', () => {
+    expect(Buffer.from(withoutDetails(detailed))).toEqual(Buffer.concat([start, ...colours, ...picture]))
+  })
+
+  it('puts no details of a photo in a PDF', async () => {
+    const doc = await load(await combine([source(asFile(detailed, 'photo.jpg'))], 'a.pdf'))
+    expect(doc.getPage(0).getRotation().angle).toBe(90)
+    const contents = doc.context
+      .enumerateIndirectObjects()
+      .map(([, object]) => (object instanceof PDFRawStream ? Buffer.from(object.contents).toString('latin1') : ''))
+      .join()
+    expect(contents).toContain('Adobe')
+    for (const word of ['Exif', 'GPS', 'MPF', 'AUTHOR', 'COMMENT', 'BETWEEN', 'SECOND']) expect(contents).not.toContain(word)
+  })
 
   it('turns photos upright', () => {
     expect([1, 3, 6, 8, 9].map((value) => imageTurn(photo(value)))).toEqual([0, 2, 1, 3, 0])
