@@ -3,7 +3,9 @@ import type { Messages } from './en'
 export const de: Messages = {
   // Locations
   locations: 'Speicherorte',
-  onThisPc: 'Auf diesem PC',
+  realFiles: 'Echte Dateien',
+  workingCopy: 'Arbeitskopie',
+  deletedFiles: 'Gelöschte Dateien',
   workingCopyState: (count) => (count ? `Arbeitskopie, ${count} nicht heruntergeladen` : 'Arbeitskopie'),
   openedFiles: 'Geöffnete Dateien',
   drive: 'Laufwerk',
@@ -41,7 +43,7 @@ export const de: Messages = {
   checkDownloadsHelp:
     'Wählen Sie Ihren Ordner „Downloads“ aus, um eine Kopie davon anzusehen. Das Löschen oder Bearbeiten hier hat keine Auswirkungen auf den eigentlichen Ordner. Der Browser bezeichnet dies als „Hochladen“, aber Ihre Dateien bleiben auf diesem PC.',
   addFolderHelp:
-    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Dateien werden direkt auf diesem PC bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens. Den Ordner „Downloads“ selbst können Sie nicht hinzufügen. Verwenden Sie dafür „Downloads ansehen“.',
+    'Arbeiten Sie mit den echten Dateien in einem Ordner oder auf einem USB-Stick. Die Dateien selbst werden direkt bearbeitet, verschoben und gelöscht. Der Browser merkt sich den Ordner meistens. Den Ordner „Downloads“ selbst können Sie nicht hinzufügen. Verwenden Sie dafür „Downloads ansehen“.',
   addFolderUnsupported:
     'Dieser Browser kann nicht direkt in einem Ordner arbeiten. Verwenden Sie dafür Edge oder Chrome auf einem Computer.',
 
@@ -55,9 +57,9 @@ export const de: Messages = {
   extractAll: 'Alles entpacken',
   saveZip: 'ZIP-Datei speichern',
   saveAndDownloadZip: 'ZIP-Datei speichern und herunterladen',
-  workingCopyHelp: 'Dies ist eine Arbeitskopie. Die Originale bleiben unverändert, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten. Lassen Sie die Originale an ihrem Ort, solange dieser Tab geöffnet ist.',
+  workingCopyHelp: 'Die Originale bleiben unverändert, es sei denn, Sie ersetzen beim Speichern selbst eines. Laden Sie die Dateien herunter, um Ihre Änderungen zu behalten. Lassen Sie die Originale an ihrem Ort, solange dieser Tab geöffnet ist.',
   onDiskHelp: (trash) =>
-    `Das sind die echten Dateien auf diesem PC. Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
+    `Änderungen werden sofort übernommen. Gelöschte Dateien werden in den Ordner „${trash}“ verschoben.`,
   selectedCount: (count) => `${count} ausgewählt`,
   selectionHelp: 'Haken Sie Dateien an, um sie zu kopieren, zu verschieben, umzubenennen oder zu löschen.',
   selectionActions: 'Aktionen für die Auswahl',
@@ -127,7 +129,7 @@ export const de: Messages = {
   destination: 'Ziel',
   folders: 'Ordner',
   noSubfolders: 'In diesem Ordner befinden sich keine Unterordner.',
-  noDestinations: 'Fügen Sie einen Ordner auf diesem PC hinzu, in dem die Dateien abgelegt werden sollen.',
+  noDestinations: 'Fügen Sie einen Ordner hinzu, in dem die Dateien abgelegt werden sollen.',
   allowUse: (name) => `„${name}“ kann ohne die Erlaubnis für Änderungen nicht verwendet werden. Versuchen Sie es erneut, und stimmen Sie zu, wenn der Browser danach fragt.`,
 
   // Questions
@@ -170,7 +172,7 @@ export const de: Messages = {
     `Diese Dateien sind leer. Die vollständige Version befindet sich vielleicht noch am alten Ort oder in ${folders.map((folder) => `„${folder}“`).join(' oder ')}. Dieser Vorgang kann nicht rückgängig gemacht werden.`,
   incompleteRemoved: 'Die unvollständigen Dateien wurden gelöscht.',
   emptyTrash: 'Dadurch werden alle Dateien, die Sie zuvor aus diesem Ordner gelöscht haben, dauerhaft gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden.',
-  deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft von diesem PC gelöscht. In Ordnern gilt das auch für Dateien, die der Browser vor dieser Website verbirgt. Dieser Vorgang kann nicht rückgängig gemacht werden.',
+  deleteFromDisk: 'Dadurch wird die Auswahl dauerhaft gelöscht. In Ordnern gilt das auch für Dateien, die der Browser vor dieser Website verbirgt. Dieser Vorgang kann nicht rückgängig gemacht werden.',
 
   // Jobs
   items: (count) => `${count} Elemente`,
@@ -251,9 +253,9 @@ export const de: Messages = {
     'Dieser Browser lässt Websites keine Ordner öffnen. Vielleicht hat der Administrator dieses PCs das so eingestellt. „Dateien öffnen“ und „Downloads ansehen“ funktionieren weiterhin.',
   zipDamaged: 'Das Archiv ist möglicherweise beschädigt oder nicht vollständig heruntergeladen. Laden Sie es erneut herunter, oder bitten Sie den Absender um eine neue Kopie.',
   zipSourceGone:
-    'Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Deshalb kann diese ZIP-Datei nicht erstellt werden. Die Dateien, die Sie darin bearbeitet haben, können Sie noch herunterladen.',
+    'Das Original wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Deshalb kann diese ZIP-Datei nicht erstellt werden. Die Dateien, die Sie darin bearbeitet haben, können Sie noch herunterladen.',
   pdfSourceGone:
-    'Speichern nicht möglich. Das Original auf diesem PC wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Öffnen Sie die PDF erneut und wiederholen Sie Ihre Änderungen.',
+    'Speichern nicht möglich. Das Original wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Öffnen Sie die PDF erneut und wiederholen Sie Ihre Änderungen.',
   emptyPick: 'Dieser Ordner ist leer.',
   noFolderPick: 'Dieser Browser kann hier keinen ganzen Ordner öffnen, sondern nur einzelne Dateien.',
   insideItself: 'Ein Ordner kann nicht in sich selbst enthalten sein.',
@@ -346,7 +348,7 @@ export const de: Messages = {
     `Nach „${folder}“ verschoben: ${what}. Eine Website kann den Papierkorb dieses Computers nicht verwenden.`,
   restInTrash: (folder) => `Was gelöscht wurde, liegt in „${folder}“.`,
   deleteForGood: 'Endgültig löschen',
-  inTrash: 'Dies sind gelöschte Dateien. Stellen Sie sie wieder her, oder löschen Sie sie endgültig, um Speicherplatz freizugeben.',
+  inTrash: 'Stellen Sie sie wieder her, oder löschen Sie sie endgültig, um Speicherplatz freizugeben.',
   restore: 'Wiederherstellen',
   restoreTo: 'Wiederherstellen nach',
   restoreHere: 'Hier wiederherstellen',

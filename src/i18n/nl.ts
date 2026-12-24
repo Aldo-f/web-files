@@ -3,7 +3,9 @@ import type { Messages } from './en'
 export const nl: Messages = {
   // Locations
   locations: 'Locaties',
-  onThisPc: 'Op deze pc',
+  realFiles: 'Echte bestanden',
+  workingCopy: 'Werkkopie',
+  deletedFiles: 'Verwijderde bestanden',
   workingCopyState: (count) => (count ? `Werkkopie, ${count} niet gedownload` : 'Werkkopie'),
   openedFiles: 'Geopende bestanden',
   drive: 'Schijf',
@@ -41,7 +43,7 @@ export const nl: Messages = {
   checkDownloadsHelp:
     'Kies je map Downloads om een kopie ervan te bekijken. Als je hier iets verwijdert of bewerkt, verandert de echte map niet. De browser noemt dit ‘uploaden’, maar je bestanden blijven op deze pc.',
   addFolderHelp:
-    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt op deze pc zelf. De browser onthoudt de map meestal. De map Downloads zelf kun je niet toevoegen. Gebruik daarvoor ‘Downloads bekijken’.',
+    'Werk met de echte bestanden in een map of op een usb-stick. Bewerken, verplaatsen en verwijderen gebeurt met de bestanden zelf. De browser onthoudt de map meestal. De map Downloads zelf kun je niet toevoegen. Gebruik daarvoor ‘Downloads bekijken’.',
   addFolderUnsupported:
     'Deze browser kan niet rechtstreeks in een map werken. Gebruik daarvoor Edge of Chrome op een computer.',
 
@@ -56,9 +58,9 @@ export const nl: Messages = {
   saveZip: 'Zip opslaan',
   saveAndDownloadZip: 'Zip opslaan en downloaden',
   workingCopyHelp:
-    'Dit is een werkkopie. De originelen veranderen niet, tenzij je er bij het opslaan zelf een vervangt. Download bestanden om je wijzigingen te bewaren. Laat de originelen staan zolang dit tabblad open is.',
+    'De originelen veranderen niet, tenzij je er bij het opslaan zelf een vervangt. Download bestanden om je wijzigingen te bewaren. Laat de originelen staan zolang dit tabblad open is.',
   onDiskHelp: (trash) =>
-    `Dit zijn de echte bestanden op deze pc. Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
+    `Wijzigingen gebeuren meteen. Verwijderde bestanden gaan naar ‘${trash}’.`,
   selectedCount: (count) => `${count} geselecteerd`,
   selectionHelp: 'Vink bestanden aan om ze te kopiëren, verplaatsen, hernoemen of verwijderen.',
   selectionActions: 'Acties voor de selectie',
@@ -128,7 +130,7 @@ export const nl: Messages = {
   destination: 'Bestemming',
   folders: 'Mappen',
   noSubfolders: 'Er zitten geen mappen in deze map.',
-  noDestinations: 'Voeg een map op deze pc toe waar de bestanden in komen.',
+  noDestinations: 'Voeg een map toe waar de bestanden in komen.',
   allowUse: (name) => `‘${name}’ kan niet worden gebruikt zonder toestemming om de map te wijzigen. Probeer het opnieuw en sta het toe als de browser het vraagt.`,
 
   // Questions
@@ -171,7 +173,7 @@ export const nl: Messages = {
     `Deze bestanden zijn leeg. De volledige versie staat misschien nog op de oude plek of in ${folders.map((folder) => `‘${folder}’`).join(' of ')}. Je kunt dit niet ongedaan maken.`,
   incompleteRemoved: 'De onvolledige bestanden zijn verwijderd.',
   emptyTrash: 'Alle bestanden die je eerder uit deze map hebt verwijderd, worden definitief verwijderd. Je kunt dit niet ongedaan maken.',
-  deleteFromDisk: 'De selectie wordt definitief van deze pc verwijderd. In mappen geldt dat ook voor bestanden die de browser voor deze site verbergt. Je kunt dit niet ongedaan maken.',
+  deleteFromDisk: 'De selectie wordt definitief verwijderd. In mappen geldt dat ook voor bestanden die de browser voor deze site verbergt. Je kunt dit niet ongedaan maken.',
 
   // Jobs
   items: (count) => `${count} items`,
@@ -252,9 +254,9 @@ export const nl: Messages = {
     'Deze browser laat sites geen mappen openen. Misschien heeft de beheerder van deze pc dat ingesteld. Bestanden openen en Downloads bekijken werken wel.',
   zipDamaged: 'Misschien is het archief beschadigd of niet volledig gedownload. Download het opnieuw, of vraag de afzender om een nieuwe kopie.',
   zipSourceGone:
-    'Het origineel op deze pc is misschien gewijzigd, vervangen of verwijderd nadat je het opende, dus deze zip kan niet worden gemaakt. De bestanden die je erin hebt bewerkt, kun je nog wel downloaden.',
+    'Het origineel is misschien gewijzigd, vervangen of verwijderd nadat je het opende, dus deze zip kan niet worden gemaakt. De bestanden die je erin hebt bewerkt, kun je nog wel downloaden.',
   pdfSourceGone:
-    'Dit kan niet worden opgeslagen. Het origineel op deze pc is misschien gewijzigd, vervangen of verwijderd nadat je het opende. Open de pdf opnieuw en doe je wijzigingen nog eens.',
+    'Dit kan niet worden opgeslagen. Het origineel is misschien gewijzigd, vervangen of verwijderd nadat je het opende. Open de pdf opnieuw en doe je wijzigingen nog eens.',
   emptyPick: 'Die map is leeg.',
   noFolderPick: 'Deze browser kan hier geen hele map openen, alleen losse bestanden.',
   insideItself: 'Een map kan niet in zichzelf staan.',
@@ -347,7 +349,7 @@ export const nl: Messages = {
     `Verplaatst naar ‘${folder}’: ${what}. Een website kan de prullenbak van deze computer niet gebruiken.`,
   restInTrash: (folder) => `Wat is verwijderd, staat in ‘${folder}’.`,
   deleteForGood: 'Definitief verwijderen',
-  inTrash: 'Dit zijn verwijderde bestanden. Zet ze terug, of verwijder ze definitief om ruimte vrij te maken.',
+  inTrash: 'Zet ze terug, of verwijder ze definitief om ruimte vrij te maken.',
   restore: 'Terugzetten',
   restoreTo: 'Terugzetten naar',
   restoreHere: 'Hier terugzetten',

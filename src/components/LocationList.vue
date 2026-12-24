@@ -49,7 +49,7 @@ async function remove(location: Location) {
             <component :is="location.onDisk ? HardDrive : Files" aria-hidden="true" />
             <span>
               <FileName :name="location.name" />
-              <small>{{ location.onDisk ? t.onThisPc : t.workingCopyState(editedIn(location).length) }}</small>
+              <small>{{ location.onDisk ? t.realFiles : t.workingCopyState(editedIn(location).length) }}</small>
             </span>
           </button>
           <button

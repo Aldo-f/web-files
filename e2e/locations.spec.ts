@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { chooseAction, expect, test } from './fixtures'
+import { chooseAction, expect, openFiles, test, testFile } from './fixtures'
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chrome and Edge can add a folder')
 
@@ -34,7 +34,7 @@ test('two folders with the same name can be told apart, also after a reload', as
 
   await page.reload()
   await expect(names(page)).toHaveCount(2)
-  await page.getByRole('button', { name: /^disk \(2\) On/ }).click()
+  await page.getByRole('button', { name: /^disk \(2\) Real files/ }).click()
   await expect(page.locator('[data-entry]').filter({ hasText: 'inside2' })).toBeVisible()
 })
 
@@ -72,4 +72,25 @@ test('the dialog marks the folder that is open', async ({ page }) => {
   const folders = page.getByRole('dialog').locator('.folders button')
   await folders.filter({ hasText: 'disk (2)' }).click()
   await expect(folders).toHaveText(['inside2Open now', 'other'])
+})
+
+test('the bar and the sidebar name the kind of place, and real files look different', async ({ page }) => {
+  await addTwoDisks(page)
+  const banner = page.locator('.above .zip')
+  const state = page.locator('.location[aria-current]')
+  const border = () => banner.evaluate((element) => getComputedStyle(element).borderTopColor)
+  const icon = (place: typeof banner) => place.locator('svg').first().evaluate((element) => element.innerHTML)
+
+  await expect(banner.locator('strong')).toHaveText('Real files.')
+  await expect(state).toContainText('Real files')
+  await expect(banner).not.toContainText('on this PC')
+  expect(await icon(banner)).toBe(await icon(state))
+  const real = { border: await border(), icon: await icon(banner) }
+
+  await openFiles(page, testFile('a.txt', 'text'), testFile('b.txt', 'text'))
+  await expect(banner.locator('strong')).toHaveText('Working copy.')
+  await expect(state).toContainText('Working copy')
+  expect(await icon(banner)).toBe(await icon(state))
+  expect(await icon(banner)).not.toBe(real.icon)
+  expect(await border()).not.toBe(real.border)
 })

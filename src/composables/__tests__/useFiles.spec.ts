@@ -2380,7 +2380,7 @@ describe('replacing an original', () => {
       },
     })
     await files.saveZip()
-    expect(files.notice.value?.failures?.[0]?.reason).toContain('The original on this PC may have been')
+    expect(files.notice.value?.failures?.[0]?.reason).toContain('The original may have been')
     expect(files.archiveChanged.value).toBe(true)
     await files.downloadItems([entry('in.txt')])
     expect(await downloads[0]!.text()).toBe('edited')
