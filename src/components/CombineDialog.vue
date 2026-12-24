@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { useAnnouncement } from '@/composables/useAnnouncement'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
 import type { FileEntry } from '@/lib/folders'
@@ -12,6 +13,7 @@ const props = defineProps<{ items: FileEntry[]; title: string }>()
 const emit = defineEmits<{ combine: [items: FileEntry[], name: string]; close: [] }>()
 
 const { here, newPdfProblem } = useFiles()
+const { announcement, announce } = useAnnouncement()
 const dialog = useTemplateRef('dialog')
 const list = useTemplateRef('list')
 const order = shallowRef(
@@ -26,6 +28,7 @@ async function move(index: number, step: 1 | -1) {
   const next = [...order.value]
   next.splice(index + step, 0, ...next.splice(index, 1))
   order.value = next
+  announce(t.value.fileMoved(next[index + step]!.name, index + step + 1, next.length))
   await nextTick()
   // Keep the focus on the moved file. At either end only the other button still works.
   const buttons = list.value?.children[index + step]?.querySelectorAll('button')
@@ -52,11 +55,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="combine-title" @close="emit('close')">
+  <dialog ref="dialog" aria-labelledby="combine-title" aria-describedby="combine-help" @close="emit('close')">
     <form @submit.prevent="submit">
       <h2 id="combine-title">{{ title }}</h2>
-      <p v-if="order.length > 1" class="help">{{ t.combineHelp }}</p>
-      <p v-if="pdfs" class="help">{{ pdfs > 1 ? t.combineLossSeveral : t.combineLoss }}</p>
+      <div id="combine-help">
+        <p v-if="order.length > 1" class="help">{{ t.combineHelp }}</p>
+        <p v-if="pdfs" class="help">{{ pdfs > 1 ? t.combineLossSeveral : t.combineLoss }}</p>
+      </div>
       <ol ref="list">
         <li v-for="(item, index) in order" :key="item.name">
           <span class="number">{{ index + 1 }}</span>
@@ -71,6 +76,7 @@ onMounted(async () => {
           </template>
         </li>
       </ol>
+      <p class="visually-hidden" role="status">{{ announcement }}</p>
       <label for="combine-name">{{ t.name }}</label>
       <input
         id="combine-name"
