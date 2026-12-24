@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { Check, PenLine, Trash2, Type, ZoomIn, ZoomOut } from '@lucide/vue'
+import { Check, PenLine, Plus, Square, Trash2, Type, ZoomIn, ZoomOut } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { locale, t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
-import { quarterTurns, TEXT_SIZES, unsupportedCharacters, type Stamp } from '@/lib/pdf'
+import { followDrag } from '@/lib/drag'
+import { isBox, quarterTurns, TEXT_SIZES, unsupportedCharacters, type BlackBox, type Placed } from '@/lib/pdf'
+import { shownArea } from '@/lib/pdfBlackOut'
 import type { PdfPages } from '@/lib/pdfPages'
 import PdfPage from './PdfPage.vue'
 import PdfStampLayer from './PdfStampLayer.vue'
@@ -19,11 +21,13 @@ const PAUSE = 500
 const props = defineProps<{ pages: PdfPages; index: number; turn: number; number: number }>()
 const emit = defineEmits<{ done: [] }>()
 /** What is on this page. */
-const stamps = defineModel<Stamp[]>({ required: true })
+const stamps = defineModel<Placed[]>({ required: true })
 
 const { announcement, announce } = useAnnouncement()
 const activeId = ref<number | null>(null)
 const signing = ref(false)
+/** Dragging over the page then makes a box. */
+const boxing = ref(false)
 const wrong = ref('')
 const field = useTemplateRef('field')
 const layers = useTemplateRef('layers')
@@ -35,24 +39,32 @@ const activeLayer = () => layers.value?.[stamps.value.findIndex(({ id }) => id =
 
 onMounted(() => giveFocus(() => textButton.value))
 
-const replace = (stamp: Stamp) =>
+const replace = (stamp: Placed) =>
   (stamps.value = stamps.value.map((item) => (item.id === stamp.id ? stamp : item)))
 
 /** Where the start of the stamp is on the page as it is shown. The stamp can be older than the last turn. */
-function shownPlace({ x, y, turn }: Stamp): [left: number, top: number] {
+function shownPlace({ x, y, turn }: Placed): [left: number, top: number] {
   const places: [number, number][] = [[x, y], [1 - y, x], [1 - x, 1 - y], [y, 1 - x]]
   return places[quarterTurns(props.turn - turn)]!
 }
 
-function change(stamp: Stamp) {
+const percent = (part: number) => part.toLocaleString(locale.value, { style: 'percent' })
+
+function announceBox(box: BlackBox) {
+  const { x, y, width, height } = shownArea(box, props.turn)
+  announce(t.value.boxPlace(percent(x), percent(y), percent(width), percent(height)), PAUSE)
+}
+
+function change(stamp: Placed) {
   const before = stamps.value.find(({ id }) => id === stamp.id)
   replace(stamp)
+  if (isBox(stamp)) return announceBox(stamp)
   if (before?.x === stamp.x && before.y === stamp.y) return
-  const [left, top] = shownPlace(stamp).map((part) => part.toLocaleString(locale.value, { style: 'percent' }))
+  const [left, top] = shownPlace(stamp).map(percent)
   announce(t.value.stampPlace(left!, top!), PAUSE)
 }
 
-function add(stamp: Stamp) {
+function add(stamp: Placed) {
   stamps.value = [...stamps.value, stamp]
   activeId.value = stamp.id
 }
@@ -67,6 +79,7 @@ const place = (x: number, y: number) => ({
 
 async function addText() {
   signing.value = false
+  boxing.value = false
   add({ ...place(0.1, 0.1), kind: 'text', text: t.value.text, size: TEXT_SIZE })
   await nextTick()
   field.value?.focus()
@@ -78,6 +91,51 @@ function addSignature(image: string, ratio: number) {
   add({ ...place(0.55, 0.75), kind: 'signature', image, ratio, width: 0.3 })
   // The arrow keys can then move it.
   giveFocus(() => activeLayer()?.item)
+}
+
+// --- Black boxes ---------------------------------------------------------
+
+/** A smaller drag was probably a tap. */
+const MIN_BOX = 0.005
+
+function toggleBoxing() {
+  boxing.value = !boxing.value
+  signing.value = false
+  if (boxing.value) activeId.value = null
+}
+
+function addBox() {
+  add({ ...place(0.3, 0.45), kind: 'box', width: 0.4, height: 0.05 })
+  giveFocus(() => activeLayer()?.item)
+}
+
+function startBox(event: PointerEvent) {
+  if (!isEmptySpot(event)) return
+  const { left, top, width, height } = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  const inside = (value: number) => Math.min(Math.max(value, 0), 1)
+  const at = ({ clientX, clientY }: PointerEvent) => [inside((clientX - left) / width), inside((clientY - top) / height)] as const
+  followDrag(event, () => {
+    const [x, y] = at(event)
+    const box: BlackBox = { ...place(x, y), kind: 'box', width: 0, height: 0 }
+    add(box)
+    let last = box
+    return {
+      move(moved) {
+        const [right, down] = at(moved)
+        last = { ...box, x: Math.min(x, right), y: Math.min(y, down), width: Math.abs(right - x), height: Math.abs(down - y) }
+        replace(last)
+      },
+      end() {
+        if (last.width < MIN_BOX || last.height < MIN_BOX) {
+          stamps.value = stamps.value.filter(({ id }) => id !== box.id)
+          activeId.value = null
+          return
+        }
+        announceBox(last)
+        giveFocus(() => activeLayer()?.item)
+      },
+    }
+  })
 }
 
 function cancelSignature() {
@@ -117,6 +175,8 @@ let pressed: { x: number; y: number } | null = null
 const isEmptySpot = ({ target }: Event) => !(target as Element).closest('.stamp')
 
 function startTap(event: PointerEvent) {
+  pressed = null
+  if (boxing.value) return startBox(event)
   // On a touch screen the first tap next to a text field is often only to close the keyboard.
   const closesKeyboard = event.pointerType === 'touch' && document.activeElement === field.value
   pressed = event.isPrimary && isEmptySpot(event) && !closesKeyboard ? { x: event.clientX, y: event.clientY } : null
@@ -131,7 +191,10 @@ function endTap(event: MouseEvent) {
   activeLayer()?.moveMiddleTo(event.clientX, event.clientY)
 }
 
-const labelOf = (stamp: Stamp) => (stamp.kind === 'text' ? `${t.value.text}${t.value.colon}${stamp.text}` : t.value.signature)
+const labelOf = (stamp: Placed) => {
+  if (isBox(stamp)) return t.value.blackBox
+  return stamp.kind === 'text' ? `${t.value.text}${t.value.colon}${stamp.text}` : t.value.signature
+}
 
 function done() {
   stamps.value = stamps.value.filter((stamp) => stamp.kind !== 'text' || stamp.text.trim())
@@ -154,15 +217,22 @@ watch(
     <p class="visually-hidden" role="status">{{ announcement }}</p>
     <div class="bar">
       <button ref="textButton" type="button" class="button" @click="addText"><Type aria-hidden="true" />{{ t.addText }}</button>
-      <button ref="signatureButton" type="button" class="button" :aria-pressed="signing" @click="signing = !signing">
+      <button ref="signatureButton" type="button" class="button" :aria-pressed="signing" @click="signing = !signing; boxing = false">
         <PenLine aria-hidden="true" />{{ t.addSignature }}
+      </button>
+      <button type="button" class="button" :aria-pressed="boxing" @click="toggleBoxing">
+        <Square aria-hidden="true" fill="currentColor" />{{ t.blackOut }}
       </button>
       <button type="button" class="button primary" @click="done"><Check aria-hidden="true" />{{ t.done }}</button>
     </div>
 
     <div class="tools">
       <SignaturePad v-if="signing" @place="addSignature" @cancel="cancelSignature" />
-      <template v-else-if="active">
+      <div v-if="boxing" class="row">
+        <p>{{ t.blackOutHelp }}</p>
+        <button type="button" class="button" @click="addBox"><Plus aria-hidden="true" />{{ t.addBox }}</button>
+      </div>
+      <template v-if="active && !signing">
         <div v-if="active.kind === 'text'" class="text">
           <label class="words">
             {{ t.text }}
@@ -175,7 +245,7 @@ watch(
         </div>
         <p v-if="wrong && active.kind === 'text'" class="problem" role="alert">{{ t.unsupportedCharacters(wrong) }}</p>
         <div class="row">
-          <p>{{ t.stampHelp }}</p>
+          <p>{{ active.kind === 'box' ? t.boxHelp : t.stampHelp }}</p>
           <button type="button" class="icon-button" :title="t.smaller" :aria-label="t.smaller" @click="scale(1 / GROW)">
             <ZoomOut aria-hidden="true" />
           </button>
@@ -190,7 +260,7 @@ watch(
     </div>
 
     <div class="stage">
-      <PdfPage v-slot="{ size }" class="sheet" :pages="pages" :index="index" :turn="turn" :width="DRAW_WIDTH" :stamps="[]" :label="t.page(number)" @pointerdown="startTap" @click="endTap">
+      <PdfPage v-slot="{ size }" class="sheet" :class="{ boxing }" :pages="pages" :index="index" :turn="turn" :width="DRAW_WIDTH" :stamps="[]" :label="t.page(number)" @pointerdown="startTap" @click="endTap">
         <PdfStampLayer
           v-for="stamp in stamps"
           :key="stamp.id"
@@ -287,5 +357,10 @@ textarea {
 
 .sheet {
   width: min(100cqw, 100cqh * var(--ratio));
+}
+
+.boxing {
+  cursor: crosshair;
+  touch-action: none;
 }
 </style>

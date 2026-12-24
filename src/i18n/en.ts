@@ -468,7 +468,7 @@ export const en = {
   extractRangeWrong: (count: number) => `Enter pages from 1 to ${count}, such as 1-3, 5.`,
   extractedPages: (pages: string) => `pages ${pages}`,
   extractedCount: (count: number) => `${count} pages`,
-  addToPage: 'Add text or signature',
+  addToPage: 'Add text or signature, or black out',
   addText: 'Add text',
   addSignature: 'Add signature',
   text: 'Text',
@@ -483,6 +483,26 @@ export const en = {
   larger: 'Larger',
   smaller: 'Smaller',
   removeStamp: 'Remove from page',
+  blackOut: 'Black out',
+  addBox: 'Add a box',
+  blackOutHelp: 'Drag over what has to disappear, or add a box. When you save, this page becomes a picture: its text can no longer be searched or read by a screen reader, and its links and form fields are gone.',
+  boxHelp: 'Drag to move, or use the arrow keys. Drag the dot to resize, or hold Shift and use the arrow keys.',
+  blackBox: 'Black box',
+  boxPlace: (left: string, top: string, width: string, height: string) =>
+    `${left} from the left, ${top} from the top, ${width} wide and ${height} high.`,
+  blackingOut: 'Removing what is under the boxes',
+  blackedOut: 'Check the result',
+  blackedOutHelp: (pages: string) =>
+    `Everything under the boxes is gone from the new file. These pages are now pictures without text, links or form fields: ${pages}. Attachments, the author and other details of the file are removed too.`,
+  blackedOutIncomplete: (pages: string) =>
+    `Part of these pages can’t be shown here, so it is missing in the picture: ${pages}.`,
+  blackedOutRepeated: (pages: string) =>
+    `Something that you blacked out may also be on these pages: ${pages}. It is still there.`,
+  blackedOutCopy: 'This can’t be undone, so save it as a new file. The original stays as it is, with the private parts.',
+  backToEditing: 'Back to editing',
+  saveAsNewPdf: 'Save as a new PDF',
+  replaceOriginal: 'Replace the original',
+  blackedOutName: 'blacked out',
   done: 'Done',
   unsupportedCharacters: (characters: string) => `These characters can’t be put in a PDF here: ${characters}`,
   signedTitle: 'This PDF has a digital signature',
@@ -498,6 +518,7 @@ export const en = {
     unreadable: 'This PDF has a part that can’t be read here. Nothing was changed, because text could disappear.',
     characters: 'The text has characters that can’t be put in a PDF here.',
     image: 'This image can’t be put in a PDF. It may be damaged or in another format.',
+    unsure: 'This PDF is built in a way that makes it impossible to be sure that everything under the boxes is gone. Nothing was saved.',
   },
 
   // Checksum

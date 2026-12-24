@@ -470,7 +470,7 @@ export const fr: Messages = {
   extractRangeWrong: (count) => `Saisissez des pages comprises entre 1 et ${count}, par exemple 1-3, 5.`,
   extractedPages: (pages) => `pages ${pages}`,
   extractedCount: (count) => `${count} pages`,
-  addToPage: 'Ajouter du texte ou une signature',
+  addToPage: 'Ajouter du texte ou une signature, ou noircir',
   addText: 'Ajouter du texte',
   addSignature: 'Ajouter une signature',
   text: 'Texte',
@@ -485,6 +485,26 @@ export const fr: Messages = {
   larger: 'Agrandir',
   smaller: 'Réduire',
   removeStamp: 'Retirer de la page',
+  blackOut: 'Noircir',
+  addBox: 'Ajouter un cadre',
+  blackOutHelp: 'Faites glisser sur ce qui doit disparaître, ou ajoutez un cadre. À l’enregistrement, cette page devient une image : son texte ne peut plus être recherché ni lu par un lecteur d’écran, et ses liens et champs de formulaire disparaissent.',
+  boxHelp: 'Pour déplacer, faites glisser ou utilisez les touches fléchées. Pour redimensionner, faites glisser le point, ou maintenez Maj et utilisez les touches fléchées.',
+  blackBox: 'Cadre noir',
+  boxPlace: (left, top, width, height) =>
+    `À ${left} du bord gauche, à ${top} du haut, largeur ${width}, hauteur ${height}.`,
+  blackingOut: 'Suppression de ce qui est sous les cadres',
+  blackedOut: 'Vérifiez le résultat',
+  blackedOutHelp: (pages) =>
+    `Tout ce qui était sous les cadres a disparu du nouveau fichier. Ces pages sont maintenant des images sans texte, liens ni champs de formulaire : ${pages}. Les pièces jointes, l’auteur et les autres informations du fichier sont aussi supprimés.`,
+  blackedOutIncomplete: (pages) =>
+    `Une partie de ces pages ne peut pas être affichée ici et manque donc dans l’image : ${pages}.`,
+  blackedOutRepeated: (pages) =>
+    `Un élément que vous avez noirci se trouve peut-être aussi sur ces pages : ${pages}. Il y est toujours.`,
+  blackedOutCopy: 'Cette action est irréversible, enregistrez donc un nouveau fichier. L’original reste tel quel, avec les informations privées.',
+  backToEditing: 'Revenir aux modifications',
+  saveAsNewPdf: 'Enregistrer dans un nouveau PDF',
+  replaceOriginal: 'Remplacer l’original',
+  blackedOutName: 'noirci',
   done: 'Terminé',
   unsupportedCharacters: (characters) => `Ces caractères ne peuvent pas être insérés dans un PDF ici : ${characters}`,
   signedTitle: 'Ce PDF comporte une signature numérique',
@@ -500,6 +520,7 @@ export const fr: Messages = {
     unreadable: 'Une partie de ce PDF ne peut pas être lue ici. Rien n’a été modifié, car du texte pourrait disparaître.',
     characters: 'Le texte contient des caractères qui ne peuvent pas être insérés dans un PDF ici.',
     image: 'Cette image ne peut pas être insérée dans un PDF. Elle est peut-être endommagée ou dans un autre format.',
+    unsure: 'La structure de ce PDF ne permet pas d’être sûr que tout ce qui est sous les cadres a disparu. Rien n’a été enregistré.',
   },
 
   // Checksum
