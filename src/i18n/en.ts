@@ -306,7 +306,8 @@ export const en = {
   undo: 'Undo',
   restoring: 'Restoring',
   restored: (what: string) => `Restored ${what}.`,
-  movedToTrash: (what: string, folder: string) => `Moved ${what} to “${folder}”.`,
+  movedToTrash: (what: string, folder: string) =>
+    `Moved ${what} to “${folder}”. A website can’t use this computer’s own trash.`,
   restInTrash: (folder: string) => `What was deleted is in “${folder}”.`,
   deleteForGood: 'Delete permanently',
   inTrash: 'These are deleted files. Restore them, or delete them permanently to free up space.',

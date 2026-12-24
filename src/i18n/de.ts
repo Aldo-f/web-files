@@ -308,7 +308,8 @@ export const de: Messages = {
   undo: 'Rückgängig',
   restoring: 'Wird wiederhergestellt',
   restored: (what) => `Wiederhergestellt: ${what}.`,
-  movedToTrash: (what, folder) => `Nach „${folder}“ verschoben: ${what}.`,
+  movedToTrash: (what, folder) =>
+    `Nach „${folder}“ verschoben: ${what}. Eine Website kann den Papierkorb dieses Computers nicht verwenden.`,
   restInTrash: (folder) => `Was gelöscht wurde, liegt in „${folder}“.`,
   deleteForGood: 'Endgültig löschen',
   inTrash: 'Dies sind gelöschte Dateien. Stellen Sie sie wieder her, oder löschen Sie sie endgültig, um Speicherplatz freizugeben.',

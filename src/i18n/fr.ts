@@ -308,7 +308,8 @@ export const fr: Messages = {
   undo: 'Annuler',
   restoring: 'Restauration',
   restored: (what) => `Restauré : ${what}.`,
-  movedToTrash: (what, folder) => `Déplacé vers « ${folder} » : ${what}.`,
+  movedToTrash: (what, folder) =>
+    `Déplacé vers « ${folder} » : ${what}. Un site web ne peut pas utiliser la corbeille de cet ordinateur.`,
   restInTrash: (folder) => `Ce qui a été supprimé se trouve dans « ${folder} ».`,
   deleteForGood: 'Supprimer définitivement',
   inTrash: 'Il s’agit de fichiers supprimés. Restaurez-les, ou supprimez-les définitivement pour libérer de l’espace.',
