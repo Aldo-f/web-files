@@ -233,7 +233,7 @@ test('stops at once when the disk is gone, and shows at most 50 names', async ({
   await page.getByRole('button', { name: 'Add folder' }).first().click()
   await page.getByRole('checkbox', { name: 'Select all' }).check()
   await page.keyboard.press('Shift+Delete')
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete permanently' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete permanently' }).click()
 
   const text = '“stick” is gone or can’t be reached. Check that the disk is connected. Items finished before that: 3.'
   const message = page.locator('.toast').filter({ hasText: text })
