@@ -96,6 +96,8 @@ export const de: Messages = {
   noPreview: 'Für diese Art von Datei gibt es keine Vorschau. Sie können sie dennoch herunterladen, kopieren oder verschieben.',
   tooLargeInZip: 'Diese Datei ist zu groß, um sie direkt im Archiv anzuzeigen. Entpacken Sie sie bitte zuerst.',
   cantShow: (reason) => `Diese Datei kann nicht angezeigt werden. ${reason}`,
+  onlySound:
+    'Der Browser kann nur den Ton dieses Videos abspielen, oder das Video enthält nur Ton. Wenn es ein Bild geben sollte, öffnen Sie es in einem anderen Programm.',
   previewFailed: 'Der Browser kann diese Datei nicht anzeigen. Möglicherweise ist sie beschädigt oder liegt in einem anderen Format vor.',
   viewOnly: {
     large: 'Da diese Datei groß ist, werden nur die ersten 512 KB angezeigt.',

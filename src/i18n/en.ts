@@ -94,6 +94,8 @@ export const en = {
   noPreview: 'There is no preview for this kind of file. You can still download, copy or move it.',
   tooLargeInZip: 'This file is too large to view inside the archive. Extract it first.',
   cantShow: (reason: string) => `Can’t show this file. ${reason}`,
+  onlySound:
+    'The browser can only play the sound of this video, or the video has only sound. If there should be a picture, open it in another program.',
   previewFailed: 'The browser can’t show this file. It may be damaged or in another format.',
   viewOnly: {
     large: 'This file is large, so only the first 512 KB is shown.',
