@@ -637,7 +637,7 @@ test('does not ask a password for a damaged archive with that word in a name', a
   await openFiles(page, unreadable, testFile('holiday.7z', inside))
   for (const name of ['passwords.7z', 'holiday.7z']) {
     await page.getByRole('button', { name, exact: true }).click()
-    await expect(page.getByText(`Can’t open “${name}”. The archive may be damaged.`)).toBeVisible()
+    await expect(page.getByText(`Can’t open “${name}”. The archive may be damaged or not completely downloaded.`)).toBeVisible()
     await expect(page.getByRole('dialog')).toBeHidden()
   }
 })

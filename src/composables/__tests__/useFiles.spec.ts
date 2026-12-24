@@ -2320,7 +2320,7 @@ describe('an archive that can only be shown in part', () => {
 
     const [level] = files.path.value
     await files.extract(entry('box.tar') as FileEntry, level!.folder, level!)
-    expect(files.notice.value).toMatchObject({ kind: 'problem', text: 'Some items could not be finished.', failures })
+    expect(files.notice.value).toMatchObject({ kind: 'problem', text: 'Finished, but not everything worked. Check the items below.', failures })
     expect(files.entries.value.map(({ name }) => name)).toContain('box')
 
     await files.open(entry('box.tar'))
