@@ -134,6 +134,10 @@ function pagesOf(doc: PDFDocumentProxy): Omit<PdfPages, 'close'> {
         try {
           await task.promise
           return hasAllPictures(page)
+        } catch (error) {
+          // PDF.js has an error of its own for this, which looks like a problem.
+          signal.throwIfAborted()
+          throw error
         } finally {
           signal.removeEventListener('abort', stop)
           // Otherwise PDF.js keeps the pictures of every page.
