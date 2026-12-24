@@ -94,7 +94,8 @@ onBeforeUnmount(() => {
   min-width: 34rem;
   overflow: hidden;
   background: #fff;
-  box-shadow: 0 0 0 1px var(--line);
+  /* A contrast theme removes shadows, but not this. */
+  outline: 1px solid var(--line);
 
   /* The size of the layer is rounded down to a multiple of these. */
   --scale-round-x: 1px;
