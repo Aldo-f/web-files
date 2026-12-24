@@ -3,7 +3,7 @@ import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from '@zip.j
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDisk, goneFile } from '@/lib/__tests__/fakeDisk'
 import { OLD_ZIPS, oldZipFile } from '@/lib/__tests__/oldZips'
-import { fileEntry, type FileEntry } from '@/lib/folders'
+import { fileEntry, MemoryFolder, type FileEntry } from '@/lib/folders'
 
 const downloads = vi.hoisted(() => [] as File[])
 
@@ -110,6 +110,20 @@ const readZip = async (file: File, password?: string) => {
   }
   return found
 }
+
+describe('an archive with very many files', () => {
+  it('says that not everything was checked, also before extracting', { timeout: 60_000 }, async () => {
+    const many = Object.fromEntries(Array.from({ length: 2001 }, (_, index) => [`${index}.txt`, 'x']))
+    await files.openUploads([await makeZip('many.zip', many)])
+    await vi.waitFor(() => expect(files.archiveRisks.value).toEqual({ findings: [], checkedOnly: 2000 }), 30_000)
+    const extracting = files.extract(null, new MemoryFolder('target'), files.path.value[0]!)
+    await vi.waitFor(() => expect(dialogs.question.value).toBeTruthy(), 30_000)
+    const { question } = await answer(null)
+    expect(question.title).toBe('Not every file was checked')
+    expect(question.body).toContain('The contents of only the first 2000 files were checked.')
+    await extracting
+  })
+})
 
 /** Lets the dialog pick a file on the disk, or fail. Like the browser, it empties that file. */
 function offerDialog(error?: string) {

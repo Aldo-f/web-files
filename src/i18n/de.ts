@@ -307,6 +307,8 @@ export const de: Messages = {
   riskLevels: { danger: 'Gefährlich', caution: 'Vorsicht' },
   risksTitle: (count) => (count === 1 ? '1 verdächtige Datei' : `${count} verdächtige Dateien`),
   risksBody: 'Dies ist eine kurze Überprüfung von Namen und Dateitypen, kein Virenscan.',
+  partlyChecked: 'Nicht alle Dateien wurden überprüft',
+  checkedOnly: (count) => `Nur der Inhalt der ersten ${count} Dateien wurde überprüft.`,
   risksInArchive: (count) =>
     count === 1 ? '1 Datei hier sieht verdächtig aus:' : `${count} Dateien hier sehen verdächtig aus:`,
   continueAnyway: 'Trotzdem fortfahren',

@@ -34,7 +34,7 @@ import {
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
 import { combine, PdfError, type MissingPages } from '@/lib/pdf'
-import { findRisks, type Finding } from '@/lib/risk'
+import { findRisks, type RiskReport } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
 import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
 import { restoreItems, splitByOrigin } from '@/lib/restore'
@@ -121,7 +121,8 @@ const makeOpened = shallowRef<() => Promise<File | null>>(async () => null)
 /** Zips with edits that are not written back yet. */
 const changedZips = shallowRef<ReadonlySet<ZipArchive>>(new Set())
 /** Suspicious files in the opened archive. */
-const archiveRisks = shallowRef<Finding[]>([])
+const NO_RISKS: RiskReport = { findings: [], checkedOnly: null }
+const archiveRisks = shallowRef(NO_RISKS)
 /** Files in the open folder that were never written completely. */
 const incomplete = shallowRef<Leftover[]>([])
 /** Changed files in each working copy that have not been downloaded yet. */
@@ -380,10 +381,10 @@ watch(
   async ([zip, locked], _, onCleanup) => {
     let stopped = false
     onCleanup(() => (stopped = true))
-    archiveRisks.value = []
+    archiveRisks.value = NO_RISKS
     if (!zip) return
-    const findings = await findRisks(await zip.root.list(), !locked).catch(() => [])
-    if (!stopped) archiveRisks.value = findings
+    const report = await findRisks(await zip.root.list(), !locked).catch(() => NO_RISKS)
+    if (!stopped) archiveRisks.value = report
   },
 )
 
@@ -1212,12 +1213,12 @@ const SHOWN_NAMES = 8
 
 /** Warns before suspicious files are put on this PC. */
 async function acceptsRisks(items: Entry[]): Promise<boolean> {
-  const findings = await findRisks(items, true).catch(() => [])
-  if (!findings.length) return true
+  const { findings, checkedOnly } = await findRisks(items, true).catch(() => NO_RISKS)
+  if (!findings.length && !checkedOnly) return true
   const shown = findings.slice(0, SHOWN_NAMES)
   const answer = await ask({
-    title: t.value.risksTitle(findings.length),
-    body: t.value.risksBody,
+    title: findings.length ? t.value.risksTitle(findings.length) : t.value.partlyChecked,
+    body: [checkedOnly && t.value.checkedOnly(checkedOnly), t.value.risksBody].filter(Boolean).join(' '),
     list: shown.map(({ path, risk }) => ({ name: path, text: t.value.risks[risk.reason](risk.actual) })),
     more: findings.length - shown.length,
     confirm: t.value.continueAnyway,
