@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs'
 import { IDBFactory } from 'fake-indexeddb'
 import { JSDOM } from 'jsdom'
 import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ArchiveError, openArchive } from '../archives'
-import { checksum, type Algorithm } from '../checksum'
+import { checksum, ChecksumError, type Algorithm } from '../checksum'
 import { fileEntry, type FileEntry } from '../folders'
 import { OfficeTooLargeError, readDocument } from '../office'
 import { readText, TEXT_LIMIT } from '../preview'
@@ -249,6 +249,31 @@ describe('checksums', () => {
     const content = 'web files '.repeat(20_000)
     const expected = createHash(other).update(content).digest('hex')
     expect(await checksum(fileEntry(new File([content], 'a')), algorithm)).toBe(expected)
+  })
+})
+
+describe('checksums without WebAssembly', () => {
+  beforeEach(() => vi.stubGlobal('WebAssembly', undefined))
+  afterEach(() => vi.unstubAllGlobals())
+  const content = 'web files '.repeat(20_000)
+
+  it.each([
+    ['SHA-1', 'sha1'],
+    ['SHA-256', 'sha256'],
+    ['SHA-384', 'sha384'],
+    ['SHA-512', 'sha512'],
+  ] as [Algorithm, string][])('%s is calculated by the browser', async (algorithm, other) => {
+    const expected = createHash(other).update(content).digest('hex')
+    expect(await checksum(fileEntry(new File([content], 'a')), algorithm)).toBe(expected)
+  })
+
+  it('says why MD5 and a large file are not possible', async () => {
+    const entry = fileEntry(new File([content], 'a'))
+    await expect(checksum(entry, 'MD5')).rejects.toEqual(new ChecksumError('algorithm'))
+    const read = vi.fn(entry.read)
+    const large = { ...entry, size: 501 * 1024 * 1024, read }
+    await expect(checksum(large, 'SHA-256')).rejects.toEqual(new ChecksumError('large'))
+    expect(read).not.toHaveBeenCalled()
   })
 })
 
