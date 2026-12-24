@@ -500,6 +500,8 @@ export const fr: Messages = {
     `Une partie de ces pages ne peut pas être affichée ici et manque donc dans l’image : ${pages}.`,
   blackedOutRepeated: (pages) =>
     `Un élément que vous avez noirci se trouve peut-être aussi sur ces pages : ${pages}. Il y est toujours.`,
+  blackedOutPictures: (pages) =>
+    `Une image ou un dessin que vous avez noirci se trouve peut-être aussi sur ces pages : ${pages}. Il y est toujours. Noircissez-le là aussi.`,
   blackedOutCopy: 'Cette action est irréversible, enregistrez donc un nouveau fichier. L’original reste tel quel, avec les informations privées.',
   backToEditing: 'Revenir aux modifications',
   saveAsNewPdf: 'Enregistrer dans un nouveau PDF',

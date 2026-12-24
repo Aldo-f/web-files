@@ -36,6 +36,9 @@ async function textsOf(file: Buffer) {
   return texts
 }
 
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
 const secrets = ['Account 12345678', 'ANSWER', 'AUTHOR', 'ATTACHED']
 
 async function makePrivate(repeats = false) {
@@ -132,4 +135,22 @@ test('places, moves and resizes a box with the keyboard', async ({ page }) => {
 
   const saved = await saveCopy(page)
   for (const secret of secrets) expect(isInside(saved, secret), secret).toBe(false)
+})
+
+test('warns when a picture under a box is also on another page', async ({ page }) => {
+  const document = await PDFDocument.create()
+  const image = await document.embedPng(PNG)
+  for (const [x, y] of [[80, 80], [10, 10], [0, 0]] as const) {
+    const sheet = document.addPage([200, 200])
+    if (x) sheet.drawImage(image, { x, y, width: 40, height: 40 })
+    else sheet.drawText('Other words')
+  }
+  await openFiles(page, testFile('private.pdf', await document.save()))
+  await page.getByRole('button', { name: 'Edit pages' }).click()
+  await page.getByRole('button', { name: 'Page 1', exact: true }).click()
+  await page.getByRole('button', { name: 'Add text or signature, or black out' }).click()
+  await page.getByRole('button', { name: 'Black out' }).click()
+  await page.getByRole('button', { name: 'Add a box' }).click()
+  await showResult(page)
+  await expect(page.getByText('A picture or drawing that you blacked out may also be on these pages: 2.')).toBeVisible()
 })

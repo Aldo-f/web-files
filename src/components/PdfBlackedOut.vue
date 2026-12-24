@@ -39,6 +39,7 @@ onBeforeUnmount(() => {
     <h3 ref="title" tabindex="-1">{{ t.blackedOut }}</h3>
     <p>{{ t.blackedOutHelp(formatPages(result.replaced)) }}</p>
     <p v-if="result.repeated.length" class="problem">{{ t.blackedOutRepeated(formatPages(result.repeated)) }}</p>
+    <p v-if="result.pictures.length" class="problem">{{ t.blackedOutPictures(formatPages(result.pictures)) }}</p>
     <p v-if="result.incomplete.length" class="problem">{{ t.blackedOutIncomplete(formatPages(result.incomplete)) }}</p>
     <p>{{ t.blackedOutCopy }}</p>
     <div class="actions">

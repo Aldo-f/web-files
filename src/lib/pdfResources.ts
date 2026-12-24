@@ -24,21 +24,39 @@ function skipText(content: string, start: number) {
   return content.length
 }
 
+/** One of these: a name, an operator or number, or the bytes of a picture between the instructions. */
+interface Token {
+  name?: string
+  operator?: string
+  inline?: string
+}
+
+/** The parts of drawing instructions, without texts and comments. */
+export function tokensOf(content: string): Token[] {
+  const found: Token[] = []
+  const token = /%[^\r\n]*|\/([^\s()<>[\]{}/%]*)|<[0-9a-fA-F\s]*>|\(|([^\s()<>[\]{}/%]+)/g
+  for (let match = token.exec(content); match; match = token.exec(content)) {
+    const [text, name, operator] = match
+    if (text === '(') token.lastIndex = skipText(content, match.index)
+    else if (name !== undefined) found.push({ name: plainName(name) })
+    else if (operator === 'ID') {
+      // The picture that follows can have any bytes.
+      const start = token.lastIndex
+      const end = /\sEI(?=\s|$)/g
+      end.lastIndex = start
+      token.lastIndex = end.exec(content) ? end.lastIndex : content.length
+      found.push({ inline: content.slice(start, token.lastIndex) })
+    } else if (operator !== undefined) found.push({ operator })
+  }
+  return found
+}
+
 export function usedNames(content: string): Used {
   const used: Used = { names: new Set(), drawn: new Set() }
-  const token = /%[^\r\n]*|\/([^\s()<>[\]{}/%]*)|<[0-9a-fA-F\s]*>|\(|[^\s()<>[\]{}/%]+/g
   let last = ''
-  for (let match = token.exec(content); match; match = token.exec(content)) {
-    const [text, name] = match
-    if (text === '(') token.lastIndex = skipText(content, match.index)
-    else if (name !== undefined) used.names.add((last = plainName(name)))
-    else if (text === 'Do') used.drawn.add(last)
-    else if (text === 'ID') {
-      // The picture that follows can have any bytes.
-      const end = /\sEI(?=\s|$)/g
-      end.lastIndex = token.lastIndex
-      token.lastIndex = end.exec(content) ? end.lastIndex : content.length
-    }
+  for (const { name, operator } of tokensOf(content)) {
+    if (name !== undefined) used.names.add((last = name))
+    else if (operator === 'Do') used.drawn.add(last)
   }
   return used
 }

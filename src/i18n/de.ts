@@ -500,6 +500,8 @@ export const de: Messages = {
     `Ein Teil dieser Seiten kann hier nicht angezeigt werden und fehlt daher im Bild: ${pages}.`,
   blackedOutRepeated: (pages) =>
     `Etwas, das Sie geschwärzt haben, steht möglicherweise auch auf diesen Seiten: ${pages}. Dort ist es noch vorhanden.`,
+  blackedOutPictures: (pages) =>
+    `Ein Bild oder eine Zeichnung, die Sie geschwärzt haben, ist möglicherweise auch auf diesen Seiten: ${pages}. Dort ist es noch vorhanden. Schwärzen Sie es auch dort.`,
   blackedOutCopy: 'Das kann nicht rückgängig gemacht werden, speichern Sie daher eine neue Datei. Das Original bleibt unverändert, mit den privaten Angaben.',
   backToEditing: 'Zurück zum Bearbeiten',
   saveAsNewPdf: 'Als neue PDF-Datei speichern',

@@ -398,7 +398,7 @@ const edgesOf = ({ x, y, width, height }: ReturnType<PDFPage['getCropBox']>) => 
 })
 
 /** The part of the page that is shown. A crop box can be larger than the page itself. */
-function shownBox(page: PDFPage) {
+export function shownBox(page: PDFPage) {
   const [crop, media] = [edgesOf(page.getCropBox()), edgesOf(page.getMediaBox())]
   const left = Math.max(crop.left, media.left)
   const bottom = Math.max(crop.bottom, media.bottom)

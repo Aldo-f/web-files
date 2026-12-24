@@ -1,12 +1,13 @@
 import type { PDFDocument, PDFObject, PDFPage, PDFRef } from 'pdf-lib'
 import {
   changePages, dropUnused, erasePages, extractPages, isBox, keepInherited, loadLibrary, MAX_PAGE_SIDE, openPdf,
-  PdfError, quarterTurns, toFile, type BlackBox, type Library, type PageChoice, type Placed, type Stamp,
+  PdfError, toFile, type BlackBox, type Library, type PageChoice, type Placed, type Stamp,
 } from './pdf'
 import { itemsOf, reachable } from './pdfCleanup'
 import { removeUnusedLayers } from './pdfLayers'
 import { openPages, type PageText, type PdfPages } from './pdfPages'
 import { keepOnlyPages } from './pdfPrivate'
+import { pagesWithSamePicture, turnArea } from './pdfRepeats'
 import { pruneResources } from './pdfResources'
 
 /** A JPG that takes the place of a page. The size is in points. */
@@ -159,11 +160,7 @@ const QUALITY = 0.9
 
 /** Where a box is on the page as it is shown now. It turns along with the page. */
 export function shownArea({ x, y, width, height, turn }: BlackBox, pageTurn: number): Area {
-  let area = { x, y, width, height }
-  for (let left = quarterTurns(pageTurn - turn); left > 0; left--) {
-    area = { x: 1 - area.y - area.height, y: area.x, width: area.height, height: area.width }
-  }
-  return area
+  return turnArea({ x, y, width, height }, pageTurn - turn)
 }
 
 async function takePicture(pages: PdfPages, index: number, areas: Area[]) {
@@ -192,31 +189,38 @@ async function takePicture(pages: PdfPages, index: number, areas: Area[]) {
 const MIN_LENGTH = 4
 const plain = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
 
-/** The words that are mostly under a box. */
-export function coveredText({ text, start, end }: PageText, areas: Area[]): string {
-  const isCovered = (position: number) => {
+/** The words that are mostly under a box, and the other words that are on the page. */
+export function splitText({ text, start, end }: PageText, areas: Area[]): { covered: string; visible: string } {
+  const isIn = (position: number, area: Area) => {
     const part = (position + 0.5) / text.length
     const [x, y] = [start.x + (end.x - start.x) * part, start.y + (end.y - start.y) * part]
-    return areas.some((area) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height)
+    return x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height
   }
-  const words = [...text.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
-    const covered = Array.from(word, (_, offset) => isCovered(index + offset)).filter(Boolean)
-    return covered.length * 2 >= word.length
-  })
-  return plain(words.map(([word]) => word).join(' '))
+  const wordsIn = (places: Area[]) =>
+    [...text.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+      const inside = Array.from({ length: word.length }, (_, offset) => places.some((area) => isIn(index + offset, area)))
+      return inside.filter(Boolean).length * 2 >= word.length
+    })
+  const covered = wordsIn(areas)
+  const visible = wordsIn([{ x: 0, y: 0, width: 1, height: 1 }]).filter((word) => !covered.some(({ index }) => index === word.index))
+  const [under, left] = [covered, visible].map((words) => plain(words.map(([word]) => word).join(' ')))
+  return { covered: under!, visible: left! }
 }
 
+/** Pages that still show a text that is under a box, also on the picture of a page. */
 async function findRepeated(before: PdfPages, after: PdfPages, areas: Map<number, Area[]>): Promise<number[]> {
   const removed = new Set<string>()
+  const left = new Map<number, string>()
   for (const [index, boxes] of areas) {
-    for (const piece of await before.texts(index)) removed.add(coveredText(piece, boxes))
+    const pieces = (await before.texts(index)).map((piece) => splitText(piece, boxes))
+    for (const { covered } of pieces) removed.add(covered)
+    left.set(index, plain(pieces.map(({ visible }) => visible).join(' ')))
   }
   const texts = [...removed].filter((text) => text.length >= MIN_LENGTH)
   const found: number[] = []
   if (!texts.length) return found
   for (let index = 0; index < after.count; index++) {
-    if (areas.has(index)) continue
-    const page = plain((await after.texts(index)).map(({ text }) => text).join(' '))
+    const page = left.get(index) ?? plain((await after.texts(index)).map(({ text }) => text).join(' '))
     if (texts.some((text) => page.includes(text))) found.push(index)
   }
   return found
@@ -247,8 +251,10 @@ export interface BlackedOut {
   replaced: number[]
   /** Pages with a part that can't be drawn here, so the picture misses it. */
   incomplete: number[]
-  /** Other pages that have a text that was under a box, or a form field that was on a replaced page. */
+  /** Pages that still have a text that was under a box, or a form field that was on a replaced page. */
   repeated: number[]
+  /** Pages that still have a picture or drawing that was under a box. */
+  pictures: number[]
 }
 
 /** Saves these pages without anything that is under a box. `isPart` is for a new PDF with only some pages. */
@@ -283,7 +289,13 @@ export async function blackOut(
         ...(await findRepeated(before, after, areas)),
         ...(await pagesWithSameField(draft, (index) => areas.has(index))),
       ])
-      return { file: result, replaced: [...areas.keys()], incomplete, repeated: [...repeated].toSorted((a, b) => a - b) }
+      return {
+        file: result,
+        replaced: [...areas.keys()],
+        incomplete,
+        repeated: [...repeated].toSorted((a, b) => a - b),
+        pictures: await pagesWithSamePicture(draft, result, areas),
+      }
     } finally {
       after.close()
     }

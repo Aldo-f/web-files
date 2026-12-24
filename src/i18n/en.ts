@@ -498,6 +498,8 @@ export const en = {
     `Part of these pages can’t be shown here, so it is missing in the picture: ${pages}.`,
   blackedOutRepeated: (pages: string) =>
     `Something that you blacked out may also be on these pages: ${pages}. It is still there.`,
+  blackedOutPictures: (pages: string) =>
+    `A picture or drawing that you blacked out may also be on these pages: ${pages}. It is still there. Black it out there too.`,
   blackedOutCopy: 'This can’t be undone, so save it as a new file. The original stays as it is, with the private parts.',
   backToEditing: 'Back to editing',
   saveAsNewPdf: 'Save as a new PDF',

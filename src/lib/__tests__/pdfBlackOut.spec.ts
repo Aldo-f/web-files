@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { inflateSync } from 'node:zlib'
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFString, type PDFPage, type PDFRawStream } from 'pdf-lib'
+import { degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFString, type PDFPage, type PDFRawStream } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { coveredText, pagesWithSameField, replaceByPictures, shownArea } from '../pdfBlackOut'
+import { pagesWithSameField, replaceByPictures, shownArea, splitText } from '../pdfBlackOut'
+import { pagesWithSamePicture } from '../pdfRepeats'
 import { usedNames } from '../pdfResources'
 
 /** Only the start of a JPG, which is all that the library reads. */
@@ -174,6 +175,61 @@ describe('a page that becomes a picture', () => {
   })
 })
 
+describe('a picture that is on more pages', () => {
+  const box = (x: number, y: number) => [{ x, y, width: 0.1, height: 0.1 }]
+  /** Draws at the top left (20 to 60 of 200 points) of a page, and at the bottom right (140 to 180). */
+  const TOP = 'q 40 0 0 40 20 140 cm /Pic Do Q'
+  const BOTTOM = 'q 40 0 0 40 140 20 cm /Pic Do Q'
+
+  async function check(contents: string[], areas: [number, ReturnType<typeof box>][], change: (doc: PDFDocument) => void = () => {}) {
+    const doc = await PDFDocument.create()
+    // Every page has its own copy, as programs that join files make it.
+    for (const content of contents) {
+      const page = doc.addPage([200, 200])
+      page.node.set(PDFName.of('Resources'), doc.context.obj({ XObject: { Pic: imageOf(doc, 'SCAN'), Other: imageOf(doc, 'LOGO') } }))
+      page.node.set(PDFName.Contents, stream(doc, content))
+    }
+    change(doc)
+    const file = await saveAs(doc)
+    const result = await replaceByPictures(file, 'new.pdf', new Map(areas.map(([index]) => [index, picture])))
+    return pagesWithSamePicture(file, result, new Map(areas))
+  }
+
+  it('is found on the other pages, but only when it is under a box', async () => {
+    expect(await check([TOP, BOTTOM, '/Other Do', TOP], [[0, box(0.2, 0.2)]])).toEqual([1, 3])
+    expect(await check([TOP, BOTTOM], [[0, box(0.8, 0.8)]])).toEqual([])
+  })
+
+  it('is found next to the box, and on another page with a box somewhere else', async () => {
+    expect(await check([`${TOP} ${BOTTOM}`, '/Other Do'], [[0, box(0.2, 0.2)]])).toEqual([0])
+    expect(await check([TOP, BOTTOM], [[0, box(0.2, 0.2)], [1, box(0.2, 0.2)]])).toEqual([1])
+    expect(await check([TOP, BOTTOM], [[0, box(0.2, 0.2)], [1, box(0.8, 0.8)]])).toEqual([])
+  })
+
+  it('is found on a turned page, in a group, in a note and between the instructions', async () => {
+    expect(await check([TOP, TOP], [[0, box(0.7, 0.2)]], (doc) => doc.getPage(0).setRotation(degrees(90)))).toEqual([1])
+    const group = (doc: PDFDocument) => {
+      const list = doc.getPage(0).node.Resources()!.lookup(PDFName.of('XObject'), PDFDict)
+      const inner = { XObject: { Pic: list.get(PDFName.of('Pic'))! } }
+      list.set(PDFName.of('Group'), stream(doc, TOP, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 200, 200], Matrix: [1, 0, 0, 1, 100, 0], Resources: inner }))
+    }
+    expect(await check(['/Group Do', TOP], [[0, box(0.7, 0.2)]], group)).toEqual([1])
+    expect(await check(['/Group Do', TOP], [[0, box(0.2, 0.2)]], group)).toEqual([])
+    const note = (doc: PDFDocument) => {
+      const page = doc.getPage(0)
+      const look = stream(doc, 'q /Pic Do Q', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1], Resources: { XObject: { Pic: imageOf(doc, 'SCAN') } } })
+      page.node.set(PDFName.Annots, doc.context.obj([{ Type: 'Annot', Subtype: 'Stamp', Rect: [20, 140, 60, 180], AP: { N: look } }] as never))
+    }
+    expect(await check(['', TOP], [[0, box(0.2, 0.2)]], note)).toEqual([1])
+    const inline = 'q 40 0 0 40 20 140 cm BI /W 1 /H 1 /BPC 8 /CS /G ID x EI Q'
+    expect(await check([inline, `1 w ${inline}`], [[0, box(0.2, 0.2)]])).toEqual([1])
+  })
+
+  it('is found when it is drawn with lines', async () => {
+    expect(await check(['0 0 m 9 9 l S', '0 0 m 9 9 l S', '1 w'], [[0, box(0.2, 0.2)]])).toEqual([1])
+  })
+})
+
 describe('names in drawing instructions', () => {
   it('skips texts, comments and pictures between them', () => {
     const { names, drawn } = usedNames('/F1 12 Tf (a \\) /No Do (x)) Tj % /No Do\n/A#42 Do BI /W 1 ID /No Do \x01 EI /Last Do')
@@ -196,7 +252,7 @@ describe('boxes', () => {
 
   it('cover the words that are mostly under them', () => {
     const line = { text: 'Account 12345678 end', start: { x: 0, y: 0.5 }, end: { x: 1, y: 0.5 } }
-    expect(coveredText(line, [{ x: 0.42, y: 0.45, width: 0.36, height: 0.1 }])).toBe('12345678')
-    expect(coveredText(line, [{ x: 0.42, y: 0.6, width: 0.36, height: 0.1 }])).toBe('')
+    expect(splitText(line, [{ x: 0.42, y: 0.45, width: 0.36, height: 0.1 }])).toEqual({ covered: '12345678', visible: 'account end' })
+    expect(splitText(line, [{ x: 0.42, y: 0.6, width: 0.36, height: 0.1 }])).toEqual({ covered: '', visible: 'account 12345678 end' })
   })
 })

@@ -500,6 +500,8 @@ export const nl: Messages = {
     `Een deel van deze pagina’s kan hier niet worden getoond en ontbreekt dus in de afbeelding: ${pages}.`,
   blackedOutRepeated: (pages) =>
     `Iets dat je zwart hebt gemaakt, staat misschien ook op deze pagina’s: ${pages}. Daar staat het nog.`,
+  blackedOutPictures: (pages) =>
+    `Een afbeelding of tekening die je zwart hebt gemaakt, staat misschien ook op deze pagina’s: ${pages}. Daar staat ze nog. Maak ze ook daar zwart.`,
   blackedOutCopy: 'Dit kan niet ongedaan worden gemaakt, dus sla het op als nieuw bestand. Het origineel blijft zoals het is, met de privégegevens.',
   backToEditing: 'Terug naar bewerken',
   saveAsNewPdf: 'Opslaan als nieuwe pdf',
