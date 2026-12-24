@@ -37,12 +37,15 @@ export const en = {
 
   // Welcome
   welcomeTitle: 'Open a file, a zip or a folder',
-  openFilesHelp:
-    'View or edit copies of files and zips. The originals don’t change, even when you delete something here, unless you choose to replace one when you save. Download the result to keep your edits. You can also drop files here.',
-  checkDownloadsHelp:
-    'Pick your Downloads folder to look through a copy of it. Deleting or editing here doesn’t change the real folder. The browser calls this “upload”, but your files stay on this PC.',
-  addFolderHelp:
-    'Work on the real files in a folder or on a USB drive. Edits, moves and deletions happen to the files themselves. The browser usually remembers the folder. It doesn’t let you add the Downloads folder itself. Use “Check Downloads” for that.',
+  continueIn: 'Continue in',
+  openFilesHelp: 'View or edit files and zips. Download the result to keep it.',
+  checkDownloadsHelp: 'Look through your Downloads folder and spot suspicious files.',
+  workInFolder: 'Work in a folder or USB drive',
+  workInFolderHelp: 'Rename, move and delete the files themselves.',
+  worksOnCopy: 'Works on a copy',
+  changesRealFiles: 'Changes the real files',
+  dropAnywhere: 'Or drop files anywhere on this page.',
+  uploadNote: 'The browser may call opening files “upload”, but they are never sent to a server.',
   addFolderUnsupported:
     'This browser can’t work directly in a folder. Use Edge or Chrome on a computer for that.',
 

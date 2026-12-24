@@ -20,5 +20,5 @@ test('opens the licenses of the software in the site, also without a connection'
   }
   // The site itself still opens too.
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
 })
