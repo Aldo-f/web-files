@@ -282,6 +282,7 @@ export const fr: Messages = {
     inUse: 'Un autre programme est en train de l’utiliser. Fermez ce programme et réessayez.',
     noSpace: 'L’espace libre est insuffisant. Supprimez des fichiers, ou choisissez un autre lecteur.',
     badName: 'Le navigateur n’autorise pas ce nom de fichier ou ce type de fichier.',
+    longName: 'Ce nom est trop long pour que le navigateur puisse l’écrire.',
     unsafe: 'Le navigateur a bloqué ce fichier, le jugeant dangereux.',
     otherPassword: 'Il a un autre mot de passe que celui que vous avez saisi. Ouvrez à nouveau l’archive avec ce mot de passe.',
     missingPart:

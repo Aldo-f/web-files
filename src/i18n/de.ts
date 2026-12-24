@@ -282,6 +282,7 @@ export const de: Messages = {
     inUse: 'Ein anderes Programm verwendet die Datei gerade. Schließen Sie dieses Programm und versuchen Sie es erneut.',
     noSpace: 'Es ist nicht genügend Speicherplatz vorhanden. Löschen Sie einige Dateien, oder wählen Sie ein anderes Laufwerk.',
     badName: 'Der Browser lässt diesen Dateinamen oder Dateityp nicht zu.',
+    longName: 'Dieser Name ist zu lang. Der Browser kann ihn nicht schreiben.',
     unsafe: 'Der Browser hat diese Datei als unsicher blockiert.',
     otherPassword: 'Es hat ein anderes Passwort als das eingegebene. Öffnen Sie das Archiv noch einmal mit diesem Passwort.',
     missingPart:

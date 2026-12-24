@@ -5,6 +5,7 @@ import {
   ChangedError,
   DiskFolder,
   isNotEmpty,
+  LongNameError,
   NameTakenError,
   RefusedNameError,
   removeMade,
@@ -15,7 +16,7 @@ import {
   type FileEntry,
   type Folder,
 } from './folders'
-import { exactRules, extensionOf, isGitName, NameSet } from './names'
+import { exactRules, extensionOf, isGitName, NameSet, shortName } from './names'
 import { isMissingPart } from './parts'
 import { PdfError } from './pdf'
 
@@ -75,6 +76,7 @@ export function explainError(error: unknown): string {
   }
   if (error instanceof AccessLostError) return t.value.errors.notAllowed
   if (error instanceof SourceError) return t.value.unreadableFile
+  if (error instanceof LongNameError) return t.value.errors.longName
   if (error instanceof BadNameError) return t.value.errors.badName
   if (!(error instanceof Error)) return t.value.errors.unknown
   if (isMissingPart(error)) return t.value.errors.missingPart
@@ -115,21 +117,28 @@ export function explainSaveError(error: unknown): string {
   return isGone ? t.value.pdfSourceGone : explainError(error)
 }
 
-/** Makes a new item, with the next free number when the name is taken. Returns its name. */
+/**
+ * Makes a new item, with the next free number when the name is taken, and a shorter name when the
+ * browser can't write it. Returns its name.
+ */
 export async function makeNew(
   name: string,
   taken: NameSet,
   make: (name: string) => Promise<unknown>,
   isFolder = false,
 ): Promise<string> {
+  let wanted = name
   for (;;) {
-    const free = taken.claim(name, isFolder)
+    const free = taken.claim(wanted, isFolder)
     try {
       await make(free)
       return free
     } catch (error) {
       // Another program or tab took it after `taken` was made.
-      if (!(error instanceof NameTakenError)) throw error
+      if (error instanceof NameTakenError) continue
+      const short = shortName(wanted, isFolder)
+      if (!(error instanceof LongNameError) || short === wanted) throw error
+      wanted = short
     }
   }
 }

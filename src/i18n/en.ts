@@ -282,6 +282,7 @@ export const en = {
     inUse: 'Another program is using it. Close that program and try again.',
     noSpace: 'There is not enough free space. Delete some files, or choose another drive.',
     badName: 'The browser doesn’t allow this file name or file type.',
+    longName: 'This name is too long for the browser to write.',
     unsafe: 'The browser blocked this file as unsafe.',
     otherPassword: 'It has another password than the one you typed. Open the archive again with that password.',
     missingPart:
