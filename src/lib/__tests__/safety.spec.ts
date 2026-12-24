@@ -110,6 +110,30 @@ describe('archives read by 7-Zip', () => {
     expect(error).toMatchObject({ problem: status })
   })
 
+  it('are refused at once without WebAssembly, and no worker is started', async () => {
+    const before = fakes.terminated
+    vi.stubGlobal('WebAssembly', undefined)
+    await expect(openArchive(archive, 'a.7z')).rejects.toMatchObject({ problem: 'unavailable' })
+    const zip = await openArchive(await makeZip({ 'a.txt': 'a' }), 'a.zip')
+    vi.unstubAllGlobals()
+    expect(await zip.root.names()).toEqual(['a.txt'])
+    expect(fakes.terminated).toBe(before)
+  })
+
+  it('always get an answer from the worker', async () => {
+    const postMessage = vi.fn()
+    const worker: { postMessage: typeof postMessage; onmessage?(event: unknown): Promise<void> } = { postMessage }
+    vi.stubGlobal('self', worker)
+    await import('../sevenZip.worker')
+    const data = { file: archive, name: 'a.7z', password: '', limit: 1000 }
+    await worker.onmessage!({ data })
+    expect(postMessage).toHaveBeenLastCalledWith({ status: 'damaged' })
+    vi.stubGlobal('WebAssembly', undefined)
+    await worker.onmessage!({ data })
+    vi.unstubAllGlobals()
+    expect(postMessage).toHaveBeenLastCalledWith({ status: 'unavailable' })
+  })
+
   it('stop unpacking when that is cancelled', async () => {
     // Never answers.
     fakes.unpacked = null

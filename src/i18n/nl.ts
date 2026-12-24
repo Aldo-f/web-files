@@ -228,6 +228,8 @@ export const nl: Messages = {
     count === 1 ? '1 koppeling naar een ander bestand is weggelaten.' : `${count} koppelingen naar andere bestanden zijn weggelaten.`,
   fileDamaged: 'Het is beschadigd.',
   methodUnsupported: 'Het is gecomprimeerd op een manier die hier niet wordt ondersteund.',
+  noWebAssembly:
+    'Deze browser kan alleen zips openen, omdat een onderdeel dat nodig is voor andere archieven (WebAssembly) is uitgeschakeld.',
   changesBlocked:
     'Je kunt de bestanden in deze map bekijken, maar deze browser staat hier geen wijzigingen toe. Misschien heeft de beheerder van deze pc dat ingesteld.',
   foldersBlocked:

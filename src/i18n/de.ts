@@ -225,6 +225,8 @@ export const de: Messages = {
     count === 1 ? '1 Link auf eine andere Datei wurde ausgelassen.' : `${count} Links auf andere Dateien wurden ausgelassen.`,
   fileDamaged: 'Sie ist beschädigt.',
   methodUnsupported: 'Die verwendete Komprimierung wird hier nicht unterstützt.',
+  noWebAssembly:
+    'Dieser Browser kann nur Zip-Dateien öffnen, weil eine für andere Archive benötigte Komponente (WebAssembly) deaktiviert ist.',
   changesBlocked:
     'Sie können die Dateien in diesem Ordner ansehen, aber dieser Browser erlaubt hier keine Änderungen. Vielleicht hat der Administrator dieses PCs das so eingestellt.',
   foldersBlocked:

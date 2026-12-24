@@ -223,6 +223,8 @@ export const en = {
     count === 1 ? '1 link to another file is left out.' : `${count} links to other files are left out.`,
   fileDamaged: 'It is damaged.',
   methodUnsupported: 'It is compressed in a way that isn’t supported here.',
+  noWebAssembly:
+    'This browser can only open zips, because a part it needs for other archives (WebAssembly) is turned off.',
   changesBlocked:
     'You can look at the files in this folder, but this browser doesn’t allow changes here. The administrator of this PC may have set that.',
   foldersBlocked:

@@ -276,6 +276,14 @@ describe('a .zip with another compression method', () => {
     expect(zip.hasPassword).toBe(true)
   })
 
+  it('gives the right reason without WebAssembly', async () => {
+    const packed = await pack('a.zip', FILES, '-mm=LZMA')
+    vi.stubGlobal('WebAssembly', undefined)
+    const opening = openZip(packed)
+    await expect(opening).rejects.toMatchObject({ problem: 'unsupported' })
+    vi.unstubAllGlobals()
+  })
+
   it('keeps a .tar inside as a file', async () => {
     const zip = await openZip(await pack('a.zip', { 'a.tar': await pack('a.tar', FILES) }, '-mm=LZMA'))
     expect(await zip.root.names()).toEqual(['a.tar'])

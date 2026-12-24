@@ -17,12 +17,17 @@ const start = (print: (line: string) => void) =>
     printErr: print,
   })
 
-self.onmessage = async ({ data }: MessageEvent<UnpackRequest>) => {
-  const result = await unpack(data, start).catch(
+/** Always gives an answer, because the page waits for it. */
+async function answer(request: UnpackRequest): Promise<UnpackResult> {
+  // A strict browser policy can turn it off, and then it doesn't exist at all.
+  if (typeof WebAssembly === 'undefined') return { status: 'unavailable' }
+  try {
+    return await unpack(request, start)
+  } catch (error) {
     // The most likely reason for a crash is running out of memory.
-    (error: unknown): UnpackResult => ({
-      status: error instanceof RangeError || error instanceof WebAssembly.RuntimeError ? 'large' : 'damaged',
-    }),
-  )
-  self.postMessage(result)
+    const isTooLarge = error instanceof RangeError || error instanceof WebAssembly.RuntimeError
+    return { status: isTooLarge ? 'large' : 'damaged' }
+  }
 }
+
+self.onmessage = async ({ data }: MessageEvent<UnpackRequest>) => self.postMessage(await answer(data))
