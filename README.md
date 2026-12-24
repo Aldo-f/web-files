@@ -81,6 +81,7 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 | Ctrl + Z | Undo the last delete, while its message is shown |
 | Shift + Delete | Delete permanently from an added folder |
 | Backspace | Go up one folder |
+| Back in the browser, or a back gesture | Close the open file, then go to the previous folder |
 | Ctrl + F | Find and replace, in the text editor |
 | Ctrl + S | Save, in the text editor |
 
