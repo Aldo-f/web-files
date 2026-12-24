@@ -40,6 +40,13 @@ export class UnfinishedFileError extends Error {
 /** Another program changed a file while the app was copying it. */
 export class ChangedError extends Error {}
 
+/** Writing a file failed that is too large for a disk with FAT32. */
+export class LargeFileError extends Error {
+  constructor(override readonly cause: unknown) {
+    super('Large file')
+  }
+}
+
 /** The browser can't write a file with such a long name. */
 export class LongNameError extends Error {}
 
@@ -233,6 +240,29 @@ async function realError(writable: WritableStream, error: unknown): Promise<unkn
   return found
 }
 
+/** The first size in bytes that FAT32 can't hold. */
+const FAT32_LIMIT = 2 ** 32
+
+/** These have a clear cause that has nothing to do with the size. */
+const OTHER_CAUSES = ['NotFoundError', 'NotAllowedError', 'NotReadableError', 'NoModificationAllowedError']
+
+const isAboutSize = (error: unknown) =>
+  error instanceof TypeError || (error instanceof DOMException && !OTHER_CAUSES.includes(error.name))
+
+/** `onBytes` also hears about the part that fails. */
+async function writeCounted(entry: FileEntry, target: ByteSink, onBytes: (count: number) => void, signal?: AbortSignal) {
+  const writer = target.getWriter()
+  const write = (part: Uint8Array<ArrayBuffer>) => {
+    onBytes(part.byteLength)
+    return writer.write(part)
+  }
+  try {
+    await entry.writeTo(new WritableStream({ write }), signal)
+  } finally {
+    writer.releaseLock()
+  }
+}
+
 /** The lock for writing to a file with this name. */
 export const writing = (name: string) => `write ${name}`
 
@@ -251,9 +281,12 @@ async function write(
   })
   const abort = async () => (await opening).abort()
   let writable: FileSystemWritableFileStream | undefined
+  let size = entry.size ?? 0
   try {
     writable = await wait(opening)
-    await wait(entry.writeTo(writable, signal))
+    const isKnown = entry.size !== null
+    // The size of a new zip is only known while it is written.
+    await wait(isKnown ? entry.writeTo(writable, signal) : writeCounted(entry, writable, (count) => (size += count), signal))
     signal?.throwIfAborted()
     await wait(writable.close())
     release()
@@ -262,7 +295,7 @@ async function write(
     // This can wait for ever too, for the same write. Until then, the file stays in use.
     const aborting = abort().catch(() => {}).then(release)
     await Promise.race([aborting, pause(ABORT_LIMIT)])
-    throw reason
+    throw writable && !signal?.aborted && size >= FAT32_LIMIT && isAboutSize(reason) ? new LargeFileError(reason) : reason
   }
 }
 

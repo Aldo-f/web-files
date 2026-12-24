@@ -285,6 +285,8 @@ export const fr: Messages = {
     changed: 'Un autre programme l’a modifié entre-temps.',
     inUse: 'Un autre programme est en train de l’utiliser. Fermez ce programme et réessayez.',
     noSpace: 'L’espace libre est insuffisant. Supprimez des fichiers, ou choisissez un autre lecteur.',
+    disk: 'Le disque a signalé une erreur. Réessayez ou utilisez un autre disque.',
+    largeFile: 'Ce disque n’accepte peut-être pas les fichiers de plus de 4 Go (FAT32). Utilisez un autre disque ou formatez-le en exFAT. Le formatage efface tout son contenu.',
     badName: 'Le navigateur n’autorise pas ce nom de fichier ou ce type de fichier.',
     longName: 'Ce nom est trop long pour que le navigateur puisse l’écrire.',
     unsafe: 'Le navigateur a bloqué ce fichier, le jugeant dangereux.',

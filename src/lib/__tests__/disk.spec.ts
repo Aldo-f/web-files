@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type Folder } from '../folders'
+import { type ByteSink, DiskFolder, fileEntry, MemoryFolder, NameTakenError, type Entry, type Folder } from '../folders'
 import { copyEntries, deleteEntries, explainError, moveEntries, renameEntry, StoppedError } from '../operations'
 import { findLeftovers, removeLeftovers } from '../leftovers'
 import { DiskTrash, ORIGIN, TRASH } from '../trash'
@@ -211,6 +211,39 @@ describe('copying and moving on disk', () => {
     const from = await openFolder(folder, 'from')
     expect(await copyEntries(await from.list(), folder)).toMatchObject([{ name: 'b.txt', reason: full }])
     expect(disk.contents()).toEqual({ 'a.txt': 'old', 'from/b.txt': 'b' })
+  })
+
+  it('names the limit of 4 GB when a larger file fails, and only then', async () => {
+    const limit = 'This disk may not accept files over 4 GB (FAT32). Use another disk or format it as exFAT. Formatting erases everything on it.'
+    const reasonFor = async (error: string, size: number) => {
+      disk.fail('write', 'a.iso', error)
+      const [failure] = await copyEntries([{ ...text('a.iso', 'a'), size }], folder)
+      return failure!.reason
+    }
+    const large = 2 ** 32
+    expect(await reasonFor('InvalidStateError', large)).toBe(`The disk gave an error. Try again, or use another disk. ${limit}`)
+    expect(await reasonFor('QuotaExceededError', large)).toBe(`There is not enough free space. Delete some files, or choose another drive. ${limit}`)
+    expect(await reasonFor('InvalidStateError', large - 1)).toBe('The disk gave an error. Try again, or use another disk.')
+    expect(await reasonFor('NotFoundError', large)).toBe('It no longer exists. Refresh the list.')
+    expect(disk.contents()).toEqual({})
+  })
+
+  it('counts a zip while it is written, because its size is not known before', async () => {
+    const part = Object.defineProperty(new Uint8Array(1), 'byteLength', { value: 2 ** 31 })
+    const writeTo = async (target: ByteSink) => {
+      const writer = target.getWriter()
+      for (let count = 0; count < 2; count++) await writer.write(part)
+      writer.releaseLock()
+    }
+    const zip = { ...text('a.zip', ''), size: null, writeTo }
+    let writes = 0
+    const fail = () => ++writes && disk.fail('write', 'a.zip', 'InvalidStateError')
+    disk.when('write', 'a.zip', () => disk.when('write', 'a.zip', fail))
+    expect(explainError(await folder.createFile('a.zip', zip).catch((error: unknown) => error))).toContain('FAT32')
+    expect(writes).toBe(1)
+    disk.repair()
+    await folder.createFile('b.zip', { ...zip, name: 'b.zip' })
+    expect(Object.keys(disk.contents())).toEqual(['b.zip'])
   })
 
   it('names a full disk when a zip fails halfway', async () => {

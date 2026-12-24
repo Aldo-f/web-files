@@ -285,6 +285,8 @@ export const de: Messages = {
     changed: 'Ein anderes Programm hat die Datei inzwischen geändert.',
     inUse: 'Ein anderes Programm verwendet die Datei gerade. Schließen Sie dieses Programm und versuchen Sie es erneut.',
     noSpace: 'Es ist nicht genügend Speicherplatz vorhanden. Löschen Sie einige Dateien, oder wählen Sie ein anderes Laufwerk.',
+    disk: 'Der Datenträger hat einen Fehler gemeldet. Versuchen Sie es erneut oder verwenden Sie einen anderen Datenträger.',
+    largeFile: 'Dieser Datenträger akzeptiert möglicherweise keine Dateien über 4 GB (FAT32). Verwenden Sie einen anderen Datenträger oder formatieren Sie ihn als exFAT. Beim Formatieren wird alles darauf gelöscht.',
     badName: 'Der Browser lässt diesen Dateinamen oder Dateityp nicht zu.',
     longName: 'Dieser Name ist zu lang. Der Browser kann ihn nicht schreiben.',
     unsafe: 'Der Browser hat diese Datei als unsicher blockiert.',

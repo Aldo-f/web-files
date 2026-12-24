@@ -67,6 +67,18 @@ test('two tabs that move the same names to one folder keep every file', async ({
   expect(await readFolder(page, 'two')).toEqual([])
 })
 
+test('writes a new zip to a folder on disk', async ({ page }) => {
+  await openDisk(page)
+  await writeFiles(page, { 'pack/a.txt': 'text a', 'pack/b.txt': 'text b' })
+  await page.getByRole('button', { name: 'Add folder' }).first().click()
+  await page.getByRole('checkbox', { name: 'Select all' }).check()
+  await page.getByRole('button', { name: 'Create zip' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Create zip' }).click()
+  await page.getByRole('button', { name: 'pack.zip', exact: true }).click()
+  await page.getByRole('button', { name: 'pack', exact: true }).last().click()
+  await expect(page.getByRole('button', { name: 'b.txt', exact: true })).toBeVisible()
+})
+
 test('Stop during a rename leaves the folder as it was', async ({ page }) => {
   await openDisk(page)
   await turnOffMove(page)

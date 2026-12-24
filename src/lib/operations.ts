@@ -5,6 +5,7 @@ import {
   ChangedError,
   DiskFolder,
   isNotEmpty,
+  LargeFileError,
   LongNameError,
   NameTakenError,
   RefusedNameError,
@@ -76,6 +77,7 @@ export function explainError(error: unknown): string {
   }
   if (error instanceof AccessLostError) return t.value.errors.notAllowed
   if (error instanceof SourceError) return t.value.unreadableFile
+  if (error instanceof LargeFileError) return `${explainError(error.cause)} ${t.value.errors.largeFile}`
   if (error instanceof LongNameError) return t.value.errors.longName
   if (error instanceof BadNameError) return t.value.errors.badName
   if (!(error instanceof Error)) return t.value.errors.unknown
@@ -98,6 +100,8 @@ export function explainError(error: unknown): string {
       return t.value.errors.inUse
     case 'QuotaExceededError':
       return t.value.errors.noSpace
+    case 'InvalidStateError':
+      return t.value.errors.disk
     case 'TimeoutError':
       return t.value.errors.noAnswer
     case 'AbortError':

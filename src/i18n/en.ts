@@ -285,6 +285,8 @@ export const en = {
     changed: 'Another program changed it in the meantime.',
     inUse: 'Another program is using it. Close that program and try again.',
     noSpace: 'There is not enough free space. Delete some files, or choose another drive.',
+    disk: 'The disk gave an error. Try again, or use another disk.',
+    largeFile: 'This disk may not accept files over 4 GB (FAT32). Use another disk or format it as exFAT. Formatting erases everything on it.',
     badName: 'The browser doesn’t allow this file name or file type.',
     longName: 'This name is too long for the browser to write.',
     unsafe: 'The browser blocked this file as unsafe.',
