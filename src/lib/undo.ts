@@ -33,7 +33,7 @@ export async function spotOf(folder: Folder, level: Level | null): Promise<Spot>
 async function openSpot({ level, names }: Spot): Promise<Folder> {
   let folder = level.folder
   for (const name of names) {
-    const entry = (await folder.list()).find((item) => item.kind === 'directory' && item.name === name)
+    const entry = (await folder.list({ onlyNames: true })).find((item) => item.kind === 'directory' && item.name === name)
     if (entry?.kind !== 'directory') throw new DOMException(name, 'NotFoundError')
     folder = await entry.open()
   }

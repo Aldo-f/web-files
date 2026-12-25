@@ -36,7 +36,7 @@ export async function* searchBelow(
     const found = await next()
       .then(async (inner) => {
         const folders = inner.map(({ folder }) => folder)
-        return { inner, entries: await withoutOrigin(folders, await folders.at(-1)!.list()) }
+        return { inner, entries: await withoutOrigin(folders, await folders.at(-1)!.list({ onlyNames: true })) }
       })
       .catch(() => null)
     if (!found) {

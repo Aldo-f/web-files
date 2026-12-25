@@ -109,6 +109,7 @@ export const en = {
   selectAll: 'Select all',
   select: (name: string) => `Select ${name}`,
   loadingFiles: 'Loading files…',
+  loadingDetails: 'Sizes and dates are still loading. Until then, files are in order of name.',
   noMatches: (search: string) => `No names here contain “${search}”.`,
   emptyFolder: 'This folder is empty.',
   dropHere: 'Drop files here to add them.',

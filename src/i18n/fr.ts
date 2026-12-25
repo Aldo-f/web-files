@@ -109,6 +109,7 @@ export const fr: Messages = {
   selectAll: 'Tout sélectionner',
   select: (name) => `Sélectionner ${name}`,
   loadingFiles: 'Chargement des fichiers…',
+  loadingDetails: 'Les tailles et les dates sont en cours de chargement. En attendant, les fichiers sont triés par nom.',
   noMatches: (search) => `Aucun nom ici ne contient « ${search} ».`,
   emptyFolder: 'Ce dossier est vide.',
   dropHere: 'Déposez des fichiers ici pour les ajouter.',

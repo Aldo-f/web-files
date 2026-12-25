@@ -67,7 +67,7 @@ const holdsOpenFolder = ({ level }: Start) => openPath.value.some(({ folder }) =
 async function show(next: Folder[]) {
   problem.value = null
   try {
-    const list = await next.at(-1)!.list()
+    const list = await next.at(-1)!.list({ onlyNames: true })
     folders.value = list
       .filter((entry) => entry.kind === 'directory' || (props.onlyReads && !entered.value && isArchive(entry)))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
