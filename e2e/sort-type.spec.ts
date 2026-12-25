@@ -61,6 +61,10 @@ test('shows the size of the list and of the selection', async ({ page }) => {
   await expect(calculate).toHaveCount(0)
   await page.getByRole('checkbox', { name: 'Select Work' }).check()
   await expect(bar).toContainText('3 selected, 200 B without folders')
+  for (const width of [900, 700, 500, 1280]) {
+    await page.setViewportSize({ width, height: 700 })
+    await expect(calculate, `${width} px`).toBeVisible()
+  }
   await calculate.click()
   await expect(bar).toContainText('3 selected, 300 B')
   await expect(calculate).toHaveCount(0)
