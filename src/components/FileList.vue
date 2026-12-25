@@ -2,11 +2,12 @@
 import { ArrowDown, ArrowUp, Ellipsis, FolderOpen } from '@lucide/vue'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { entryActions, type EntryAction, type EntryDialogs } from '@/composables/useEntryActions'
+import { useDropPlaces, useEntryDrag, type DropPlace } from '@/composables/useEntryDrag'
 import { useFiles } from '@/composables/useFiles'
 import { useLongPress } from '@/composables/useLongPress'
 import { t } from '@/i18n'
 import { successor } from '@/lib/focus'
-import { DiskFolder, type Entry } from '@/lib/folders'
+import { DiskFolder, type Entry, type FolderEntry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import { isShortcut } from '@/lib/shortcut'
@@ -29,7 +30,7 @@ const COLUMNS = [
 
 const props = defineProps<{ search: string; grid: boolean; dialogs: EntryDialogs; blocked?: boolean }>()
 const emit = defineEmits<{ searchBelow: [] }>()
-const { entries, editedHere, selected, selection, opened, loading, here, path, archive, open, goUp, rename, remove, undoDelete } =
+const { entries, editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, rename, remove, undoDelete } =
   useFiles()
 const locked = computed(() => !!archive.value?.locked)
 
@@ -261,6 +262,28 @@ function keydown(event: KeyboardEvent) {
   event.preventDefault()
 }
 
+// --- Dragging to a folder -----------------------------------------------
+
+const { canDrag, notePointer, start: startDrag, end: endDrag } = useEntryDrag()
+const { over, dropOn } = useDropPlaces()
+
+const dropKey = (entry: Entry) => `entry ${entry.name}`
+
+function placeOf(entry: FolderEntry): DropPlace {
+  return {
+    key: dropKey(entry),
+    location: current.value,
+    level: container.value!,
+    folder: null,
+    entry,
+    find: () => entry.open(),
+    // Leaving a file with changes asks something, which can't be answered while dragging.
+    enter: () => !editorChanged.value && open(entry),
+  }
+}
+
+const dropEvents = (entry: Entry) => (entry.kind === 'directory' ? dropOn(() => placeOf(entry)) : {})
+
 // --- Menu ----------------------------------------------------------------
 
 const menu = shallowRef<{ name: string; x: number; y: number } | null>(null)
@@ -395,7 +418,7 @@ defineExpose({ focusRow, focusEntry, matches })
 </script>
 
 <template>
-  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @click="rememberClick" @mousedown="keepTextUnselected" @focusin="remember" @keydown="keydown" @keyup="keyup" @contextmenu="contextMenu" @touchstart.passive="press.start" @touchmove.passive="press.move" @touchcancel="press.stop" @touchend="press.end">
+  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @pointerdown="notePointer" @click="rememberClick" @mousedown="keepTextUnselected" @focusin="remember" @keydown="keydown" @keyup="keyup" @contextmenu="contextMenu" @touchstart.passive="press.start" @touchmove.passive="press.move" @touchcancel="press.stop" @touchend="press.end">
     <span id="entry-selected" hidden>{{ t.selected }}</span>
     <template v-if="matches.length && grid">
       <div class="sort">
@@ -421,7 +444,11 @@ defineExpose({ focusRow, focusEntry, matches })
           v-for="(entry, index) in visible"
           :key="entry.name"
           data-row
-          :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name }"
+          :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name, 'drop-target': over === dropKey(entry) }"
+          :draggable="canDrag"
+          v-on="dropEvents(entry)"
+          @dragstart="startDrag($event, entry)"
+          @dragend="endDrag"
           @click="pick($event, entry)"
         >
           <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" translate="no" :title="showName(entry.name)" :aria-describedby="descriptionOf(entry, index)" @click="clicked($event, entry)">
@@ -493,7 +520,11 @@ defineExpose({ focusRow, focusEntry, matches })
           v-for="(entry, index) in visible"
           :key="entry.name"
           data-row
-          :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
+          :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name, 'drop-target': over === dropKey(entry) }"
+          :draggable="canDrag"
+          v-on="dropEvents(entry)"
+          @dragstart="startDrag($event, entry)"
+          @dragend="endDrag"
           @click="pick($event, entry)"
         >
           <td class="check" :class="{ 'marked row': opened?.name === entry.name }">
