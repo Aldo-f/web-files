@@ -1,5 +1,5 @@
 import type {
-  PDFContext, PDFDocument, PDFFont, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
+  PDFContext, PDFDocument, PDFFont, PDFImage, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
 } from 'pdf-lib'
 import { densityOf, imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
@@ -9,9 +9,10 @@ import { detailsOf, removeDetails, type PdfDetails } from './pdfDetails'
 import { namedIn, reachable, removeFields, removeStructure, type Removed } from './pdfCleanup'
 import { addLayers } from './pdfLayers'
 import { linkDirectly, moveLabels, removePlaces } from './pdfPlaces'
+import { pictureOfLine, type TextPicture } from './textPicture'
 import { keepOnlyPages } from './pdfPrivate'
 
-export type PdfProblem = 'password' | 'damaged' | 'browser' | 'unreadable' | 'characters' | 'image' | 'unsure'
+export type PdfProblem = 'password' | 'damaged' | 'browser' | 'unreadable' | 'image' | 'unsure'
 
 export class PdfError extends Error {
   constructor(
@@ -474,21 +475,44 @@ function canDraw(font: PDFFont, text: string) {
   }
 }
 
-/** Returns the characters that can't be put in a PDF with its built-in font. */
-export async function unsupportedCharacters(text: string): Promise<string[]> {
+/** Whether a line has letters that the built-in font of a PDF doesn't have. That line is saved as a picture. */
+export async function needsPicture(text: string): Promise<boolean> {
   const lib = await loadLibrary()
   const font = await (await lib.PDFDocument.create()).embedFont(lib.StandardFonts.Helvetica)
-  return [...new Set(linesOf(text).join(''))].filter((character) => !canDraw(font, character))
+  return linesOf(text).some((line) => !canDraw(font, line))
 }
 
-function drawText(lib: Library, page: PDFPage, stamp: TextStamp, font: PDFFont) {
+/** Gives the picture of a line. The same line on many pages is only in the file once. */
+function linePictures(doc: PDFDocument) {
+  const made = new Map<string, Promise<{ line: TextPicture; image: PDFImage } | null>>()
+  const make = async (text: string, size: number) => {
+    const line = pictureOfLine(text, size)
+    return line && { line, image: await doc.embedPng(line.image) }
+  }
+  return (text: string, size: number) => {
+    const key = `${size} ${text}`
+    if (!made.has(key)) made.set(key, make(text, size))
+    return made.get(key)!
+  }
+}
+
+async function drawText(lib: Library, page: PDFPage, stamp: TextStamp, font: PDFFont, pictureOf: ReturnType<typeof linePictures>) {
   const frame = frameOf(page, stamp.turn)
   const rotate = lib.degrees(frame.angle)
-  const size = stamp.size / unitOf(lib, page)
+  const unit = unitOf(lib, page)
+  const size = stamp.size / unit
   for (const [index, line] of linesOf(stamp.text).entries()) {
-    if (!canDraw(font, line)) throw new PdfError('characters')
+    const right = stamp.x * frame.width
     const down = stamp.y * frame.height + (index * LINE_HEIGHT + BASELINE) * size
-    page.drawText(line, { ...frame.place(stamp.x * frame.width, down), size, font, rotate })
+    if (canDraw(font, line)) {
+      page.drawText(line, { ...frame.place(right, down), size, font, rotate })
+      continue
+    }
+    const picture = await pictureOf(line, stamp.size)
+    if (!picture) continue
+    const { left, up, width, height } = picture.line
+    const corner = frame.place(right + left / unit, down + (height - up) / unit)
+    page.drawImage(picture.image, { ...corner, width: width / unit, height: height / unit, rotate })
   }
 }
 
@@ -505,9 +529,10 @@ async function drawStamps(lib: Library, doc: PDFDocument, stamps: Stamp[]) {
   if (!stamps.length) return
   const pages = doc.getPages()
   const font = await doc.embedFont(lib.StandardFonts.Helvetica)
+  const pictureOf = linePictures(doc)
   for (const stamp of stamps) {
     const page = pages[stamp.page]!
-    if (stamp.kind === 'text') drawText(lib, page, stamp, font)
+    if (stamp.kind === 'text') await drawText(lib, page, stamp, font, pictureOf)
     else await drawSignature(lib, page, stamp)
   }
 }
