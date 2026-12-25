@@ -74,6 +74,11 @@ export const en = {
   enterKey: 'Enter',
   extract: 'Extract',
   download: 'Download',
+  print: 'Print',
+  /** On paper, instead of the PDF. */
+  printPdf: 'To print this PDF, open its preview and choose Print at the top.',
+  printNoViewer: 'This browser can’t print a PDF here. Download the file and print it with another program.',
+  printRefused: 'Printing didn’t start. Use the print button in the preview below.',
   downloadAsZip: 'Download as zip',
   copyTo: 'Copy to',
   moveTo: 'Move to',

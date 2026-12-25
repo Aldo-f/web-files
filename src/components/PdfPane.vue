@@ -44,7 +44,20 @@ async function show(next: typeof mode.value) {
   giveFocus(() => bar.value?.querySelector('button'))
 }
 
-defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
+/** The browser prints a PDF from its own viewer. */
+const canPrint = computed(() => mode.value === 'view' && hasViewer)
+const isPrintRefused = ref(false)
+
+function print() {
+  try {
+    viewer.value!.contentWindow!.print()
+    isPrintRefused.value = false
+  } catch {
+    isPrintRefused.value = true
+  }
+}
+
+defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null, canPrint, print })
 </script>
 
 <template>
@@ -82,6 +95,7 @@ defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
     @save="$emit('save')"
   />
   <template v-else>
+    <p v-if="isPrintRefused" class="help" role="alert">{{ t.printRefused }}</p>
     <p class="help">{{ form?.kind === 'xfa' ? `${t.formXfa} ${help}` : help }}</p>
     <PdfViewer v-if="!hasViewer" :file="file" />
     <!-- A new one for another file, because changing the address adds a step for the Back button. -->

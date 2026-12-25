@@ -35,6 +35,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Emails** saved as `.eml` or `.msg`: read the message and open or extract the attachments. Pictures from the internet are never loaded.
 - **CSV files** (`.csv`, `.tsv`) as a table or as text.
 - **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
+- **Print** a picture, text, email or Office file with the print button or `Ctrl` + `P`, without the app around it. You can also choose "Save as PDF" in the print window. What the simple preview leaves out isn't printed, a table prints the sheet that is open, and more than 30 columns go below each other. A PDF only prints with the button.
 - **Images:** rotate, crop and resize JPG, PNG and WebP. Saving makes a new picture: the date taken, the location and other photo details are removed, an animated image keeps only one frame, and JPG and WebP lose a little quality.
 
 ### Edit PDFs

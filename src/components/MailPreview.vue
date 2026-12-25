@@ -36,14 +36,14 @@ watch(
 </script>
 
 <template>
-  <dl translate="no">
+  <dl data-print translate="no">
     <template v-for="{ label, value } in fields" :key="label">
       <dt translate="yes">{{ label }}</dt>
       <dd>{{ value }}</dd>
     </template>
   </dl>
   <section v-if="attachments.length" class="attachments" :aria-label="t.attachments">
-    <ul>
+    <ul data-print>
       <li v-for="(attachment, index) in attachments" :key="attachment.name">
         <Paperclip aria-hidden="true" />
         <button type="button" @click="openAttachment(attachment.name)"><FileName :name="attachment.name" /></button>
@@ -62,8 +62,8 @@ watch(
   <!-- Focusable, so it can be scrolled with the keyboard. -->
   <div v-if="!isEmpty" class="page" tabindex="0" role="region" :aria-label="t.mailText">
     <!-- eslint-disable-next-line vue/no-v-html -->
-    <div v-if="shown" class="message" translate="no" v-html="shown.html"></div>
-    <div v-else class="message plain" translate="no">{{ mail.text }}</div>
+    <div v-if="shown" class="message" data-print translate="no" v-html="shown.html"></div>
+    <div v-else class="message plain" data-print translate="no">{{ mail.text }}</div>
   </div>
 </template>
 

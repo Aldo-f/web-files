@@ -75,6 +75,11 @@ export const de: Messages = {
   enterKey: 'Eingabe',
   extract: 'Entpacken',
   download: 'Herunterladen',
+  print: 'Drucken',
+  /** On paper, instead of the PDF. */
+  printPdf: 'Um diese PDF-Datei zu drucken, öffnen Sie die Vorschau und wählen Sie oben „Drucken“.',
+  printNoViewer: 'Dieser Browser kann hier keine PDF-Dateien drucken. Laden Sie die Datei herunter und drucken Sie sie mit einem anderen Programm.',
+  printRefused: 'Der Druck wurde nicht gestartet. Verwenden Sie die Drucken-Schaltfläche in der Vorschau unten.',
   downloadAsZip: 'Als ZIP-Datei herunterladen',
   copyTo: 'Kopieren nach',
   moveTo: 'Verschieben nach',

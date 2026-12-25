@@ -75,6 +75,11 @@ export const fr: Messages = {
   enterKey: 'Entrée',
   extract: 'Extraire',
   download: 'Télécharger',
+  print: 'Imprimer',
+  /** On paper, instead of the PDF. */
+  printPdf: 'Pour imprimer ce PDF, ouvrez son aperçu et choisissez Imprimer en haut.',
+  printNoViewer: 'Ce navigateur ne peut pas imprimer de PDF ici. Téléchargez le fichier et imprimez-le avec un autre programme.',
+  printRefused: 'L’impression n’a pas démarré. Utilisez le bouton d’impression dans l’aperçu ci-dessous.',
   downloadAsZip: 'Télécharger en ZIP',
   copyTo: 'Copier vers',
   moveTo: 'Déplacer vers',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Download, Pencil, X } from '@lucide/vue'
-import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { Download, Pencil, Printer, X } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import { isAnimated } from '@/lib/animated'
@@ -8,12 +8,15 @@ import type { FileEntry } from '@/lib/folders'
 import { fitsInMemory, holdFile } from '@/lib/hold'
 import { giveFocus } from '@/lib/focus'
 import { attachmentFolder, readMail, showMail, type Mail, type MailHtml } from '@/lib/mail'
-import { formatSize } from '@/lib/names'
+import { formatSize, splitName } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
 import { explainError } from '@/lib/operations'
 import { isMissingPart } from '@/lib/parts'
+import { hasPdfViewer } from '@/lib/pdfViewer'
+import { showForPrint } from '@/lib/print'
 import { isTable, previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
 import { riskOf, type Risk } from '@/lib/risk'
+import { showName } from '@/lib/showName'
 import ChecksumBox from './ChecksumBox.vue'
 import FileName from './FileName'
 import { part } from './part'
@@ -47,7 +50,8 @@ const risk = shallowRef<Risk | null>(null)
 const message = shallowRef<(() => string) | null>(null)
 /** From the click on Save until the file is saved or failed. Making the file takes part of that time. */
 const saving = ref(false)
-const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
+/** `print` is only there for a PDF, which the browser prints itself. */
+const editor = useTemplateRef<{ makeFile(): Promise<File | null>; canPrint?: boolean; print?(): void }>('editor')
 
 /** The browser gives no error when it can play the sound of a video, but not the picture. */
 const hasOnlySound = ref(false)
@@ -175,6 +179,48 @@ function failed() {
   message.value = brokenMessage
 }
 
+// --- Printing ------------------------------------------------------------
+
+const ON_PAPER = new Set<Preview['kind']>(['image', 'text', 'document', 'sheet', 'mail'])
+const canPrint = computed(() => {
+  const kind = preview.value?.kind
+  return kind === 'pdf' ? !!editor.value?.canPrint : !!kind && ON_PAPER.has(kind)
+})
+const body = useTemplateRef('body')
+let afterPrint = () => {}
+
+/** Also for Ctrl + P, so not in the button. */
+function beforePrint() {
+  afterPrint()
+  // Someone else can be looking now, see lib/away.ts.
+  const isAway = document.documentElement.classList.contains('away')
+  if (isAway || !opened.value || !preview.value || !body.value) return
+  if (preview.value.kind !== 'pdf' && !canPrint.value) return
+  // The page itself can't print a PDF, so then the paper says how to do that.
+  const contents = preview.value.kind !== 'pdf' ? body.value : hasPdfViewer() ? t.value.printPdf : t.value.printNoViewer
+  const restore = showForPrint(contents, showName(splitName(opened.value.name).base))
+  afterPrint = () => {
+    restore()
+    afterPrint = () => {}
+  }
+}
+const donePrinting = () => afterPrint()
+
+function print() {
+  if (editor.value?.print) editor.value.print()
+  else window.print()
+}
+
+onMounted(() => {
+  window.addEventListener('beforeprint', beforePrint)
+  window.addEventListener('afterprint', donePrinting)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeprint', beforePrint)
+  window.removeEventListener('afterprint', donePrinting)
+  afterPrint()
+})
+
 const title = useTemplateRef('title')
 defineExpose({ focusTitle: () => title.value?.focus() })
 </script>
@@ -189,6 +235,9 @@ defineExpose({ focusTitle: () => title.value?.focus() })
       <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" :disabled="blocked" @click="rename(opened)">
         <Pencil aria-hidden="true" />
       </button>
+      <button v-if="canPrint" type="button" class="icon-button" :title="t.print" :aria-label="t.print" @click="print">
+        <Printer aria-hidden="true" />
+      </button>
       <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" @click="downloadItems([opened])">
         <Download aria-hidden="true" />
       </button>
@@ -197,7 +246,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
       </button>
     </header>
 
-    <div class="body">
+    <div ref="body" class="body">
       <p v-if="risk" class="risk" :class="risk.level">
         <RiskIcon :risk="risk" aria-hidden="true" />
         <span><strong>{{ t.riskLevels[risk.level] }}.</strong> {{ t.risks[risk.reason](risk.actual) }}<template v-if="risk.level === 'danger' && !location?.onDisk">{{ ` ${t.deleteOriginal}` }}</template></span>
