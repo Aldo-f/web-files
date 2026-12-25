@@ -140,3 +140,26 @@ test('says how to print a PDF', async ({ page }) => {
   expect(pages).toHaveLength(1)
   expect(pages[0]!.text).toMatch(/print it with another program|choose Print at the top/)
 })
+
+test('prints a picture in its own shape and size, whatever the zoom', async ({ page }) => {
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    Object.assign(canvas, { width: 400, height: 1600 })
+    return canvas.toDataURL('image/png').split(',')[1]!
+  })
+  await openFiles(page, testFile('tall.png', Buffer.from(data, 'base64')))
+  await expect(page.locator('.stage img')).toBeVisible()
+  const size = async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
+    await page.emulateMedia({ media: 'print' })
+    const box = await page.locator('.print-page img').evaluate((image) => [image.getBoundingClientRect().width, image.getBoundingClientRect().height] as const)
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+    await page.emulateMedia({ media: 'screen' })
+    return box
+  }
+  const [width, height] = await size()
+  expect(height / width).toBeCloseTo(4, 1)
+  await page.getByRole('button', { name: /Back to 100%/ }).click()
+  for (const _ of [1, 2, 3]) await page.getByRole('button', { name: 'Zoom in' }).click()
+  expect(await size()).toEqual([width, height])
+})

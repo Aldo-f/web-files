@@ -140,6 +140,20 @@ export const de: Messages = {
     blocked: 'Dieser Browser erlaubt keine Änderungen in diesem Ordner, daher kann die Datei nur angezeigt werden.',
   },
 
+  // Large view and zoom
+  largeView: 'Große Ansicht',
+  showList: 'Liste anzeigen',
+  previousFile: 'Vorherige Datei',
+  nextFile: 'Nächste Datei',
+  zoom: 'Zoom',
+  zoomIn: 'Vergrößern',
+  zoomOut: 'Verkleinern',
+  zoomReset: 'Zurück auf 100 %',
+  zoomIs: (percent) => `Zoom ${percent}`,
+  fitAll: 'Ganzes Bild',
+  pictureView: 'Bild. Mit den Pfeiltasten links und rechts geht es zu einer anderen Datei.',
+  pageInView: (page) => `Seite ${page} in der Ansicht`,
+
   // New files and pasting
   newText: 'Neue Textdatei',
   newTextBody: 'Ohne Endung wie .md wird es eine .txt-Datei.',

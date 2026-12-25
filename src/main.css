@@ -357,6 +357,8 @@ dialog::backdrop {
   }
 
   .print-page > :is(img, canvas) {
+    /* Not as large as it was zoomed in on the screen. */
+    width: auto !important;
     display: block !important;
     max-width: 100% !important;
     /* A little less than the page, or an empty one follows. */
