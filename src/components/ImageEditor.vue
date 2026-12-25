@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Crop, EyeOff, ListRestart, MapPin, MoveUpRight, RotateCcw, RotateCw, Save, Scaling, Type, Undo2 } from '@lucide/vue'
+import { Crop, EyeOff, ListRestart, MapPin, MoveUpRight, RotateCcw, RotateCw, Ruler, Save, Type, Undo2 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { t } from '@/i18n'
@@ -14,6 +14,7 @@ import { isShortcut } from '@/lib/shortcut'
 import { showName } from '@/lib/showName'
 import MarkLayer from './MarkLayer.vue'
 import PictureFrame from './PictureFrame.vue'
+import ToolButton from './ToolButton.vue'
 import UnsavedText from './UnsavedText.vue'
 
 /** Formats the browser can write. GIF and vector images would lose what makes them special. */
@@ -147,7 +148,7 @@ function undoStep() {
   steps.value = left
   problem.value = false
   tool.value = null
-  giveFocus(() => (left.length ? undoButton.value : toolButtons.crop) ?? null)
+  giveFocus(() => (left.length ? undoButton.value?.$el : toolButtons.crop) ?? null)
   announce(t.value.lastChangeUndone)
 }
 
@@ -175,9 +176,12 @@ function ready() {
 }
 
 const toolButtons: Partial<Record<Tool, HTMLButtonElement>> = {}
+function keepButton(name: Tool, button: unknown) {
+  if (button) toolButtons[name] = (button as InstanceType<typeof ToolButton>).$el
+}
 const TOOLS = computed(() => [
   { name: 'crop' as const, label: t.value.crop, icon: Crop },
-  { name: 'resize' as const, label: t.value.resize, icon: Scaling },
+  { name: 'resize' as const, label: t.value.resize, icon: Ruler },
   { name: 'cover' as const, label: t.value.coverPart, icon: EyeOff },
   { name: 'text' as const, label: t.value.addText, icon: Type },
   { name: 'arrow' as const, label: t.value.addArrow, icon: MoveUpRight },
@@ -496,33 +500,21 @@ onBeforeUnmount(() => observer.disconnect())
 
       <footer>
         <template v-if="!obstacle">
-          <button type="button" class="icon-button" :title="t.rotateLeft" :aria-label="t.rotateLeft" :disabled="!isLoaded" @click="rotate(-1)">
-            <RotateCcw aria-hidden="true" />
-          </button>
-          <button type="button" class="icon-button" :title="t.rotateRight" :aria-label="t.rotateRight" :disabled="!isLoaded" @click="rotate(1)">
-            <RotateCw aria-hidden="true" />
-          </button>
-          <button
+          <ToolButton :icon="RotateCcw" :label="t.toolLabels.rotateLeft" :help="t.rotateLeft" :disabled="!isLoaded" @click="rotate(-1)" />
+          <ToolButton :icon="RotateCw" :label="t.toolLabels.rotateRight" :help="t.rotateRight" :disabled="!isLoaded" @click="rotate(1)" />
+          <ToolButton
             v-for="{ name: id, label, icon } in TOOLS"
             :key="id"
-            :ref="(button) => { if (button) toolButtons[id] = button as HTMLButtonElement }"
-            type="button"
-            class="icon-button"
-            :title="label"
-            :aria-label="label"
+            :ref="(button) => keepButton(id, button)"
+            :icon="icon"
+            :label="label"
             :aria-pressed="tool === id"
             :disabled="!isLoaded"
             @click="openTool(id)"
-          >
-            <component :is="icon" aria-hidden="true" />
-          </button>
-          <button ref="undoButton" type="button" class="icon-button" :title="t.undoLastChange" :aria-label="t.undoLastChange" :disabled="!edited" @click="undoStep">
-            <Undo2 aria-hidden="true" />
-          </button>
+          />
+          <ToolButton ref="undoButton" :icon="Undo2" :label="t.undo" :help="t.undoLastChange" :disabled="!edited" @click="undoStep" />
         </template>
-        <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!edited && !isCleared" @click="startOver">
-          <ListRestart aria-hidden="true" />
-        </button>
+        <ToolButton :icon="ListRestart" :label="t.toolLabels.startOver" :help="t.startOver" :disabled="!edited && !isCleared" @click="startOver" />
         <span class="saving">
           <UnsavedText :shown="changed || isPending" />
           <button ref="saveButton" type="button" class="button primary" :disabled="!(changed || isPending) || !isPossible || saving" @click="emit('save')">

@@ -505,6 +505,18 @@ export const nl: Messages = {
   matchCount: (count) => (count === 1 ? '1 keer gevonden' : `${count} keer gevonden`),
 
   // Editing images
+  toolLabels: {
+    rotateLeft: 'Linksom draaien',
+    rotateRight: 'Rechtsom draaien',
+    earlier: 'Naar voren',
+    later: 'Naar achteren',
+    delete: 'Verwijderen',
+    stamp: 'Tekst, handtekening',
+    extract: 'Extraheren',
+    pictures: 'Afbeeldingen',
+    startOver: 'Opnieuw beginnen',
+    takeOff: 'Verwijderen',
+  },
   rotateLeft: 'Linksom draaien',
   rotateRight: 'Rechtsom draaien',
   crop: 'Bijsnijden',
@@ -624,7 +636,8 @@ export const nl: Messages = {
     count === 1 ? `Nu op plaats ${place} van ${total}.` : `De eerste van ${count} pagina’s staat nu op plaats ${place} van ${total}.`,
   pagesDeleted: (count, left) => `${count === 1 ? '1 pagina' : `${count} pagina’s`} verwijderd, nog ${left} over.`,
   pageIncomplete: 'Een deel van deze pagina kan hier niet worden getoond.',
-  pagesHelp: 'Selecteer pagina’s om ze te wijzigen. Sleep om de volgorde te veranderen.',
+  pagesHelp: 'Klik op een pagina om die te draaien, verplaatsen, verwijderen of ondertekenen. Sleep om de volgorde te veranderen.',
+  pickPage: 'Klik op de pagina waarop u wilt schrijven.',
   pdfDetails: (names: string) => `Gegevens in dit bestand: ${names}`,
   pdfDetailKinds: {
     author: 'auteur',

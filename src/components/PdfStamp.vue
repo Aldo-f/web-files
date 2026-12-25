@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, PenLine, Plus, Square, Trash2, Type, ZoomIn, ZoomOut } from '@lucide/vue'
+import { ArrowLeft, Plus, Signature, Square, Trash2, Type, ZoomIn, ZoomOut } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { locale, t } from '@/i18n'
@@ -11,6 +11,7 @@ import type { PdfPages } from '@/lib/pdfPages'
 import PdfPage from './PdfPage.vue'
 import PdfStampLayer from './PdfStampLayer.vue'
 import SignaturePad from './SignaturePad.vue'
+import ToolButton from './ToolButton.vue'
 
 const DRAW_WIDTH = 1400
 const TEXT_SIZE = 14
@@ -225,7 +226,7 @@ watch(
     <div class="bar">
       <button ref="textButton" type="button" class="button" @click="addText"><Type aria-hidden="true" />{{ t.addText }}</button>
       <button ref="signatureButton" type="button" class="button" :aria-pressed="signing" @click="signing = !signing; boxing = false">
-        <PenLine aria-hidden="true" />{{ t.addSignature }}
+        <Signature aria-hidden="true" />{{ t.addSignature }}
       </button>
       <button type="button" class="button" :aria-pressed="boxing" @click="toggleBoxing">
         <Square aria-hidden="true" fill="currentColor" />{{ t.blackOut }}
@@ -253,15 +254,9 @@ watch(
         <p v-if="isPicture && active.kind === 'text'" role="status">{{ t.textAsPicture }}</p>
         <div class="row">
           <p>{{ active.kind === 'box' ? t.boxHelp : t.stampHelp }}</p>
-          <button type="button" class="icon-button" :title="t.smaller" :aria-label="t.smaller" @click="scale(1 / GROW)">
-            <ZoomOut aria-hidden="true" />
-          </button>
-          <button type="button" class="icon-button" :title="t.larger" :aria-label="t.larger" @click="scale(GROW)">
-            <ZoomIn aria-hidden="true" />
-          </button>
-          <button type="button" class="icon-button" :title="t.removeStamp" :aria-label="t.removeStamp" @click="remove(active.id)">
-            <Trash2 aria-hidden="true" />
-          </button>
+          <ToolButton :icon="ZoomOut" :label="t.smaller" @click="scale(1 / GROW)" />
+          <ToolButton :icon="ZoomIn" :label="t.larger" @click="scale(GROW)" />
+          <ToolButton :icon="Trash2" :label="t.toolLabels.takeOff" :help="t.removeStamp" @click="remove(active.id)" />
         </div>
       </template>
     </div>

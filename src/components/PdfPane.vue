@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, FileDown, FilePen, TextCursorInput } from '@lucide/vue'
+import { ArrowLeft, ClipboardList, FileDown, FileStack, Signature } from '@lucide/vue'
 import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
@@ -37,9 +37,13 @@ onMounted(async () => {
   if (form.value?.kind === 'fields' && mode.value === 'view' && !isUsed) mode.value = 'form'
 })
 
-async function show(next: typeof mode.value) {
+/** Whether the pages open to write on one of them. */
+const signs = ref(false)
+
+async function show(next: typeof mode.value, toSign = false) {
   if (!(await mayCloseEditor())) return
   mode.value = next
+  signs.value = toSign
   // The file stays open, but what was changed is gone.
   editorChanged.value = false
   // The button that was used is gone.
@@ -60,13 +64,16 @@ defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
   <div v-show="!isStamping" ref="bar" class="pdf-bar">
     <!-- First, so it stays under the pointer when the form appears. -->
     <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving" @click="show('pages')">
-      <FilePen aria-hidden="true" />{{ t.editPages }}
+      <FileStack aria-hidden="true" />{{ t.editPages }}
+    </button>
+    <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving" @click="show('pages', true)">
+      <Signature aria-hidden="true" />{{ t.addToPage }}
     </button>
     <button v-if="mode !== 'view'" type="button" class="button" :disabled="saving" @click="show('view')">
       <ArrowLeft aria-hidden="true" />{{ t.backToPreview }}
     </button>
     <button v-if="form?.kind === 'fields' && mode !== 'form'" type="button" class="button" :disabled="saving" @click="show('form')">
-      <TextCursorInput aria-hidden="true" />{{ t.fillForm }}
+      <ClipboardList aria-hidden="true" />{{ t.fillForm }}
     </button>
     <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving" @click="makeSmaller">
       <FileDown aria-hidden="true" />{{ t.makeSmaller }}
@@ -77,6 +84,7 @@ defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
     v-if="mode === 'pages'"
     ref="editor"
     :file="file"
+    :signs="signs"
     :saving="saving"
     :inert="saving"
     @change="$emit('change', $event)"
@@ -107,6 +115,10 @@ defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
   flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0 1rem 0.75rem;
+}
+
+.pdf-bar .button {
+  white-space: normal;
 }
 
 .help {

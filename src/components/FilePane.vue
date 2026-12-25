@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download, Pencil, X } from '@lucide/vue'
+import { Download, TextCursorInput, X } from '@lucide/vue'
 import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
@@ -190,7 +190,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         <small v-if="opened.size !== null">{{ formatSize(opened.size) }}</small>
       </h2>
       <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" :disabled="blocked" @click="rename(opened)">
-        <Pencil aria-hidden="true" />
+        <TextCursorInput aria-hidden="true" />
       </button>
       <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" @click="downloadItems([opened])">
         <Download aria-hidden="true" />
