@@ -52,8 +52,11 @@ watch(question, async (asked) => {
   field.value?.setSelectionRange(0, splitName(value.value).base.length)
 })
 
-/** The zip would get no password while the box for it is ticked. */
-const lacksPassword = computed(() => !!question.value?.zip?.isProtected && !question.value.zip.password)
+/** The box for a password is ticked without one, or there is no size for the parts. */
+const isIncomplete = computed(() => {
+  const zip = question.value?.zip
+  return !!zip && ((zip.isProtected && !zip.password) || zip.partSize === 0)
+})
 
 async function submit() {
   const asked = question.value
@@ -156,7 +159,7 @@ async function submit() {
         <button
           class="button"
           :class="question.danger ? 'danger' : 'primary'"
-          :disabled="checking || lacksPassword"
+          :disabled="checking || isIncomplete"
           :autofocus="question.prefersConfirm || question.alternative?.danger"
         >
           {{ question.confirm }}

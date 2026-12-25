@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  Archive, Check, ChevronUp, Copy, Download, Files, FolderInput, FolderOpen, PackagePlus, Pencil, Trash2, Undo2, X,
+  Archive, Check, ChevronUp, Copy, Download, Files, FolderInput, FolderOpen, Merge, PackagePlus, Pencil, Trash2, Undo2, X,
 } from '@lucide/vue'
 import {
   computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type FunctionalComponent,
@@ -10,6 +10,7 @@ import { t } from '@/i18n'
 import { hasArchiveInside, isArchive } from '@/lib/archives'
 import type { Entry, FileEntry } from '@/lib/folders'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
+import { pieceInName } from '@/lib/zipParts'
 
 defineProps<{
   /** Whether there are files on screen to tick. */
@@ -25,11 +26,16 @@ const emit = defineEmits<{
   restore: [items: Entry[]]
 }>()
 
-const { selection, selected, inTrash, open, downloadItems, createZip, rename, remove } = useFiles()
+const { selection, selected, inTrash, open, downloadItems, createZip, joinPieces, rename, remove } = useFiles()
 
 const selectedZip = computed(() => {
   const [entry, ...others] = selection.value
   return entry?.kind === 'file' && !others.length && isArchive(entry) ? entry : null
+})
+/** Pieces of one file, such as film.mp4.001. */
+const areAllPieces = computed(() => {
+  const bases = new Set(selection.value.map(({ kind, name }) => (kind === 'file' ? pieceInName(name)?.base : undefined)))
+  return bases.size === 1 && !bases.has(undefined)
 })
 /** What can become one PDF: several PDFs and images, or a single image. */
 const pdfSources = computed(() => {
@@ -49,7 +55,8 @@ const actions = computed<Action[]>(() => {
   const pdfLabel = sources?.some(({ name }) => isPdf(name)) ? t.value.combinePdfs : t.value.createPdf
   return [
     ...(inTrash.value ? [{ icon: Undo2, label: t.value.restore, isMain: true, changes: true, run: () => emit('restore', items) }] : []),
-    ...(zip ? [{ icon: Archive, label: t.value.extract, run: () => emit('extract', zip) }] : []),
+    ...(areAllPieces.value ? [{ icon: Merge, label: t.value.joinPieces, changes: true, run: () => joinPieces(first) }] : []),
+    ...(zip && !areAllPieces.value ? [{ icon: Archive, label: t.value.extract, run: () => emit('extract', zip) }] : []),
     { icon: Download, label: items.length > 1 ? t.value.downloadAsZip : t.value.download, short: t.value.download, run: () => downloadItems(items) },
     { icon: PackagePlus, label: t.value.createZip, changes: true, run: () => createZip(items) },
     ...(items.length === 1 && hasArchiveInside(first) ? [{ icon: FolderOpen, label: t.value.openAsArchive, run: () => open(first, true) }] : []),

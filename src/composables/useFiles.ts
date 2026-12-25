@@ -19,7 +19,7 @@ import {
   versionOf,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
-import { formatSize, nameProblem, NameSet, safeName } from '@/lib/names'
+import { formatSize, nameProblem, NameSet, safeName, withEnding as withNameEnding } from '@/lib/names'
 import {
   copyEntries,
   deleteEntries,
@@ -50,6 +50,7 @@ import {
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
 import { withoutSystemFiles } from '@/lib/systemFiles'
 import { readable, ZipArchive, zipFile } from '@/lib/zip'
+import { cutInPieces, findPieces, freeForPieces, pieceInName, pieceName, splitZip } from '@/lib/zipParts'
 import { type CheckOptions, useDialogs, type ZipChoices } from './useDialogs'
 
 export interface Location {
@@ -636,7 +637,7 @@ async function readArchive(
       error instanceof ArchiveError
         ? {
             damaged: t.value.zipDamaged,
-            split: t.value.splitArchive(error.part.number),
+            split: pieceInName(entry.name) ? t.value.joinFirst : t.value.splitArchive(error.part.number),
             webPage: t.value.webPageArchive,
             large: `${t.value.archiveLarge(formatSize(MEMORY_LIMIT))} ${t.value.use7Zip}`,
             password: t.value.wrongPassword,
@@ -1532,6 +1533,8 @@ async function createZip(items: Entry[]) {
     isProtected: !!source,
     password: source?.password ?? '',
     explorerPassword: source?.opensInExplorer ? source.password : null,
+    partSize: null,
+    loadSizes: () => sizesOf(items),
   })
   const answer = await ask({
     title: t.value.createZip,
@@ -1551,19 +1554,108 @@ async function createZip(items: Entry[]) {
   const { protection, note } = protectionFor(choices, source)
   const skipped: Failure[] = []
   let leftOut: string[] = []
+  let made = ''
   const action = async ({ signal, onProgress }: JobOptions) => {
     onProgress?.({ name, files: 0 })
     const found = await withoutSystemFiles(items, signal)
     leftOut = found.leftOut
     const zip = zipFile(name, found.items, { source: protection, onUnnamed: skipUnnamed(skipped), onProgress })
-    const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
-    name = await track(folder, level, 'edited', make)
+    const whole = choices.partSize ? await zip.read(signal) : null
+    const make = async () => {
+      if (whole && choices.partSize && whole.size > choices.partSize) {
+        const target = { folder, taken, limit: choices.partSize, signal }
+        made = await makeParts(target, whole, name, found.items, protection)
+      } else {
+        const only = whole ? fileEntry(whole) : zip
+        name = await makeNew(name, taken, (free) => putZip(folder, free, only, signal, 'createFile'))
+      }
+    }
+    await track(folder, level, 'edited', make)
     markChanged(level)
     return skipped
   }
-  const created = () => withNote(withNote(t.value.created(name), note), systemNote(leftOut))
+  const created = () => withNote(withNote(made || t.value.created(name), note), systemNote(leftOut))
   const problem = () => (skipped.length ? created() : undefined)
   await runJob(t.value.creatingZip, created, action, { problem })
+}
+
+async function sizesOf(items: Entry[]) {
+  const sizes: { name: string; size: number }[] = []
+  for (const { file } of await filesIn((await withoutSystemFiles(items)).items)) {
+    sizes.push({ name: file.name, size: file.size ?? (await file.read()).size })
+  }
+  return sizes
+}
+
+interface PartsTarget {
+  folder: Folder
+  taken: NameSet
+  limit: number
+  signal?: AbortSignal
+}
+
+/** Puts several zips in the folder, and pieces of the files that are too large for one. Returns what to say. */
+async function makeParts(target: PartsTarget, whole: File, name: string, items: Entry[], protection: ZipArchive | null) {
+  const { folder, taken, limit, signal } = target
+  const put = (wanted: string, contents: Blob) =>
+    makeNew(wanted, taken, (free) => folder.createFile(free, fileEntry(new File([contents], free)), signal))
+  const { parts, tooLarge } = await splitZip(whole, limit, signal)
+  for (const [index, part] of parts.entries()) {
+    const number = parts.length > 1 ? ` ${t.value.partOf(index + 1, parts.length)}` : ''
+    await put(withNameEnding(name.replace(/\.zip$/i, ''), `${number}.zip`), part)
+  }
+  const files = new Map((await filesIn(items)).map((found) => [[...found.path, found.file.name].join('/'), found.file]))
+  const cut: string[] = []
+  for (const file of tooLarge.flatMap((path) => files.get(path) ?? [])) {
+    // Pieces of the file itself would have no password.
+    const source = protection ? zipFile(`${file.name}.zip`, [file], { source: protection }) : file
+    const contents = await readable(source, file.name, signal)
+    const pieces = cutInPieces(contents, limit)
+    const base = freeForPieces(source.name, pieces.length, (piece) => taken.has(piece))
+    for (const [index, piece] of pieces.entries()) await put(pieceName(base, index + 1), piece)
+    cut.push(base)
+  }
+  return [parts.length && t.value.createdZips(parts.length), cut.length && t.value.cutInPieces(cut.join(', '))]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** Makes one file again from pieces such as `film.mp4.001`, which can also come from 7-Zip. */
+async function joinPieces(first: Entry) {
+  const folder = here.value
+  const base = pieceInName(first.name)?.base
+  if (!folder || !base || (await explainsBlocked(folder)) || !(await unlocked(archive.value))) return
+  const { pieces, missing } = findPieces(await folder.names(), base)
+  if (missing.length) {
+    const more = missing.length > MAX_NAMED ? [t.value.andMore(missing.length - MAX_NAMED)] : []
+    return problem(t.value.missingPieces([...missing.slice(0, MAX_NAMED), ...more].join(', ')))
+  }
+  if (!(await canChange(folder))) return
+  const level = container.value
+  let name = base
+  let mayHaveMore = false
+  const joined = () => withNote(t.value.joinedPieces(name), mayHaveMore ? t.value.mayHaveMorePieces : '')
+  await runJob(t.value.joiningPieces, joined, async ({ signal, onProgress }) => {
+    onProgress?.({ name, files: 0 })
+    const listed = new Map((await folder.list()).map((entry) => [entry.name, entry]))
+    const files: File[] = []
+    for (const piece of pieces) {
+      const entry = listed.get(piece)
+      if (entry?.kind !== 'file') return [{ name: piece, reason: t.value.errors.notFound }]
+      files.push(await readable(entry, piece, signal))
+    }
+    // Only the last piece can be smaller.
+    const uneven = files.findIndex(({ size }, index) => index < files.length - 1 && size !== files[0]!.size)
+    if (uneven >= 0) return [{ name: pieces[uneven]!, reason: t.value.unevenPiece }]
+    if (files.at(-1)!.size > files[0]!.size) return [{ name: pieces[0]!, reason: t.value.unevenPiece }]
+    mayHaveMore = files.at(-1)!.size === files[0]!.size
+    const taken = folder.nameSet(await folder.names())
+    const make = () =>
+      makeNew(base, taken, (free) => folder.createFile(free, fileEntry(new File(files, free)), signal))
+    name = await track(folder, level, 'edited', make)
+    markChanged(level)
+    return []
+  })
 }
 
 /** The archive whose password the new zip gets, and what to say about it. */
@@ -2003,5 +2095,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, savePictures, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, savePictures, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

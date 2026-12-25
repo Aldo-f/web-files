@@ -24,7 +24,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 ### Zips and other archives
 
-- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password, and a new zip can get one (AES-256). System files such as `__MACOSX` and `Thumbs.db` are left out when extracting and in new zips. A new zip or a download with several files from a protected archive gets the same password.
+- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password, and a new zip can get one (AES-256). System files such as `__MACOSX` and `Thumbs.db` are left out when extracting and in new zips. A new zip can be split into parts, for example for mail, and pieces such as `film.mp4.001` can be joined. A new zip or a download with several files from a protected archive gets the same password.
 - **Create a zip** from any selection.
 - **Other archives:** `.7z`, `.rar`, `.tar`, `.gz`, `.bz2`, `.xz`, `.zst`, `.lzma` and `.z`, including `.tar.gz` and the like. Also `.iso`, `.cab`, `.wim`, `.deb`, `.rpm`, `.cpio`, `.lzh`, `.lha` and `.arj`, and the comic books `.cbr` and `.cb7`. A `.cbz`, `.zipx` or `.jar` works like a zip. The contents decide how an archive opens, so a `.rar` that is named `.zip` works too. For a part of a split archive, it says that all parts are needed. Edits are saved as a new zip. If the archive had a password, you choose whether the zip gets it too. Windows File Explorer can't open a zip with that password, but 7-Zip and this app can. Unlike some `.7z` and `.rar` files, a zip can't hide the names of its files. The limit is 500 MB of unpacked files.
 
