@@ -98,7 +98,9 @@ export interface TextContent {
   /** The name of the encoding, as for a `TextDecoder`. */
   encoding: string
   /** Why the text can be viewed but not edited, or null when it can be edited. */
-  viewOnly: 'large' | 'encoding' | 'blocked' | null
+  viewOnly: 'large' | 'encoding' | 'binary' | 'blocked' | null
+  /** False when another character set could make the text readable. */
+  isUtf8: boolean
   /** Turns edited text back into a file with the same line endings and byte order mark. */
   encode(text: string, name: string): File
 }
@@ -115,6 +117,15 @@ function wideEncoding(bytes: Uint8Array): string | null {
   if (isMost(first) === isMost(second)) return null
   return isMost(second) ? 'utf-16le' : 'utf-16be'
 }
+
+/** Characters that text doesn't have. A tab, line end, page end and Escape can be in it. */
+const NOT_TEXT = /[\0-\x08\x0e-\x1a\x1c-\x1f]/
+
+/** How much of a file tells whether it is text. */
+export const SNIFF_LENGTH = 4096
+
+/** For a file whose name doesn't tell what it is. */
+export const looksLikeText = (head: Uint8Array) => !NOT_TEXT.test(decode(head, true).text)
 
 function decode(bytes: Uint8Array, cut: boolean): { text: string; encoding: string; utf8: boolean } {
   const as = (encoding: string) => ({ text: new TextDecoder(encoding).decode(bytes), encoding, utf8: false })
@@ -185,20 +196,71 @@ function restoreLineEndings(original: string, edited: string): string {
   }).join('')
 }
 
-export async function readText(file: File): Promise<TextContent> {
+/** Finds out the character set itself, unless one is given. */
+export async function readText(file: File, chosen?: string): Promise<TextContent> {
   const bytes = new Uint8Array(await file.slice(0, TEXT_LIMIT).arrayBuffer())
   const cut = file.size > TEXT_LIMIT
-  const { text, encoding, utf8 } = decode(bytes, cut)
+  const found = decode(bytes, cut)
+  const encoding = chosen ?? found.encoding
+  const text = chosen ? new TextDecoder(chosen).decode(bytes, { stream: cut }) : found.text
+  const isBinary = NOT_TEXT.test(found.text)
   const mark = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? '\ufeff' : ''
 
   let viewOnly: TextContent['viewOnly'] = null
   if (cut) viewOnly = 'large'
-  else if (!utf8) viewOnly = 'encoding'
+  else if (!found.utf8) viewOnly = isBinary ? 'binary' : 'encoding'
 
   return {
     text,
     encoding,
     viewOnly,
+    isUtf8: found.encoding === 'utf-8' && !isBinary,
     encode: (edited, name) => new File([mark + restoreLineEndings(text, edited)], name),
   }
+}
+
+/** With odd characters in it, the text would lose something. */
+export const canBecomeUtf8 = ({ viewOnly, text }: TextContent) =>
+  viewOnly === 'encoding' && !text.includes('\ufffd') && !NOT_TEXT.test(text)
+
+/** The same text, but saved as UTF-8 from now on. */
+export const asUtf8 = (content: TextContent): TextContent => ({ ...content, encoding: 'utf-8', viewOnly: null, isUtf8: true })
+
+/** Character sets that files still have, with languages that use them. */
+export const CHARACTER_SETS: [encoding: string, languages: string[]][] = [
+  ['windows-1252', ['en', 'fr', 'de']],
+  ['windows-1250', ['pl', 'cs', 'hu']],
+  ['windows-1251', ['ru', 'uk', 'bg']],
+  ['koi8-r', ['ru']],
+  ['ibm866', ['ru']],
+  ['windows-1253', ['el']],
+  ['windows-1254', ['tr']],
+  ['windows-1255', ['he']],
+  ['windows-1256', ['ar']],
+  ['windows-1257', ['lt', 'lv', 'et']],
+  ['windows-1258', ['vi']],
+  ['shift_jis', ['ja']],
+  ['euc-kr', ['ko']],
+  ['gb18030', ['zh-Hans']],
+  ['big5', ['zh-Hant']],
+  ['macintosh', []],
+  ['utf-16le', []],
+  ['utf-16be', []],
+  ['utf-8', []],
+]
+
+/** How much of a file is shown as bytes. */
+export const BYTES_LIMIT = 16 * 1024
+const BYTES_PER_LINE = 8
+
+/** Lines with the place, the bytes, and their characters. */
+export function showBytes(bytes: Uint8Array): string {
+  const lines: string[] = []
+  for (let start = 0; start < bytes.length; start += BYTES_PER_LINE) {
+    const part = Array.from(bytes.subarray(start, start + BYTES_PER_LINE))
+    const hex = part.map((byte) => byte.toString(16).padStart(2, '0')).join(' ')
+    const characters = part.map((byte) => (byte > 0x1f && byte < 0x7f ? String.fromCharCode(byte) : '.')).join('')
+    lines.push(`${start.toString(16).padStart(6, '0')}  ${hex.padEnd(BYTES_PER_LINE * 3 - 1)}  ${characters}`)
+  }
+  return lines.join('\n')
 }

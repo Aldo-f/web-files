@@ -251,9 +251,9 @@ describe('text', () => {
   })
 
   it('with a zero in it is not editable', async () => {
-    expect((await read(0x61, 0, 0x62, 0x63, 0x64, 0x65)).viewOnly).toBe('encoding')
-    expect((await read(0, 0, 0, 0)).viewOnly).toBe('encoding')
-    expect((await read(0xe9, 0, 0x62, 0x63, 0x64, 0x65)).viewOnly).toBe('encoding')
+    expect((await read(0x61, 0, 0x62, 0x63, 0x64, 0x65)).viewOnly).toBe('binary')
+    expect((await read(0, 0, 0, 0)).viewOnly).toBe('binary')
+    expect((await read(0xe9, 0, 0x62, 0x63, 0x64, 0x65)).viewOnly).toBe('binary')
   })
 
   it('in UTF-8 stays editable', async () => {
