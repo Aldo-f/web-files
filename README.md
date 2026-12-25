@@ -108,7 +108,7 @@ On a Mac, Cmd works in place of Ctrl.
 - Pages saved as a new PDF keep that structure, but not the bookmarks, attachments, scripts, author and digital signatures of the original.
 - Text and drawings that you add in the PDF viewer of the browser are only saved with the download button inside that viewer. Older Adobe forms (XFA) can't be filled in here.
 - When the browser can't show PDFs itself, the preview has pictures of the pages, without working links or text to select.
-- Text added to a PDF can only use Western European characters.
+- Text added to a PDF is real text when it only has Western European characters. A line with other characters, such as Polish, Greek, Arabic or Chinese, is saved as a picture. That line can't be selected or searched, and how it looks depends on the fonts of the PC.
 - Page thumbnails of a PDF can miss some fonts. When a picture can't be shown, the page says so. The saved PDF still has them.
 - When a USB stick is pulled out during a copy, empty files can stay behind. The app names them when you open that folder again, and offers to remove them.
 - A working copy still reads the originals. Leave them in place while the tab is open. Files that are deleted or changed in the meantime can no longer be read. Firefox doesn't notice a change, and uses the new contents.

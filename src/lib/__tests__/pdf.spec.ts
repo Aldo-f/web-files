@@ -1,15 +1,19 @@
 // @vitest-environment node
 import { inflateSync } from 'node:zlib'
 import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString, type PDFPage } from 'pdf-lib'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { densityOf, imageTurn, withoutDetails } from '../imageHead'
 import {
   changePages, checkPdf, combine, extractPages, fitsInPdf, formatPages, moveItems, parsePages,
-  unsupportedCharacters, type MissingPages, type PageChoice, type Stamp,
+  needsPicture, type MissingPages, type PageChoice, type Stamp,
 } from '../pdf'
 
 const PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+// Node has no canvas. This picture starts 1 point left of the line, and goes from 8 points above it to 2 below it.
+vi.mock('../textPicture', () => ({
+  pictureOfLine: (text: string) => (text.trim() ? { image: `data:image/png;base64,${PNG}`, left: -1, up: 8, width: 20, height: 10 } : null),
+}))
 const bytesOf = (base64: string) => Uint8Array.from(Buffer.from(base64, 'base64'))
 const asFile = (bytes: Uint8Array, name = 'test.pdf') => new File([bytes as Uint8Array<ArrayBuffer>], name)
 const source = (file: File) => ({ name: file.name, read: async () => file })
@@ -330,10 +334,38 @@ describe('text and signatures', () => {
     for (const turn of [0, 1]) expect(await shownText(change, turn)).toEqual(await shownText(() => {}, turn))
   })
 
-  it('refuses characters the font does not have', async () => {
-    expect(await unsupportedCharacters('Caf\u00e9 \u20ac\t5\n\u4f60\u{1f600}')).toEqual(['\u4f60', '\u{1f600}'])
-    const stamp = { ...text, text: '\u4f60' }
-    await expect(changePages(await makePdf(1), 'a.pdf', keep(0), [stamp])).rejects.toMatchObject({ problem: 'characters' })
+  it('makes a picture only of lines with letters the font does not have', async () => {
+    expect(await needsPicture('Caf\u00e9 \u20ac\t5\nline')).toBe(false)
+    expect(await needsPicture('Caf\u00e9\n\u4f60')).toBe(true)
+    const stamp: Stamp = { ...text, text: 'Caf\u00e9\n\u4f60\nline' }
+    const result = await drawings(await changePages(await makePdf(1), 'a.pdf', keep(0), [stamp]))
+    expect(result).toContain(hex('Caf\u00e9'))
+    expect(result).toContain(hex('line'))
+    expect(result.match(/\/Image\S* Do/g)).toHaveLength(1)
+  })
+
+  it('has the picture of a line that is on every page only once', async () => {
+    const stamps = [0, 1, 2].map((page): Stamp => ({ ...text, page, text: '\u4f60' }))
+    const pictures = async (count: number) => {
+      const doc = await load(await changePages(await makePdf(3), 'a.pdf', keep(0, 1, 2), stamps.slice(0, count)))
+      return doc.context.enumerateIndirectObjects().filter(([, object]) => object instanceof PDFRawStream && String(object.dict).includes('/Image')).length
+    }
+    expect(await pictures(1)).toBeGreaterThan(0)
+    expect(await pictures(3)).toBe(await pictures(1))
+  })
+
+  it.each([0, 1, 2, 3])('puts a picture of a line at the place of the text after %i quarter turns', async (turn) => {
+    const placeOf = async (letter: string, find: RegExp) => {
+      const stamp: Stamp = { ...place, turn, kind: 'text', text: letter, size: 10 }
+      const result = await drawings(await changePages(await makePdf(1), 'a.pdf', [{ index: 0, turn }], [stamp]))
+      return find.exec(result)!.slice(1).map(Number)
+    }
+    const [x, y] = await placeOf('X', /(\S+) (\S+) Tm\s*<58> Tj/)
+    const [left, bottom, cos, sin] = await placeOf('\u4f60', /1 0 0 1 (\S+) (\S+) cm\s+(\S+) (\S+) \S+ \S+ 0 0 cm[^Q]*\/Image\S* Do/)
+    // The corner is 1 point to the left and 2 points down, seen along the text.
+    expect(left).toBeCloseTo(x! - cos! + 2 * sin!, 3)
+    expect(bottom).toBeCloseTo(y! - sin! - 2 * cos!, 3)
+    expect([cos, sin].map((value) => Math.round(value!) + 0)).toEqual([[1, 0], [0, 1], [-1, 0], [0, -1]][turn])
   })
 })
 
