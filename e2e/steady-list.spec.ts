@@ -73,9 +73,9 @@ test('a row stays as high with a date on one line, on two lines and without a da
   await page.locator('input[type=file]').first().setInputFiles(paths)
   await expect(page.locator('[data-row]')).toHaveCount(2)
 
-  // Fonts differ, so the text itself decides nothing here.
+  // Fonts differ, so the space between the letters decides how many lines there are.
   const DATES = {
-    'one line': { whiteSpace: 'nowrap' },
+    'one line': { letterSpacing: '-2px' },
     'two lines': { letterSpacing: '4px' },
     'no date': { display: 'none' },
   }
@@ -83,10 +83,12 @@ test('a row stays as high with a date on one line, on two lines and without a da
     page.locator('[data-row]').evaluateAll((rows, style) =>
       rows.map((row) => {
         const cell = row.querySelector<HTMLElement>('td.modified')!
-        Object.assign(cell.style, { whiteSpace: '', letterSpacing: '', display: '' }, style)
+        Object.assign(cell.style, { letterSpacing: '', display: '' }, style)
         const range = document.createRange()
         range.selectNodeContents(cell)
-        const isCut = cell.scrollWidth > cell.clientWidth || cell.scrollHeight > cell.clientHeight
+        const isCut = [cell, row.querySelector('td.size')!].some(
+          (part) => part.scrollWidth > part.clientWidth || part.scrollHeight > part.clientHeight,
+        )
         const lines = new Set([...range.getClientRects()].filter(({ width }) => width).map(({ top }) => Math.round(top)))
         return { height: row.getBoundingClientRect().height, lines: lines.size, isCut }
       }), style)
@@ -94,6 +96,9 @@ test('a row stays as high with a date on one line, on two lines and without a da
   for (const language of LANGUAGES) {
     await page.getByRole('combobox').selectOption(language)
     const normal = (await measure(DATES['no date'])).map(({ height }) => height)
+    // As people see it, on however many lines this font needs.
+    const shown = (await measure({})).map(({ height, isCut }) => ({ height, isCut }))
+    expect(shown, language).toEqual(normal.map((height) => ({ height, isCut: false })))
     for (const [name, lines] of [['one line', 1], ['two lines', 2]] as const) {
       const expected = normal.map((height) => ({ height, lines, isCut: false }))
       expect(await measure(DATES[name]), `${language} ${name}`).toEqual(expected)
