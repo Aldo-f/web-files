@@ -179,7 +179,7 @@ test('covers no file, no focus and no message on a phone', async ({ page }) => {
   await page.locator('[data-row]').last().getByRole('checkbox').check()
   const message = (await page.locator('.toast').boundingBox())!
   expect(message.y + message.height).toBeLessThanOrEqual(await top(bar(page)))
-  expect(await isCovered(page.getByRole('button', { name: 'Undo' }))).toBe(false)
+  expect(await isCovered(page.locator('.toast').getByRole('button', { name: 'Undo' }))).toBe(false)
 })
 
 test('search stays during a selection, and results from subfolders have none', async ({ page }) => {

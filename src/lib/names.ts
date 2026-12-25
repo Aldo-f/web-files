@@ -44,7 +44,7 @@ export function withEnding(name: string, ending: string): string {
 const ENDING_LIMIT = 40
 
 /** Everything after the number that a duplicate gets, so "a.tar.gz" stays an archive that opens. */
-function endingOf(name: string, isFolder: boolean): string {
+export function endingOf(name: string, isFolder: boolean): string {
   if (isFolder) return ''
   const ending = /.(\.tar\.(gz|bz2|xz))$/i.exec(name)?.[1] ?? splitName(name).extension
   return ending.length > ENDING_LIMIT ? '' : ending
@@ -167,6 +167,9 @@ export class NameSet {
   ) {
     this.names = new Set([...names].map(rules.key))
   }
+
+  /** The same for names that this folder sees as one. */
+  key = (name: string) => this.rules.key(name)
 
   has = (name: string) => this.names.has(this.rules.key(name))
 
