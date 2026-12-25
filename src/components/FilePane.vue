@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, Download, Pencil, X } from '@lucide/vue'
-import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import { isAnimated } from '@/lib/animated'
@@ -35,7 +35,9 @@ type Preview =
   | { kind: 'sheet'; sheets: Sheet[] }
 
 defineProps<{ blocked?: boolean }>()
-const { opened, here, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems } = useFiles()
+const { opened, here, path, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems } = useFiles()
+/** The folder the file is shown in, named as its heading is. */
+const backToName = computed(() => ((path.value.length > 1 ? here.value : location.value)?.name ?? ''))
 
 const preview = shallowRef<Preview | null>(null)
 const risk = shallowRef<Risk | null>(null)
@@ -173,8 +175,8 @@ defineExpose({ focusTitle: () => title.value?.focus() })
 <template>
   <section v-if="opened" aria-labelledby="pane-title">
     <header>
-      <button type="button" class="button back" :aria-label="t.backTo(location?.name ?? '')" @click="closeFile">
-        <ArrowLeft aria-hidden="true" /><FileName :name="location?.name ?? ''" />
+      <button type="button" class="button back" :aria-label="t.backTo(backToName)" @click="closeFile">
+        <ArrowLeft aria-hidden="true" /><FileName :name="backToName" />
       </button>
       <h2 id="pane-title" ref="title" tabindex="-1">
         <FileName :name="opened.name" />

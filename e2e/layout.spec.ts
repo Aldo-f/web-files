@@ -62,7 +62,7 @@ for (const width of WIDTHS) {
     const pane = page.locator('section')
     await pane.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('new')
     const save = pane.getByRole('button', { name: 'Save', exact: true })
-    const close = pane.getByRole('button', { name: 'Close file' })
+    const close = pane.getByRole('button', { name: width <= 1024 ? 'Back to Opened files' : 'Close file' })
     // Only up and down, because Save also moves to the side when "Not saved yet" goes away.
     const heights = async () => [(await save.boundingBox())!.y, (await close.boundingBox())!.y]
     const before = await heights()
@@ -127,7 +127,7 @@ for (const viewport of SMALL_SCREENS) {
       await expect(pane.getByRole('textbox').first()).toBeInViewport()
       expect(await canScrollSideways(page)).toBe(false)
       expect(await coveredIn(pane)).toEqual([])
-      await pane.locator('header button').last().click()
+      await pane.locator('header .back:visible, header .close:visible').click()
       // Rounding can put a fraction of a pixel out of view, so less than a whole pixel may be missing.
       await expect(row).toBeInViewport({ ratio: 0.98 })
 
@@ -185,7 +185,7 @@ for (const viewport of SMALL_SCREENS) {
     await openFiles(page, testFile('notes.txt', 'text'), await makePhoto(page), await makePdf())
     const pane = page.locator('section')
     const open = async (name: string) => {
-      const close = pane.getByRole('button', { name: 'Close file' })
+      const close = pane.locator('header .back:visible, header .close:visible')
       if (await close.isVisible()) await close.click()
       await page.getByRole('button', { name, exact: true }).click()
     }
