@@ -411,6 +411,12 @@ describe('the page of a picture', () => {
     expect(await pageOf(jpg(4000, 3000, exif(6, 72)))).toEqual({ page: [842, 595], image: [794, 595], turn: 90 })
   })
 
+  it('adds a chosen turn to the turn of the photo', async () => {
+    const sources = [1, 3].map((turn) => ({ ...source(asFile(jpg(4000, 3000, exif(6, 72)), 'photo.jpg')), turn }))
+    const doc = await load(await combine(sources, 'a.pdf'))
+    expect(doc.getPages().map((page) => page.getRotation().angle)).toEqual([180, 0])
+  })
+
   it('uses the size in a PNG, and ignores a damaged or unlikely one', () => {
     expect(densityOf(png(11811))!.across).toBeCloseTo(300)
     expect(densityOf(png(3780))).toBeNull()

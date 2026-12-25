@@ -157,7 +157,7 @@ test('Back skips a folder that is gone', async ({ page }) => {
 test('Back leaves the site after the page was loaded again', async ({ page }) => {
   await openFolder(page)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
   await back(page)
   await expect(page).toHaveURL(/licenses/)
 })
