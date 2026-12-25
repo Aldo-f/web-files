@@ -266,6 +266,9 @@ export const de: Messages = {
   createFolder: 'Ordner erstellen',
   renameTitle: (name) => `${name} umbenennen`,
   newName: 'Neuer Name',
+  typeMissing: (type) => `Ohne „${type}“ lässt sich diese Datei vielleicht nicht öffnen.`,
+  typeChanged: (from, to) => `„${from}“ in „${to}“ zu ändern, wandelt die Datei nicht um.`,
+  keepType: (type) => `${type} behalten`,
   deleteTitle: (what) => `${what} löschen?`,
   unnamedItems: (count) =>
     count === 1

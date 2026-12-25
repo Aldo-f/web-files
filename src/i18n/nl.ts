@@ -267,6 +267,9 @@ export const nl: Messages = {
   createFolder: 'Map maken',
   renameTitle: (name) => `Naam van ${name} wijzigen`,
   newName: 'Nieuwe naam',
+  typeMissing: (type) => `Zonder ‘${type}’ gaat dit bestand misschien niet open.`,
+  typeChanged: (from, to) => `‘${from}’ wijzigen in ‘${to}’ zet het bestand niet om.`,
+  keepType: (type) => `${type} behouden`,
   deleteTitle: (what) => `${what} verwijderen?`,
   unnamedItems: (count) =>
     count === 1

@@ -38,6 +38,8 @@ export interface Question {
     type?: 'text' | 'password'
     /** Returns what is wrong with the value, or null when it is fine. */
     check?(value: string, options?: CheckOptions): string | null | Promise<string | null>
+    /** Something to know about a value that is fine, with another value to use instead. */
+    note?(value: string): { text: string; label: string; value: string } | null
     /** Shown when the check takes a while. */
     checking?: string
   }

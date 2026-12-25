@@ -266,6 +266,9 @@ export const en = {
   createFolder: 'Create folder',
   renameTitle: (name: string) => `Rename ${name}`,
   newName: 'New name',
+  typeMissing: (type: string) => `Without “${type}” this file may not open.`,
+  typeChanged: (from: string, to: string) => `Changing “${from}” to “${to}” doesn’t convert the file.`,
+  keepType: (type: string) => `Keep ${type}`,
   deleteTitle: (what: string) => `Delete ${what}?`,
   unnamedItems: (count: number) =>
     count === 1
