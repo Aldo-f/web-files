@@ -135,7 +135,7 @@ describe('system files of other computers', () => {
     const sub = entry('sub')
     if (sub.kind !== 'directory') throw new Error('Not a folder')
     await files.transfer('move', [entry('work')], await sub.open(), files.path.value[0]!)
-    expect(disk.contents()).toMatchObject({ sub: { work: { 'a.jpg': 'a', 'Thumbs.db': 'x' } } })
+    expect(disk.contents()).toMatchObject({ 'sub/work/a.jpg': 'a', 'sub/work/Thumbs.db': 'x' })
   })
 })
 
