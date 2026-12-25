@@ -36,6 +36,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **CSV files** (`.csv`, `.tsv`) as a table or as text.
 - **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
 - **iPhone photos** (`.heic`): view them, save them as JPG, or put them in a PDF. Not included: `.tif` scans.
+- **Print** a picture, text, email or Office file with the print button or `Ctrl` + `P`, without the app around it. You can also choose "Save as PDF" in the print window. What the simple preview leaves out isn't printed, a table prints the sheet that is open, and more than 30 columns go below each other. A PDF only prints with the button.
 - **Images:** rotate, crop and resize JPG, PNG and WebP. Crop to a free shape or a fixed one, such as a square or a passport photo of 35 × 45. Cover private parts with black, and add text or arrows. Turning a JPG keeps its quality; other changes make a new picture, and JPG and WebP then lose a little. A changed JPG keeps its date, camera and location, a changed PNG or WebP doesn't. You see it when a picture contains a location or other hidden details, and can remove them from one or more pictures without losing quality.
 - **Convert or shrink images:** make JPG, PNG or WebP copies of one or more pictures, with a longest side and a quality or a largest file size.
 

@@ -433,8 +433,8 @@ onBeforeUnmount(() => observer.disconnect())
   <div class="editor" @keydown="undoWithKeys">
     <p class="visually-hidden" role="status">{{ announcement }}</p>
     <div ref="stage" class="stage">
-      <img v-show="!edited" ref="image" translate="no" :src="url" :alt="showName(name)" @load="ready" @error="emit('failed')" />
-      <canvas v-show="edited" ref="canvas" translate="no" role="img" :aria-label="showName(name)"></canvas>
+      <img v-show="!edited" ref="image" data-print translate="no" :src="url" :alt="showName(name)" @load="ready" @error="emit('failed')" />
+      <canvas v-show="edited" ref="canvas" data-print translate="no" role="img" :aria-label="showName(name)"></canvas>
       <PictureFrame
         v-if="tool === 'crop' || tool === 'cover'"
         :area="typedArea()"

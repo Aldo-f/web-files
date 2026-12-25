@@ -76,6 +76,11 @@ export const nl: Messages = {
   enterKey: 'Enter',
   extract: 'Uitpakken',
   download: 'Downloaden',
+  print: 'Afdrukken',
+  /** On paper, instead of the PDF. */
+  printPdf: 'Open het voorbeeld van deze pdf en kies bovenaan Afdrukken om hem af te drukken.',
+  printNoViewer: 'Deze browser kan hier geen pdf afdrukken. Download het bestand en druk het af met een ander programma.',
+  printRefused: 'Het afdrukken is niet gestart. Gebruik de afdrukknop in het voorbeeld hieronder.',
   downloadAsZip: 'Downloaden als zip',
   copyTo: 'Kopiëren naar',
   moveTo: 'Verplaatsen naar',
