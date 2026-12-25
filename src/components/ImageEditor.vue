@@ -1,24 +1,25 @@
 <script setup lang="ts">
-import { Crop, MapPin, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef } from 'vue'
+import { Crop, EyeOff, ListRestart, MapPin, MoveUpRight, RotateCcw, RotateCw, Save, Scaling, Type, Undo2 } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { t } from '@/i18n'
 import { canWrite } from '@/lib/convert'
-import { type Area, type Grip, keepInside as keepAreaInside, limit, moveArea, type Point, shapeInside, stretchArea } from '@/lib/crop'
-import { followDrag, type Drag } from '@/lib/drag'
+import { type Area, keepInside as keepAreaInside, limit, type Point, shapeInside } from '@/lib/crop'
 import { giveFocus } from '@/lib/focus'
 import { copyDetails, turnPhoto } from '@/lib/photoDetails'
+import { drawMark, type Mark, sizeOfText } from '@/lib/marks'
 import { formatDate } from '@/lib/names'
 import { type PictureDetails, readPictureDetails, removePictureDetails } from '@/lib/pictureDetails'
+import { isShortcut } from '@/lib/shortcut'
 import { showName } from '@/lib/showName'
+import MarkLayer from './MarkLayer.vue'
+import PictureFrame from './PictureFrame.vue'
 import UnsavedText from './UnsavedText.vue'
 
 /** Formats the browser can write. GIF and vector images would lose what makes them special. */
 const EDITABLE = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const QUALITY = 0.92
 const MAX_SIDE = 16_384
-/** Width of a handle of the crop frame on screen, large enough for a finger. */
-const HANDLE = 28
 
 const SHAPES = ['free', 'original', 'square', '3:4', '4:3', '16:9', 'passport'] as const
 type Shape = (typeof SHAPES)[number]
@@ -29,8 +30,11 @@ const RATIOS: Record<Exclude<Shape, 'free' | 'original'>, number> = {
   '16:9': 16 / 9,
   passport: 35 / 45,
 }
-const SIDES = [-1, 0, 1] as const
-const GRIPS: Grip[] = SIDES.flatMap((y) => SIDES.map((x) => ({ x, y }))).filter(({ x, y }) => x !== 0 || y !== 0)
+
+type Tool = 'crop' | 'resize' | 'cover' | 'text' | 'arrow'
+const SIDES = ['left', 'top', 'width', 'height'] as const
+const ARROW_SIDES = ['fromLeft', 'fromTop', 'toLeft', 'toTop'] as const
+const MIN_TEXT = 8
 
 const props = defineProps<{ name: string; url: string; file: File; mime: string; animated?: boolean; changed: boolean; saving: boolean }>()
 const emit = defineEmits<{ change: [changed: boolean]; save: []; failed: [] }>()
@@ -45,23 +49,36 @@ const { announcement, announce } = useAnnouncement()
 const image = useTemplateRef('image')
 const canvas = useTemplateRef('canvas')
 const stage = useTemplateRef('stage')
-const cropButton = useTemplateRef('cropButton')
-const resizeButton = useTemplateRef('resizeButton')
+const undoButton = useTemplateRef('undoButton')
+const wordsField = useTemplateRef('wordsField')
 /** The browser knows the size before it has read the whole picture. Drawing it then gives an empty one. */
 const isLoaded = ref(false)
-const edited = ref(false)
 const problem = ref(false)
-/** Quarter turns to the right, or null when the photo is changed in another way too. */
-let turns: number | null = 0
+
+/** One change, made again from the original when a later one is undone. */
+interface Step {
+  width: number
+  height: number
+  draw: (context: CanvasRenderingContext2D, source: CanvasImageSource) => void
+  /** Quarter turns to the right, or null when this changes the photo in another way. */
+  turned?: number
+  covers?: boolean
+}
+const steps = shallowRef<Step[]>([])
+const edited = computed(() => steps.value.length > 0)
 /** What the picture tells about where, when and with what it was made. */
 const details = shallowRef<PictureDetails | null>(null)
 /** Whether the details are left out when the picture is saved. */
 const isCleared = ref(false)
-const tool = ref<'crop' | 'resize' | null>(null)
+/** The details can hold a small copy of the picture, or say what was covered. */
+const leavesDetails = computed(() => !isCleared.value && !steps.value.some(({ covers }) => covers))
+const tool = ref<Tool | null>(null)
 /** An empty number field gives an empty text, which counts as 0. */
 type Typed = number | ''
 const size = reactive<Record<'width' | 'height', Typed>>({ width: 0, height: 0 })
 const area = reactive<Record<'left' | 'top' | 'width' | 'height', Typed>>({ left: 0, top: 0, width: 0, height: 0 })
+const text = reactive<{ words: string } & Record<'left' | 'top' | 'size', Typed>>({ words: '', left: 0, top: 0, size: 0 })
+const arrow = reactive<Record<(typeof ARROW_SIDES)[number], Typed>>({ fromLeft: 0, fromTop: 0, toLeft: 0, toTop: 0 })
 const shape = ref<Shape>('free')
 /** The last frame that was dragged or typed. A shape is made from this one, so trying a few doesn't make it smaller. */
 let chosen: Area = { left: 0, top: 0, width: 1, height: 1 }
@@ -74,40 +91,71 @@ const naturalSize = () =>
     ? { width: canvas.value!.width, height: canvas.value!.height }
     : { width: image.value!.naturalWidth, height: image.value!.naturalHeight }
 
-/** Draws the current picture in a new size, continues with the result, and tells what was done. */
-function change(width: number, height: number, done: string, draw: (context: CanvasRenderingContext2D) => void, turned: number | null = null) {
+/** Null when the browser can't make a picture of this size. */
+function render({ width, height, draw }: Step, source: CanvasImageSource): HTMLCanvasElement | null {
   const next = document.createElement('canvas')
   next.width = width
   next.height = height
   const context = next.getContext('2d')
-  if (!context || width > MAX_SIDE || height > MAX_SIDE) {
-    problem.value = true
-    return
-  }
+  if (!context || width > MAX_SIDE || height > MAX_SIDE) return null
   context.imageSmoothingQuality = 'high'
-  draw(context)
+  draw(context, source)
+  return next
+}
+
+function show(next: HTMLCanvasElement) {
   const view = canvas.value!
-  view.width = width
-  view.height = height
+  view.width = next.width
+  view.height = next.height
   view.getContext('2d')!.drawImage(next, 0, 0)
-  edited.value = true
-  turns = turns === null || turned === null ? null : turns + turned
-  problem.value = false
-  const button = tool.value === 'resize' ? resizeButton : cropButton
+}
+
+/** Changes the picture, and tells what was done. Some tools stay open, to be used again. */
+function change(step: Step, done: string, staysOpen = false) {
+  const next = render(step, picture())
+  problem.value = !next
+  if (!next) return
+  show(next)
+  steps.value = [...steps.value, step]
+  const used = tool.value
   tool.value = null
-  giveFocus(() => button.value)
+  if (staysOpen && used) open(used)
+  if (used) giveFocus(() => (used === 'text' ? wordsField.value : toolButtons[used]) ?? null)
   emit('change', true)
   announce(done)
 }
 
 function rotate(direction: 1 | -1) {
-  const source = picture()
   const { width, height } = naturalSize()
-  change(height, width, t.value.imageTurned(direction > 0), (context) => {
+  const draw: Step['draw'] = (context, source) => {
     context.translate(height / 2, width / 2)
     context.rotate((direction * Math.PI) / 2)
     context.drawImage(source, -width / 2, -height / 2)
-  }, direction)
+  }
+  change({ width: height, height: width, draw, turned: direction }, t.value.imageTurned(direction > 0))
+}
+
+function undoStep() {
+  const left = steps.value.slice(0, -1)
+  if (!left.length) {
+    if (!isCleared.value) return startOver()
+  } else {
+    let source: CanvasImageSource = image.value!
+    for (const step of left) source = render(step, source) ?? source
+    show(source as HTMLCanvasElement)
+  }
+  steps.value = left
+  problem.value = false
+  tool.value = null
+  giveFocus(() => (left.length ? undoButton.value : toolButtons.crop) ?? null)
+  announce(t.value.lastChangeUndone)
+}
+
+function undoWithKeys(event: KeyboardEvent) {
+  const isTyping = (event.target as HTMLElement).closest('input, select')
+  if (!edited.value || isTyping || event.shiftKey || !isShortcut(event, 'z')) return
+  event.preventDefault()
+  undoStep()
 }
 
 function measure() {
@@ -126,14 +174,33 @@ function ready() {
   measure()
 }
 
-function open(next: 'crop' | 'resize') {
+const toolButtons: Partial<Record<Tool, HTMLButtonElement>> = {}
+const TOOLS = computed(() => [
+  { name: 'crop' as const, label: t.value.crop, icon: Crop },
+  { name: 'resize' as const, label: t.value.resize, icon: Scaling },
+  { name: 'cover' as const, label: t.value.coverPart, icon: EyeOff },
+  { name: 'text' as const, label: t.value.addText, icon: Type },
+  { name: 'arrow' as const, label: t.value.addArrow, icon: MoveUpRight },
+])
+
+function open(next: Tool) {
   tool.value = tool.value === next ? null : next
   const { width, height } = naturalSize()
   Object.assign(size, { width, height })
   shape.value = 'free'
   chosen = { left: 0, top: 0, width, height }
   Object.assign(area, chosen)
+  const letters = Math.max(MIN_TEXT, Math.round(Math.max(width, height) / 20))
+  Object.assign(text, { words: '', left: Math.round(width / 20), top: Math.round((height - letters) / 2), size: letters })
+  Object.assign(arrow, { fromLeft: 0, fromTop: 0, toLeft: 0, toTop: 0 })
   measure()
+}
+
+async function openTool(next: Tool) {
+  open(next)
+  if (tool.value !== 'text') return
+  await nextTick()
+  wordsField.value?.focus()
 }
 
 /** Keeps the other side in proportion. An empty field says nothing about it. */
@@ -145,9 +212,8 @@ function keepRatio(from: 'width' | 'height') {
 }
 
 function applySize() {
-  const source = picture()
   const [width, height] = [Math.round(Number(size.width)), Math.round(Number(size.height))]
-  change(width, height, t.value.imageResized(width, height), (context) => context.drawImage(source, 0, 0, width, height))
+  change({ width, height, draw: (context, source) => context.drawImage(source, 0, 0, width, height) }, t.value.imageResized(width, height))
 }
 
 /** Null when every shape is fine. */
@@ -171,14 +237,105 @@ function keepInside(typed?: keyof Area) {
   return chosen
 }
 
+function setArea(next: Area) {
+  chosen = next
+  Object.assign(area, next)
+}
+
 const applyShape = () => Object.assign(area, shapeInside(chosen, ratio()))
 
 function applyCrop() {
   const { left, top, width, height } = keepInside()
-  const source = picture()
-  change(width, height, t.value.imageCropped(width, height), (context) =>
-    context.drawImage(source, left, top, width, height, 0, 0, width, height),
-  )
+  const draw: Step['draw'] = (context, source) => context.drawImage(source, left, top, width, height, 0, 0, width, height)
+  change({ width, height, draw }, t.value.imageCropped(width, height))
+}
+
+function applyCover() {
+  if (isWhole.value) return
+  const { left, top, width, height } = keepInside()
+  const draw: Step['draw'] = (context, source) => {
+    context.drawImage(source, 0, 0)
+    // One solid color. What was under a blur can sometimes be read again.
+    context.fillStyle = '#000'
+    context.fillRect(left, top, width, height)
+  }
+  change({ ...naturalSize(), draw, covers: true }, t.value.partCovered(width, height), true)
+}
+
+// --- Text and arrows -----------------------------------------------------
+
+/** What is being made, or null when there is nothing to see yet. */
+const mark = computed<Mark | null>(() => {
+  if (tool.value === 'text' && text.words.trim()) {
+    const at = { x: Number(text.left), y: Number(text.top) }
+    return { kind: 'text', words: text.words.trim(), at, size: Math.max(MIN_TEXT, Number(text.size)) }
+  }
+  const from = { x: Number(arrow.fromLeft), y: Number(arrow.fromTop) }
+  const to = { x: Number(arrow.toLeft), y: Number(arrow.toTop) }
+  if (tool.value !== 'arrow' || (from.x === to.x && from.y === to.y)) return null
+  const { width, height } = naturalSize()
+  return { kind: 'arrow', from, to, thickness: Math.max(3, Math.round(Math.max(width, height) / 120)) }
+})
+
+function applyMark() {
+  if (tool.value === 'text') keepTextInside()
+  const drawn = mark.value
+  if (!drawn) return
+  const draw: Step['draw'] = (context, source) => {
+    context.drawImage(source, 0, 0)
+    drawMark(context, drawn)
+  }
+  change({ ...naturalSize(), draw }, drawn.kind === 'text' ? t.value.textAdded : t.value.arrowAdded, true)
+}
+
+const insidePicture = ({ x, y }: Point): Point => {
+  const { width, height } = naturalSize()
+  return { x: Math.round(limit(x, 0, width)), y: Math.round(limit(y, 0, height)) }
+}
+
+function keepArrowInside() {
+  const [from, to] = [
+    insidePicture({ x: Number(arrow.fromLeft), y: Number(arrow.fromTop) }),
+    insidePicture({ x: Number(arrow.toLeft), y: Number(arrow.toTop) }),
+  ]
+  Object.assign(arrow, { fromLeft: from.x, fromTop: from.y, toLeft: to.x, toTop: to.y })
+}
+
+const wordsSize = () => sizeOfText(canvas.value!.getContext('2d')!, text.words.trim(), Number(text.size))
+
+/** Keeps the whole text in the picture when it fits. */
+function keepTextInside() {
+  const { width, height } = naturalSize()
+  text.size = Math.round(limit(Number(text.size), MIN_TEXT, height))
+  const words = wordsSize()
+  text.left = Math.round(limit(Number(text.left), 0, width - words.width))
+  text.top = Math.round(limit(Number(text.top), 0, height - words.height))
+}
+
+/** From the pointer to the corner of the text, so it doesn't jump when it is taken. */
+let grabbed: Point = { x: 0, y: 0 }
+
+function startMark(at: Point) {
+  if (tool.value === 'arrow') {
+    const { x, y } = insidePicture(at)
+    Object.assign(arrow, { fromLeft: x, fromTop: y, toLeft: x, toTop: y })
+    return
+  }
+  const { width, height } = wordsSize()
+  const corner = { x: Number(text.left) - at.x, y: Number(text.top) - at.y }
+  const isOnText = corner.x <= 0 && corner.x >= -width && corner.y <= 0 && corner.y >= -height
+  grabbed = isOnText ? corner : { x: -width / 2, y: -height / 2 }
+  moveMark(at)
+}
+
+function moveMark(to: Point) {
+  if (tool.value === 'arrow') {
+    const { x, y } = insidePicture(to)
+    Object.assign(arrow, { toLeft: x, toTop: y })
+  } else {
+    Object.assign(text, { left: to.x + grabbed.x, top: to.y + grabbed.y })
+    keepTextInside()
+  }
 }
 
 const isWhole = computed(() => {
@@ -186,101 +343,21 @@ const isWhole = computed(() => {
   return area.width === width && area.height === height
 })
 
-/** Drags a handle, moves the frame from inside, or starts a new frame. */
-function drag(event: PointerEvent): Drag {
-  const bounds = stage.value!.getBoundingClientRect()
-  const picture = naturalSize()
-  const point = ({ clientX, clientY }: PointerEvent): Point => ({
-    x: (clientX - bounds.left - shown.left) / shown.scale,
-    y: (clientY - bounds.top - shown.top) / shown.scale,
-  })
-  const inside = ({ x, y }: Point): Point => ({ x: limit(x, 0, picture.width), y: limit(y, 0, picture.height) })
-  const from = point(event)
-  const { grip: index, move: moves } = (event.target as HTMLElement).dataset
-  const end = () => void keepInside()
-  if (moves !== undefined) {
-    const start = keepInside()
-    const move = (moved: PointerEvent) => {
-      const { x, y } = point(moved)
-      Object.assign(area, moveArea(start, { x: x - from.x, y: y - from.y }, picture))
-    }
-    return { move, end }
-  }
-  let grip: Grip = { x: 1, y: 1 }
-  let start: Area = { left: Math.round(inside(from).x), top: Math.round(inside(from).y), width: 0, height: 0 }
-  /** From the pointer to the side itself, so the frame doesn't jump when it is taken next to it. */
-  let offset: Point = { x: 0, y: 0 }
-  if (index !== undefined) {
-    grip = GRIPS[Number(index)]!
-    start = keepInside()
-    offset = {
-      x: start.left + (grip.x === 1 ? start.width : 0) - from.x,
-      y: start.top + (grip.y === 1 ? start.height : 0) - from.y,
-    }
-  }
-  const move = (moved: PointerEvent) => {
-    const { x, y } = point(moved)
-    Object.assign(area, stretchArea(start, grip, inside({ x: x + offset.x, y: y + offset.y }), picture, ratio()))
-  }
-  return { move, end }
-}
-
-/** Where the handles are in one direction. Around a small frame they stay apart, and at the edge they stay whole. */
-function handlePlaces(start: number, length: number, total: number) {
-  const middle = start + length / 2
-  const half = Math.max(length / 2, HANDLE)
-  const first = limit(middle - half, HANDLE / 2, total - HANDLE * 2.5)
-  const last = limit(middle + half, first + HANDLE * 2, total - HANDLE / 2)
-  return [first, (first + last) / 2, last] as const
-}
-
-const frame = computed(() => ({
-  left: shown.left + Number(area.left) * shown.scale,
-  top: shown.top + Number(area.top) * shown.scale,
-  width: Number(area.width) * shown.scale,
-  height: Number(area.height) * shown.scale,
-}))
-const handles = computed(() => ({
-  x: handlePlaces(frame.value.left, frame.value.width, shown.width),
-  y: handlePlaces(frame.value.top, frame.value.height, shown.height),
-}))
-const inPixels = ({ left, top, width, height }: Area) =>
-  ({ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` })
-
-/** The part between the handles, where the frame can be moved. A small frame has to be moved from around it. */
-const movable = computed(() => {
-  const { left, top, width, height } = frame.value
-  const { x, y } = handles.value
-  const [from, to] = [Math.min(left, x[0]), Math.min(top, y[0])]
-  return { left: from, top: to, width: Math.max(left + width, x[2]) - from, height: Math.max(top + height, y[2]) - to }
-})
-const handleArea = ({ x, y }: Grip): Area => ({
-  left: handles.value.x[x + 1]! - HANDLE / 2,
-  top: handles.value.y[y + 1]! - HANDLE / 2,
-  width: HANDLE,
-  height: HANDLE,
-})
-const cursorOf = ({ x, y }: Grip) => {
-  if (x === 0) return 'ns-resize'
-  if (y === 0) return 'ew-resize'
-  return x === y ? 'nwse-resize' : 'nesw-resize'
-}
-
 function startOver() {
-  edited.value = false
+  steps.value = []
   isCleared.value = false
-  turns = 0
   problem.value = false
   tool.value = null
-  giveFocus(() => cropButton.value)
+  giveFocus(() => toolButtons.crop ?? null)
   emit('change', false)
 }
 
-/** A crop frame or size that is on screen, but isn't applied yet. */
+/** Something that is on screen, but isn't applied yet. */
 const isPending = computed(() => {
   if (!tool.value) return false
+  if (tool.value === 'text' || tool.value === 'arrow') return mark.value !== null
   const { width, height } = naturalSize()
-  const wanted = tool.value === 'crop' ? area : size
+  const wanted = tool.value === 'resize' ? size : area
   return wanted.width !== width || wanted.height !== height
 })
 const isPossible = computed(() => tool.value !== 'resize' || (Number(size.width) >= 1 && Number(size.height) >= 1))
@@ -310,27 +387,31 @@ function clearDetails() {
 async function makeFile(): Promise<File | null> {
   // What is on screen has to be what is saved.
   if (isPending.value) {
+    const count = steps.value.length
     if (tool.value === 'crop') applyCrop()
-    else applySize()
-    // It stays open when it can't be applied.
-    if (tool.value) {
+    else if (tool.value === 'resize') applySize()
+    else if (tool.value === 'cover') applyCover()
+    else applyMark()
+    if (steps.value.length === count) {
       problem.value = true
       return null
     }
   }
   const isJpg = props.mime === 'image/jpeg'
-  const read = isJpg || isCleared.value ? await readOriginal() : null
-  const original = read && isCleared.value ? removePictureDetails(read) : read
+  const read = isJpg || !edited.value ? await readOriginal() : null
+  const original = read && !leavesDetails.value ? removePictureDetails(read) : read
   if (!edited.value) {
     problem.value = !original
     return original && new File([original], props.name, { type: props.mime })
   }
-  const turned = isJpg && original && turns !== null && turnPhoto(original, turns)
+  const isOnlyTurned = steps.value.every(({ turned }) => turned)
+  const turns = steps.value.reduce((sum, { turned = 0 }) => sum + turned, 0)
+  const turned = isJpg && original && isOnlyTurned && turnPhoto(original, turns)
   if (turned) return new File([turned], props.name, { type: props.mime })
   const blob = await new Promise<Blob | null>((resolve) => canvas.value!.toBlob(resolve, props.mime, QUALITY))
   // The browser falls back to PNG for formats it can't write.
   if (blob?.type === props.mime) {
-    const contents = isJpg && original && !isCleared.value ? copyDetails(original, new Uint8Array(await blob.arrayBuffer())) : blob
+    const contents = isJpg && original && leavesDetails.value ? copyDetails(original, new Uint8Array(await blob.arrayBuffer())) : blob
     return new File([contents], props.name, { type: props.mime })
   }
   problem.value = true
@@ -345,45 +426,44 @@ onBeforeUnmount(() => observer.disconnect())
 </script>
 
 <template>
-  <div class="editor">
+  <div class="editor" @keydown="undoWithKeys">
     <p class="visually-hidden" role="status">{{ announcement }}</p>
     <div ref="stage" class="stage">
       <img v-show="!edited" ref="image" translate="no" :src="url" :alt="showName(name)" @load="ready" @error="emit('failed')" />
       <canvas v-show="edited" ref="canvas" translate="no" role="img" :aria-label="showName(name)"></canvas>
-      <div v-if="tool === 'crop'" class="crop" @pointerdown.prevent="followDrag($event, () => drag($event))">
-        <div class="frame" :style="inPixels(frame)"></div>
-        <div v-if="!isWhole" class="movable" data-move :style="inPixels(movable)"></div>
-        <div
-          v-for="(grip, index) in GRIPS"
-          :key="index"
-          class="handle"
-          :data-grip="index"
-          :style="{ ...inPixels(handleArea(grip)), cursor: cursorOf(grip) }"
-        ></div>
-      </div>
+      <PictureFrame
+        v-if="tool === 'crop' || tool === 'cover'"
+        :area="typedArea()"
+        :picture="naturalSize()"
+        :shown="shown"
+        :ratio="ratio()"
+        :covers="tool === 'cover'"
+        @change="setArea"
+      />
+      <MarkLayer v-else-if="tool === 'text' || tool === 'arrow'" :mark="mark" :picture="naturalSize()" :shown="shown" @start="startMark" @move="moveMark" />
     </div>
 
-    <div v-if="details" class="details" :class="{ location: details.hasLocation && !isCleared }">
-      <MapPin v-if="details.hasLocation && !isCleared" aria-hidden="true" />
-      <p role="status">{{ isCleared ? t.detailsLeaving : detailTexts }}</p>
-      <button v-if="!isCleared" type="button" class="button" @click="clearDetails">{{ t.removeDetails }}</button>
+    <div v-if="details" class="details" :class="{ location: details.hasLocation && leavesDetails }">
+      <MapPin v-if="details.hasLocation && leavesDetails" aria-hidden="true" />
+      <p role="status">{{ leavesDetails ? detailTexts : t.detailsLeaving }}</p>
+      <button v-if="leavesDetails" type="button" class="button" @click="clearDetails">{{ t.removeDetails }}</button>
     </div>
 
     <p v-if="obstacle" class="note">{{ obstacle }}</p>
     <template v-if="EDITABLE.has(mime) && (!obstacle || isCleared)">
-      <form v-if="tool === 'crop'" class="numbers" @submit.prevent="applyCrop">
-        <p>{{ t.cropHelp }}</p>
-        <label class="shape">
+      <form v-if="tool === 'crop' || tool === 'cover'" class="numbers" @submit.prevent="tool === 'crop' ? applyCrop() : applyCover()">
+        <p>{{ tool === 'crop' ? t.cropHelp : t.coverHelp }}</p>
+        <label v-if="tool === 'crop'" class="wide">
           {{ t.shape }}
           <select v-model="shape" class="field" @change="applyShape">
             <option v-for="name in SHAPES" :key="name" :value="name">{{ t.shapeName(name) }}</option>
           </select>
         </label>
-        <label v-for="side in ['left', 'top', 'width', 'height'] as const" :key="side">
+        <label v-for="side in SIDES" :key="side">
           {{ t[side] }}
           <input v-model.number="area[side]" class="field" type="number" min="0" @change="keepInside(side)" />
         </label>
-        <button class="button">{{ t.apply }}</button>
+        <button class="button" :disabled="tool === 'cover' && isWhole">{{ tool === 'crop' ? t.apply : t.coverThis }}</button>
       </form>
       <form v-else-if="tool === 'resize'" class="numbers" @submit.prevent="applySize">
         <label v-for="side in ['width', 'height'] as const" :key="side">
@@ -391,6 +471,26 @@ onBeforeUnmount(() => observer.disconnect())
           <input v-model.number="size[side]" class="field" type="number" min="1" :max="MAX_SIDE" required @input="keepRatio(side)" />
         </label>
         <button class="button">{{ t.apply }}</button>
+      </form>
+      <form v-else-if="tool === 'text'" class="numbers" @submit.prevent="applyMark">
+        <p>{{ t.textHelp }}</p>
+        <label class="wide">
+          {{ t.textToAdd }}
+          <input ref="wordsField" v-model="text.words" class="field" autocomplete="off" maxlength="200" />
+        </label>
+        <label v-for="side in ['left', 'top', 'size'] as const" :key="side">
+          {{ side === 'size' ? t.letterSize : t[side] }}
+          <input v-model.number="text[side]" class="field" type="number" min="0" @change="keepTextInside" />
+        </label>
+        <button class="button" :disabled="!mark">{{ t.addText }}</button>
+      </form>
+      <form v-else-if="tool === 'arrow'" class="numbers" @submit.prevent="applyMark">
+        <p>{{ t.arrowHelp }}</p>
+        <label v-for="side in ARROW_SIDES" :key="side">
+          {{ t.arrowSides[side] }}
+          <input v-model.number="arrow[side]" class="field" type="number" min="0" @change="keepArrowInside" />
+        </label>
+        <button class="button" :disabled="!mark">{{ t.addArrow }}</button>
       </form>
       <p v-if="problem" class="problem" role="alert">{{ t.imageFailed }}</p>
 
@@ -402,15 +502,26 @@ onBeforeUnmount(() => observer.disconnect())
           <button type="button" class="icon-button" :title="t.rotateRight" :aria-label="t.rotateRight" :disabled="!isLoaded" @click="rotate(1)">
             <RotateCw aria-hidden="true" />
           </button>
-          <button ref="cropButton" type="button" class="icon-button" :title="t.crop" :aria-label="t.crop" :aria-pressed="tool === 'crop'" :disabled="!isLoaded" @click="open('crop')">
-            <Crop aria-hidden="true" />
+          <button
+            v-for="{ name: id, label, icon } in TOOLS"
+            :key="id"
+            :ref="(button) => { if (button) toolButtons[id] = button as HTMLButtonElement }"
+            type="button"
+            class="icon-button"
+            :title="label"
+            :aria-label="label"
+            :aria-pressed="tool === id"
+            :disabled="!isLoaded"
+            @click="openTool(id)"
+          >
+            <component :is="icon" aria-hidden="true" />
           </button>
-          <button ref="resizeButton" type="button" class="icon-button" :title="t.resize" :aria-label="t.resize" :aria-pressed="tool === 'resize'" :disabled="!isLoaded" @click="open('resize')">
-            <Scaling aria-hidden="true" />
+          <button ref="undoButton" type="button" class="icon-button" :title="t.undoLastChange" :aria-label="t.undoLastChange" :disabled="!edited" @click="undoStep">
+            <Undo2 aria-hidden="true" />
           </button>
         </template>
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!edited && !isCleared" @click="startOver">
-          <Undo2 aria-hidden="true" />
+          <ListRestart aria-hidden="true" />
         </button>
         <span class="saving">
           <UnsavedText :shown="changed || isPending" />
@@ -447,43 +558,6 @@ canvas {
   background: var(--transparent);
 }
 
-.crop {
-  /* A contrast theme would take away the shade over what is cut off. */
-  forced-color-adjust: none;
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.crop div {
-  position: absolute;
-}
-
-.frame {
-  outline: 2px solid #fff;
-  box-shadow: 0 0 0 200rem rgb(0 0 0 / 0.5);
-}
-
-.movable {
-  cursor: move;
-}
-
-.handle {
-  display: grid;
-  place-items: center;
-}
-
-/* Only the middle of a handle shows. The rest is there to make it easy to hit. */
-.handle::before {
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 1px solid #000;
-  background: #fff;
-  content: '';
-}
-
 .numbers {
   display: flex;
   flex-wrap: wrap;
@@ -501,7 +575,7 @@ canvas {
   flex: 1 1 4.5rem;
 }
 
-.numbers .shape {
+.numbers .wide {
   flex-basis: 100%;
 }
 
