@@ -209,7 +209,7 @@ const slowToMove = new Set(
 /** "partly" means that the copy is complete, but not every original could be removed. */
 type Outcome = 'done' | 'partly' | 'failed'
 
-class Job {
+export class Job {
   files = 0
   readonly failures: Failure[] = []
   /** For the item that is being copied, in the order in which it was made. */
