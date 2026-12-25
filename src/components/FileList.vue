@@ -5,11 +5,12 @@ import { entryActions, type EntryAction, type EntryDialogs } from '@/composables
 import { useDropPlaces, useEntryDrag, type DropPlace } from '@/composables/useEntryDrag'
 import { useFiles } from '@/composables/useFiles'
 import { useFolderSizes } from '@/composables/useFolderSizes'
+import { type Column, useListOrder } from '@/composables/useListOrder'
 import { useLongPress } from '@/composables/useLongPress'
 import { t } from '@/i18n'
 import { successor } from '@/lib/focus'
 import { DiskFolder, type Entry, type FolderEntry } from '@/lib/folders'
-import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
+import { extensionOf, formatDate, formatSize } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import { isShortcut } from '@/lib/shortcut'
 import { showName } from '@/lib/showName'
@@ -20,8 +21,6 @@ import FileThumbnail from './FileThumbnail.vue'
 import RiskIcon from './RiskIcon.vue'
 import TypeLabel from './TypeLabel.vue'
 
-type Column = 'name' | 'modified' | 'size'
-
 const PAGE = 300
 const COLUMNS = [
   { key: 'name', label: 'name' },
@@ -31,37 +30,15 @@ const COLUMNS = [
 
 const props = defineProps<{ search: string; grid: boolean; dialogs: EntryDialogs; blocked?: boolean }>()
 const emit = defineEmits<{ searchBelow: [] }>()
-const { entries, editedHere, selected, selection, opened, loading, loadingDetails, here, path, current, container, editorChanged, archive, open, goUp, remove } =
+const { editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, remove } =
   useFiles()
-const { sizesHere, counting } = useFolderSizes()
+const { sizesHere } = useFolderSizes()
 const locked = computed(() => !!archive.value?.locked)
 
-// Newest first, because checking recent downloads is the main job.
-const column = ref<Column>('modified')
-const descending = ref(true)
 const limit = ref(PAGE)
 
-const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
-
-function sortValue(entry: Entry): number {
-  // By name until everything is known, because otherwise files would keep changing places.
-  if (column.value === 'name' || loadingDetails.value) return 0
-  if (entry.kind === 'file') return Number(entry[column.value] ?? 0)
-  // Not while counting, because then folders would keep changing places.
-  return column.value === 'size' && !counting.value ? (sizesHere.value.get(entry.name)?.size ?? 0) : 0
-}
-
-function compare(a: Entry, b: Entry): number {
-  if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1
-  const order = sortValue(a) - sortValue(b)
-  if (order) return descending.value ? -order : order
-  return column.value === 'name' && descending.value ? byName(b.name, a.name) : byName(a.name, b.name)
-}
-
-const matches = computed(() => {
-  const text = searchable(props.search.trim())
-  return entries.value.filter((entry) => searchable(entry.name).includes(text)).sort(compare)
-})
+const { search: listSearch, column, descending, matches } = useListOrder()
+watch(() => props.search, (text) => (listSearch.value = text), { immediate: true, flush: 'sync' })
 const visible = computed(() => matches.value.slice(0, limit.value))
 const allSelected = computed(
   () => matches.value.length > 0 && matches.value.every((entry) => selected.value.has(entry.name)),
