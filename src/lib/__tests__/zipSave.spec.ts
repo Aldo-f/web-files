@@ -241,7 +241,7 @@ describe('building a zip of many files', () => {
   const many = () => makeZip(Array.from({ length: COUNT }, (_, index) => ({ name: `f${index}.txt` })))
 
   beforeEach(() => {
-    // As if each file takes a while, because the progress is not told for every file.
+    // As if each file takes a while, so the page gets time in between.
     let now = 0
     vi.spyOn(performance, 'now').mockImplementation(() => (now += 10))
   })
@@ -257,8 +257,7 @@ describe('building a zip of many files', () => {
         : zipFile('a.zip', await archive.root.list(), { onProgress })
     expect((await read(await zip.read())).entries.size).toBe(COUNT)
     expect(told[0]).toEqual({ name: 'f0.txt', files: 0 })
-    expect(told.length).toBeGreaterThan(1)
-    expect(told.length).toBeLessThan(COUNT)
+    expect(told).toHaveLength(COUNT)
     for (const { name, files } of told) expect(name).toBe(`f${files}.txt`)
   })
 

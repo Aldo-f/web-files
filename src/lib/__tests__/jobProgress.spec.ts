@@ -5,6 +5,7 @@ import { JobProgress, type JobState } from '../jobProgress'
 import { progressText, timeLeft } from '../progressText'
 import { copyEntries, moveEntries } from '../operations'
 import { Counter, FileMeter, type Total } from '../totals'
+import { zipFile } from '../zip'
 import { FakeDisk } from './fakeDisk'
 
 const MB = 1024 * 1024
@@ -109,4 +110,20 @@ it.each(['copy', 'move'] as const)('tells every byte of a %s to a disk', async (
   expect(bytes).toBe(3 * MB + 3)
   expect(calls).toBeGreaterThan(1)
   expect((await target.fileNamed('large.bin'))?.size).toBe(3 * MB)
+})
+
+it('tells about every file in a zip, also when a small one was just done', async () => {
+  vi.useRealTimers()
+  const seen: string[] = []
+  const files = ['a.txt', 'b.txt', 'c.txt', 'large.bin'].map((name) => fileEntry(new File(['x'], name)))
+  await zipFile('box.zip', files, { onProgress: ({ name, files }) => seen.push(`${files} ${name}`) }).read()
+  expect(seen).toEqual(['0 a.txt', '1 b.txt', '2 c.txt', '3 large.bin'])
+})
+
+it('shows the last of many quick reports, but not each one', () => {
+  const { states, progress, last } = follow()
+  for (let files = 0; files < 1000; files++) progress.report({ name: `${files}.txt`, files })
+  vi.advanceTimersByTime(100)
+  expect(states).toHaveLength(2)
+  expect(last()).toMatchObject({ name: '999.txt', files: 999 })
 })
