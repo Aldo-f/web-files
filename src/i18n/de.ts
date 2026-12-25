@@ -462,6 +462,7 @@ export const de: Messages = {
   attachment: (number) => `Anhang ${number}`,
   slidesNote: 'Einfache Ansicht: nur Text und Bilder jeder Folie, ohne Layout und Vortragsnotizen.',
   officeLarge: 'Laden Sie sie herunter, um sie in einem anderen Programm zu öffnen.',
+  officeLocked: 'Diese Datei hat ein Passwort oder ist eine alte Office-Datei, daher kann sie hier nicht angezeigt werden.',
   fileLarge: 'Diese Datei ist zu groß, um sie hier anzuzeigen.',
   pictureLarge: 'Laden Sie sie herunter, um sie in einem anderen Programm zu öffnen.',
   sheetCut: (rows, columns) => `Es werden nur die ersten ${rows} Zeilen und ${columns} Spalten angezeigt.`,

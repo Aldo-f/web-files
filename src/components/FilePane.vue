@@ -9,7 +9,7 @@ import { fitsInMemory, holdFile } from '@/lib/hold'
 import { giveFocus } from '@/lib/focus'
 import { attachmentFolder, readMail, showMail, type Mail, type MailHtml } from '@/lib/mail'
 import { formatSize } from '@/lib/names'
-import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
+import { OFFICE_LIMIT, OfficeLockedError, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
 import { explainError } from '@/lib/operations'
 import { isMissingPart } from '@/lib/parts'
 import { isTable, previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
@@ -132,6 +132,10 @@ async function load(entry: FileEntry) {
     if (current !== request) return
     if (error instanceof OfficeTooLargeError) {
       message.value = () => tooLarge(t.value.officeLarge)
+      return
+    }
+    if (error instanceof OfficeLockedError) {
+      message.value = () => t.value.officeLocked
       return
     }
     const isBroken = !(error instanceof DOMException)

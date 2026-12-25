@@ -1,7 +1,7 @@
 import { type Mail, MailError, type MailFile, mailFile } from './mail'
+import { isCompoundFile } from './office'
 import { toBase64 } from './previewHtml'
 
-const SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
 const LAST_SECTOR = 0xfffffffa
 const NONE = 0xffffffff
 const STORAGE = 1
@@ -33,7 +33,7 @@ class CompoundFile {
 
   constructor(private readonly bytes: Uint8Array) {
     this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-    if (bytes.length < 512 || SIGNATURE.some((byte, index) => bytes[index] !== byte)) throw new MailError()
+    if (bytes.length < 512 || !isCompoundFile(bytes)) throw new MailError()
     const [shift, smallShift] = [this.view.getUint16(30, true), this.view.getUint16(32, true)]
     if ((shift !== 9 && shift !== 12) || smallShift !== 6) throw new MailError()
     this.sectorSize = 1 << shift

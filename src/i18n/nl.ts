@@ -462,6 +462,7 @@ export const nl: Messages = {
   attachment: (number) => `Bijlage ${number}`,
   slidesNote: 'Eenvoudige weergave: alleen de tekst en afbeeldingen van elke dia, zonder de opmaak en sprekernotities.',
   officeLarge: 'Download het om het in een ander programma te openen.',
+  officeLocked: 'Dit bestand heeft een wachtwoord, of is een oud Office-bestand, en kan hier niet worden getoond.',
   fileLarge: 'Dit bestand is te groot om hier te tonen.',
   pictureLarge: 'Download het om het in een ander programma te openen.',
   sheetCut: (rows, columns) => `Alleen de eerste ${rows} rijen en ${columns} kolommen worden getoond.`,

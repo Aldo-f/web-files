@@ -2,7 +2,8 @@
 import { JSDOM } from 'jsdom'
 import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js'
 import { describe, expect, it, vi } from 'vitest'
-import { readDocument } from '../office'
+import { OfficeLockedError, readDocument, readSheets } from '../office'
+import { compoundFile } from './compoundFile'
 
 // The real program, but its version for Node reads a buffer.
 vi.mock('mammoth', async (original) => {
@@ -265,4 +266,15 @@ describe('numbers of lists in a Word document', () => {
     expect((await readDocument(file)).isIncomplete).toBe(true)
     expect(await readHtml(file)).toContain('<ul><li>c</li></ul>')
   })
+})
+
+it('tells a file with a password apart from a damaged file', async () => {
+  // Office puts a file with a password in its older container format.
+  const locked = [compoundFile({ EncryptionInfo: new Uint8Array(8), EncryptedPackage: new Uint8Array(5000) })] as BlobPart[]
+  await expect(readDocument(new File(locked, 'a.docx'))).rejects.toBeInstanceOf(OfficeLockedError)
+  await expect(readDocument(new File(locked, 'a.pptx'))).rejects.toBeInstanceOf(OfficeLockedError)
+  await expect(readSheets(new File(locked, 'a.xlsx'), 'en')).rejects.toBeInstanceOf(OfficeLockedError)
+  for (const damaged of ['', 'not a zip']) {
+    await expect(readDocument(new File([damaged], 'a.docx'))).rejects.not.toBeInstanceOf(OfficeLockedError)
+  }
 })
