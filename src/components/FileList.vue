@@ -748,6 +748,8 @@ td.modified,
 td.size {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  /* Two lines fit in a row, so it stays as high when the date is hidden. */
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
