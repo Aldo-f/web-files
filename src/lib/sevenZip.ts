@@ -31,6 +31,8 @@ export type UnpackResult =
   | { status: 'password' | 'large' | 'damaged' | 'unsupported' | 'unavailable'; hidesNames?: boolean }
 
 const OUTPUT = '/out'
+/** A .tar in one of these is just a file. */
+const HOLDS_FILES = /\.(zipx?|iso|cab|wim|lzh|lha|arj|cpio|cb[r7z]|jar)$/i
 const FATAL = 2
 
 /** Stops 7-Zip in the middle of its work. */
@@ -87,9 +89,8 @@ export async function unpack(
     FS.unlink(input)
 
     const names = list(program, output)
-    // A .tar in a zip is just a file.
-    const isWrapper = layer === 0 && !/\.zip$/i.test(name)
-    if (!failed.length && isWrapper && names.length === 1 && isTar(program, `${output}/${names[0]}`)) {
+    const isWrapper = layer === 0 && !HOLDS_FILES.test(name)
+    if (!failed.length && isWrapper && names.length === 1 && isInnerArchive(program, `${output}/${names[0]}`)) {
       input = `${output}/${names[0]}`
       continue
     }
@@ -202,10 +203,13 @@ function sharedNames(paths: string[]): string[] {
   return paths.filter((path) => parents.has(path) && !path.split('/').includes('..'))
 }
 
-/** Also by its contents, because a copy can be called "a.tar (2)". Very old ones have no mark. */
-function isTar({ FS }: SevenZipModule, path: string): boolean {
+/**
+ * Whether it is the .tar in a .tar.gz or .deb, or the .cpio in a .rpm. Also by its contents, because
+ * a copy can be called "a.tar (2)". Very old ones have no mark.
+ */
+function isInnerArchive({ FS }: SevenZipModule, path: string): boolean {
   if (!FS.isFile(FS.lstat(path).mode)) return false
-  if (/\.tar$/i.test(path)) return true
+  if (/\.(tar|cpio)$/i.test(path)) return true
   const mark = new Uint8Array(5)
   const file = FS.open(path, 'r')
   FS.read(file, mark, 0, mark.length, 257)
