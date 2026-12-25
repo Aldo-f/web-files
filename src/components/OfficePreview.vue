@@ -12,7 +12,7 @@ const sheet = computed(() => props.sheets?.[index.value])
 
 <template>
   <p v-if="!exact" class="note">{{ word?.hasSlides ? t.slidesNote : word ? t.documentNote : t.officeNote }}</p>
-  <p v-if="word?.isIncomplete" class="note">{{ t.documentIncomplete }}</p>
+  <p v-if="word?.isIncomplete" class="note" data-print>{{ t.documentIncomplete }}</p>
   <div v-if="sheets && sheets.length > 1" class="sheets" role="group" :aria-label="t.sheets">
     <button
       v-for="({ name, isHidden }, position) in sheets"
@@ -25,11 +25,11 @@ const sheet = computed(() => props.sheets?.[index.value])
       <span translate="no">{{ isHidden ? t.hiddenSheet(name) : name }}</span>
     </button>
   </div>
-  <p v-if="sheet?.cut" class="note">{{ t.sheetCut(MAX_ROWS, MAX_COLUMNS) }}</p>
+  <p v-if="sheet?.cut" class="note" data-print>{{ t.sheetCut(MAX_ROWS, MAX_COLUMNS) }}</p>
 
   <!-- Focusable, so it can be scrolled with the keyboard. -->
   <div class="page" tabindex="0">
-    <table v-if="sheet?.rows.length" class="sheet" translate="no" :aria-label="sheet.name">
+    <table v-if="sheet?.rows.length" class="sheet" data-print translate="no" :aria-label="sheet.name">
       <thead>
         <tr>
           <td></td>
@@ -43,9 +43,9 @@ const sheet = computed(() => props.sheets?.[index.value])
         </tr>
       </tbody>
     </table>
-    <p v-else-if="sheet" class="empty">{{ sheet.isChart ? t.chartSheet : t.emptySheet }}</p>
+    <p v-else-if="sheet" class="empty" data-print>{{ sheet.isChart ? t.chartSheet : t.emptySheet }}</p>
     <!-- eslint-disable-next-line vue/no-v-html -->
-    <div v-else class="document" translate="no" v-html="word?.html"></div>
+    <div v-else class="document" data-print translate="no" v-html="word?.html"></div>
   </div>
 </template>
 

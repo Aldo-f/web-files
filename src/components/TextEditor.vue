@@ -164,7 +164,7 @@ defineExpose({ text, makeFile: async () => props.content.encode(text.value, prop
 
 <template>
   <div class="editor" @keydown="useShortcut">
-    <p v-if="content.viewOnly" class="note">
+    <p v-if="content.viewOnly" class="note" :data-print="content.viewOnly === 'large' ? '' : undefined">
       {{ content.viewOnly === 'large' ? t.viewOnly.large(formatSize(TEXT_LIMIT)) : t.viewOnly[content.viewOnly] }}
     </p>
 
@@ -196,6 +196,7 @@ defineExpose({ text, makeFile: async () => props.content.encode(text.value, prop
 
     <textarea
       ref="area"
+      data-print
       v-model="text"
       :aria-label="t.contentsOf(name)"
       :readonly="!!content.viewOnly || saving"
