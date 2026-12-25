@@ -38,7 +38,27 @@ async function expectKept(page: Page, name: string, content: string) {
     .toBe(true)
 }
 
+/** Remembers what the page makes in the storage, also when that is gone a moment later. */
+async function recordMade(page: Page) {
+  await page.addInitScript(() => {
+    const made: string[] = []
+    Object.assign(window, { made })
+    const { getFileHandle, getDirectoryHandle } = FileSystemDirectoryHandle.prototype
+    FileSystemDirectoryHandle.prototype.getFileHandle = function (name, options) {
+      if (options?.create) made.push(name)
+      return getFileHandle.call(this, name, options)
+    }
+    FileSystemDirectoryHandle.prototype.getDirectoryHandle = function (name, options) {
+      if (options?.create) made.push(name)
+      return getDirectoryHandle.call(this, name, options)
+    }
+  })
+  return () => page.evaluate(() => (window as unknown as { made: string[] }).made)
+}
+
 test('edited files of every tab come back after a crash', async ({ context, browserName }) => {
+  // It loads the site three times.
+  test.slow()
   const first = await context.newPage()
   await first.goto('./')
   await edit(first, 'answers.txt', 'my answers')
@@ -95,10 +115,14 @@ test('what comes out of a zip with a password is not kept, and the app says so',
   const writer = new ZipWriter(new BlobWriter(), { password: 'hunter2' })
   await writer.add('grades.txt', new TextReader('secret grades'))
   const zip = Buffer.from(await (await writer.close()).arrayBuffer())
+  const made = await recordMade(page)
   await page.goto('./')
   await edit(page, 'answers.txt', 'my answers')
   await page.getByRole('button', { name: 'Yes, keep a backup in this browser' }).click()
   await expectKept(page, 'answers.txt', 'my answers')
+  const before = await made()
+  // Two folders, the contents, and the name with the date.
+  expect(before).toHaveLength(4)
 
   await openFiles(page, testFile('locked.zip', zip))
   await page.getByRole('button', { name: 'Extract all' }).click()
@@ -119,6 +143,7 @@ test('what comes out of a zip with a password is not kept, and the app says so',
   const kept = await stored(page)
   expect(kept).toContain('my answers')
   expect(kept.join('\n')).not.toMatch(/grades|secret|hunter2/)
+  expect(await made()).toEqual(before)
 
   await page.close()
   const next = await context.newPage()
@@ -128,7 +153,22 @@ test('what comes out of a zip with a password is not kept, and the app says so',
   await expect(dialog).not.toContainText('grades')
 })
 
+test('the question also comes when the browser is slow with its storage', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { getDirectory } = StorageManager.prototype
+    StorageManager.prototype.getDirectory = async function () {
+      await new Promise((resolve) => setTimeout(resolve, 4000))
+      return getDirectory.call(this)
+    }
+  })
+  await page.goto('./')
+  await edit(page, 'answers.txt', 'my answers')
+  await expect(page.getByText('Saved answers.txt.')).toBeVisible()
+  await expect(question(page, 'Is this your own PC?')).toBeVisible({ timeout: 10_000 })
+})
+
 test('on a shared PC nothing of a file is kept', async ({ page }) => {
+  const made = await recordMade(page)
   await page.goto('./')
   await edit(page, 'answers.txt', 'my answers')
   await page.getByRole('button', { name: 'No, shared PC' }).click()
@@ -136,6 +176,8 @@ test('on a shared PC nothing of a file is kept', async ({ page }) => {
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved answers.txt.')).toBeVisible()
   expect(await stored(page)).toEqual(['web-files-backup', 'no', 'web-files'])
+  // Not for a moment either.
+  expect(await made()).toEqual([])
 })
 
 test('"Clear everything" leaves no names or contents', async ({ page }) => {

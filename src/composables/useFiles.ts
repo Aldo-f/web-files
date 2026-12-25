@@ -38,6 +38,7 @@ import {
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
 import { combine, PdfError, type MissingPages, type PageSize, type Turned } from '@/lib/pdf'
+import type { SavedPicture } from '@/lib/pdfPictures'
 import { findRisks, leaveOut, type RiskReport } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
 import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
@@ -738,6 +739,15 @@ async function openResult({ entry, levels }: SearchResult) {
   await show(levels)
   const found = entries.value.find((item) => item.name === entry.name)
   if (found) await open(found)
+}
+
+/** Goes inside the open email, where its attachments work as the files in an archive. */
+async function openAttachment(name?: string) {
+  const mail = opened.value
+  if (!mail) return
+  await openZip(mail, false)
+  const attachment = archive.value?.name === mail.name && entries.value.find((entry) => entry.name === name)
+  if (attachment) await open(attachment)
 }
 
 async function closeFile() {
@@ -1680,6 +1690,39 @@ async function savePdfCopy(suggestion: string, make: (name: string) => Promise<F
   return name !== null && (await addPdf(name, from ? [from] : [], make)) !== null
 }
 
+/** Saves pictures of pages next to the open file, or in a new folder when there are more. */
+async function savePictures(name: string, count: number, make: (signal?: AbortSignal) => AsyncGenerator<SavedPicture>) {
+  const folder = here.value
+  if (!folder || (await explainsBlocked(folder)) || !(await canChange(folder))) return
+  const level = container.value
+  const inWorkingCopy = isWorkingCopy()
+  const from: TrackedFile | null = opened.value
+  const secret = isSecretHere.value || from?.secret
+  let made = name
+  await runJob(t.value.savingPictures, () => t.value.picturesSaved(count, made), async ({ signal, onProgress }) => {
+    const failures: Failure[] = []
+    const taken = folder.nameSet(await folder.names())
+    let target = folder
+    let files = 0
+    onProgress?.({ name, files })
+    for await (const { file, isComplete } of make(signal)) {
+      signal?.throwIfAborted()
+      if (count > 1 && target === folder) {
+        made = await makeNew(name, taken, async (free) => (target = await folder.createFolder(free)), true)
+      }
+      const picture = { ...fileEntry(file), secret }
+      const entry = inWorkingCopy ? asEdited(picture) : picture
+      const names = target === folder ? taken : target.nameSet(await target.names())
+      const saved = await makeNew(file.name, names, (free) => target.createFile(free, entry, signal))
+      if (count === 1) made = saved
+      markChanged(level)
+      if (!isComplete) failures.push({ name: saved, reason: t.value.pageIncomplete })
+      onProgress?.({ name: saved, files: ++files })
+    }
+    return failures
+  })
+}
+
 /** Saved versions that the editor already shows. */
 const justSaved = new WeakSet<FileEntry>()
 /** True once for each saved version, when it takes the place of the old one. */
@@ -1980,7 +2023,7 @@ async function sendItems(
 export const useFiles = () => ({
   locations, current, path, entries, listProblem, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
-  offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
+  offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,
-  createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, savePictures, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

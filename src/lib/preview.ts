@@ -1,6 +1,6 @@
 import { extensionOf } from './names'
 
-export type PreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'document' | 'sheet'
+export type PreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'document' | 'sheet' | 'mail'
 
 /**
  * The type comes from this list, never from the file itself. That way a downloaded
@@ -32,6 +32,8 @@ const TYPES: Record<string, [PreviewKind, string]> = {
   odp: ['document', ''],
   xlsx: ['sheet', ''],
   ods: ['sheet', ''],
+  eml: ['mail', ''],
+  msg: ['mail', ''],
 }
 
 const TEXT_EXTENSIONS = new Set(

@@ -445,8 +445,41 @@ describe('what comes from an archive with a password', () => {
     await tab.files.open(find(tab, 'new.zip'))
     await tab.edit('a.txt', `${SECRET} 2`)
     await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of new\.zip,/))
-    // The archive around it may be kept, with its password.
-    expect(JSON.stringify(disk.contents())).not.toMatch(/secret text|hunter2|new\.zip/)
+    // The archive around it may be kept, with its password. A zip always shows its names.
+    expect(JSON.stringify(disk.contents())).not.toMatch(/secret text|hunter2/)
+    const infos = contents().filter(([path]) => path.endsWith('.json'))
+    expect(infos.map(([, info]) => JSON.parse(info).name)).toEqual(['box.zip'])
+  })
+
+  it('is not kept in pictures that are made from it', async () => {
+    const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
+    await openLocked(tab, 'box.zip', 'a.txt')
+    await copyOut(tab, 'copy', 'a.txt')
+    await tab.files.open(find(tab, 'a.txt'))
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of a\.txt,/))
+    await tab.files.savePictures('page.png', 1, async function* () {
+      yield { file: new File([SECRET], 'page.png'), isComplete: true }
+    })
+    await expectNothing(tab, /no backup of page\.png,/)
+  })
+
+  it('is not kept in an attachment of an email from it, but that of another email is', async () => {
+    const mail = (content: string) => [
+      'From: ann@example.com', 'Content-Type: multipart/mixed; boundary=x', '', '--x', 'Content-Disposition: attachment; filename="a.txt"', '', content, '--x--', '',
+    ].join('\r\n')
+    const tab = await openWith({ 'mail.eml': mail(SECRET) }, PASSWORD)
+    await openLocked(tab, 'box.zip', 'mail.eml')
+    await tab.files.openAttachment('a.txt')
+    await tab.edit('a.txt', `${SECRET} 2`)
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of mail\.zip,/))
+    expect(contents()).toEqual([])
+
+    const other = await openTab()
+    await other.backup.start()
+    await other.files.openUploads([text('mail.eml', mail('plain'))])
+    await other.files.openAttachment('a.txt')
+    await other.edit('a.txt', 'plain edit')
+    await vi.waitFor(() => expect(contents()).toHaveLength(2))
   })
 
   it('is not kept in a PDF that is made from it', async () => {
