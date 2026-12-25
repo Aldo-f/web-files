@@ -77,7 +77,12 @@ const hasOnlySound = ref(false)
 
 let request = 0
 
+/** Stops reading a file that is no longer open. */
+let reader = new AbortController()
+
 function clear() {
+  reader.abort()
+  reader = new AbortController()
   if (preview.value && 'url' in preview.value) URL.revokeObjectURL(preview.value.url)
   preview.value = null
   hasOnlySound.value = false
@@ -109,7 +114,7 @@ async function readContent(file: File, characterSet?: string): Promise<TextConte
 }
 
 /** Returns null when the contents don't look like anything that can be shown. */
-async function read(entry: FileEntry): Promise<Preview | null> {
+async function read(entry: FileEntry, signal: AbortSignal): Promise<Preview | null> {
   const type = previewType(entry.name)
   // Only the start, because a file in a zip has to be unpacked.
   if (!type && !looksLikeText(await readHead(entry, SNIFF_LENGTH))) return null
@@ -122,7 +127,7 @@ async function read(entry: FileEntry): Promise<Preview | null> {
     return { kind: 'image', mime, url: await previewUrl(jpeg), file: jpeg, isAnimated: false }
   }
   if (kind === 'document') return { kind, word: await readDocument(file, entry.name) }
-  if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value, entry.name) }
+  if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value, entry.name, signal) }
   if (kind === 'mail') {
     const mail = await readMail(file, entry.name)
     const attachments = (await attachmentFolder(mail, entry.name).list()) as FileEntry[]
@@ -156,7 +161,7 @@ async function load(entry: FileEntry) {
   if (message.value) return
   message.value = () => t.value.loadingPreview
   try {
-    const result = await read(entry)
+    const result = await read(entry, reader.signal)
     if (current !== request) {
       if (result && 'url' in result) URL.revokeObjectURL(result.url)
       return

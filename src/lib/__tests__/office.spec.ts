@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { OfficeLockedError, readDocument, readSheets } from '../office'
 import { compoundFile } from './compoundFile'
 
+vi.mock('../sheet.worker?worker&inline', () => import('./fakeSheetWorker'))
+
 // The real program, but its version for Node reads a buffer.
 vi.mock('mammoth', async (original) => {
   const { default: mammoth } = await original<{ default: typeof import('mammoth') }>()

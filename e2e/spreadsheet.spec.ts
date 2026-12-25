@@ -5,9 +5,9 @@ const LONG = `${'A note that goes on and on. '.repeat(5)}The end.`
 
 const cell = (text: string) => `<c t="inlineStr"><is><t>${text}</t></is></c>`
 
-/** A workbook with one sheet of 60 rows and 20 columns, and a long text in B2. */
-async function makeWorkbook() {
-  const rows = Array.from({ length: 60 }, (_, row) => {
+/** A workbook with one sheet of 20 columns, and a long text in B2. */
+async function makeWorkbook(length = 60) {
+  const rows = Array.from({ length }, (_, row) => {
     const cells = Array.from({ length: 20 }, (__, column) => cell(row === 1 && column === 1 ? LONG : `${row + 1}-${column + 1}`))
     return `<row r="${row + 1}">${cells.join('')}</row>`
   })
@@ -42,4 +42,21 @@ test('a spreadsheet shows whole cells, and its letters and numbers stay in view'
   const [cellBox, letterBox, numberBox] = [(await last.boundingBox())!, (await letter.boundingBox())!, (await number.boundingBox())!]
   expect(Math.abs(letterBox.x - cellBox.x)).toBeLessThan(1)
   expect(Math.abs(numberBox.y - cellBox.y)).toBeLessThan(1)
+})
+
+test('a large spreadsheet is read apart from the page, and closing the file stops that', async ({ page }) => {
+  await page.goto('./')
+  const large = testFile('large.xlsx', await makeWorkbook(20_000))
+  const started = page.waitForEvent('worker')
+  await openFiles(page, large)
+  const worker = await started
+  const ended = worker.waitForEvent('close')
+  await page.getByRole('button', { name: 'Close file' }).click()
+  await ended
+  await expect(page.getByRole('table', { name: 'Budget' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'large.xlsx', exact: true }).click()
+  await expect(page.getByRole('cell', { name: '500-20', exact: true })).toBeAttached()
+  await expect(page.getByText(/^Only the first 500 rows/)).toBeVisible()
+  await expect.poll(() => page.workers().length).toBe(0)
 })
