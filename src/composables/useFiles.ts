@@ -1892,14 +1892,14 @@ async function combinePdfs(files: Turned<FileEntry>[], name: string, pageSize: P
 }
 
 /** Asks for a name, and saves a PDF made from the open file next to it. Returns whether it was saved. */
-async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>): Promise<boolean> {
+async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>, title = t.value.extractPages): Promise<boolean> {
   const folder = here.value
   if (!folder || (await explainsBlocked(folder))) return false
   const names = await namesOf(folder)
   if (!names) return false
   const taken = folder.nameSet(names)
   const name = await ask({
-    title: t.value.extractPages,
+    title,
     confirm: t.value.save,
     input: {
       label: t.value.name,

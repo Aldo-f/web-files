@@ -180,15 +180,17 @@ function assertReadable(lib: Library, objects: Iterable<PDFObject | undefined>) 
   }
 }
 
+/** Whether it has a digital signature. */
+export function isSigned(lib: Library, { context }: PDFDocument) {
+  const range = lib.PDFName.of('ByteRange')
+  return context.enumerateIndirectObjects().some(([, object]) => object instanceof lib.PDFDict && object.has(range))
+}
+
 /** Fails when the file can't be edited. Tells how many pages can be saved, whether it has a digital signature, and its hidden details. */
 export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: number; details: PdfDetails }> {
   const lib = await loadLibrary()
   const doc = await openPdf(lib, file)
-  const range = lib.PDFName.of('ByteRange')
-  const signed = doc.context
-    .enumerateIndirectObjects()
-    .some(([, object]) => object instanceof lib.PDFDict && object.has(range))
-  return { signed, count: doc.getPageCount(), details: detailsOf(lib, doc) }
+  return { signed: isSigned(lib, doc), count: doc.getPageCount(), details: detailsOf(lib, doc) }
 }
 
 // --- Combining -----------------------------------------------------------

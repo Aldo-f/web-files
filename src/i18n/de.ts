@@ -645,6 +645,17 @@ export const de: Messages = {
   extractRangeWrong: (count) => `Geben Sie Seiten von 1 bis ${count} ein, z. B. 1-3, 5.`,
   extractedPages: (pages) => `Seiten ${pages}`,
   extractedCount: (count) => `${count} Seiten`,
+  makeSmaller: 'Verkleinern',
+  smallerHelp: 'Die Bilder in dieser PDF-Datei werden kleiner. Text und Zeichnungen bleiben scharf, und diese Datei ändert sich nicht.',
+  smallerUse: 'Verwendung',
+  smallerReading: 'Gut zum Lesen (150 dpi)',
+  smallerPrinting: 'Gut zum Drucken (200 dpi)',
+  makingSmaller: 'Wird verkleinert',
+  pictureOf: (done: number, total: number) => `Bild ${done} von ${total}`,
+  smallerResult: (before: string, after: string, part: string) => `Von ${before} auf ${after}, ${part} kleiner.`,
+  smallerLittle: 'Diese PDF-Datei wird kaum kleiner. Wahrscheinlich enthält sie vor allem Text, oder ihre Bilder sind schon klein.',
+  /** Part of the name of the new file. */
+  smallerName: 'kleiner',
   savePictures: 'Seiten als Bilder speichern',
   savePicturesHelp: (count) =>
     count === 1 ? 'Die Seite wird ein Bild neben dieser Datei.' : `Die ${count} Seiten werden Bilder in einem neuen Ordner.`,
