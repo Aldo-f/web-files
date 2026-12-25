@@ -511,6 +511,106 @@ describe('what comes from an archive with a password', () => {
     await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/^Extracted.* no backup of box\.zip,/))
   })
 
+  /** Backups of the archive itself may be there, with its password. */
+  async function expectOnlyLocked() {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(JSON.stringify(disk.contents())).not.toMatch(/secret text|hunter2/)
+    const infos = contents().filter(([path]) => path.endsWith('.json'))
+    for (const [, info] of infos) expect(JSON.parse(info).name).toBe('box.zip')
+  }
+
+  /** Undoes the last action, and waits until that is done. */
+  async function undo(tab: Tab) {
+    const before = tab.files.lastStep.value
+    expect(before).not.toBeNull()
+    tab.files.undoLast()
+    await vi.waitFor(() => expect(tab.files.lastStep.value).not.toBe(before))
+    await vi.waitFor(() => expect(tab.files.job.value).toBeNull())
+  }
+
+  it('is not kept after undoing a new name or a deletion', async () => {
+    const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
+    await openLocked(tab, 'box.zip', 'a.txt')
+    await copyOut(tab, 'copy', 'a.txt')
+    const renaming = tab.files.rename(find(tab, 'a.txt'))
+    await tab.answer('c.txt')
+    await renaming
+    await undo(tab)
+    expect(tab.names()).toContain('a.txt')
+    await tab.edit('a.txt', `${SECRET} 2`)
+    const removing = tab.files.remove([find(tab, 'a.txt')])
+    if (tab.question.value) await tab.answer('')
+    await removing
+    expect(tab.names()).not.toContain('a.txt')
+    await undo(tab)
+    expect(tab.names()).toContain('a.txt')
+    await tab.edit('a.txt', `${SECRET} 3`)
+    await expectNothing(tab, /no backup of a\.txt,/)
+  })
+
+  it('is not kept after undoing a move out of the archive', async () => {
+    const tab = await openWith({ 'a.txt': SECRET, 'b.txt': 'b' }, PASSWORD)
+    const [top] = tab.files.path.value
+    await openLocked(tab, 'box.zip', 'a.txt')
+    await tab.files.transfer('move', [find(tab, 'a.txt')], top!.folder, top!)
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of a\.txt,/))
+    expect(tab.names()).toEqual(['b.txt'])
+    await undo(tab)
+    expect(tab.names()).toEqual(['a.txt', 'b.txt'])
+    expect((await top!.folder.names()).sort()).toEqual(['box.zip', 'plain.txt'])
+    await tab.edit('a.txt', `${SECRET} 2`)
+    await expectOnlyLocked()
+  })
+
+  it('is not kept when undoing a move takes another file with that name out of the archive', async () => {
+    const tab = await openWith({ 'a.txt': SECRET, 'b.txt': SECRET }, PASSWORD)
+    const [top] = tab.files.path.value
+    await openLocked(tab, 'box.zip', 'a.txt')
+    const box = tab.files.path.value.at(-1)!
+    const from = { folder: top!.folder, archive: null }
+    const plain = (await top!.folder.list()).find(({ name }) => name === 'plain.txt')!
+    await tab.files.transfer('move', [plain], box.folder, box, from)
+    const move = tab.files.lastStep.value!
+    // Not with the app, because that can only undo what came later first.
+    await box.folder.remove('plain.txt')
+    const secret = (await box.folder.list()).find(({ name }) => name === 'b.txt')!
+    if (secret.kind === 'file') await box.folder.put('plain.txt', secret)
+    expect(tab.files.lastStep.value).toBe(move)
+    await undo(tab)
+    const back = (await top!.folder.list()).find(({ name }) => name === 'plain.txt')
+    expect(back).toMatchObject({ secret: true })
+    await expectOnlyLocked()
+  })
+
+  it('is not kept after several files get another name', async () => {
+    const tab = await openWith({ 'a.txt': SECRET, 'b.txt': SECRET }, PASSWORD)
+    const [top] = tab.files.path.value
+    await openLocked(tab, 'box.zip', 'a.txt')
+    await tab.files.transfer('copy', [find(tab, 'a.txt'), find(tab, 'b.txt')], top!.folder, top!)
+    await tab.files.goUp(0)
+    // They take over each other's names, which needs a temporary one.
+    await tab.files.renameSeveral([{ entry: find(tab, 'a.txt'), name: 'b.txt' }, { entry: find(tab, 'b.txt'), name: 'a.txt' }])
+    for (const name of ['a.txt', 'b.txt']) await tab.edit(name, `${SECRET} 2`)
+    await undo(tab)
+    for (const name of ['a.txt', 'b.txt']) await tab.edit(name, `${SECRET} 3`)
+    await tab.edit('plain.txt', 'plain edit')
+    await vi.waitFor(() => expect(backedUp()).toEqual(['plain edit']))
+    expect(JSON.stringify(disk.contents())).not.toMatch(/secret text|hunter2|[ab]\.txt/)
+  })
+
+  it('is not kept after dragging it out while another folder is open', async () => {
+    const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
+    const [top] = tab.files.path.value
+    await openLocked(tab, 'box.zip', 'a.txt')
+    const from = { folder: tab.files.here.value, archive: tab.files.archive.value }
+    const dragged = find(tab, 'a.txt')
+    // Staying above a folder in the path opens it.
+    await tab.files.goUp(0)
+    await tab.files.transfer('copy', [dragged], top!.folder, top!, from)
+    await tab.edit('a.txt', `${SECRET} 2`)
+    await expectNothing(tab, /no backup of a\.txt,/)
+  })
+
   it('is not kept in a new zip without a password', async () => {
     const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
     const [top] = tab.files.path.value
@@ -552,6 +652,9 @@ describe('clearing everything', () => {
     await openEdited('other-tab.txt')
     const tab = await openEdited()
     await vi.waitFor(() => expect(contents()).toHaveLength(4))
+    const other = tab.files.entries.value.find(({ name }) => name === 'other.txt')!
+    await tab.files.renameSeveral([{ entry: other, name: 'renamed.txt' }])
+    expect(tab.files.lastStep.value).not.toBeNull()
     const clearing = tab.backup.clearEverything()
     const { list } = await tab.answer('')
     expect(list).toEqual([{ name: 'a.txt', text: '' }])
@@ -560,6 +663,8 @@ describe('clearing everything', () => {
     expect(cleared.database).toBe(true)
     expect(localStorage.getItem('web-files-backup')).toBeNull()
     expect(tab.files.locations.value).toEqual([])
+    // It has names and contents too.
+    expect(tab.files.lastStep.value).toBeNull()
     expect(tab.files.notice.value).toMatchObject({ kind: 'done' })
   })
 

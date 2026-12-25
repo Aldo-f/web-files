@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import {
   Archive, ChevronRight, Download, FilePlus, Files, FolderPlus, HardDrive, LayoutGrid, List, RefreshCw, Save, Trash2,
-  TriangleAlert, X,
+  TriangleAlert, Undo2, X,
 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import ArchiveRisks from '@/components/ArchiveRisks.vue'
+import BulkRenameDialog from '@/components/BulkRenameDialog.vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
@@ -19,7 +20,9 @@ import SelectionBar from '@/components/SelectionBar.vue'
 import StartScreen from '@/components/StartScreen.vue'
 import { useBackButton } from '@/composables/useBackButton'
 import { useBackup } from '@/composables/useBackup'
+import type { EntryDialogs } from '@/composables/useEntryActions'
 import { useDialogs } from '@/composables/useDialogs'
+import { useDropPlaces, type DropPlace } from '@/composables/useEntryDrag'
 import { useFiles, type Level } from '@/composables/useFiles'
 import { useFocus } from '@/composables/useFocus'
 import { useListAnnouncements } from '@/composables/useListAnnouncements'
@@ -27,6 +30,7 @@ import { t } from '@/i18n'
 import { takeDropped } from '@/lib/drop'
 import { isFocusLost } from '@/lib/focus'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
+import { isShortcut } from '@/lib/shortcut'
 import { coverWhileAway } from '@/lib/away'
 import { explainError } from '@/lib/operations'
 import { onMissingPart } from '@/lib/parts'
@@ -93,6 +97,7 @@ const LABELS = { copy: 'copyHere', move: 'moveHere', restore: 'restoreHere', ext
 const TITLES = { copy: 'copyTo', move: 'moveTo', restore: 'restoreTo', extract: 'extractTo' } as const
 
 const combining = shallowRef<{ items: FileEntry[]; title: string } | null>(null)
+const renaming = shallowRef<Entry[] | null>(null)
 /** The zip sits directly in "Opened files", so saving also downloads the result. */
 const zipIsUpload = computed(
   () => !current.value?.onDisk && path.value.filter((level) => level.archive).length === 1,
@@ -140,6 +145,21 @@ function choose(target: Folder, level: Level) {
 async function restore(items: Entry[]) {
   const unknown = await files.restore(items)
   if (unknown.length) destination.value = { action: 'restore', items: unknown }
+}
+
+function rename(items: Entry[]) {
+  if (items.length === 1) files.rename(items[0]!)
+  else if (isFolderBlocked.value) notice.value = { kind: 'problem', text: t.value.changesBlocked }
+  else renaming.value = list.value?.inOrder(items) ?? items
+}
+
+const dialogs: EntryDialogs = {
+  extract: (zip) => (destination.value = { action: 'extract', zip }),
+  combine: (items, title) => (combining.value = { items, title }),
+  copy: (items) => (destination.value = { action: 'copy', items }),
+  move: (items) => (destination.value = { action: 'move', items }),
+  restore,
+  rename,
 }
 
 // --- Place on the page ---------------------------------------------------
@@ -212,6 +232,40 @@ function reserveRoom() {
 
 onMounted(reserveRoom)
 onUpdated(reserveRoom)
+
+// --- Dragging files to a part of the path --------------------------------
+
+const { over, dropOn } = useDropPlaces()
+
+function placeAt(index: number): DropPlace {
+  const levels = path.value.slice(0, index + 1)
+  const { folder } = levels[index]!
+  return {
+    key: `path ${index}`,
+    location: current.value,
+    level: levels.findLast((level) => level.archive) ?? levels[0]!,
+    folder,
+    find: async () => folder,
+  }
+}
+
+// --- Undo ----------------------------------------------------------------
+
+/** Next to the name of the button, so that stays the same whatever file it is about. */
+const undoLabel = computed(() => {
+  const label = files.lastStep.value?.label()
+  return label ? `${label} (${t.value.undoKeys})` : t.value.undo
+})
+
+const TEXT_FIELDS = 'textarea, select, [contenteditable], input:not([type=checkbox], [type=radio], [type=button])'
+
+function undoWithKeys(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.shiftKey || !isShortcut(event, 'z')) return
+  const target = event.target as HTMLElement
+  const isInEditor = files.editorChanged.value && pane.value?.$el.contains(target)
+  if (isInEditor || target.closest(TEXT_FIELDS) || document.querySelector('dialog[open]')) return
+  if (files.undoLast()) event.preventDefault()
+}
 
 // --- Dropping files ------------------------------------------------------
 
@@ -298,6 +352,7 @@ onMounted(() => {
   window.addEventListener('dragleave', dragLeave)
   window.addEventListener('drop', drop)
   window.addEventListener('focus', comeBack)
+  window.addEventListener('keydown', undoWithKeys)
   window.addEventListener('resize', reserveRoom)
   window.addEventListener('beforeunload', warnBeforeClosing)
 })
@@ -306,6 +361,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('dragleave', dragLeave)
   window.removeEventListener('drop', drop)
   window.removeEventListener('focus', comeBack)
+  window.removeEventListener('keydown', undoWithKeys)
   window.removeEventListener('resize', reserveRoom)
   window.removeEventListener('beforeunload', warnBeforeClosing)
 })
@@ -328,13 +384,18 @@ onBeforeUnmount(() => {
                   <ChevronRight v-if="index" aria-hidden="true" />
                   <button
                     type="button"
+                    :class="{ 'drop-target': over === `path ${index}` }"
                     :aria-current="index === path.length - 1 ? 'page' : undefined"
+                    v-on="dropOn(() => placeAt(index))"
                     @click="files.goUp(index)"
                   >
                     <FileName :name="index ? level.folder.name : (current?.name ?? '')" />
                   </button>
                 </li>
               </ol>
+              <button type="button" class="icon-button" aria-keyshortcuts="Control+Z" :disabled="!files.lastStep.value" :title="undoLabel" :aria-label="t.undo" translate="no" @click="files.undoLast">
+                <Undo2 aria-hidden="true" />
+              </button>
               <button type="button" class="icon-button" :title="t.refresh" :aria-label="t.refresh" @click="refresh">
                 <RefreshCw aria-hidden="true" />
               </button>
@@ -417,7 +478,7 @@ onBeforeUnmount(() => {
 
           <ListProblem v-if="listProblem" @remove="removeLocation" />
           <SearchResults v-else-if="searchesBelow" :search="search" :refreshes="refreshes" />
-          <FileList v-else ref="list" :search="search" :grid="grid" @search-below="searchBelow" />
+          <FileList v-else ref="list" :search="search" :grid="grid" :dialogs="dialogs" :blocked="isFolderBlocked" @search-below="searchBelow" />
         </template>
 
         <StartScreen v-else />
@@ -428,11 +489,7 @@ onBeforeUnmount(() => {
         :inert="!!job"
         :blocked="isFolderBlocked"
         :can-tick="!searchesBelow && files.entries.value.length > 0"
-        @extract="(zip) => (destination = { action: 'extract', zip })"
-        @combine="(items, title) => (combining = { items, title })"
-        @copy="(items) => (destination = { action: 'copy', items })"
-        @move="(items) => (destination = { action: 'move', items })"
-        @restore="restore"
+        :dialogs="dialogs"
       />
 
       <FilePane v-if="opened" ref="pane" :blocked="isFolderBlocked" :inert="!!job" @keydown.f6="goToRow" />
@@ -509,6 +566,7 @@ onBeforeUnmount(() => {
     @combine="files.combinePdfs"
     @close="combining = null"
   />
+  <BulkRenameDialog v-if="renaming" :items="renaming" @rename="files.renameSeveral" @close="renaming = null" />
   <QuestionDialog />
 </template>
 

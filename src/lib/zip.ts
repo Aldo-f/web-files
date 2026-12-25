@@ -254,6 +254,11 @@ export class ZipArchive {
     return this.encrypted.length > 0 || this.hasPassword
   }
 
+  /** What comes out of it was protected, by its own password or that of an archive around it. */
+  get isBehindPassword(): boolean {
+    return this.isProtected || this.isSecret
+  }
+
   /** True when its password is known, so that a new zip can get the same one. */
   get hasPassword(): boolean {
     return !!this.encryption.value

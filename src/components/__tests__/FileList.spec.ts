@@ -2,11 +2,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDialogs } from '@/composables/useDialogs'
 import { useFiles } from '@/composables/useFiles'
-import { fileEntry } from '@/lib/folders'
+import { fileEntry, type Entry } from '@/lib/folders'
 import FileList from '../FileList.vue'
 
 const files = useFiles()
 const { question } = useDialogs()
+const dialogs = { extract: vi.fn(), combine: vi.fn(), copy: vi.fn(), move: vi.fn(), restore: vi.fn(), rename: vi.fn(([entry]: Entry[]) => files.rename(entry!)) }
 let wrapper: ReturnType<typeof mount>
 
 /** Safari on a Mac gives focus to the list, and not to the button that is clicked. */
@@ -24,7 +25,7 @@ const nameAt = (position: number) => wrapper.findAll('[data-entry] .label')[posi
 beforeEach(async () => {
   Element.prototype.checkVisibility ??= () => true
   await files.openUploads(['a.txt', 'b.txt', 'c.txt'].map((name) => fileEntry(new File(['text'], name))))
-  wrapper = mount(FileList, { props: { search: '', grid: false }, attachTo: document.body })
+  wrapper = mount(FileList, { props: { search: '', grid: false, dialogs }, attachTo: document.body })
 })
 afterEach(async () => {
   wrapper.unmount()
