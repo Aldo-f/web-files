@@ -29,6 +29,9 @@ test('two folders with the same name can be told apart, also after a reload', as
   await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
   await chooseAction(page, 'Copy to')
   const starts = page.getByRole('dialog').locator('.folders button')
+  // It starts in the open folder.
+  await expect(starts).toHaveText(['inside2'])
+  await page.getByRole('dialog').getByRole('button', { name: 'Folders' }).click()
   await expect(starts).toHaveText(['disk', 'disk (2)Open now'])
   await page.keyboard.press('Escape')
 
@@ -70,6 +73,8 @@ test('the dialog marks the folder that is open', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Select deep' }).check()
   await chooseAction(page, 'Copy to')
   const folders = page.getByRole('dialog').locator('.folders button')
+  await expect(folders).toHaveText(['deepSelected'])
+  await page.getByRole('dialog').getByRole('button', { name: 'Folders' }).click()
   await folders.filter({ hasText: 'disk (2)' }).click()
   await expect(folders).toHaveText(['inside2Open now', 'other'])
 })

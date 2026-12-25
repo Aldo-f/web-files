@@ -919,6 +919,7 @@ test('double-click opens one folder as the destination', async ({ page }) => {
   await page.getByRole('button', { name: 'Copy to' }).click()
   const dialog = page.getByRole('dialog')
   const folder = (name: string) => dialog.locator('ul').getByRole('button', { name, exact: true })
+  await dialog.getByRole('button', { name: 'Folders' }).click()
   await doubleClick(page, folder('box.zip'), folder('Folder'))
   await expect(dialog.locator('nav button')).toHaveText(['Folders', 'box.zip'])
   await doubleClick(page, folder('Folder'), folder('Sub'))
