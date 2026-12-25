@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import SevenZip from '7z-wasm'
-import { expect, openFiles, test, testFile } from './fixtures'
+import { chooseAction, expect, openFiles, test, testFile } from './fixtures'
 
 /** What 7-Zip itself says when it tests the zip with this password. */
 async function testWith7Zip(zip: Uint8Array, password: string): Promise<number> {
@@ -13,7 +13,7 @@ test('a new zip gets a password, in 7-Zip and in this app', async ({ page }) => 
   await page.goto('./')
   await openFiles(page, testFile('a.txt', 'secret'), testFile('b.txt', 'b'))
   await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
-  await page.getByRole('button', { name: 'Create zip' }).click()
+  await chooseAction(page, 'Create zip')
   const dialog = page.getByRole('dialog', { name: 'Create zip' })
   const create = dialog.getByRole('button', { name: 'Create zip' })
   await expect(create).toBeEnabled()
@@ -53,7 +53,7 @@ test('a new zip gets a password, in 7-Zip and in this app', async ({ page }) => 
   await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveValue('secret')
 
   await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
-  await page.getByRole('button', { name: 'Create zip' }).click()
+  await chooseAction(page, 'Create zip')
   await expect(dialog.getByRole('checkbox', { name: 'Protect with a password' })).toBeChecked()
   await expect(password).toHaveValue('Code 1')
   await expect(password).toHaveCSS('-webkit-text-security', 'disc')
