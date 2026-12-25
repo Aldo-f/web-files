@@ -46,7 +46,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Save pages as a new PDF**, such as `1-3, 5`.
 - **Save pages as pictures** (JPG or PNG), at a quality for a screen or for printing. More than one goes into a new folder. Added text, signatures and black boxes are in the picture. Very large pages get a lower quality, because browsers limit the size of a picture.
 - **Fill in forms** and save them. Calculations and checks in the form don't run.
-- **Add text or a drawn signature** to a page. The signature is a drawing, not a certified digital signature.
+- **Add text or a signature** to a page. Draw the signature, type your name, or use a photo of your signature. The white paper of a photo becomes transparent. You can use the last signature again, also in another file, until you close the tab. It is never stored. The signature is a picture, not a certified digital signature.
 - **Black out** private parts of a page. What is under a box is really removed from the new file, not only covered. That page becomes a picture, so its text can no longer be searched or read by a screen reader, and its links and form fields are gone. Attachments, bookmarks, the author and other details are removed from the whole file. You see the result before you save it.
 
 ### Check downloads
