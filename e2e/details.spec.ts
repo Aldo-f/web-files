@@ -60,7 +60,7 @@ test('shows the location of a photo, and removes it without changing a pixel', a
 
     await remove.click()
     await save.click()
-    await expect(page.getByText(`Saved ${name}.`)).toBeVisible()
+    await expect(page.getByText(`Saved ${name} in the working copy.`)).toBeVisible()
     await expect(page.locator('.details')).toHaveCount(0)
     expect(await pixels(page) === before).toBe(true)
     const saved = await downloaded(page)

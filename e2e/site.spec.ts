@@ -78,7 +78,7 @@ test('edits a text file and downloads the result', async ({ page }) => {
   await expect(editor).toHaveValue('old text')
   await editor.fill('new text')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved notes.txt.')).toBeVisible()
+  await expect(page.getByText('Saved notes.txt in the working copy.')).toBeVisible()
 
   const download = page.waitForEvent('download')
   await page.locator('section').getByRole('button', { name: 'Download', exact: true }).click()

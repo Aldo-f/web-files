@@ -132,7 +132,7 @@ test('tells once what is selected, shown and opened', async ({ page }) => {
   await heard('notes.txt opened')
   await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('new')
   await press(page, 'Save')
-  await expect(page.getByText('Saved notes.txt.')).toBeVisible()
+  await expect(page.getByText('Saved notes.txt in the working copy.')).toBeVisible()
   await heard()
 })
 

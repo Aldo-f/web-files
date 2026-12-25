@@ -23,9 +23,10 @@ test('a zip is split into parts, and a large file into pieces that can be joined
 
   await expect(page.getByText('Created 1 zip. Cut into pieces: film.mp4.')).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'Select Photos.zip' })).toBeVisible()
-  for (const name of ['a.jpg', 'b.jpg', 'film.mp4']) await page.getByRole('checkbox', { name: `Select ${name}`, exact: true }).uncheck()
-
-  await page.getByRole('checkbox', { name: 'Select film.mp4.001' }).check()
+  // Everything that was made is selected, and nothing else.
+  for (const name of ['a.jpg', 'b.jpg', 'film.mp4']) await expect(page.getByRole('checkbox', { name: `Select ${name}`, exact: true })).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Select film.mp4.001' })).toBeChecked()
+  await page.getByRole('checkbox', { name: 'Select Photos.zip' }).uncheck()
   await page.getByRole('button', { name: 'Join pieces' }).click()
   await expect(page.getByText('Joined the pieces into film (2).mp4.')).toBeVisible()
 })

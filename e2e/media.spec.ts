@@ -38,7 +38,7 @@ test('turns and saves a .jfif, and puts it in a PDF', async ({ page }) => {
   await page.getByRole('button', { name: 'photo.jfif', exact: true }).click()
   await page.getByRole('button', { name: 'Rotate right' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved photo.jfif.')).toBeVisible()
+  await expect(page.getByText('Saved photo.jfif in the working copy.')).toBeVisible()
   await expect(page.locator('.stage img')).toHaveJSProperty('naturalWidth', 40)
 
   await page.getByRole('checkbox', { name: 'Select photo.jfif' }).check()

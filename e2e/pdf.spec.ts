@@ -75,13 +75,13 @@ test('says which attached files come along when combining', async ({ page }) => 
     testFile('plain2.pdf', await invoice(0)),
   )
   await combine('one.pdf', 'plain.pdf')
-  await expect(page.locator('.toast')).toHaveText(
+  await expect(page.locator('.toast p')).toHaveText(
     'Created Combined.pdf. It also contains files that were attached to the originals: data1.xml.',
   )
   await combine('many.pdf', 'plain.pdf')
   await expect(page.locator('.toast')).toContainText('It also contains 4 files that were attached to the originals.')
   await combine('plain.pdf', 'plain2.pdf')
-  await expect(page.locator('.toast')).toHaveText('Created Combined (3).pdf.')
+  await expect(page.locator('.toast p')).toHaveText('Created Combined (3).pdf.')
 })
 
 test('shows hidden details of a PDF, and removes them when saving', async ({ page }) => {
@@ -175,7 +175,7 @@ test('suggests a short name for many separate pages', async ({ page }) => {
   const odd = Array.from({ length: 30 }, (_, index) => index * 2 + 1).join(', ')
   await expect(await suggest(odd)).toHaveValue('long - 30 pages.pdf')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('.toast')).toHaveText('Created long - 30 pages.pdf.')
+  await expect(page.locator('.toast p')).toHaveText('Created long - 30 pages.pdf.')
 })
 
 test('only draws the pages that are in view', async ({ page }) => {
@@ -257,7 +257,7 @@ test('keeps a page that is listed twice when the other one is deleted', async ({
   await page.getByRole('button', { name: 'Page 4' }).click()
   await page.getByRole('button', { name: 'Delete pages' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved terms.pdf.')).toBeVisible()
+  await expect(page.getByText('Saved terms.pdf in the working copy.')).toBeVisible()
   expect((await PDFDocument.load(await downloadOpened(page))).getPageCount()).toBe(3)
 })
 
@@ -292,7 +292,7 @@ test('says that text on a page is not saved yet, with one way back', async ({ pa
   await expect(status).toBeVisible()
   await expect(page.locator('section .button.primary')).toHaveText(['Save'])
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved one.pdf.')).toBeVisible()
+  await expect(page.getByText('Saved one.pdf in the working copy.')).toBeVisible()
   await expect(status).toHaveCount(0)
 })
 
@@ -303,8 +303,10 @@ test('puts a picture on an A4 page, or on one of its own size', async ({ page })
     return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())]
   })
   await openFiles(page, testFile('photo.png', Buffer.from(picture)))
-  await page.getByRole('checkbox', { name: 'photo.png' }).check()
   const create = async (size: string) => {
+    // Afterwards only the new PDF is selected.
+    for (const box of await page.getByRole('checkbox', { name: /^Select .*pdf/ }).all()) await box.uncheck()
+    await page.getByRole('checkbox', { name: 'photo.png' }).check()
     await chooseAction(page, 'Create PDF')
     const dialog = page.getByRole('dialog')
     const choice = dialog.getByRole('combobox', { name: 'Page size for photos and pictures' })

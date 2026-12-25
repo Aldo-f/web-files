@@ -138,7 +138,7 @@ test('what comes out of a zip with a password is not kept, and the app says so',
   await page.locator('[data-entry]').filter({ hasText: 'grades.txt' }).click()
   await page.locator('.editor textarea').fill('secret grades, edited')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved grades.txt.')).toBeVisible()
+  await expect(page.getByText('Saved grades.txt in the working copy.')).toBeVisible()
   await expect(warning).toBeVisible()
   const kept = await stored(page)
   expect(kept).toContain('my answers')
@@ -163,7 +163,7 @@ test('the question also comes when the browser is slow with its storage', async 
   })
   await page.goto('./')
   await edit(page, 'answers.txt', 'my answers')
-  await expect(page.getByText('Saved answers.txt.')).toBeVisible()
+  await expect(page.getByText('Saved answers.txt in the working copy.')).toBeVisible()
   await expect(question(page, 'Is this your own PC?')).toBeVisible({ timeout: 10_000 })
 })
 
@@ -174,7 +174,7 @@ test('on a shared PC nothing of a file is kept', async ({ page }) => {
   await page.getByRole('button', { name: 'No, shared PC' }).click()
   await page.locator('.editor textarea').fill('more')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved answers.txt.')).toBeVisible()
+  await expect(page.getByText('Saved answers.txt in the working copy.')).toBeVisible()
   expect(await stored(page)).toEqual(['web-files-backup', 'no', 'web-files'])
   // Not for a moment either.
   expect(await made()).toEqual([])

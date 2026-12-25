@@ -79,7 +79,7 @@ for (const angle of [0, 90]) {
 
     await page.getByRole('button', { name: 'Back to all pages' }).click()
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByText('Saved form.pdf.')).toBeVisible()
+    await expect(page.getByText('Saved form.pdf in the working copy.')).toBeVisible()
     await openStamps(page)
     await expect(page.locator('.stamp')).toHaveCount(0)
     await expect.poll(async () => (await inkOf(page)).every(({ right }) => right > 0)).toBe(true)

@@ -230,7 +230,7 @@ describe('backups', () => {
       if (step === 'write') throw new DOMException('Full', 'QuotaExceededError')
     })
     const tab = await openEdited()
-    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/Saved a\.txt\..*no backup of a\.txt.*no more room/))
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/Saved a\.txt in the working copy\..*no backup of a\.txt.*no more room/))
     expect(tab.files.unsaved.value).toBe(true)
     expect(backedUp().filter(Boolean)).toEqual([])
     const [entry] = tab.files.entries.value
@@ -354,7 +354,7 @@ describe('what comes from an archive with a password', () => {
     await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of .\.txt and 1 other file, .*password/))
     await tab.files.open(tab.files.entries.value.find(({ name }) => name === 'box')!)
     await tab.edit('a.txt', `${SECRET} 2`)
-    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/Saved a\.txt\. There is no backup of a\.txt, .*changes are lost/))
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/Saved a\.txt in the working copy\. There is no backup of a\.txt, .*changes are lost/))
     const renaming = tab.files.rename(find(tab, 'a.txt'))
     await tab.answer('c.txt')
     await renaming

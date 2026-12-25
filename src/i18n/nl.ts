@@ -324,6 +324,8 @@ export const nl: Messages = {
   extractedFolder: 'Uitgepakt',
   savingZip: 'Bezig met zip opslaan',
   saved: (name) => `${name} is opgeslagen.`,
+  savedInCopy: (name) => `${name} is opgeslagen in de werkkopie.`,
+  showFolder: 'Map tonen',
   samePassword: (archive) => `De zip heeft hetzelfde wachtwoord als ${archive}.`,
   noPassword: 'De zip heeft geen wachtwoord.',
   protectWithPassword: 'Beveiligen met een wachtwoord',

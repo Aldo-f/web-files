@@ -114,6 +114,10 @@ interface Action {
 
 /** What a message offers after a job. All are asked afterwards, when the result is known. */
 interface Offer {
+  /** The next step, when everything is done. */
+  done?(): Action | undefined
+  /** The new items in the open folder. */
+  made?(): string[]
   undo?(): Action | undefined
   /** For what failed. */
   failed?(failures: Failure[]): Action | undefined
@@ -138,6 +142,8 @@ const loading = ref(false)
 /** The list already shows, but not yet the size and date of every file. */
 const loadingDetails = ref(false)
 const selected = ref(new Set<string>())
+/** New items, which the list scrolls to. */
+const arrived = shallowRef<string[]>([])
 const opened = shallowRef<FileEntry | null>(null)
 interface Job {
   label: string
@@ -1212,6 +1218,7 @@ async function startJob(
 ) {
   const controller = new AbortController()
   const cancel = () => controller.abort()
+  const folder = here.value
   const placed: Placed[] = []
   const newNames: string[] = []
   const withNote = (text: string) => [text, namesNote(newNames), offer.note?.()].filter(Boolean).join(' ')
@@ -1230,7 +1237,7 @@ async function startJob(
       notice.value = { kind: 'problem', text, failures, action, otherAction }
     } else if (done) {
       const text = typeof done === 'string' ? done : done(placed, newNames)
-      notice.value = { kind: 'done', text, action: offer.undo?.() }
+      notice.value = { kind: 'done', text, action: offer.undo?.() ?? offer.done?.() }
     }
   } catch (error) {
     const finished = error instanceof StoppedError ? error.finished : ''
@@ -1245,6 +1252,87 @@ async function startJob(
     running.value = null
     if (offer.undo?.()) notice.value = { ...notice.value!, undoes: offer.undoes }
     await refresh()
+    if (notice.value?.kind === 'done' && here.value === folder) pointAt(offer.made?.() ?? [])
+  }
+}
+
+/** Selects new items instead of what they were made of, so they are easy to find. */
+function pointAt(names: string[]) {
+  const wanted = new Set(names)
+  const found = entries.value.flatMap(({ name }) => (wanted.has(name) ? name : []))
+  if (!found.length) return
+  arrived.value = found
+  selected.value = new Set(found)
+}
+
+async function withItem(folder: Folder, name: string, run: (entry: Entry) => Promise<void>) {
+  notice.value = null
+  try {
+    const entry = (await folder.list()).find((item) => item.name === name)
+    if (entry) await run(entry)
+    else problem(t.value.errors.notFound)
+  } catch (error) {
+    problem(explainError(error))
+  }
+}
+
+/** In a working copy, nothing is on the PC until it is downloaded. */
+const downloadStep = (folder: Folder, name: string): Action => ({
+  label: t.value.download,
+  run: () => withItem(folder, name, (entry) => (here.value === folder ? downloadItems([entry]) : sendItems([entry], name))),
+})
+
+/** What to do with a new item in the open folder. In a zip that is first saving the zip. */
+function nextStep(folder: Folder, name: string): Action | undefined {
+  if (isWorkingCopy()) return downloadStep(folder, name)
+  if (!(folder instanceof DiskFolder)) return undefined
+  const [levels, location] = [path.value, current.value]
+  return {
+    label: t.value.openItem,
+    run: () => withItem(folder, name, (entry) => (here.value === folder ? open(entry) : showPlace(location, levels, name))),
+  }
+}
+
+/** Goes to a folder, also in another location. Opens `name` in it, or selects `names`. */
+async function showPlace(location: Location | null, levels: Level[], name: string | null, names: string[] = []) {
+  if (location && !locations.value.includes(location)) return problem(t.value.errors.notFound)
+  if (!(await mayLeaveFor(levels))) return
+  current.value = location
+  await show(levels)
+  const found = entries.value.find((item) => item.name === name)
+  if (found) await open(found)
+  pointAt(names)
+}
+
+const isOpenSpot = ({ level, names }: Spot) => {
+  const from = path.value.findIndex(({ folder }) => folder === level.folder)
+  const inner = path.value.slice(from + 1).map(({ folder }) => folder.name)
+  return from >= 0 && inner.length === names.length && inner.every((name, index) => name === names[index])
+}
+
+/** Shows where files went. `names` are the new items in that folder. */
+function showStep({ level, names }: Spot, items: () => string[] = () => []): Action | undefined {
+  const from = path.value.findIndex(({ folder }) => folder === level.folder)
+  const start = from < 0 ? [level] : path.value.slice(0, from + 1)
+  const location = from < 0 ? locations.value.find(({ folder }) => folder === level.folder) : current.value
+  if (!location) return undefined
+  return {
+    label: t.value.showFolder,
+    async run() {
+      notice.value = null
+      const levels = [...start]
+      try {
+        for (const name of names) {
+          const listed = await levels.at(-1)!.folder.list({ onlyNames: true })
+          const found = listed.find((entry) => entry.kind === 'directory' && entry.name === name)
+          if (found?.kind !== 'directory') return problem(t.value.errors.notFound)
+          levels.push({ folder: await found.open() })
+        }
+      } catch (error) {
+        return problem(explainError(error))
+      }
+      await showPlace(location, levels, null, items())
+    },
   }
 }
 
@@ -1775,6 +1863,7 @@ async function transfer(
   if (isMove) {
     const spots = [await spotOf(source, container.value), await spotOf(target, level)] as const
     const moved: Placed[] = []
+    const offer: Offer = { done: () => showStep(spots[1], () => moved.map(({ to }) => to)) }
     await runJob(t.value.moving, withLeftOut(withNewNames(t.value.moved(count(items), target.name)), leftOut), (options) => {
       markChanged(level)
       const onDone = (item: Placed) => {
@@ -1782,7 +1871,7 @@ async function transfer(
         options.onDone?.(item)
       }
       return track(target, level, mark, () => moveEntries(items, source, target, { ...options, onDone }))
-    })
+    }, offer)
     const what = moved.length === 1 ? moved[0]!.from : t.value.items(moved.length)
     remember({
       label: () => t.value.undoMove(what, target.name),
@@ -1793,14 +1882,22 @@ async function transfer(
       done: () => withNewNames(t.value.undoneMove(what, target.name)),
     })
   } else {
+    const spot = await spotOf(target, level)
+    const isHere = isOpenSpot(spot)
+    const copied: string[] = []
+    const offer: Offer = isHere ? { made: () => copied } : { done: () => showStep(spot, () => copied) }
     await runJob(t.value.copying, withLeftOut(withNewNames(t.value.copied(count(items), target.name)), leftOut), async (options) => {
       markChanged(level)
-      const copy = () => (level.archive ? copyEntries(items, target, options) : copyToKeep(items, target, options))
+      const onDone = (item: Placed) => {
+        copied.push(item.to)
+        options.onDone?.(item)
+      }
+      const copy = () => (level.archive ? copyEntries : copyToKeep)(items, target, { ...options, onDone })
       // A copy from this PC is like adding a file: the original stays where it was.
       const failures = await (source instanceof DiskFolder && !zip ? copy() : track(target, level, mark, copy))
       if (!failures.length) selected.value = new Set()
       return failures
-    })
+    }, offer)
   }
 }
 
@@ -1950,12 +2047,23 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
     // The new name of the folder itself is in the text already.
     return [t.value.extracted(name), namesNote(names.filter((path) => path !== name)), systemNote(leftOut)].filter(Boolean).join(' ')
   }
+  const spot = await spotOf(target, level)
+  const isHere = isOpenSpot(spot)
+  let made = folderName
+  const offer: Offer = {
+    done: () => showStep({ ...spot, names: [...spot.names, made] }),
+    made: () => (isHere ? [made] : []),
+  }
   await runJob(t.value.extracting, withLeftOut(extracted, checked.leftOut), async (options) => {
     markChanged(level)
     const folder: Entry = { kind: 'directory', name: folderName, open: async () => root }
-    const failures = await track(target, level, 'edited', () => copyEntries([folder], target, options))
+    const onDone = (item: Placed) => {
+      made = item.to
+      options.onDone?.(item)
+    }
+    const failures = await track(target, level, 'edited', () => copyEntries([folder], target, { ...options, onDone }))
     return [...missingFrom(zip), ...failures]
-  })
+  }, offer)
 }
 
 /** Writes a new or changed zip. In memory it may not depend on its sources, so build it first. */
@@ -2026,7 +2134,11 @@ async function createZip(items: Entry[]) {
   }
   const created = () => withNote(withNote(made || t.value.created(name), note), systemNote(leftOut))
   const problem = () => (skipped.length ? created() : undefined)
-  await runJob(t.value.creatingZip, created, action, { problem })
+  await runJob(t.value.creatingZip, created, action, {
+    problem,
+    done: () => (made ? undefined : nextStep(folder, name)),
+    made: () => (made ? entries.value.flatMap((entry) => (names.includes(entry.name) ? [] : entry.name)) : [name]),
+  })
 }
 
 async function sizesOf(items: Entry[]) {
@@ -2110,7 +2222,7 @@ async function joinPieces(first: Entry) {
     name = await track(folder, level, 'edited', make)
     markChanged(level)
     return []
-  })
+  }, { done: () => nextStep(folder, name), made: () => [name] })
 }
 
 /** The archive whose password the new zip gets, and what to say about it. */
@@ -2137,8 +2249,8 @@ const MAX_NAMED = 3
 type MakeFile = (name: string, options: JobOptions) => Promise<File>
 
 /** Puts a new PDF in the open folder. Returns its name, or null when that didn't work. */
-const addPdf = (typed: string, sources: TrackedFile[], make: MakeFile, more?: () => string) =>
-  addMade(withPdfEnding(typed), t.value.creatingPdf, sources, make, more)
+const addPdf = (typed: string, sources: TrackedFile[], make: MakeFile, more?: () => string, opens = false) =>
+  addMade(withPdfEnding(typed), t.value.creatingPdf, sources, make, more, opens)
 
 /** Puts a JPG next to the photo that it is made of. */
 const saveJpg = (photo: FileEntry, jpeg: Blob) =>
@@ -2151,6 +2263,8 @@ async function addMade(
   make: MakeFile,
   /** What else to say afterwards. */
   more = () => '',
+  /** It opens by itself afterwards. */
+  opens = false,
 ) {
   const folder = here.value
   if (!folder || !(await canChange(folder))) return null
@@ -2173,7 +2287,7 @@ async function addMade(
     }
     markChanged(level)
     return []
-  })
+  }, { done: () => (opens && !inWorkingCopy ? undefined : nextStep(folder, name)), made: () => [name] })
   return madeName
 }
 
@@ -2227,6 +2341,7 @@ async function combinePdfs(files: Turned<FileEntry>[], name: string, pageSize: P
       return protect(combined)
     },
     () => attachedText(attached),
+    true,
   )
   // Not when someone went on with something else meanwhile.
   const isElsewhere = opened.value && opened.value.name !== before?.name
@@ -2303,7 +2418,7 @@ async function newPictures(
       markChanged(level)
     }
     return failures
-  })
+  }, { done: () => (made.length === 1 ? nextStep(folder, made[0]!) : undefined), made: () => made })
 }
 
 function convertPictures(items: FileEntry[], choices: ConvertChoices) {
@@ -2369,7 +2484,7 @@ async function savePictures(name: string, count: number, make: (signal?: AbortSi
       onProgress?.({ name: saved, files: ++files })
     }
     return failures
-  })
+  }, { done: () => nextStep(folder, made), made: () => [made] })
 }
 
 /** Saved versions that the editor already shows. */
@@ -2463,7 +2578,9 @@ async function saveFile(contents: File | (() => Promise<File | null>)) {
   if (opened.value === entry) editorChanged.value = false
   markChanged(level)
   await findUndownloaded()
-  notice.value = { kind: 'done', text: [t.value.saved(name), password].filter(Boolean).join(' ') }
+  const text = inWorkingCopy ? t.value.savedInCopy(name) : t.value.saved(name)
+  const action = inWorkingCopy ? downloadStep(folder, name) : undefined
+  notice.value = { kind: 'done', text: [text, password].filter(Boolean).join(' '), action }
   await refresh()
   // Point at the saved version, so a download or copy doesn't use the old contents.
   // Something else may be open by now.
@@ -2676,7 +2793,7 @@ async function sendItems(
 
 export const useFiles = () => ({
   locations, current, path, entries, listProblem, loading, loadingDetails, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
+  here, archive, archiveChanged, container, outerContainer, selection, arrived, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,
   canRemoveCopies, removeCopies, openSide, copyMissingFiles, saveChecksumList, createFolder, createFolderIn, createText, addPasted, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,

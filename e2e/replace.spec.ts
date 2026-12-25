@@ -117,7 +117,9 @@ test('keeps a copy when its original is replaced', async ({ page }, info) => {
   await expect(page.getByRole('textbox', { name: 'Contents of doc.txt' })).toHaveValue('old')
   await sendTo(page, 'doc.txt', 'Copy to', 'Copy to Opened files')
   await expect(page.getByRole('button', { name: 'doc (2).txt', exact: true })).toBeVisible()
-  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0)
+  // The copy is selected now, and its original no longer.
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1)
+  await expect(page.getByRole('checkbox', { name: 'Select doc (2).txt' })).toBeChecked()
   await edit(page, 'doc.txt', 'edited')
   await page.getByRole('button', { name: 'Download edited files' }).click()
   await expect.poll(() => readFile(path, 'utf8')).toBe('edited')
