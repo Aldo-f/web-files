@@ -2,7 +2,8 @@ import { t } from '@/i18n'
 import { fileEntry, type FileEntry, type Folder, type MemoryFolder } from './folders'
 import { builtInFormat, formatNumber } from './numberFormats'
 import { extensionOf } from './names'
-import { cellTags, parsePlace, trimSheet } from './sheetCells'
+import { parsePlace } from './sheetCells'
+import type { SheetAnswer, SheetRequest } from './sheetWork'
 import { addListNumbers, attribute, child, find } from './wordNumbers'
 import { showAllText } from './wordParts'
 import { ZipArchive, zipFile } from './zip'
@@ -30,7 +31,6 @@ const COMPOUND_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
 export const isCompoundFile = (bytes: Uint8Array) => COMPOUND_SIGNATURE.every((byte, index) => bytes[index] === byte)
 
 const UNPACKED_LIMIT = 150 * 1024 * 1024
-const CELL_LIMIT = 2_000_000
 
 /** A small file can unpack to an enormous one, which would crash the page. */
 export async function openPackage(file: File): Promise<MemoryFolder> {
@@ -45,23 +45,6 @@ export async function openPackage(file: File): Promise<MemoryFolder> {
   }
   if ((await sizeOf(root)) > UNPACKED_LIMIT) throw new OfficeTooLargeError()
   return root
-}
-
-/**
- * The Excel library makes room for every cell up to the last one. One cell in the far corner
- * of a sheet would then take billions of cells.
- */
-export function sheetIsTooLarge(xml: string): boolean {
-  let rows = 0
-  let columns = 0
-  for (const reference of Array.from(cellTags(xml), (tag) => tag.references).flat()) {
-    const place = parsePlace(reference)
-    // Excel never writes references in another way, so don't trust them.
-    if (!place) return true
-    columns = Math.max(columns, place.column)
-    rows = Math.max(rows, place.row)
-  }
-  return rows * Math.max(columns, 1) > CELL_LIMIT
 }
 
 /** Matches what mammoth writes. Text in a document can't look like this, because its `<` is escaped. */
@@ -242,23 +225,52 @@ async function listSheets(root: MemoryFolder): Promise<SheetInfo[]> {
   })
 }
 
+type Work = (request: SheetRequest) => Promise<SheetAnswer>
+
+/** Calls `use` with a worker, so a large spreadsheet doesn't hold up the page. Stops it at the end, or halfway. */
+async function withSheetWorker<T>(use: (work: Work) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  const { default: SheetWorker } = await import('./sheet.worker?worker&inline')
+  signal?.throwIfAborted()
+  const worker = new SheetWorker()
+  try {
+    return await use(
+      (request) =>
+        new Promise((resolve, reject) => {
+          signal?.throwIfAborted()
+          signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+          worker.onmessage = ({ data }: MessageEvent<SheetAnswer>) => resolve(data)
+          // The most likely reason is too little memory.
+          worker.onerror = () => resolve({ status: 'large' })
+          worker.postMessage(request)
+        }),
+    )
+  } finally {
+    worker.terminate()
+  }
+}
+
+function failed(answer: SheetAnswer): Error {
+  return answer.status === 'large' ? new OfficeTooLargeError() : new Error("Can't read this spreadsheet")
+}
+
 /** Leaves out what is not shown, so the Excel library only makes room for the rest. */
-async function prepareSheets(file: File): Promise<{ root: MemoryFolder; prepared: File; sheets: SheetInfo[] }> {
+async function prepareSheets(file: File, work: Work): Promise<{ root: MemoryFolder; prepared: File; sheets: SheetInfo[] }> {
   const root = await openPackage(file)
   const sheets = await listSheets(root)
   const others = (await root.descend(['xl', 'worksheets']).names()).map((name) => `xl/worksheets/${name}`)
-  let isChanged = false
+  const parts: { path: string; file: File }[] = []
   for (const path of new Set([...sheets.map((sheet) => sheet.path), ...others])) {
     const found = await findFile(root, path)
-    if (!found) continue
-    const original = await (await found.file.read()).text()
-    const { xml, cut } = trimSheet(original)
-    if (sheetIsTooLarge(xml)) throw new OfficeTooLargeError()
-    for (const sheet of sheets) if (sheet.path === path) sheet.cut = cut
-    if (xml === original) continue
-    isChanged = true
-    await replaceFile(found.folder, found.file.name, xml)
+    if (found) parts.push({ path, file: await found.file.read() })
   }
+  const answer = await work({ task: 'trim', parts })
+  if (answer.status !== 'trimmed') throw failed(answer)
+  for (const { path, xml, cut } of answer.parts) {
+    for (const sheet of sheets) if (sheet.path === path) sheet.cut = cut
+    const found = xml !== null && (await findFile(root, path))
+    if (found) await replaceFile(found.folder, found.file.name, xml)
+  }
+  const isChanged = answer.parts.some(({ xml }) => xml !== null)
   const prepared = isChanged ? await zipFile(file.name, await root.list()).read() : file
   return { root, prepared, sheets }
 }
@@ -308,18 +320,23 @@ async function showFormats(root: MemoryFolder, path: string, rows: string[][], f
 }
 
 /** Reads the values of a spreadsheet. Formulas show their last result. */
-export async function readSheets(file: File, locale: string, name = file.name): Promise<Sheet[]> {
+export async function readSheets(file: File, locale: string, name = file.name, signal?: AbortSignal): Promise<Sheet[]> {
   if (extensionOf(name) === 'ods') {
     const root = await openPackage(file)
     const { PreviewHtml } = await import('./previewHtml')
     return (await import('./openDocument')).openDocumentSheets(root, new PreviewHtml(root))
   }
-  const { root, prepared, sheets } = await prepareSheets(file)
+  return withSheetWorker((work) => readWorkbook(file, locale, work), signal)
+}
+
+async function readWorkbook(file: File, locale: string, work: Work): Promise<Sheet[]> {
+  const { root, prepared, sheets } = await prepareSheets(file, work)
   // The library fails on a file where no sheet has cells.
   if (sheets.length && sheets.every(({ isChart }) => isChart)) {
     return sheets.map(({ name, isHidden }) => ({ name, rows: [], cut: false, isChart: true, isHidden }))
   }
-  const { default: readExcelFile } = await import('read-excel-file/universal-single-thread')
+  const answer = await work({ task: 'read', file: prepared })
+  if (answer.status !== 'read') throw failed(answer)
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' })
   const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
   const show = (value: unknown) => {
@@ -332,10 +349,9 @@ export async function readSheets(file: File, locale: string, name = file.name): 
     if (typeof value === 'number') return value.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 10 })
     return String(value)
   }
-  const shown = (await readExcelFile(prepared)).map(({ sheet, data }, index) => ({
-    name: sheet,
-    // The library gives no data for a sheet without cells.
-    rows: (data ?? []).map((row) => row.map(show)),
+  const shown = answer.sheets.map(({ name, rows }, index) => ({
+    name,
+    rows: rows.map((row) => row.map(show)),
     cut: sheets[index]?.cut ?? false,
     isChart: sheets[index]?.isChart ?? false,
     isHidden: sheets[index]?.isHidden ?? false,

@@ -1,11 +1,14 @@
 // @vitest-environment node
 import { JSDOM } from 'jsdom'
 import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { OfficeTooLargeError, readSheets } from '../office'
 import { formatNumber } from '../numberFormats'
 import { trimSheet } from '../sheetCells'
 import { cpuTime } from './cpuTime'
+import FakeSheetWorker from './fakeSheetWorker'
+
+vi.mock('../sheet.worker?worker&inline', () => import('./fakeSheetWorker'))
 
 const { DOMParser, XMLSerializer, Element } = new JSDOM('').window
 Object.assign(globalThis, { DOMParser, XMLSerializer, Element })
@@ -165,4 +168,15 @@ it('reads a hostile number format quickly', () => {
     }
   }
   expect(cpuTime(formatAll)).toBeLessThan(1000)
+})
+
+it('stops the work when another file is opened', async () => {
+  const file = await makeWorkbook({ name: 'Data', rows: row(1, cell('A1', 1)) })
+  const stop = new AbortController()
+  const ended = FakeSheetWorker.ended
+  const post = vi.spyOn(FakeSheetWorker.prototype, 'postMessage').mockImplementation(async () => stop.abort())
+  await expect(readSheets(file, 'en', 'a.xlsx', stop.signal)).rejects.toHaveProperty('name', 'AbortError')
+  expect(post).toHaveBeenCalledOnce()
+  expect(FakeSheetWorker.ended).toBe(ended + 1)
+  post.mockRestore()
 })

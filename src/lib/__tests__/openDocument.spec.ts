@@ -4,6 +4,8 @@ import { BlobWriter, TextReader, Uint8ArrayReader, ZipWriter } from '@zip.js/zip
 import { describe, expect, it, vi } from 'vitest'
 import { OfficeTooLargeError, readDocument, readSheets } from '../office'
 
+vi.mock('../sheet.worker?worker&inline', () => import('./fakeSheetWorker'))
+
 vi.mock('dompurify', async (original) => {
   const { default: create } = await original<typeof import('dompurify')>()
   return { default: create(new JSDOM('').window) }
