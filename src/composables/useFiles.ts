@@ -35,6 +35,7 @@ import {
   type Placed,
   type Progress,
 } from '@/lib/operations'
+import { renameEntries, type NewName } from '@/lib/renameSeveral'
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
 import { combine, PdfError, type MissingPages, type PageSize, type Turned } from '@/lib/pdf'
@@ -47,6 +48,7 @@ import {
   deletableIn, DiskTrash, emptyTrash, isTrashName, MemoryTrash, tidyTrash, TRASH, trashPlaceOf, withoutOrigin,
   type TrashPlace,
 } from '@/lib/trash'
+import { spotOf, undoCreate, undoDelete, undoMove, undoRename, type Spot, type Undo } from '@/lib/undo'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
 import { readable, ZipArchive, zipFile } from '@/lib/zip'
 import { type CheckOptions, useDialogs, type ZipChoices } from './useDialogs'
@@ -67,15 +69,23 @@ export interface Notice {
   failures?: Failure[]
   action?: Action
   otherAction?: Action
-  undoes?: Undoes
+  /** What its Undo button takes back. */
+  undoes?: Step
 }
 
-/** The deletion that Undo in a message brings back. */
-interface Undoes {
-  /** The zip or location where it was. Without it, there is nothing to put the items back in. */
-  place: ZipArchive | Location | null
-  /** The edits in it. Some can be downloaded by now. */
+/** An action that can be taken back. */
+export interface Step {
+  /** What Undo would do, in words. */
+  label(): string
+  undo: Undo
+  /** The zips and locations where it was. Without them, there is nothing to put the items back in. */
+  places: (ZipArchive | Location | null)[]
+  /** The edits in what was deleted. Some can be downloaded by now. */
   edits: Edit[]
+  doing: () => string
+  done: () => (placed: Placed[], newNames: string[]) => string
+  /** Added to a message when something failed. */
+  note?(): string | undefined
 }
 
 /** Why the open folder can't be shown. */
@@ -102,7 +112,7 @@ interface Offer {
   problem?(): string | undefined
   /** Added to that text. */
   note?(): string | undefined
-  undoes?: Undoes
+  undoes?: Step
 }
 
 const UPLOADS = 'uploads'
@@ -130,6 +140,10 @@ const running = shallowRef<Job | null>(null)
 const readings = shallowRef<Job[]>([])
 const job = computed(() => running.value ?? readings.value[0] ?? null)
 const notice = shallowRef<Notice | null>(null)
+const MAX_STEPS = 20
+/** What can be undone, with the last action at the end. */
+const steps = shallowRef<readonly Step[]>([])
+const lastStep = computed(() => steps.value.at(-1) ?? null)
 /** Text typed in the editor that has not been saved yet. */
 const editorChanged = ref(false)
 /** Saves what is open in the editor. The pane sets this, because it knows the editor. */
@@ -418,18 +432,71 @@ const changedZipsLeftBy = (levels: Level[]) =>
     .flatMap((level) => level.archive ?? [])
     .filter((zip) => changedZips.value.has(zip))
 
-/** Does what Undo in the message does. Returns whether there was one. */
-function undoDelete(): boolean {
-  const { undoes, kind, action, otherAction } = notice.value ?? {}
-  if (!undoes) return false
-  const undo = kind === 'done' ? action : otherAction
-  undo?.run()
-  return !!undo
+const placeOf = (level: Level | null) => level?.archive ?? locations.value.find(({ folder }) => folder === level?.folder) ?? null
+
+/** Only for what really happened: a job can stop halfway or fail. */
+function remember(step: Step) {
+  if (step.undo.left()) steps.value = [...steps.value, step].slice(-MAX_STEPS)
 }
 
-/** Takes away a message with Undo for something that is closed. */
+/** Goes out of what is about to move or disappear. Returns false when the person wants to stay. */
+async function leaveFor({ at, names }: Undo): Promise<boolean> {
+  const levels = path.value
+  const root = levels.findIndex(({ folder }) => folder === at.level.folder)
+  const index = root + at.names.length
+  const isInside = root >= 0 && at.names.every((name, place) => levels[root + 1 + place]?.folder.name === name)
+  if (!isInside || index >= levels.length) return true
+  const changing = new Set(names())
+  const inner = levels[index + 1]
+  if (inner) {
+    if (!changing.has(inner.folder.name)) return true
+    await goUp(index)
+    return path.value.length === index + 1
+  }
+  return !opened.value || !changing.has(opened.value.name) || mayCloseEditor()
+}
+
+/** Takes back one action. What fails can be tried again from the message. */
+async function undoStep(step: Step) {
+  const { undo } = step
+  if (!(await leaveFor(undo))) return
+  for (const { level } of undo.spots) if (!(await canChange(level.folder))) return
+  const before = undo.left()
+  const open = opened.value
+  let newName = undo.names().includes(open?.name ?? '') ? open?.name : undefined
+  const others = steps.value.filter((other) => other !== step)
+  steps.value = others
+  const run = (options: JobOptions) => {
+    for (const { level } of undo.spots) markChanged(level)
+    const onDone = (placed: Placed) => {
+      if (placed.from === newName) newName = placed.to
+      options.onDone?.(placed)
+    }
+    return undo.run({ ...options, onDone })
+  }
+  await runJob(step.doing(), step.done(), run, {
+    undoes: step,
+    undo: () => (undo.left() ? { label: t.value.undo, run: () => undoStep(step) } : undefined),
+    note: step.note,
+  })
+  // One that can't go on may not block the actions before it.
+  const left = undo.left()
+  if (left && left < before) remember(step)
+  if (newName && here.value) reopen(here.value, open, [newName])
+}
+
+/** Takes back the last action. Returns whether there was one. */
+function undoLast(): boolean {
+  const step = lastStep.value
+  if (!step || job.value) return false
+  undoStep(step)
+  return true
+}
+
+/** For something that is closed. */
 function forgetUndo(place: ZipArchive | Location) {
-  if (notice.value?.undoes?.place === place) notice.value = null
+  steps.value = steps.value.filter(({ places }) => !places.includes(place))
+  if (notice.value?.undoes?.places.includes(place)) notice.value = null
 }
 
 /** Takes away an error about something else than what opens now. Names of failed items and buttons stay. */
@@ -443,7 +510,7 @@ async function show(levels: Level[]) {
   opening?.stop()
   const left = changedZipsLeftBy(levels)
   changedZips.value = without(changedZips.value, ...left)
-  left.forEach(forgetUndo)
+  for (const level of path.value) if (level.archive && !levels.includes(level)) forgetUndo(level.archive)
   path.value = levels
   entries.value = []
   listProblem.value = null
@@ -908,8 +975,9 @@ async function addDiskFolder(): Promise<Location | null> {
 async function removeLocation(location: Location) {
   const isCurrent = current.value === location
   if (isCurrent && !(await mayLeaveFor([]))) return
-  const { undoes } = notice.value ?? {}
-  const deleted = undoes?.place === location ? undoes.edits.filter((edit) => !edit.kept) : []
+  const deleted = steps.value
+    .filter(({ places }) => places.includes(location))
+    .flatMap(({ edits }) => edits.filter((edit) => !edit.kept))
   const lost = [...(undownloaded.value.get(location)?.flatMap(({ file }) => editsOf(file)) ?? []), ...deleted]
   if (lost.length) {
     const arriving = unconfirmed.value.filter(({ edits }) => edits.some((edit) => lost.includes(edit)))
@@ -1106,9 +1174,18 @@ async function createFolder() {
   })
   if (name === null || !(await canChange(folder))) return
   const level = container.value
+  const at = await spotOf(folder, level)
   await runJob(t.value.creatingFolder, t.value.created(name), async () => {
     await folder.createFolder(name)
     markChanged(level)
+    remember({
+      label: () => t.value.undoCreate(name),
+      undo: undoCreate(at, name),
+      places: [placeOf(level)],
+      edits: [],
+      doing: () => t.value.undoing,
+      done: () => () => t.value.undoneCreate(name),
+    })
     return []
   })
 }
@@ -1141,6 +1218,22 @@ async function addTo(folder: Folder | null, read: (options: JobOptions) => Promi
   })
 }
 
+const renameStep = (what: string, at: Spot, renamed: Pick<Placed, 'from' | 'to'>[]): Step => ({
+  label: () => t.value.undoRename(what),
+  undo: undoRename(at, renamed),
+  places: [placeOf(at.level)],
+  edits: [],
+  doing: () => t.value.renaming,
+  done: () => withNewNames(t.value.undoneRename(what)),
+})
+
+/** Shows the file again that was open before it got one of these names. */
+function reopen(folder: Folder, before: FileEntry | null, names: string[]) {
+  if (!before || here.value !== folder || opened.value !== before) return
+  const found = entries.value.findLast((item) => names.includes(item.name))
+  opened.value = found?.kind === 'file' ? { ...found } : null
+}
+
 async function rename(entry: Entry) {
   const folder = here.value
   if (!folder || (await explainsBlocked(folder))) return
@@ -1160,19 +1253,41 @@ async function rename(entry: Entry) {
   const before = opened.value
   const isOpen = before?.name === entry.name
   if (isOpen && !(await mayCloseEditor())) return
-  // Its text was given up, also when renaming fails.
-  const reopen = () => {
-    if (!isOpen || here.value !== folder || opened.value !== before) return
-    const found = entries.value.findLast((item) => item.name === name || item.name === entry.name)
-    opened.value = found?.kind === 'file' ? { ...found } : null
-  }
   if (!(await unlocked(archive.value)) || !(await canChange(folder))) return
   const level = container.value
-  await runJob(t.value.renaming, t.value.renamed(name), (options) => {
+  const at = await spotOf(folder, level)
+  await runJob(t.value.renaming, t.value.renamed(name), async (options) => {
     markChanged(level)
-    return track(folder, level, 'moved', () => renameEntry(entry, name, folder, options))
+    const failures = await track(folder, level, 'moved', () => renameEntry(entry, name, folder, options))
+    if (!failures.length) remember(renameStep(entry.name, at, [{ from: entry.name, to: name }]))
+    return failures
   })
-  reopen()
+  // Its text was given up, also when renaming fails.
+  if (isOpen) reopen(folder, before, [name, entry.name])
+}
+
+/** The dialog already checked the names. */
+async function renameSeveral(changes: NewName[]) {
+  const folder = here.value
+  const before = opened.value
+  const openOne = changes.find(({ entry }) => entry.name === before?.name)
+  if (!folder || (openOne && !(await mayCloseEditor()))) return
+  if (!(await unlocked(archive.value)) || !(await canChange(folder))) return
+  const level = container.value
+  const at = await spotOf(folder, level)
+  const renamed: Placed[] = []
+  // Another file can have the old name by now.
+  let newName = openOne?.entry.name
+  await runJob(t.value.renaming, t.value.renamedSeveral(changes.length), (options) => {
+    markChanged(level)
+    const onDone = (item: Placed) => {
+      if (item.from === openOne?.entry.name) newName = item.to
+      renamed.push(item)
+      options.onDone?.(item)
+    }
+    return track(folder, level, 'moved', () => renameEntries(changes, folder, { ...options, onDone }))
+  }).finally(() => remember(renameStep(renamed.length === 1 ? renamed[0]!.from : t.value.items(renamed.length), at, renamed)))
+  if (newName) reopen(folder, before, [newName])
 }
 
 /**
@@ -1232,15 +1347,19 @@ async function remove(
   }
   const trash = onDisk ? new DiskTrash(folder.root) : new MemoryTrash()
   const edits = onDisk ? [] : await editsIn(items)
-  // An Undo that fails, such as on a full disk, can be tried again for the rest.
-  const offerUndo: Offer = {
-    undoes: { place: level?.archive ?? current.value, edits },
-    undo: () => (trash.canRestore ? { label: t.value.undo, run: undo } : undefined),
+  const step: Step = {
+    label: () => t.value.undoDelete(count(items)),
+    undo: undoDelete(await spotOf(folder, level), trash),
+    places: [placeOf(level)],
+    edits,
+    doing: () => t.value.restoring,
+    done: () => withNewNames(t.value.restored(count(items))),
     note: () => (onDisk && trash.canRestore ? t.value.restInTrash(TRASH) : undefined),
   }
-  const undo = () => {
-    const restore = (options: JobOptions) => trash.restore(folder, options)
-    return runJob(t.value.restoring, withNewNames(t.value.restored(count(items))), restore, offerUndo)
+  const offerUndo: Offer = {
+    undoes: step,
+    undo: () => (trash.canRestore ? { label: t.value.undo, run: () => undoStep(step) } : undefined),
+    note: step.note,
   }
   await runJob(
     t.value.deleting,
@@ -1251,6 +1370,7 @@ async function remove(
     },
     { ...offerUndo, failed: onDisk ? offerRest : undefined },
   )
+  remember(step)
 }
 
 async function removeForGood(
@@ -1366,13 +1486,19 @@ async function removeIncomplete() {
   await runJob(t.value.deleting, t.value.incompleteRemoved, () => removeLeftovers(folder, found))
 }
 
-/** `level` is the zip or location that `target` belongs to. */
-async function transfer(action: 'copy' | 'move', chosen: Entry[], target: Folder, level: Level) {
-  const source = here.value
-  if (!source || !(await mayUse(chosen)) || !(await unlocked(archive.value))) return
+/** `level` is the zip or location that `target` belongs to, and `from` is where the files are. */
+async function transfer(
+  action: 'copy' | 'move',
+  chosen: Entry[],
+  target: Folder,
+  level: Level,
+  from: { folder: Folder | null; archive: ZipArchive | null } = { folder: here.value, archive: archive.value },
+) {
+  const { folder: source, archive: zip } = from
+  if (!source || !(await mayUse(chosen)) || !(await unlocked(zip))) return
   const isMove = action === 'move'
   const checked =
-    archive.value && target instanceof DiskFolder
+    zip && target instanceof DiskFolder
       ? await withoutRisks(chosen, isMove ? t.value.moveEverything : t.value.copyEverything, isMove)
       : { items: chosen, leftOut: 0 }
   if (!checked) return
@@ -1380,18 +1506,33 @@ async function transfer(action: 'copy' | 'move', chosen: Entry[], target: Folder
   if (!(await canChange(target)) || (isMove && !(await canChange(source)))) return
   if (isOpenIn(items)) opened.value = null
   // What comes out of an archive, or leaves this PC, has no original outside this tab.
-  const mark = archive.value || source instanceof DiskFolder ? 'edited' : 'moved'
+  const mark = zip || source instanceof DiskFolder ? 'edited' : 'moved'
   if (isMove) {
+    const spots = [await spotOf(source, container.value), await spotOf(target, level)] as const
+    const moved: Placed[] = []
     await runJob(t.value.moving, withLeftOut(withNewNames(t.value.moved(count(items), target.name)), leftOut), (options) => {
       markChanged(level)
-      return track(target, level, mark, () => moveEntries(items, source, target, options))
+      const onDone = (item: Placed) => {
+        if (item.isMoved) moved.push(item)
+        options.onDone?.(item)
+      }
+      return track(target, level, mark, () => moveEntries(items, source, target, { ...options, onDone }))
+    })
+    const what = moved.length === 1 ? moved[0]!.from : t.value.items(moved.length)
+    remember({
+      label: () => t.value.undoMove(what, target.name),
+      undo: undoMove(...spots, moved),
+      places: spots.map((spot) => placeOf(spot.level)),
+      edits: [],
+      doing: () => t.value.moving,
+      done: () => withNewNames(t.value.undoneMove(what, target.name)),
     })
   } else {
     await runJob(t.value.copying, withLeftOut(withNewNames(t.value.copied(count(items), target.name)), leftOut), async (options) => {
       markChanged(level)
       const copy = () => (level.archive ? copyEntries(items, target, options) : copyToKeep(items, target, options))
       // A copy from this PC is like adding a file: the original stays where it was.
-      const failures = await (source instanceof DiskFolder && !archive.value ? copy() : track(target, level, mark, copy))
+      const failures = await (source instanceof DiskFolder && !zip ? copy() : track(target, level, mark, copy))
       if (!failures.length) selected.value = new Set()
       return failures
     })
@@ -1991,5 +2132,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

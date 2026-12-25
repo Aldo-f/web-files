@@ -1,64 +1,21 @@
 <script setup lang="ts">
-import {
-  Archive, Check, ChevronUp, Copy, Download, Files, FolderInput, PackagePlus, Pencil, Trash2, Undo2, X,
-} from '@lucide/vue'
-import {
-  computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type FunctionalComponent,
-} from 'vue'
+import { Check, ChevronUp, X } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { entryActions, type EntryAction, type EntryDialogs } from '@/composables/useEntryActions'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
-import { isArchive } from '@/lib/archives'
-import type { Entry, FileEntry } from '@/lib/folders'
-import { fitsInPdf, isPdf } from '@/lib/pdf'
 
-defineProps<{
+const props = defineProps<{
+  dialogs: EntryDialogs
   /** Whether there are files on screen to tick. */
   canTick: boolean
   /** Whether the browser refuses changes in this folder. */
   blocked?: boolean
 }>()
-const emit = defineEmits<{
-  extract: [zip: FileEntry]
-  combine: [items: FileEntry[], title: string]
-  copy: [items: Entry[]]
-  move: [items: Entry[]]
-  restore: [items: Entry[]]
-}>()
 
-const { selection, selected, inTrash, downloadItems, createZip, rename, remove } = useFiles()
+const { selection, selected } = useFiles()
 
-const selectedZip = computed(() => {
-  const [entry, ...others] = selection.value
-  return entry?.kind === 'file' && !others.length && isArchive(entry) ? entry : null
-})
-/** What can become one PDF: several PDFs and images, or a single image. */
-const pdfSources = computed(() => {
-  const items = selection.value.filter((entry) => entry.kind === 'file' && fitsInPdf(entry.name)) as FileEntry[]
-  const isUseful = items.length > 1 || (items.length === 1 && !isPdf(items[0]!.name))
-  return isUseful && items.length === selection.value.length ? items : null
-})
-
-/** `changes` is for what changes this folder. */
-type Action = { icon: FunctionalComponent; label: string; short?: string; key?: string; isMain?: boolean; changes?: boolean; run: () => unknown }
-const actions = computed<Action[]>(() => {
-  const items = selection.value
-  const [first] = items
-  if (!first) return []
-  const zip = selectedZip.value
-  const sources = pdfSources.value
-  const pdfLabel = sources?.some(({ name }) => isPdf(name)) ? t.value.combinePdfs : t.value.createPdf
-  return [
-    ...(inTrash.value ? [{ icon: Undo2, label: t.value.restore, isMain: true, changes: true, run: () => emit('restore', items) }] : []),
-    ...(zip ? [{ icon: Archive, label: t.value.extract, run: () => emit('extract', zip) }] : []),
-    { icon: Download, label: items.length > 1 ? t.value.downloadAsZip : t.value.download, short: t.value.download, run: () => downloadItems(items) },
-    { icon: PackagePlus, label: t.value.createZip, changes: true, run: () => createZip(items) },
-    ...(sources ? [{ icon: Files, label: pdfLabel, changes: true, run: () => emit('combine', sources, pdfLabel) }] : []),
-    { icon: Copy, label: t.value.copyTo, run: () => emit('copy', items) },
-    { icon: FolderInput, label: t.value.moveTo, changes: true, run: () => emit('move', items) },
-    ...(items.length === 1 ? [{ icon: Pencil, label: t.value.rename, key: 'F2', changes: true, run: () => rename(first) }] : []),
-    { icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: t.value.deleteKey, changes: true, run: () => remove(items) },
-  ]
-})
+const actions = computed(() => entryActions(selection.value, props.dialogs))
 
 // --- One row -------------------------------------------------------------
 
@@ -111,7 +68,7 @@ async function close() {
   more.value?.focus()
 }
 
-function run(action: Action) {
+function run(action: EntryAction) {
   // The button goes away, and a dialog gives focus back to what had it.
   more.value?.focus()
   isOpen.value = false
