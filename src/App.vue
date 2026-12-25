@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  Archive, ChevronRight, ChartBarDecreasing, CopyCheck, Download, FilePlus, Files, FolderPlus, HardDrive, LayoutGrid, List, RefreshCw, Save, Trash2,
+  Archive, ChevronRight, ChartBarDecreasing, CopyCheck, Download, FilePen, FilePlus, Files, FolderPlus, HardDrive, LayoutGrid, List, RefreshCw, Save, Trash2,
   TriangleAlert, Undo2, X,
 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
@@ -34,7 +34,7 @@ import { useFolderSizes } from '@/composables/useFolderSizes'
 import { useFocus } from '@/composables/useFocus'
 import { useListAnnouncements } from '@/composables/useListAnnouncements'
 import { t } from '@/i18n'
-import { takeDropped } from '@/lib/drop'
+import { takeDropped, takePasted } from '@/lib/drop'
 import { isFocusLost } from '@/lib/focus'
 import { fileEntry, type Entry, type FileEntry, type Folder } from '@/lib/folders'
 import { isShortcut } from '@/lib/shortcut'
@@ -323,6 +323,16 @@ async function drop(event: DragEvent) {
   }
 }
 
+/** Only what a person pastes, so the browser doesn't have to ask for permission. */
+function paste(event: ClipboardEvent) {
+  const target = event.target as HTMLElement
+  if (event.defaultPrevented || !event.clipboardData || target.closest?.(TEXT_FIELDS) || dropState() !== 'ready') return
+  const pasted = takePasted(event.clipboardData)
+  if (!pasted) return
+  event.preventDefault()
+  files.addPasted(pasted)
+}
+
 // --- Browser events ------------------------------------------------------
 
 /** Shows new downloads when you come back to this tab. */
@@ -368,6 +378,7 @@ onMounted(() => {
   window.addEventListener('dragover', dragOver)
   window.addEventListener('dragleave', dragLeave)
   window.addEventListener('drop', drop)
+  window.addEventListener('paste', paste)
   window.addEventListener('focus', comeBack)
   window.addEventListener('keydown', undoWithKeys)
   window.addEventListener('resize', reserveRoom)
@@ -377,6 +388,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('dragover', dragOver)
   window.removeEventListener('dragleave', dragLeave)
   window.removeEventListener('drop', drop)
+  window.removeEventListener('paste', paste)
   window.removeEventListener('focus', comeBack)
   window.removeEventListener('keydown', undoWithKeys)
   window.removeEventListener('resize', reserveRoom)
@@ -479,6 +491,9 @@ onBeforeUnmount(() => {
               <FilePicker :disabled="isFolderBlocked" @pick="(picked) => files.addEntries(picked.map((file) => fileEntry(file)))"><FilePlus aria-hidden="true" />{{ t.addFiles }}</FilePicker>
               <button type="button" class="button" :disabled="isFolderBlocked" @click="files.createFolder">
                 <FolderPlus aria-hidden="true" />{{ t.newFolder }}
+              </button>
+              <button type="button" class="button" :disabled="isFolderBlocked" @click="files.createText">
+                <FilePen aria-hidden="true" />{{ t.newText }}
               </button>
               <button v-if="!inTrash" type="button" class="button" @click="isFindingCopies = true">
                 <CopyCheck aria-hidden="true" />{{ t.findDuplicates }}
