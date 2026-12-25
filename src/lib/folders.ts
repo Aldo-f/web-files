@@ -588,6 +588,7 @@ export class MemoryFolder implements Folder {
   private readonly items = new Map<string, FileEntry | MemoryFolder>()
   /** Only kept while an archive is read. Any other change makes it out of date. */
   private claimed: NameSet | null = null
+  unnamed = 0
 
   /** Pass a function for a name that follows the language of the app. */
   constructor(private readonly label: string | (() => string)) {}
