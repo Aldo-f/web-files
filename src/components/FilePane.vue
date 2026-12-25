@@ -10,7 +10,7 @@ import { fitsInMemory, holdFile } from '@/lib/hold'
 import { giveFocus } from '@/lib/focus'
 import { attachmentFolder, readMail, showMail, type Mail, type MailHtml } from '@/lib/mail'
 import { formatSize, splitName } from '@/lib/names'
-import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
+import { OFFICE_LIMIT, OfficeLockedError, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
 import { lacksSound } from '@/lib/matroska'
 import { explainError } from '@/lib/operations'
 import { isMissingPart } from '@/lib/parts'
@@ -150,6 +150,10 @@ async function load(entry: FileEntry) {
     }
     if (error instanceof HeicError && error.problem !== 'damaged') {
       message.value = error.problem === 'slow' ? () => t.value.photoSlow : () => tooLarge(t.value.pictureLarge)
+      return
+    }
+    if (error instanceof OfficeLockedError) {
+      message.value = () => t.value.officeLocked
       return
     }
     const isBroken = !(error instanceof DOMException)

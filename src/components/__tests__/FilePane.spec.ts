@@ -3,6 +3,7 @@ import { defineComponent, h } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useFiles } from '@/composables/useFiles'
 import { FakeDisk } from '@/lib/__tests__/fakeDisk'
+import { t } from '@/i18n'
 import { fileEntry } from '@/lib/folders'
 import FilePane from '../FilePane.vue'
 
@@ -116,4 +117,16 @@ it('only shows a text where the browser blocks changes', async () => {
   expect(pane.find('.editor textarea').attributes('readonly')).toBeDefined()
   expect(pane.text()).toContain('doesn’t allow changes in this folder')
   expect(pane.text()).not.toContain('Save')
+})
+
+it('says that an Office file has a password instead of that it is damaged', async () => {
+  const files = useFiles()
+  const signature = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
+  await files.openUploads([fileEntry(new File([signature], 'locked.docx'))])
+  const pane = mount(FilePane)
+  await vi.waitFor(() => expect(pane.text()).toContain(t.value.officeLocked))
+  expect(pane.text()).not.toContain(t.value.previewFailed)
+
+  await files.openUploads([fileEntry(new File(['not a zip'], 'damaged.docx'))])
+  await vi.waitFor(() => expect(pane.text()).toContain(t.value.previewFailed))
 })

@@ -489,6 +489,7 @@ export const fr: Messages = {
   attachment: (number) => `Pièce jointe ${number}`,
   slidesNote: 'Affichage simple : uniquement le texte et les images de chaque diapositive, sans la mise en page ni les commentaires du présentateur.',
   officeLarge: 'Téléchargez-le pour l’ouvrir dans un autre programme.',
+  officeLocked: 'Ce fichier a un mot de passe, ou est un ancien fichier Office, il ne peut donc pas être affiché ici.',
   fileLarge: 'Ce fichier est trop volumineux pour être affiché ici.',
   pictureLarge: 'Téléchargez-le pour l’ouvrir dans un autre programme.',
   sheetCut: (rows, columns) => `Seules les ${rows} premières lignes et les ${columns} premières colonnes sont affichées.`,
