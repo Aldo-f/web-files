@@ -322,6 +322,7 @@ export const de: Messages = {
     noAnswer: 'Der Browser hat nicht geantwortet. Versuchen Sie es erneut.',
     notInTrash: 'Das Element ist nicht mehr bei den gelöschten Dateien und kann daher nicht wiederhergestellt werden.',
     notFound: 'Dieses Element existiert nicht mehr. Aktualisieren Sie die Liste.',
+    notEmpty: 'Der Ordner ist nicht leer und bleibt deshalb bestehen.',
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',
     refusedName: (name: string) => `Der Browser erlaubt Websites nicht, „${name}“ zu erstellen. Machen Sie das in Ihrem Dateimanager.`,
     changed: 'Ein anderes Programm hat die Datei inzwischen geändert.',
@@ -387,6 +388,15 @@ export const de: Messages = {
 
   // Deleting with undo
   undo: 'Rückgängig',
+  undoKeys: 'Strg+Z',
+  undoing: 'Wird rückgängig gemacht',
+  undoDelete: (what) => `Löschen von ${what} rückgängig machen`,
+  undoRename: (what) => `Umbenennen von ${what} rückgängig machen`,
+  undoMove: (what, folder) => `Verschieben von ${what} nach ${folder} rückgängig machen`,
+  undoCreate: (name) => `Neuen Ordner ${name} rückgängig machen`,
+  undoneRename: (what) => `Rückgängig gemacht: ${what} umbenannt.`,
+  undoneMove: (what, folder) => `Rückgängig gemacht: ${what} nach ${folder} verschoben.`,
+  undoneCreate: (name) => `Rückgängig gemacht: ${name} erstellt.`,
   restoring: 'Wird wiederhergestellt',
   restored: (what) => `Wiederhergestellt: ${what}.`,
   movedToTrash: (what, folder) =>

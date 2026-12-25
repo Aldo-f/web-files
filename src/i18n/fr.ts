@@ -322,6 +322,7 @@ export const fr: Messages = {
     noAnswer: 'Le navigateur n’a pas répondu. Réessayez.',
     notInTrash: 'Il ne se trouve plus parmi les fichiers supprimés et ne peut donc pas être restauré.',
     notFound: 'Cet élément n’existe plus. Actualisez la liste.',
+    notEmpty: 'Le dossier n’est pas vide, il reste donc en place.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
     refusedName: (name: string) => `Le navigateur ne laisse pas les sites créer « ${name} ». Faites-le dans votre gestionnaire de fichiers.`,
     changed: 'Un autre programme l’a modifié entre-temps.',
@@ -387,6 +388,15 @@ export const fr: Messages = {
 
   // Deleting with undo
   undo: 'Annuler',
+  undoKeys: 'Ctrl+Z',
+  undoing: 'Annulation en cours',
+  undoDelete: (what) => `Annuler la suppression de ${what}`,
+  undoRename: (what) => `Annuler le renommage de ${what}`,
+  undoMove: (what, folder) => `Annuler le déplacement de ${what} vers ${folder}`,
+  undoCreate: (name) => `Annuler le nouveau dossier ${name}`,
+  undoneRename: (what) => `Annulé : renommage de ${what}.`,
+  undoneMove: (what, folder) => `Annulé : déplacement de ${what} vers ${folder}.`,
+  undoneCreate: (name) => `Annulé : création de ${name}.`,
   restoring: 'Restauration',
   restored: (what) => `Restauré : ${what}.`,
   movedToTrash: (what, folder) =>
