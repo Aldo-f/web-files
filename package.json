@@ -10,7 +10,8 @@
     "test:unit": "vitest",
     "test:e2e": "playwright test",
     "build-only": "vite build",
-    "type-check": "tsc --build --runExternalCode"
+    "type-check": "tsc --build --runExternalCode",
+    "lint": "oxlint --deny-warnings"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "2.11.1",
@@ -40,6 +41,7 @@
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "npm-run-all2": "^9.1.0",
+    "oxlint": "^1.99.0",
     "typescript": "~7.1.2",
     "vite": "^8.4.4",
     "vite-plugin-vue-devtools": "^8.2.1",

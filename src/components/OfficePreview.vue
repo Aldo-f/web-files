@@ -44,7 +44,6 @@ const sheet = computed(() => props.sheets?.[index.value])
       </tbody>
     </table>
     <p v-else-if="sheet" class="empty" data-print>{{ sheet.isChart ? t.chartSheet : t.emptySheet }}</p>
-    <!-- eslint-disable-next-line vue/no-v-html -->
     <div v-else class="document" data-print translate="no" v-html="word?.html"></div>
   </div>
 </template>

@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "vue", "promise", "import", "vitest"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "eslint/no-debugger": "error",
+    "eslint/no-eval": "error",
+    "eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "destructuredArrayIgnorePattern": "^_" }],
+    "vitest/no-focused-tests": "error",
+
+    // Names and contents of files are checked for these characters on purpose.
+    "eslint/no-control-regex": "off",
+    // Playwright wants `{}` for a fixture that needs nothing.
+    "eslint/no-empty-pattern": "off",
+    // Doesn't see that a private method is used through another object of the same class.
+    "eslint/no-unused-private-class-members": "off",
+    // Some lists are copied because they change during the loop.
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-new-array": "off",
+    "unicorn/prefer-string-starts-ends-with": "off",
+    // Tests here use helpers that check things, and expect with a message.
+    "vitest/expect-expect": "off",
+    "vitest/no-conditional-expect": "off",
+    "vitest/no-standalone-expect": "off",
+    "vitest/require-mock-type-parameters": "off",
+    "vitest/require-to-throw-message": "off",
+    "vitest/valid-expect": "off"
+  },
+  "ignorePatterns": ["dist", "coverage", "public"]
+}
