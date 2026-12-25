@@ -11,7 +11,7 @@ import { sheetIsTooLarge, trimSheet } from '../sheetCells'
 import { previewType, readText } from '../preview'
 import { readHead } from '../head'
 import { contentRisk, findRisks, nameRisk, riskOf } from '../risk'
-import { searchBelow } from '../search'
+import { searchFiles } from '../search'
 import { MemoryTrash } from '../trash'
 import { ZipArchive, zipPath } from '../zip'
 import { OLD_ZIPS, oldZipFile } from './oldZips'
@@ -759,7 +759,7 @@ describe('search', () => {
     const found: string[] = []
     const signal = new AbortController().signal
     const onSkipped = vi.fn()
-    for await (const { entry, levels } of searchBelow([{ folder: root }], 'REPORT', signal, onSkipped)) {
+    for await (const { entry, levels } of searchFiles([{ folder: root }], 'REPORT', signal, { below: true, onSkipped })) {
       found.push([...levels.map((level) => level.folder.name), entry.name].join('/'))
     }
     expect(found).toEqual(['root/sub/my report.txt', 'root/outer.zip/inner.zip/deep/Report.txt'])

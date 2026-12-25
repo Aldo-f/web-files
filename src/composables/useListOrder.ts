@@ -1,7 +1,9 @@
 import { computed, ref } from 'vue'
 import { isArchive } from '@/lib/archives'
 import type { Entry, FileEntry } from '@/lib/folders'
-import { searchable, typeName } from '@/lib/names'
+import { typeName } from '@/lib/names'
+import { hasFilters, noFilters, passes } from '@/lib/searchFilters'
+import { parseQuery } from '@/lib/searchQuery'
 import { useFiles } from './useFiles'
 import { useFolderSizes } from './useFolderSizes'
 
@@ -13,6 +15,8 @@ const { sizesHere, counting } = useFolderSizes()
 
 /** What the names in the list have to contain. */
 const search = ref('')
+/** They only count together with a search. */
+const filters = ref(noFilters())
 const ORDER_KEY = 'web-files-order'
 const { column, descending } = readOrder()
 
@@ -62,8 +66,11 @@ function compare(a: Entry, b: Entry): number {
 }
 
 const matches = computed(() => {
-  const text = searchable(search.value.trim())
-  return entries.value.filter((entry) => searchable(entry.name).includes(text)).sort(compare)
+  const query = parseQuery(search.value)
+  const isFiltered = !!search.value.trim() && hasFilters(filters.value)
+  const isShown = (entry: Entry) =>
+    query.matches(entry.name) && (!isFiltered || (entry.kind === 'file' && passes(entry, filters.value)))
+  return entries.value.filter(isShown).sort(compare)
 })
 
 /** The files before and after the open one. An archive would open as a folder, so it is left out. */
@@ -75,4 +82,4 @@ const neighbors = computed<{ previous: FileEntry | null; next: FileEntry | null 
   return { previous: files[index - 1] ?? null, next: files[index + 1] ?? null }
 })
 
-export const useListOrder = () => ({ search, column, descending, sortBy, matches, neighbors })
+export const useListOrder = () => ({ search, filters, column, descending, sortBy, matches, neighbors })

@@ -21,6 +21,7 @@ import LargestFiles from '@/components/LargestFiles.vue'
 import ListProblem from '@/components/ListProblem.vue'
 import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
+import SearchFilters from '@/components/SearchFilters.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import StartScreen from '@/components/StartScreen.vue'
@@ -35,6 +36,7 @@ import { useLargeView } from '@/composables/useLargeView'
 import { useFolderSizes } from '@/composables/useFolderSizes'
 import { useFocus } from '@/composables/useFocus'
 import { useListAnnouncements } from '@/composables/useListAnnouncements'
+import { useListOrder } from '@/composables/useListOrder'
 import { t } from '@/i18n'
 import { takeDropped, takePasted } from '@/lib/drop'
 import { isFocusLost } from '@/lib/focus'
@@ -43,6 +45,7 @@ import { isShortcut } from '@/lib/shortcut'
 import { coverWhileAway } from '@/lib/away'
 import { explainError } from '@/lib/operations'
 import { onMissingPart } from '@/lib/parts'
+import { noFilters } from '@/lib/searchFilters'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
@@ -54,6 +57,8 @@ const { current, path, here, archive, archiveChanged, selection, selected, listP
 
 const search = ref('')
 const below = ref(false)
+const inside = ref(false)
+const { filters } = useListOrder()
 const belowBox = useTemplateRef('belowBox')
 
 /** The button that asks for this disappears, so the ticked box gets the focus. */
@@ -122,7 +127,10 @@ const saveLabel = computed(() => {
   return zipIsUpload.value ? t.value.saveAndDownloadZip : t.value.saveZip
 })
 
-watch(here, () => (search.value = ''))
+watch(here, () => {
+  search.value = ''
+  filters.value = noFilters()
+})
 
 /** The browser refuses changes in this folder, or in the folder that this zip is saved in. */
 const isBlocked = ref(false)
@@ -136,13 +144,13 @@ watch([path, files.entries, notice], async () => {
   if (levels === path.value) isBlocked.value = blocked
 }, { immediate: true })
 
-/** The list makes place for results from subfolders, which can't be ticked. */
-const searchesBelow = computed(() => below.value && !!search.value.trim())
+/** The list makes place for results from subfolders or from inside files, which can't be ticked. */
+const showsResults = computed(() => (below.value || inside.value) && !!search.value.trim())
 const wantsLargest = ref(false)
-const showsLargest = computed(() => wantsLargest.value && folderSizes.applies.value && !searchesBelow.value)
+const showsLargest = computed(() => wantsLargest.value && folderSizes.applies.value && !showsResults.value)
 // Opening one of them goes to its folder.
 watch(files.path, () => (wantsLargest.value = false))
-watch(searchesBelow, (is) => {
+watch(showsResults, (is) => {
   if (is) selected.value = new Set()
 })
 
@@ -524,15 +532,19 @@ onBeforeUnmount(() => {
                   <LayoutGrid aria-hidden="true" />
                 </button>
               </span>
-              <label v-if="search.trim()" class="below">
-                <input ref="belowBox" v-model="below" type="checkbox" />{{ t.searchBelow }}
-              </label>
+              <template v-if="search.trim()">
+                <div class="below">
+                  <label><input ref="belowBox" v-model="below" type="checkbox" />{{ t.searchBelow }}</label>
+                  <label :title="t.searchInsideHelp"><input v-model="inside" type="checkbox" />{{ t.searchInside }}</label>
+                </div>
+                <SearchFilters />
+              </template>
             </div>
           </div>
 
           <FolderSizes v-if="folderSizes.applies.value && !listProblem" v-model:largest="wantsLargest" />
           <ListProblem v-if="listProblem" @remove="removeLocation" />
-          <SearchResults v-else-if="searchesBelow" :search="search" :refreshes="refreshes" />
+          <SearchResults v-else-if="showsResults" :search="search" :below="below" :inside="inside" :refreshes="refreshes" />
           <LargestFiles v-else-if="showsLargest" :blocked="isFolderBlocked" />
           <FileList v-else ref="list" :search="search" :grid="grid" :dialogs="dialogs" :blocked="isFolderBlocked" @search-below="searchBelow" />
         </template>
@@ -544,7 +556,7 @@ onBeforeUnmount(() => {
         v-if="here"
         :inert="!!job"
         :blocked="isFolderBlocked"
-        :can-tick="!searchesBelow && !showsLargest && files.entries.value.length > 0"
+        :can-tick="!showsResults && !showsLargest && files.entries.value.length > 0"
         :dialogs="dialogs"
       />
 
@@ -804,6 +816,12 @@ onBeforeUnmount(() => {
 .below {
   display: flex;
   flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.below label {
+  display: flex;
   align-items: center;
   gap: 0.5rem;
 }

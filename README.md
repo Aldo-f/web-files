@@ -18,7 +18,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Check Downloads:** look through your Downloads folder as a working copy. Editing or deleting here doesn't change the originals.
 - **Add folder:** work on the real files in a folder or on a USB drive. Edits, moves and deletions happen on the PC itself. The browser usually remembers added folders, but it can ask for access again on a later visit.
 - **Drop files and folders** on the page to open them, or to add them to the folder you're in.
-- **Search** in the current folder, or also in its subfolders and zips.
+- **Search** in the current folder, or also in its subfolders and zips. Words can be in any order, and `*` and `?` work as in Windows: `*.pdf`. Filter by kind, date or size. If you ask for it, the search also looks inside text, Word, Excel, PowerPoint, OpenDocument and PDF files. Scans have no text, so they can't be searched.
 - **Thumbnails:** switch between a list and a grid with small previews of your images.
 - **Undo:** the button next to Refresh takes back the last 20 deletions, new names, moves and new folders, one by one, as long as this tab is open. It never replaces a file: a name that is taken gets a number. Changes to the contents of a file can't be undone there. Closing a working copy or a zip forgets its actions. Deleted files from an added folder are also in `Deleted files (Web Files)`, where **Restore** puts them back where they came from.
 

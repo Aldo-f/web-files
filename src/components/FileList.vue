@@ -13,6 +13,7 @@ import { addSizes } from '@/lib/sizes'
 import { DiskFolder, type Entry, type FolderEntry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize, typeName } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
+import { hasFilters } from '@/lib/searchFilters'
 import { isShortcut } from '@/lib/shortcut'
 import { showName } from '@/lib/showName'
 import EntryIcon from './EntryIcon.vue'
@@ -39,14 +40,14 @@ const locked = computed(() => !!archive.value?.locked)
 
 const limit = ref(PAGE)
 
-const { search: listSearch, column, descending, sortBy, matches } = useListOrder()
+const { search: listSearch, filters, column, descending, sortBy, matches } = useListOrder()
 watch(() => props.search, (text) => (listSearch.value = text), { immediate: true, flush: 'sync' })
 const visible = computed(() => matches.value.slice(0, limit.value))
 const allSelected = computed(
   () => matches.value.length > 0 && matches.value.every((entry) => selected.value.has(entry.name)),
 )
 
-watch([here, () => props.search], () => (limit.value = PAGE))
+watch([here, () => props.search, filters], () => (limit.value = PAGE), { deep: 1 })
 watch(visible, () => (range = null))
 watch([here, () => props.search, column, descending], () => (anchor = null))
 
@@ -584,7 +585,7 @@ defineExpose({ inOrder, focusRow, focusEntry, matches })
 
     <p v-else-if="loading" class="state">{{ t.loadingFiles }}</p>
     <div v-else-if="search.trim()" class="state">
-      <p>{{ t.noMatches(search) }}</p>
+      <p>{{ hasFilters(filters) ? t.noFilteredMatches(search) : t.noMatches(search) }}</p>
       <button type="button" class="button" @click="emit('searchBelow')">{{ t.searchBelowToo }}</button>
     </div>
     <div v-else class="state">
