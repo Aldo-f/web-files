@@ -214,3 +214,14 @@ test('the back button asks about unsaved text, and returns to the same row', asy
   await expect(field(page, 'deep.txt')).toBeHidden()
   await expect(row(page, 'deep.txt')).toBeVisible()
 })
+
+test('a long folder name in the back button keeps the page in view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  const folder = 'Tax return 2025 documents and attachments from the accountant final'
+  await openFiles(page, testFile('box.tar', makeTar([[`${folder}/deep.txt`, 'deep']])), testFile('loose.txt', 'loose'))
+  await row(page, 'box.tar').click()
+  await row(page, folder).click()
+  await row(page, 'deep.txt').click()
+  await expect(page.getByRole('button', { name: `Back to ${folder}`, exact: true })).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})

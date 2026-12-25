@@ -516,7 +516,9 @@ header,
 
 .back { display: none; }
 @media (max-width: 64rem) {
-  .back { display: inline-flex; align-items: center; gap: 0.375rem; margin-inline-end: 0.5rem; }
+  .back { display: inline-flex; align-items: center; gap: 0.375rem; max-width: min(100%, 16rem); margin-inline-end: 0.5rem; }
+  .back svg { flex: none; }
+  .back bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .close { display: none; }
 }
 header {
