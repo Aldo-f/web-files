@@ -1,7 +1,7 @@
 import { t } from '@/i18n'
 import { markSecret } from './edits'
 import { DiskFolder, isNotEmpty, type Folder } from './folders'
-import { moveEntries, type Failure, type JobOptions, type Placed } from './operations'
+import { explainError, moveEntries, type Failure, type JobOptions, type Placed } from './operations'
 import { renameEntries } from './renameSeveral'
 import type { Level } from './search'
 import type { Trash } from './trash'
@@ -146,5 +146,28 @@ export function undoDelete(at: Spot, trash: Trash): Undo {
     spots: [at],
     // Nothing moves when the folder is gone.
     run: async (options) => trash.restore(await openSpot(at), options),
+  }
+}
+
+/** Takes back several actions as one. What can't go back doesn't stop the others. */
+export function undoTogether(undos: [Undo, ...Undo[]]): Undo {
+  return {
+    at: undos[0].at,
+    names: () => undos.flatMap((undo) => undo.names()),
+    left: () => undos.reduce((sum, undo) => sum + undo.left(), 0),
+    spots: undos.flatMap(({ spots }) => spots),
+    run: async (options) => {
+      const failures: Failure[] = []
+      for (const undo of undos) {
+        if (!undo.left()) continue
+        try {
+          failures.push(...(await undo.run(options)))
+        } catch (error) {
+          options.signal?.throwIfAborted()
+          failures.push({ name: undo.at.names.at(-1) ?? undo.at.level.folder.name, reason: explainError(error) })
+        }
+      }
+      return failures
+    },
   }
 }

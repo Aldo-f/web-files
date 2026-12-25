@@ -138,6 +138,18 @@ export const en = {
     blocked: 'This browser doesn’t allow changes in this folder, so the file can only be viewed.',
   },
 
+  // Duplicate files
+  findDuplicates: 'Find duplicates',
+  searchingDuplicates: 'Looking for files with the same contents',
+  noDuplicates: 'No files with the same contents here.',
+  duplicatesFound: (files: number, size: string) => `${files} extra ${files === 1 ? 'copy takes' : 'copies take'} ${size}.`,
+  duplicatesHelp: 'These files have exactly the same contents. Everything except the oldest copy is ticked.',
+  duplicatesOnlyShown: 'These are copies of the files on your PC, so deleting them here would free no space.',
+  duplicatesSkipped: (count: number) => (count === 1 ? '1 file or folder could not be read.' : `${count} files or folders could not be read.`),
+  oneCopyStays: 'One copy of each file stays.',
+  deleteCopies: (count: number, size: string) => `Delete ${count === 1 ? '1 file' : `${count} files`} (${size})`,
+  sameContents: (count: number, size: string) => `${count} equal files of ${size}`,
+
   // Comparing folders
   compare: 'Compare',
   compareTitle: (name: string) => `Compare ${name}`,

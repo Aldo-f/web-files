@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  Archive, ChevronRight, Download, FilePlus, Files, FolderPlus, HardDrive, LayoutGrid, List, RefreshCw, Save, Trash2,
+  Archive, ChevronRight, CopyCheck, Download, FilePlus, Files, FolderPlus, HardDrive, LayoutGrid, List, RefreshCw, Save, Trash2,
   TriangleAlert, Undo2, X,
 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
@@ -9,6 +9,7 @@ import BulkRenameDialog from '@/components/BulkRenameDialog.vue'
 import ConvertDialog from '@/components/ConvertDialog.vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import CompareDialog from '@/components/CompareDialog.vue'
+import DuplicatesDialog from '@/components/DuplicatesDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
 import FileName from '@/components/FileName'
@@ -103,6 +104,7 @@ const combining = shallowRef<{ items: FileEntry[]; title: string } | null>(null)
 const renaming = shallowRef<Entry[] | null>(null)
 const converting = shallowRef<FileEntry[] | null>(null)
 const comparing = shallowRef<Entry[] | null>(null)
+const isFindingCopies = ref(false)
 /** The zip sits directly in "Opened files", so saving also downloads the result. */
 const zipIsUpload = computed(
   () => !current.value?.onDisk && path.value.filter((level) => level.archive).length === 1,
@@ -470,6 +472,9 @@ onBeforeUnmount(() => {
               <button type="button" class="button" :disabled="isFolderBlocked" @click="files.createFolder">
                 <FolderPlus aria-hidden="true" />{{ t.newFolder }}
               </button>
+              <button v-if="!inTrash" type="button" class="button" @click="isFindingCopies = true">
+                <CopyCheck aria-hidden="true" />{{ t.findDuplicates }}
+              </button>
               <span class="view" role="group" :aria-label="t.view">
                 <button type="button" class="icon-button" :title="t.listView" :aria-label="t.listView" :aria-pressed="!grid" @click="showGrid(false)">
                   <List aria-hidden="true" />
@@ -575,6 +580,7 @@ onBeforeUnmount(() => {
     @close="combining = null"
   />
   <CompareDialog v-if="comparing" :items="comparing" @close="comparing = null" />
+  <DuplicatesDialog v-if="isFindingCopies" @close="isFindingCopies = false" />
   <ConvertDialog v-if="converting" :items="converting" @close="converting = null" />
   <BulkRenameDialog v-if="renaming" :items="renaming" @rename="files.renameSeveral" @close="renaming = null" />
   <QuestionDialog />
