@@ -128,12 +128,12 @@ function pauses(): () => Promise<void> {
   }
 }
 
-/** Tells the progress and lets the page show it, but not for every file, because that takes long too. */
+/** Tells about every file, and lets the page show it now and then, because waiting for that takes long too. */
 function reports(onProgress?: (progress: Progress) => void) {
   let last = -Infinity
   return async (progress: Progress) => {
-    if (performance.now() - last < BUSY_LIMIT) return
     onProgress?.(progress)
+    if (performance.now() - last < BUSY_LIMIT) return
     await new Promise((resolve) => setTimeout(resolve))
     last = performance.now()
   }
