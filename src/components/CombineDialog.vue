@@ -267,7 +267,8 @@ ol {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
   gap: 0.5rem;
-  max-height: min(24rem, 45dvh);
+  /* Leaves room for the buttons at the bottom of the dialog. */
+  max-height: clamp(14rem, 100dvh - 31rem, 24rem);
   margin-block: 0.5rem;
   padding: 0.5rem;
   border: 1px solid var(--line);
@@ -324,6 +325,7 @@ li [aria-pressed='true'] {
 }
 
 .number {
+  flex: none;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }

@@ -32,6 +32,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 - **Preview** images, video, audio, PDF and text.
 - **Office files:** a simple, view-only preview of Word, Excel and PowerPoint files (`.docx`, `.xlsx`, `.pptx`) and OpenDocument files (`.odt`, `.ods`, `.odp`). Slides show their text and pictures, without the layout.
+- **Emails** saved as `.eml` or `.msg`: read the message and open or extract the attachments. Pictures from the internet are never loaded.
 - **CSV files** (`.csv`, `.tsv`) as a table or as text.
 - **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
 - **Images:** rotate, crop and resize JPG, PNG and WebP. Saving makes a new picture: the date taken, the location and other photo details are removed, an animated image keeps only one frame, and JPG and WebP lose a little quality.
@@ -40,7 +41,10 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 - **Combine** PDFs, JPGs and PNGs into one PDF, in the order you choose. You can also turn a single image into a PDF. Photos go on an A4 page, unless you choose otherwise, and scans keep their size on paper. Details of a photo, such as the place and the camera, are left out.
 - **Edit pages:** rotate, delete and reorder pages. Select a range with `Shift` and a click or an arrow key, or all pages with `Ctrl` + `A`.
+- **Add pages:** a blank page, or pages from another PDF or a picture. Forms in added pages may no longer be fillable, and files that are attached to that PDF are left out.
+- **Page numbers**, and a short text such as your name, on every page.
 - **Save pages as a new PDF**, such as `1-3, 5`.
+- **Save pages as pictures** (JPG or PNG), at a quality for a screen or for printing. More than one goes into a new folder. Added text, signatures and black boxes are in the picture. Very large pages get a lower quality, because browsers limit the size of a picture.
 - **Fill in forms** and save them. Calculations and checks in the form don't run.
 - **Add text or a drawn signature** to a page. The signature is a drawing, not a certified digital signature.
 - **Black out** private parts of a page. What is under a box is really removed from the new file, not only covered. That page becomes a picture, so its text can no longer be searched or read by a screen reader, and its links and form fields are gone. Attachments, bookmarks, the author and other details are removed from the whole file. You see the result before you save it.

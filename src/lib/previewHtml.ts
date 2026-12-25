@@ -18,7 +18,13 @@ const PICTURES: [string, RegExp][] = [
   ['image/bmp', /^BM/],
 ]
 
-function toBase64(bytes: Uint8Array): string {
+/** The type comes from the contents, not from the name. */
+export function pictureType(bytes: Uint8Array): string | undefined {
+  const head = String.fromCharCode(...bytes.subarray(0, 12))
+  return PICTURES.find(([, pattern]) => pattern.test(head))?.[0]
+}
+
+export function toBase64(bytes: Uint8Array): string {
   const parts: string[] = []
   // A multiple of 3, so the parts can be joined.
   for (let from = 0; from < bytes.length; from += 24_576) {
@@ -81,8 +87,7 @@ export class PreviewHtml {
     const found = await findFile(this.root, path)
     if (!found) return ''
     const bytes = new Uint8Array(await (await found.file.read()).arrayBuffer())
-    const head = String.fromCharCode(...bytes.subarray(0, 12))
-    const mime = PICTURES.find(([, pattern]) => pattern.test(head))?.[0]
+    const mime = pictureType(bytes)
     return mime ? `data:${mime};base64,${toBase64(bytes)}` : ''
   }
 

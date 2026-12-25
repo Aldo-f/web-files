@@ -59,7 +59,7 @@ test('the field for the text size shows the size that is used', async ({ page })
 
 test('the message about the pages belongs to its field', async ({ page }) => {
   await openPdf(page)
-  await page.getByRole('button', { name: 'Save pages' }).click()
+  await page.getByRole('button', { name: 'Save pages as a new PDF' }).click()
   const pages = page.getByRole('textbox', { name: /^Pages/ })
   await pages.fill('9')
   await pages.press('Enter')
