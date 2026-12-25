@@ -134,6 +134,32 @@ for (const { width, spacing } of [{ width: 360, spacing: '0' }, { width: 390, sp
   })
 }
 
+// Pictures have the most actions, and the text can be wider than here.
+for (const spacing of ['0', '0.08em']) {
+  test(`Delete stays in the bar for a picture with ${spacing} between letters`, async ({ page }) => {
+    await page.evaluate((value) => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(`* { letter-spacing: ${value} !important }`)
+      document.adoptedStyleSheets = [sheet]
+    }, spacing)
+    await openFiles(page, testFile('a.txt', 'text'), testFile('b.png', 'picture'))
+    await checkbox(page, 'b.png').check()
+    const more = bar(page).locator('[aria-expanded]')
+    const names = { en: 'Delete', nl: 'Verwijderen', fr: 'Supprimer', de: 'Löschen' }
+    for (const [language, name] of Object.entries(names)) {
+      await page.getByRole('combobox').selectOption(language)
+      for (const width of [768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 720 })
+        await expect(more, `${language} ${width}`).toBeVisible()
+        const remove = bar(page).locator('[data-action]').filter({ hasText: name })
+        await expect(remove, `${language} ${width}`).toBeVisible()
+        expect(await isCovered(remove), `${language} ${width}`).toBe(false)
+        expect((await bar(page).boundingBox())!.height, `${language} ${width}`).toBeLessThan(56)
+      }
+    }
+  })
+}
+
 test('More works with the keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openFiles(page, testFile('a.txt', 'text'), testFile('b.txt', 'text'))
