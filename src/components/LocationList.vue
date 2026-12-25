@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, Scale, TextCursorInput, X } from '@lucide/vue'
+import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, Pencil, Scale, X } from '@lucide/vue'
 import { nextTick, useTemplateRef } from 'vue'
 import { useDropPlaces, type DropPlace } from '@/composables/useEntryDrag'
 import { useFiles, type Location } from '@/composables/useFiles'
@@ -75,7 +75,7 @@ async function remove(location: Location) {
             :title="t.labelInList"
             @click="labelLocation(location)"
           >
-            <TextCursorInput aria-hidden="true" />
+            <Pencil aria-hidden="true" />
           </button>
           <button
             type="button"
