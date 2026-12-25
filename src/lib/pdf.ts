@@ -1,6 +1,7 @@
 import type {
   PDFContext, PDFDocument, PDFFont, PDFImage, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
 } from 'pdf-lib'
+import { HeicError, heicToJpeg, isHeic } from './heic'
 import { densityOf, imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
 import { drawAnswers } from './pdfAnswers'
@@ -84,7 +85,7 @@ const PDF_TYPE = 'application/pdf'
 const POINTS_PER_PIXEL = 72 / 96
 export const MAX_PAGE_SIDE = 14_400
 
-const PICTURES = new Set(['jpg', 'jpeg', 'png'])
+const PICTURES = new Set(['jpg', 'jpeg', 'png', 'heic', 'heif'])
 export const isPdf = (name: string) => extensionOf(name) === 'pdf'
 export const fitsInPdf = (name: string) => isPdf(name) || PICTURES.has(extensionOf(name))
 
@@ -254,6 +255,12 @@ function measure(bytes: Uint8Array, image: { width: number; height: number }, pa
   return { size, page: sheet ?? size }
 }
 
+/** A PDF says nothing about the colors of a picture, so it gets ordinary ones. */
+const fromHeic = (file: Blob) =>
+  heicToJpeg({ file, isPlain: true }).catch((error: unknown) => {
+    throw error instanceof HeicError ? new PdfError('image') : error
+  })
+
 export async function appendImage(lib: Library, target: PDFDocument, file: Blob, pageSize: PageSize, turn = 0) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   // The contents decide, because names are sometimes wrong.
@@ -325,7 +332,7 @@ export async function combine(
         const doc = await openComplete(lib, file, source.name, options)
         await drawAnswers(lib, doc)
         pdfs.push(appendPages(lib, target, doc))
-      } else await appendImage(lib, target, file, pageSize, source.turn)
+      } else await appendImage(lib, target, isHeic(source.name) ? await fromHeic(file) : file, pageSize, source.turn)
     } catch (error) {
       throw error instanceof PdfError ? new PdfError(error.problem, source.name) : error
     }

@@ -61,6 +61,8 @@ const zipWithoutFetch: Plugin = {
 
 /** Adds a service worker that stores the whole site, so it opens without a connection. */
 let publicFolder = ''
+/** Large and rarely needed, so these are only stored for offline use after the first time. */
+const LATER = /heic\.worker/
 const offline: Plugin = {
   name: 'offline',
   apply: 'build',
@@ -71,7 +73,13 @@ const offline: Plugin = {
     // The worker contains 7-Zip already, so the separate .wasm file is never used.
     const built = Object.keys(bundle).filter((file) => !/^index\.html$|\.wasm$/.test(file))
     const extra = readdirSync(publicFolder).sort()
-    const files = ['./', ...built, ...extra]
+    const isLater = (file: string) => {
+      const part = bundle[file]!
+      return part.type === 'chunk' && part.moduleIds.some((id) => LATER.test(id))
+    }
+    const later = built.filter(isLater)
+    if (later.length !== 1) this.error('The program for .heic photos is not in a file of its own now.')
+    const files = ['./', ...built.filter((file) => !isLater(file)), ...extra]
     // The names of files in `public/` never change, so without their contents here
     // a new icon would not reach people who visited before.
     const contents = [
@@ -86,7 +94,8 @@ const offline: Plugin = {
       fileName: 'sw.js',
       source: template
         .replace('__VERSION__', version)
-        .replace("['__FILES__']", JSON.stringify(files)),
+        .replace("['__FILES__']", JSON.stringify(files))
+        .replace("['__LATER__']", JSON.stringify(later)),
     })
   },
 }

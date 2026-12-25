@@ -35,6 +35,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Emails** saved as `.eml` or `.msg`: read the message and open or extract the attachments. Pictures from the internet are never loaded.
 - **CSV files** (`.csv`, `.tsv`) as a table or as text.
 - **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
+- **iPhone photos** (`.heic`): view them, save them as JPG, or put them in a PDF. Not included: `.tif` scans.
 - **Images:** rotate, crop and resize JPG, PNG and WebP. Crop to a free shape or a fixed one, such as a square or a passport photo of 35 × 45. Cover private parts with black, and add text or arrows. Turning a JPG keeps its quality; other changes make a new picture, and JPG and WebP then lose a little. A changed JPG keeps its date, camera and location, a changed PNG or WebP doesn't. You see it when a picture contains a location or other hidden details, and can remove them from one or more pictures without losing quality.
 - **Convert or shrink images:** make JPG, PNG or WebP copies of one or more pictures, with a longest side and a quality or a largest file size.
 
@@ -56,7 +57,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Suspicious files:** warns about programs, scripts and files that pretend to be something else, such as `invoice.pdf.exe`. This is a quick check of names and file types, **not a virus scanner**.
 - **Checksums:** compare a file with the MD5, SHA-1, SHA-256, SHA-384 or SHA-512 checksum from a website, or with a list of checksums.
 
-The site also works offline after the first visit, and is available in English, Dutch, French and German. The texts are in `src/i18n`.
+The site also works offline after the first visit (for `.heic` photos after opening the first one), and is available in English, Dutch, French and German. The texts are in `src/i18n`.
 
 ## Browsers
 
@@ -197,5 +198,7 @@ Two copies of this site in different folders of one address also share the list 
 [MIT](LICENSE)
 
 Support for `.7z`, `.rar` and the other archives besides zip comes from [7z-wasm](https://www.npmjs.com/package/7z-wasm), a build of 7-Zip with its own license: GNU LGPL with the unRAR restriction. That code may not be used to develop a RAR (WinRAR) compatible archiver.
+
+Support for `.heic` photos comes from [libheif-js](https://www.npmjs.com/package/libheif-js) (GNU LGPL 3), a build of libheif and libde265. It is only downloaded when someone opens such a photo.
 
 The build makes `licenses.txt` with the notices of all software in the site, and the site links to it. Keep that file when you host a copy of `dist/`. Texts that no package has are in `licenses/`.

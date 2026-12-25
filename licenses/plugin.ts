@@ -7,6 +7,8 @@ const FOLDER = dirname(fileURLToPath(import.meta.url))
 const MODULES = join(FOLDER, '../node_modules')
 /** The texts for 7-Zip name a version, with the address of its source code. */
 const SEVEN_ZIP_VERSION = '1.2.0'
+/** The same for the photos of iPhones. */
+const LIBHEIF_VERSION = '1.23.7'
 
 const own = (name: string) => readFileSync(join(FOLDER, name), 'utf8')
 const installed = (name: string) => readFileSync(join(MODULES, name), 'utf8')
@@ -22,6 +24,11 @@ const INSIDE: { in: RegExp; name: string; texts: () => string[] }[] = [
       own('7zip.txt'), own('7zip-24.09.txt'), installed('7z-wasm/unRarLicense.txt'),
       own('lgpl-2.1.txt'), own('emscripten.txt'), own('musl.txt'),
     ],
+  },
+  {
+    in: /\/libheif-js\//,
+    name: 'libheif and libde265, in libheif-js',
+    texts: () => [own('libheif.txt'), installed('libheif-js/libheif-wasm/LICENSE'), own('emscripten.txt'), own('musl.txt')],
   },
   {
     in: /\/@zip\.js\/zip\.js\//,
@@ -90,6 +97,9 @@ function packageSection(folder: string): string {
   const { name, version, license } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
   if (name === '7z-wasm' && version !== SEVEN_ZIP_VERSION) {
     throw new Error(`Check the version numbers and texts in licenses/ for 7z-wasm ${version}`)
+  }
+  if (name === 'libheif-js' && version !== LIBHEIF_VERSION) {
+    throw new Error(`Check the version numbers and texts in licenses/ for libheif-js ${version}`)
   }
   const file = readdirSync(folder).find((item) => /^(licen[sc]e|copying)/i.test(item))
   if (!file) throw new Error(`${name} has no license file. Add its text in licenses/plugin.ts`)
