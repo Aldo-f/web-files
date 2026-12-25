@@ -5,12 +5,13 @@ import { entryActions, type EntryAction, type EntryDialogs } from '@/composables
 import { useDropPlaces, useEntryDrag, type DropPlace } from '@/composables/useEntryDrag'
 import { useFiles } from '@/composables/useFiles'
 import { useFolderSizes } from '@/composables/useFolderSizes'
-import { type Column, useListOrder } from '@/composables/useListOrder'
+import { useListOrder } from '@/composables/useListOrder'
 import { useLongPress } from '@/composables/useLongPress'
 import { t } from '@/i18n'
 import { successor } from '@/lib/focus'
+import { addSizes } from '@/lib/sizes'
 import { DiskFolder, type Entry, type FolderEntry } from '@/lib/folders'
-import { extensionOf, formatDate, formatSize } from '@/lib/names'
+import { extensionOf, formatDate, formatSize, typeName } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import { isShortcut } from '@/lib/shortcut'
 import { showName } from '@/lib/showName'
@@ -24,20 +25,21 @@ import TypeLabel from './TypeLabel.vue'
 const PAGE = 300
 const COLUMNS = [
   { key: 'name', label: 'name' },
+  { key: 'type', label: 'type' },
   { key: 'modified', label: 'changed' },
   { key: 'size', label: 'size' },
 ] as const
 
 const props = defineProps<{ search: string; grid: boolean; dialogs: EntryDialogs; blocked?: boolean }>()
 const emit = defineEmits<{ searchBelow: [] }>()
-const { editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, remove, arrived } =
+const { editedHere, selected, selection, opened, loading, loadingDetails, here, path, current, container, editorChanged, archive, open, goUp, remove, arrived } =
   useFiles()
 const { sizesHere } = useFolderSizes()
 const locked = computed(() => !!archive.value?.locked)
 
 const limit = ref(PAGE)
 
-const { search: listSearch, column, descending, matches } = useListOrder()
+const { search: listSearch, column, descending, sortBy, matches } = useListOrder()
 watch(() => props.search, (text) => (listSearch.value = text), { immediate: true, flush: 'sync' })
 const visible = computed(() => matches.value.slice(0, limit.value))
 const allSelected = computed(
@@ -47,14 +49,6 @@ const allSelected = computed(
 watch([here, () => props.search], () => (limit.value = PAGE))
 watch(visible, () => (range = null))
 watch([here, () => props.search, column, descending], () => (anchor = null))
-
-function sortBy(key: Column) {
-  if (column.value === key) descending.value = !descending.value
-  else {
-    column.value = key
-    descending.value = key !== 'name'
-  }
-}
 
 /** The item that was ticked or cleared last. Shift and a click handles everything from here. */
 let anchor: string | null = null
@@ -109,6 +103,14 @@ function pick(event: MouseEvent, entry: Entry) {
 function keepTextUnselected(event: MouseEvent) {
   if (event.shiftKey) event.preventDefault()
 }
+
+const summary = computed(() => {
+  const folders = matches.value.filter(({ kind }) => kind === 'directory')
+  const files = matches.value.filter((entry) => entry.kind === 'file')
+  const { size, isComplete } = addSizes(files, sizesHere.value)
+  const shown = files.length && !loadingDetails.value ? (isComplete ? formatSize(size) : t.value.atLeast(formatSize(size))) : ''
+  return [files.length && t.value.filesWithSize(files.length, shown), folders.length && t.value.folderCount(folders.length)].filter(Boolean).join(', ')
+})
 
 const details = (entry: Entry) => {
   if (entry.kind === 'directory') {
@@ -504,7 +506,7 @@ defineExpose({ inOrder, focusRow, focusEntry, matches })
           <th
             v-for="{ key, label } in COLUMNS"
             :key="key"
-            :class="key"
+            :class="key === 'type' ? 'kind' : key"
             :aria-sort="column === key ? (descending ? 'descending' : 'ascending') : undefined"
           >
             <button type="button" @click="sortBy(key)">
@@ -556,10 +558,11 @@ defineExpose({ inOrder, focusRow, focusEntry, matches })
               <span v-if="risks.get(entry.name)" :id="riskId(index)" class="visually-hidden"><RiskIcon :risk="risks.get(entry.name)!" /></span>
             </div>
           </td>
+          <td class="kind" translate="no">{{ entry.kind === 'file' ? typeName(entry.name) : t.folder }}</td>
           <td class="modified">
             {{ entry.kind === 'file' && entry.modified ? formatDate(entry.modified) : '' }}
           </td>
-          <td :id="detailsId(index)" class="size">{{ details(entry) }}</td>
+          <td :id="detailsId(index)" class="size"><span :class="{ repeated: entry.kind === 'directory' && !sizesHere.has(entry.name) }">{{ details(entry) }}</span></td>
           <td class="actions">
             <button
               type="button"
@@ -596,6 +599,8 @@ defineExpose({ inOrder, focusRow, focusEntry, matches })
     <button v-if="matches.length > limit" type="button" class="button more" @click="limit += PAGE">
       {{ t.showMore(matches.length - limit) }}
     </button>
+
+    <p v-if="matches.length" class="summary">{{ summary }}</p>
 
     <EntryMenu
       v-if="menu && menuItems.length"
@@ -730,6 +735,19 @@ td.name .edited {
   border: 1px solid var(--accent);
   border-radius: var(--radius);
   font-size: 0.8125rem;
+}
+
+.kind {
+  width: 6rem;
+}
+
+td.kind {
+  padding-inline-start: 0.25rem;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .modified {
@@ -934,19 +952,48 @@ td.modified {
   }
 }
 
+.summary {
+  padding: 0.75rem 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
 .more {
   display: flex;
   margin: 1rem auto;
 }
 
+/* The type has its own column. The size of a folder is then empty until it is counted. */
+@container (min-width: 46.001rem) {
+  td.name .type {
+    display: none;
+  }
+
+  .repeated {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* The type then shows next to the icon. */
+@container (max-width: 46rem) {
+  .kind {
+    display: none;
+  }
+}
+
 /* Otherwise a long name gets less than 10rem. The icons differ too. */
-@container (max-width: 50rem) {
+@container (max-width: 54rem) {
   td.name .tight + .sign :deep(.word) {
     display: none;
   }
 }
 
-@container (max-width: 47rem) {
+@container (max-width: 51rem) {
   td.name .sign :deep(.word) {
     display: none;
   }

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Entry } from '@/lib/folders'
-import { extensionOf } from '@/lib/names'
+import { typeName } from '@/lib/names'
 
 const props = defineProps<{ entry: Entry }>()
 
-/** Only a short ending, because a long one has no room under an icon. A number such as a year is no type. */
+/** Only a short ending, because a long one has no room under an icon. */
 const label = computed(() => {
-  const ending = props.entry.kind === 'file' ? extensionOf(props.entry.name) : ''
-  return /^(?=.*[a-z])[a-z\d]{1,4}$/i.test(ending) ? ending.toUpperCase() : ''
+  const type = props.entry.kind === 'file' ? typeName(props.entry.name) : ''
+  return type.length > 4 ? '' : type
 })
 </script>
 

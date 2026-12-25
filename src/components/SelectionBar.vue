@@ -3,7 +3,10 @@ import { Check, ChevronUp, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { entryActions, type EntryAction, type EntryDialogs } from '@/composables/useEntryActions'
 import { useFiles } from '@/composables/useFiles'
+import { useFolderSizes } from '@/composables/useFolderSizes'
 import { t } from '@/i18n'
+import { formatSize } from '@/lib/names'
+import { addSizes } from '@/lib/sizes'
 
 const props = defineProps<{
   dialogs: EntryDialogs
@@ -14,6 +17,18 @@ const props = defineProps<{
 }>()
 
 const { selection, selected } = useFiles()
+const { sizesHere, counting, count: countFolders } = useFolderSizes()
+
+const added = computed(() => addSizes(selection.value, sizesHere.value))
+/** Never a size that leaves something out without saying so. */
+const sizeText = computed(() => {
+  const { size, isComplete, uncounted } = added.value
+  if (uncounted === selection.value.length) return ''
+  const text = isComplete ? formatSize(size) : t.value.atLeast(formatSize(size))
+  return uncounted ? t.value.withoutFolders(text) : text
+})
+
+const canCount = computed(() => added.value.uncounted > 0 && !counting.value)
 
 const actions = computed(() => entryActions(selection.value, props.dialogs))
 
@@ -70,7 +85,7 @@ function measure() {
 const resized = new ResizeObserver(measure)
 onMounted(() => resized.observe(bar.value!))
 onBeforeUnmount(() => resized.disconnect())
-watch(actions, measure, { flush: 'post' })
+watch([actions, sizeText, canCount], measure, { flush: 'post' })
 
 // --- More ----------------------------------------------------------------
 
@@ -111,7 +126,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
   <div ref="bar" class="bar" :class="{ tight: isTight }" role="group" :aria-label="t.selectionActions">
     <template v-if="selection.length">
       <span class="count">
-        <span class="full">{{ t.selectedCount(selection.length) }}</span>
+        <span class="full">{{ t.selectedCount(selection.length) }}<span v-if="canCount || sizeText" class="visually-hidden">, </span>
+          <!-- As one line, so counting the folders never takes room from the actions. -->
+          <button v-if="canCount" type="button" class="total" :title="t.calculateHelp" @click="countFolders">
+            {{ sizeText || t.calculateFolders }}<span v-if="sizeText" class="visually-hidden">, {{ t.calculateFolders }}</span>
+          </button>
+          <span v-else-if="sizeText" class="total">{{ sizeText }}</span>
+        </span>
         <span class="number" aria-hidden="true"><Check />{{ selection.length }}</span>
       </span>
       <div ref="row" class="row">
@@ -168,6 +189,37 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
   flex: none;
   align-items: center;
   font-variant-numeric: tabular-nums;
+}
+
+/* Under the count, so the actions keep their room. */
+.total {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+button.total {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Easier to press than one line of small text. */
+button.total::after {
+  position: absolute;
+  inset: -0.25rem -0.5rem -0.375rem;
+  content: '';
+}
+
+.tight button.total {
+  display: none;
 }
 
 .bar:not(.tight) .number {
@@ -247,6 +299,10 @@ li .button {
 }
 
 @media (max-width: 27rem) {
+  .total {
+    display: none;
+  }
+
   .bar,
   .row {
     gap: 0.25rem;

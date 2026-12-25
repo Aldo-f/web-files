@@ -140,6 +140,15 @@ export const fr: Messages = {
     blocked: 'Ce navigateur n’autorise pas de modifications dans ce dossier, le fichier ne peut donc être que consulté.',
   },
 
+  // Types and sizes in the list
+  type: 'Type',
+  atLeast: (size) => `au moins ${size}`,
+  withoutFolders: (size) => `${size} sans les dossiers`,
+  calculateFolders: 'Calculer',
+  calculateHelp: 'Compter aussi le contenu des dossiers',
+  filesWithSize: (count, size) => `${count} ${count === 1 ? 'fichier' : 'fichiers'}${size && ` (${size})`}`,
+  folderCount: (count) => `${count} ${count === 1 ? 'dossier' : 'dossiers'}`,
+
   // Large view and zoom
   largeView: 'Grand affichage',
   showList: 'Afficher la liste',
