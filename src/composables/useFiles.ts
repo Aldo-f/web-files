@@ -21,7 +21,7 @@ import {
   loadDetails,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
-import { extensionOf, formatSize, nameProblem, NameSet, safeName, splitName, withEnding as withNameEnding, withEnding } from '@/lib/names'
+import { endingChange, extensionOf, formatSize, nameProblem, NameSet, safeName, splitName, withEnding as withNameEnding, withEnding } from '@/lib/names'
 import {
   copyEntries,
   deleteEntries,
@@ -1417,6 +1417,14 @@ function reopen(folder: Folder, before: FileEntry | null, names: string[]) {
   opened.value = found?.kind === 'file' ? { ...found } : null
 }
 
+/** Many people don't see file types on their own PC, so they don't know what is lost. */
+function endingNote(before: string, after: string) {
+  const change = endingChange(before, after)
+  if (!change) return null
+  const { from, to, kept } = change
+  return { text: to ? t.value.typeChanged(from, to) : t.value.typeMissing(from), label: t.value.keepType(from), value: kept }
+}
+
 async function rename(entry: Entry) {
   const folder = here.value
   if (!folder || (await explainsBlocked(folder))) return
@@ -1430,6 +1438,7 @@ async function rename(entry: Entry) {
       label: t.value.newName,
       value: entry.name,
       check: (value) => taken.problem(value),
+      note: (value) => (entry.kind === 'file' ? endingNote(entry.name, value) : null),
     },
   })
   if (name === null || name === entry.name) return

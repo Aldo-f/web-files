@@ -50,6 +50,34 @@ export function endingOf(name: string, isFolder: boolean): string {
   return ending.length > ENDING_LIMIT ? '' : ending
 }
 
+/** Two ways to write the same type. */
+const SAME_TYPES: Record<string, string> = { '.jpeg': '.jpg', '.tiff': '.tif', '.html': '.htm' }
+
+function typeKey(ending: string) {
+  const key = ending.toLowerCase()
+  return SAME_TYPES[key] ?? key
+}
+
+export interface EndingChange {
+  from: string
+  /** Empty when the new name has no file type. */
+  to: string
+  /** The new name with the old file type. */
+  kept: string
+}
+
+/** What a new name does to the type of a file, or null when it stays the same. */
+export function endingChange(before: string, after: string): EndingChange | null {
+  const from = endingOf(before, false)
+  if (!/^\.\S+$/.test(from) || after.toLowerCase().endsWith(from.toLowerCase())) return null
+  const ending = endingOf(after, false)
+  // The end of "version 1.5" or "Mr. Smith" is not a file type.
+  const to = /^\.(?=.*\p{L})[^\s]+$/u.test(ending) ? ending : ''
+  if (typeKey(from) === typeKey(to)) return null
+  const base = (to ? after.slice(0, -to.length) : after).replace(/[. ]+$/, '')
+  return base ? { from, to, kept: base + from } : null
+}
+
 const ENDING = 12
 const MAX_ENDING = 20
 

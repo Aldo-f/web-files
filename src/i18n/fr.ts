@@ -266,6 +266,9 @@ export const fr: Messages = {
   createFolder: 'Créer un dossier',
   renameTitle: (name) => `Renommer ${name}`,
   newName: 'Nouveau nom',
+  typeMissing: (type) => `Sans « ${type} », ce fichier risque de ne pas s’ouvrir.`,
+  typeChanged: (from, to) => `Remplacer « ${from} » par « ${to} » ne convertit pas le fichier.`,
+  keepType: (type) => `Garder ${type}`,
   deleteTitle: (what) => `Supprimer ${what} ?`,
   unnamedItems: (count) =>
     count === 1

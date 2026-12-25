@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TriangleAlert } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
 import { locale, t } from '@/i18n'
@@ -33,6 +34,26 @@ const isPassword = computed(() => question.value?.input?.type === 'password')
 const isShown = ref(false)
 const hasCapsLock = ref(false)
 const hint = computed(() => [problem.value, hasCapsLock.value && t.value.capsLock].filter(Boolean).join(' '))
+
+const note = computed(() => question.value?.input?.note?.(value.value) ?? null)
+/** Only after a pause in typing, because otherwise a screen reader reads every letter of it. */
+const readNote = ref('')
+const READ_AFTER = 600
+watch(note, (now, _, onCleanup) => {
+  if (!now) return (readNote.value = '')
+  const timer = setTimeout(() => (readNote.value = now.text), READ_AFTER)
+  onCleanup(() => clearTimeout(timer))
+})
+
+async function useNote() {
+  if (!note.value) return
+  value.value = note.value.value
+  problem.value = null
+  await nextTick()
+  const end = splitName(value.value).base.length
+  textField.value?.focus()
+  textField.value?.setSelectionRange(end, end)
+}
 
 watch(question, async (asked) => {
   check.abort()
@@ -141,6 +162,12 @@ async function submit() {
           </template>
         </p>
         <p v-show="!showsChecking" id="question-problem" class="problem" role="alert">{{ hint }}</p>
+        <div v-if="note" class="note">
+          <TriangleAlert aria-hidden="true" />
+          <p translate="no">{{ note.text }}</p>
+          <button type="button" class="button" translate="no" @click="useNote">{{ note.label }}</button>
+        </div>
+        <p class="visually-hidden" role="status" translate="no">{{ readNote }}</p>
       </div>
       <ZipOptions v-if="question.zip" v-model="question.zip" />
       <div class="dialog-actions">
@@ -207,6 +234,25 @@ label {
   min-height: 1.45em;
   margin-top: 0.25rem;
   color: var(--muted);
+}
+
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.note svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--caution);
+}
+
+.note p {
+  flex: 1 1 12rem;
 }
 
 .problem {
