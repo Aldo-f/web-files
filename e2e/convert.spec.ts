@@ -84,17 +84,18 @@ test('keeps 20 photos under a largest size, without their details', async ({ pag
 
 test('stops halfway, and says when a picture can not be converted', async ({ page }) => {
   const photo = await makePicture(page, 'image/png', 700, 500)
-  const names = Array.from({ length: 12 }, (_, index) => `${index + 10}.png`)
+  // Stop only shows after a moment, so a fast computer needs enough left to do.
+  const names = Array.from({ length: 39 }, (_, index) => `${index + 10}.png`)
   await openFiles(page, ...names.map((name) => testFile(name, photo)), testFile('e.gif', 'GIF89a, but broken'))
   await page.getByRole('checkbox', { name: 'Select all' }).check()
   await start(page, 'e.gif')
   await dialog(page).getByRole('radio', { name: 'At most' }).check()
   // So small that each picture takes several tries.
   await dialog(page).getByLabel('At most, in MB').fill('0.02')
-  await dialog(page).getByRole('button', { name: 'Make 13 copies' }).click()
+  await dialog(page).getByRole('button', { name: 'Make 40 copies' }).click()
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0)
-  expect(await page.locator('[data-row]').count()).toBeLessThan(25)
+  expect(await page.locator('[data-row]').count()).toBeLessThan(80)
 
   await page.getByRole('button', { name: 'Clear selection' }).click()
   await start(page, 'e.gif')
