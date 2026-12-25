@@ -7,6 +7,7 @@ import { isAnimated } from '@/lib/animated'
 import type { FileEntry } from '@/lib/folders'
 import { fitsInMemory, holdFile } from '@/lib/hold'
 import { giveFocus } from '@/lib/focus'
+import { attachmentFolder, readMail, showMail, type Mail, type MailHtml } from '@/lib/mail'
 import { formatSize } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
 import { explainError } from '@/lib/operations'
@@ -22,6 +23,7 @@ import RiskIcon from './RiskIcon.vue'
 const CsvEditor = part(() => import('./CsvEditor.vue'))
 const ImageEditor = part(() => import('./ImageEditor.vue'))
 const OfficePreview = part(() => import('./OfficePreview.vue'))
+const MailPreview = part(() => import('./MailPreview.vue'))
 const TextEditor = part(() => import('./TextEditor.vue'))
 
 /** Files inside a zip are unpacked into memory to show them. */
@@ -34,6 +36,7 @@ type Preview =
   | { kind: 'text'; content: TextContent; file: File; isTable: boolean }
   | { kind: 'document'; word: WordPreview }
   | { kind: 'sheet'; sheets: Sheet[] }
+  | { kind: 'mail'; mail: Mail; shown: MailHtml | null; attachments: FileEntry[] }
 
 defineProps<{ blocked?: boolean }>()
 const { opened, here, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems } = useFiles()
@@ -83,8 +86,13 @@ async function read(entry: FileEntry): Promise<Preview> {
     if (await isBlocked(here.value)) content.viewOnly ??= 'blocked'
     return { kind, content, file, isTable: isTable(entry.name) }
   }
-  if (kind === 'document') return { kind, word: await readDocument(file) }
-  if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value) }
+  if (kind === 'document') return { kind, word: await readDocument(file, entry.name) }
+  if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value, entry.name) }
+  if (kind === 'mail') {
+    const mail = await readMail(file, entry.name)
+    const attachments = (await attachmentFolder(mail, entry.name).list()) as FileEntry[]
+    return { kind, mail, shown: await showMail(mail), attachments }
+  }
   // Changed pages and photos are saved from this file, also when its original was changed or replaced meanwhile.
   const canChange = entry.version || !location.value?.onDisk
   const isHeld = (kind === 'pdf' || mime === 'image/jpeg') && canChange && fitsInMemory(file.size)
@@ -264,6 +272,13 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         />
         <OfficePreview v-else-if="preview.kind === 'document'" :word="preview.word" />
         <OfficePreview v-else-if="preview.kind === 'sheet'" :key="request" :sheets="preview.sheets" />
+        <MailPreview
+          v-else-if="preview.kind === 'mail'"
+          :key="request"
+          :mail="preview.mail"
+          :shown="preview.shown"
+          :attachments="preview.attachments"
+        />
       </template>
 
       <ChecksumBox :key="opened.name" :entry="opened" />

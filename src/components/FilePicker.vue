@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 
-const props = defineProps<{ folder?: boolean; disabled?: boolean }>()
+const props = defineProps<{ folder?: boolean; disabled?: boolean; accept?: string }>()
 const emit = defineEmits<{ pick: [files: File[]] }>()
 const input = useTemplateRef('input')
 
@@ -16,5 +16,5 @@ function picked() {
 
 <template>
   <button type="button" class="button" :disabled="disabled" @click="input?.click()"><slot /></button>
-  <input ref="input" type="file" hidden multiple :webkitdirectory="folder" @change="picked" />
+  <input ref="input" type="file" hidden multiple :accept="accept" :webkitdirectory="folder" @change="picked" />
 </template>

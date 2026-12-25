@@ -1,7 +1,7 @@
 import type { PDFDict, PDFDocument, PDFObject, PDFPage } from 'pdf-lib'
 import { loadLibrary, openPdf, quarterTurns, shownBox, type Library } from './pdf'
-import type { Area } from './pdfBlackOut'
 import { itemsOf, reachable } from './pdfCleanup'
+import type { Area } from './pdfPictures'
 import { tokensOf, usedNames } from './pdfResources'
 
 type Matrix = [a: number, b: number, c: number, d: number, e: number, f: number]

@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ArrowBigLeft, ArrowBigRight, FileOutput, RotateCcw, RotateCw, Save, Signature, Trash2, Undo2 } from '@lucide/vue'
+import {
+  ArrowBigLeft, ArrowBigRight, FileOutput, FilePlus, Hash, Images, Plus, RotateCcw, RotateCw, Save, Signature, Trash2, Undo2,
+} from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { useFiles } from '@/composables/useFiles'
@@ -12,11 +14,16 @@ import {
   changePages, checkPdf, extractPages, formatPages, isBox, moveItems, parsePages, quarterTurns,
   PdfError, type PageChoice, type Placed, type Stamp,
 } from '@/lib/pdf'
+import { addToEnd, numberStamps, type Addition, type Numbering } from '@/lib/pdfAdd'
 import { blackOut, type BlackedOut } from '@/lib/pdfBlackOut'
 import type { PdfDetails } from '@/lib/pdfDetails'
 import { openPages, type PdfPages } from '@/lib/pdfPages'
+import { picturesOf, type PictureType } from '@/lib/pdfPictures'
+import FilePicker from './FilePicker.vue'
 import PdfBlackedOut from './PdfBlackedOut.vue'
+import PdfNumbers from './PdfNumbers.vue'
 import PdfPage from './PdfPage.vue'
+import PdfPictures from './PdfPictures.vue'
 import PdfStamp from './PdfStamp.vue'
 import ToolButton from './ToolButton.vue'
 import UnsavedText from './UnsavedText.vue'
@@ -28,7 +35,7 @@ const MAX_LIST = 40
 /** With `signs` someone came to write on a page, so the page for that comes first. */
 const props = defineProps<{ file: File; saving: boolean; signs?: boolean }>()
 const emit = defineEmits<{ change: [changed: boolean]; save: []; stamping: [isStamping: boolean] }>()
-const { savePdfCopy } = useFiles()
+const { savePdfCopy, savePictures } = useFiles()
 const { announcement, announce } = useAnnouncement()
 
 const pdf = shallowRef<PdfPages | null>(null)
@@ -46,7 +53,15 @@ const removesDetails = ref(false)
 let signed = false
 let active = true
 
-const original = () => Array.from({ length: pdf.value?.count ?? 0 }, (_, index) => ({ index, turn: 0 }))
+/** The file with the added pages at its end. The pages of the original keep their number. */
+const base = shallowRef(props.file)
+let untouched: PdfPages | null = null
+const originalCount = ref(0)
+/** Page numbers, and a text on every page. */
+const numbering = shallowRef<Numbering | null>(null)
+const numbers = shallowRef<Stamp[]>([])
+
+const original = () => Array.from({ length: originalCount.value }, (_, index) => ({ index, turn: 0 }))
 const isSelected = ({ index }: PageChoice) => selected.value.has(index)
 const positions = computed(() =>
   choices.value.flatMap((choice, position) => (isSelected(choice) ? [position] : [])),
@@ -55,7 +70,8 @@ const changed = computed(
   () =>
     removesDetails.value ||
     stamps.value.length > 0 ||
-    choices.value.length !== (pdf.value?.count ?? 0) ||
+    numbering.value !== null ||
+    choices.value.length !== originalCount.value ||
     choices.value.some(({ index, turn }, position) => index !== position || turn !== 0),
 )
 watch(changed, (value) => emit('change', value))
@@ -93,7 +109,8 @@ onMounted(async () => {
       throw new PdfError('damaged')
     }
     details.value = checked.details
-    pdf.value = opened
+    pdf.value = untouched = opened
+    originalCount.value = opened.count
     choices.value = original()
     if (!props.signs) return
     if (choices.value.length === 1) stamp(choices.value[0]!.index)
@@ -107,7 +124,8 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   active = false
-  pdf.value?.close()
+  if (pdf.value !== untouched) pdf.value?.close()
+  untouched?.close()
 })
 
 /** The next click on a page opens it to write on. */
@@ -122,6 +140,7 @@ function stamp(index: number) {
 
 const pageList = useTemplateRef('pageList')
 const addButton = useTemplateRef('addButton')
+const numbersButton = useTemplateRef('numbersButton')
 const selectButton = useTemplateRef('selectButton')
 const clearButton = useTemplateRef('clearButton')
 const focusPage = (position: number) => giveFocus(() => pageList.value?.querySelectorAll('button')[position])
@@ -238,11 +257,80 @@ function endDrag(moves: boolean) {
   target.value = null
 }
 
+// --- Adding pages --------------------------------------------------------
+
+const isAdding = ref(false)
+const isWorking = ref(false)
+const isNumbering = ref(false)
+/** Where added pages go: after the selection, or at the end. */
+const addPosition = computed(() => (positions.value.at(-1) ?? choices.value.length - 1) + 1)
+
+async function add(addition: Addition) {
+  if (isWorking.value) return
+  problem.value = null
+  isWorking.value = true
+  try {
+    const next = await addToEnd(base.value, props.file.name, addition)
+    const opened = await openPages(next)
+    if (!active) return opened.close()
+    const from = pdf.value!.count
+    const added = Array.from({ length: opened.count - from }, (_, index) => ({ index: from + index, turn: 0 }))
+    choices.value = choices.value.toSpliced(addPosition.value, 0, ...added)
+    if (pdf.value !== untouched) pdf.value?.close()
+    pdf.value = opened
+    base.value = next
+    // Another added page then goes after this one.
+    selected.value = new Set(added.map(({ index }) => index))
+    rangeStart = null
+    announce(t.value.pagesAdded(added.length))
+  } catch (error) {
+    const name = error instanceof PdfError && error.file
+    problem.value = () => (name ? `${name}${t.value.colon}` : '') + explainError(error)
+  } finally {
+    isWorking.value = false
+  }
+}
+
+function addBlank() {
+  const { index, turn } = choices.value[addPosition.value - 1]!
+  add({ sameAs: { index, turn } })
+}
+
+// --- Page numbers --------------------------------------------------------
+
+const ruler = document.createElement('canvas').getContext('2d')
+function measure(text: string, size: number) {
+  if (!ruler) return 0
+  // The saved text uses Helvetica, and Arial has the same letter widths.
+  ruler.font = '100px Helvetica, Arial, sans-serif'
+  return (ruler.measureText(text).width / 100) * size
+}
+
+async function numbersFor(pages: PageChoice[]): Promise<Stamp[]> {
+  const [settings, opened] = [numbering.value, pdf.value]
+  if (!settings || !opened) return []
+  const sized = await Promise.all(pages.map(async (choice) => ({ ...choice, ...(await opened.size(choice.index, choice.turn)) })))
+  return numberStamps(sized, settings, measure)
+}
+watch([choices, numbering], async (_, __, onCleanup) => {
+  let isOld = false
+  onCleanup(() => (isOld = true))
+  const next = await numbersFor(choices.value).catch(() => [])
+  if (!isOld) numbers.value = next
+})
+
+const placedOn = (page: number) => [...stamps.value, ...numbers.value].filter((item) => item.page === page)
+
 // --- Saving --------------------------------------------------------------
 
 function startOver() {
+  if (pdf.value !== untouched) pdf.value?.close()
+  pdf.value = untouched
+  base.value = props.file
   choices.value = original()
   stamps.value = []
+  numbering.value = null
+  isNumbering.value = false
   removesDetails.value = false
   selectAll(false)
   problem.value = null
@@ -267,7 +355,7 @@ async function showBlackedOut(pages: PageChoice[], isPart = false) {
   problem.value = null
   blackingOut.value = true
   try {
-    const made = await blackOut(props.file, props.file.name, pages, stamps.value, isPart)
+    const made = await blackOut(base.value, props.file.name, pages, [...stamps.value, ...(await numbersFor(pages))], isPart)
     if (active) result.value = { ...made, isPart }
   } catch (error) {
     problem.value = () => explainSaveError(error)
@@ -306,7 +394,31 @@ async function extract() {
   const { extractedPages, extractedCount } = t.value
   const ending = list.length > MAX_LIST ? extractedCount(chosen.length) : extractedPages(list)
   const suggestion = withEnding(splitName(props.file.name).base, ` - ${ending}.pdf`)
-  await savePdfCopy(suggestion, (name) => extractPages(props.file, name, pages, withoutBoxes()))
+  await savePdfCopy(suggestion, async (name) => extractPages(base.value, name, pages, [...withoutBoxes(), ...(await numbersFor(pages))]))
+}
+
+// --- Pictures ------------------------------------------------------------
+
+/** Whether the selected pages are shown as they become pictures. */
+const picturing = ref(false)
+const isSavingPictures = ref(false)
+const picturesButton = useTemplateRef('picturesButton')
+const pagesToDraw = computed(() =>
+  choices.value.map((choice, position) => ({ ...choice, number: position + 1 })).filter(isSelected),
+)
+
+async function saveAsPictures(type: PictureType, dotsPerInch: number) {
+  const [file, pages, count] = [base.value, pagesToDraw.value, choices.value.length]
+  const placed = [...stamps.value, ...(await numbersFor(choices.value))]
+  const { base: name } = splitName(props.file.name)
+  isSavingPictures.value = true
+  await savePictures(name, pages.length, (signal) => picturesOf(file, name, pages, placed, { type, dotsPerInch, signal, count }))
+  isSavingPictures.value = false
+}
+
+function stopPicturing() {
+  picturing.value = false
+  giveFocus(() => picturesButton.value?.$el)
 }
 
 async function makeFile(): Promise<File | null> {
@@ -323,7 +435,8 @@ async function makeFile(): Promise<File | null> {
   if (made) return made.file
   problem.value = null
   try {
-    return await changePages(props.file, props.file.name, choices.value, withoutBoxes(), removesDetails.value)
+    const placed = [...withoutBoxes(), ...(await numbersFor(choices.value))]
+    return await changePages(base.value, props.file.name, choices.value, placed, removesDetails.value)
   } catch (error) {
     problem.value = () => explainSaveError(error)
     return null
@@ -361,11 +474,20 @@ defineExpose({ makeFile })
       :number="stampedPosition + 1"
       @done="stopStamping"
     />
+    <PdfPictures
+      v-else-if="pdf && picturing"
+      :pages="pdf"
+      :choices="pagesToDraw"
+      :stamps="[...stamps, ...numbers]"
+      :saving="isSavingPictures"
+      @save="saveAsPictures"
+      @back="stopPicturing"
+    />
     <footer v-if="pdf && stamping !== null">
       <span class="saving"><UnsavedText :shown="changed" /></span>
     </footer>
 
-    <template v-if="pdf && stamping === null && !result">
+    <template v-if="pdf && stamping === null && !result && !picturing">
       <div class="selecting">
         <p aria-live="polite">{{ picksPage ? t.pickPage : positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
         <button ref="selectButton" type="button" class="button" :disabled="positions.length === choices.length" @click="selectAll(true); giveFocus(() => clearButton)">{{ t.selectAll }}</button>
@@ -391,7 +513,7 @@ defineExpose({ makeFile })
           <button
             type="button"
             :aria-pressed="isSelected(choice)"
-            :aria-label="t.pageName(position + 1, choice.index + 1, choice.turn !== 0)"
+            :aria-label="t.pageName(position + 1, choice.index < originalCount ? choice.index + 1 : null, choice.turn !== 0)"
             @click="click($event, position)"
           >
             <span class="thumbnail" aria-hidden="true">
@@ -401,7 +523,7 @@ defineExpose({ makeFile })
                 :index="choice.index"
                 :turn="choice.turn"
                 :width="THUMBNAIL_WIDTH"
-                :stamps="stamps.filter(({ page }) => page === choice.index)"
+                :stamps="placedOn(choice.index)"
                 :label="t.page(position + 1)"
               />
             </span>
@@ -419,6 +541,15 @@ defineExpose({ makeFile })
         <p id="range-problem" class="problem" role="alert">{{ rangeProblem ? t.extractRangeWrong(choices.length) : '' }}</p>
       </form>
 
+      <div v-if="isAdding" class="adding" role="group" :aria-label="t.addPages">
+        <button type="button" class="button" :disabled="isWorking" @click="addBlank"><Plus aria-hidden="true" />{{ t.blankPage }}</button>
+        <FilePicker accept=".pdf,.jpg,.jpeg,.png" :disabled="isWorking" @pick="([file]) => file && add(file)">
+          <FilePlus aria-hidden="true" />{{ t.pagesFromFile }}
+        </FilePicker>
+        <p>{{ isWorking ? t.addingPages : t.addPagesHelp }}</p>
+      </div>
+      <PdfNumbers v-if="isNumbering" v-model="numbering" @close="isNumbering = false; giveFocus(() => numbersButton?.$el)" />
+
       <footer>
         <ToolButton :icon="RotateCcw" :label="t.toolLabels.rotateLeft" :help="t.rotateLeft" :disabled="!positions.length" @click="rotate(-1)" />
         <ToolButton :icon="RotateCw" :label="t.toolLabels.rotateRight" :help="t.rotateRight" :disabled="!positions.length" @click="rotate(1)" />
@@ -427,10 +558,13 @@ defineExpose({ makeFile })
         <ToolButton :icon="Trash2" :label="t.toolLabels.delete" :help="t.deletePages" :disabled="!positions.length || positions.length === choices.length" @click="remove" />
         <ToolButton ref="addButton" :icon="Signature" :label="t.toolLabels.stamp" :help="t.addToPage" :disabled="positions.length !== 1" @click="stamp(choices[positions[0]!]!.index)" />
         <ToolButton :icon="FileOutput" :label="t.toolLabels.extract" :help="t.extractPages" :aria-pressed="range !== null" @click="toggleExtract" />
+        <ToolButton :icon="FilePlus" :label="t.addPages" :aria-expanded="isAdding" @click="isAdding = !isAdding" />
+        <ToolButton ref="numbersButton" :icon="Hash" :label="t.pageNumbers" :aria-expanded="isNumbering" @click="isNumbering = !isNumbering" />
+        <ToolButton ref="picturesButton" :icon="Images" :label="t.toolLabels.pictures" :help="t.savePictures" :disabled="!positions.length" @click="picturing = true" />
         <ToolButton :icon="Undo2" :label="t.toolLabels.startOver" :help="t.startOver" :disabled="!changed" @click="startOver" />
         <span class="saving">
           <UnsavedText :shown="changed" />
-          <button type="button" class="button primary" :disabled="!changed || saving || blackingOut" @click="hasBoxes(choices) ? showBlackedOut(choices) : emit('save')">
+          <button type="button" class="button primary" :disabled="!changed || saving || blackingOut || isWorking" @click="hasBoxes(choices) ? showBlackedOut(choices) : emit('save')">
             <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
           </button>
         </span>
@@ -551,6 +685,20 @@ li [aria-pressed='true'] {
   background: var(--selected);
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+.adding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.adding p {
+  flex: 1 1 14rem;
+  color: var(--muted);
 }
 
 .extract {

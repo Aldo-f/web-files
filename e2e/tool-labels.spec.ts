@@ -63,7 +63,7 @@ for (const language of ['en', 'nl', 'fr', 'de']) {
 
     await page.getByRole('button', { name: 'one.pdf', exact: true }).click()
     await page.locator('.pdf-bar button').first().click()
-    await expect(tools).toHaveCount(9)
+    await expect(tools).toHaveCount(12)
     await check(tools)
 
     await page.locator('ol.pages button').click()
