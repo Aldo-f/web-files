@@ -104,6 +104,8 @@ test.describe('with a finger', () => {
 
   async function hold(page: Page, name: string, time: number, distance = 0) {
     const client = await page.context().newCDPSession(page)
+    // Real touches don't scroll first, and the bar can be on top of the file.
+    await entry(page, name).evaluate((element) => element.scrollIntoView({ block: 'center' }))
     const { x, y, width, height } = (await entry(page, name).boundingBox())!
     const at = { x: x + width / 2, y: y + height / 2 }
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
