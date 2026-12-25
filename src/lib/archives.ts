@@ -2,6 +2,8 @@ import { ERR_SPLIT_ZIP_FILE } from '@zip.js/zip.js'
 import { type ArchivePart, type ArchiveStart, partInName, readArchiveStart } from './archiveType'
 import { fileEntry, MemoryFolder, type Entry } from './folders'
 import { extensionOf, safeName } from './names'
+import { attachmentFolder, isMail, readMail } from './mail'
+import { OfficeTooLargeError } from './office'
 import type { UnpackRequest, UnpackResult } from './sevenZip'
 import { ZipArchive } from './zip'
 
@@ -44,6 +46,7 @@ export interface OpenOptions {
 }
 
 export async function openArchive(file: File, name: string, options: OpenOptions = {}): Promise<ZipArchive> {
+  if (isMail(name)) return openMail(file, name)
   const { type, part } = await readArchiveStart(file, name)
   if (part) throw new ArchiveError('split', false, part)
   if (type === 'html') throw new ArchiveError('webPage')
@@ -66,6 +69,16 @@ export async function openArchive(file: File, name: string, options: OpenOptions
     if ((await rest.root.names()).length) return rest
     // Ordinary zips do open without WebAssembly.
     throw error.problem === 'unavailable' ? new ArchiveError('unsupported') : error
+  }
+}
+
+/** The attachments of an email, as the files in an archive. */
+async function openMail(file: File, name: string): Promise<ZipArchive> {
+  try {
+    return ZipArchive.fromFolder(attachmentFolder(await readMail(file, name), name))
+  } catch (error) {
+    if (error instanceof OfficeTooLargeError) throw new ArchiveError('large')
+    throw error instanceof DOMException ? error : new ArchiveError('damaged')
   }
 }
 

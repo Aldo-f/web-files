@@ -16,6 +16,7 @@ import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
+import StartScreen from '@/components/StartScreen.vue'
 import SystemFiles from '@/components/SystemFiles.vue'
 import { useBackButton } from '@/composables/useBackButton'
 import { useDialogs } from '@/composables/useDialogs'
@@ -416,17 +417,7 @@ onBeforeUnmount(() => {
           <FileList v-else ref="list" :search="search" :grid="grid" @search-below="searchBelow" />
         </template>
 
-        <div v-else class="welcome">
-          <h2>{{ t.welcomeTitle }}</h2>
-          <dl>
-            <dt>{{ t.openFiles }}</dt>
-            <dd>{{ t.openFilesHelp }}</dd>
-            <dt>{{ t.checkDownloads }}</dt>
-            <dd>{{ t.checkDownloadsHelp }}</dd>
-            <dt>{{ t.addFolder }}</dt>
-            <dd>{{ files.supportsDisk ? t.addFolderHelp : t.addFolderUnsupported }}</dd>
-          </dl>
-        </div>
+        <StartScreen v-else />
       </div>
 
       <SelectionBar
@@ -511,6 +502,7 @@ onBeforeUnmount(() => {
     v-if="combining"
     :items="combining.items"
     :title="combining.title"
+    :locked="!!archive?.locked"
     @combine="files.combinePdfs"
     @close="combining = null"
   />
@@ -710,26 +702,6 @@ onBeforeUnmount(() => {
 .tools .field {
   flex: 1 1 12rem;
   width: auto;
-}
-
-.welcome {
-  max-width: 34rem;
-  margin: auto;
-  padding: 2rem;
-}
-
-.welcome h2 {
-  font-size: 1.375rem;
-}
-
-dt {
-  margin-top: 1.25rem;
-  font-weight: 600;
-}
-
-dd {
-  margin: 0.125rem 0 0;
-  color: var(--muted);
 }
 
 /* Below the list, so ticking a file never moves the list. */
