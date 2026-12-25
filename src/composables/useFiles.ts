@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { ArchiveError, isArchive, MEMORY_LIMIT, openArchive } from '@/lib/archives'
 import { canChoosePlace, choosePlace, download, downloadedName, type Place, writeTo } from '@/lib/download'
@@ -38,7 +38,8 @@ import {
 import { renameEntries, type NewName } from '@/lib/renameSeveral'
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
-import { combine, PdfError, type MissingPages, type PageSize } from '@/lib/pdf'
+import { combine, PdfError, type MissingPages, type PageSize, type Turned } from '@/lib/pdf'
+import type { SavedPicture } from '@/lib/pdfPictures'
 import { findRisks, leaveOut, type RiskReport } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
 import { findLeftovers, type Leftover, removeLeftovers } from '@/lib/leftovers'
@@ -48,8 +49,8 @@ import {
   type TrashPlace,
 } from '@/lib/trash'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
-import { readable, type ZipArchive, zipFile } from '@/lib/zip'
-import { type CheckOptions, useDialogs } from './useDialogs'
+import { readable, ZipArchive, zipFile } from '@/lib/zip'
+import { type CheckOptions, useDialogs, type ZipChoices } from './useDialogs'
 
 export interface Location {
   id: string
@@ -735,6 +736,15 @@ async function openResult({ entry, levels }: SearchResult) {
   await show(levels)
   const found = entries.value.find((item) => item.name === entry.name)
   if (found) await open(found)
+}
+
+/** Goes inside the open email, where its attachments work as the files in an archive. */
+async function openAttachment(name?: string) {
+  const mail = opened.value
+  if (!mail) return
+  await openZip(mail, false)
+  const attachment = archive.value?.name === mail.name && entries.value.find((entry) => entry.name === name)
+  if (attachment) await open(attachment)
 }
 
 async function closeFile() {
@@ -1534,6 +1544,12 @@ async function createZip(items: Entry[]) {
   const taken = folder.nameSet(names)
   const only = items.length === 1 ? items[0]!.name.replace(/\.\w+$/, '') : folder.name.replace(/\.zip$/i, '')
   const withEnding = (name: string) => (/\.zip$/i.test(name) ? name : `${name}.zip`)
+  const source = passwordSource.value
+  const choices = reactive<ZipChoices>({
+    isProtected: !!source,
+    password: source?.password ?? '',
+    explorerPassword: source?.opensInExplorer ? source.password : null,
+  })
   const answer = await ask({
     title: t.value.createZip,
     confirm: t.value.createZip,
@@ -1543,24 +1559,33 @@ async function createZip(items: Entry[]) {
       check: (value) =>
         nameProblem(value) ?? taken.problem(withEnding(value)),
     },
+    zip: choices,
   })
   if (answer === null || !(await canChange(folder))) return
   closeDiscarded(items)
   let name = withEnding(answer)
   const level = container.value
-  const source = passwordSource.value
+  const { protection, note } = protectionFor(choices, source)
   const skipped: Failure[] = []
   const action = async ({ signal, onProgress }: JobOptions) => {
     onProgress?.({ name, files: 0 })
-    const zip = zipFile(name, items, { source, onUnnamed: skipUnnamed(skipped), onProgress })
+    const zip = zipFile(name, items, { source: protection, onUnnamed: skipUnnamed(skipped), onProgress })
     const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
     return skipped
   }
-  const created = () => withNote(t.value.created(name), passwordNote(source))
+  const created = () => withNote(t.value.created(name), note)
   const problem = () => (skipped.length ? created() : undefined)
   await runJob(t.value.creatingZip, created, action, { problem })
+}
+
+/** The archive whose password the new zip gets, and what to say about it. */
+function protectionFor({ isProtected, password }: ZipChoices, source: ZipArchive | null) {
+  if (!isProtected) return { protection: null, note: source ? t.value.noPassword : '' }
+  if (password === source?.password) return { protection: source, note: passwordNote(source) }
+  const protection = ZipArchive.fromFolder(new MemoryFolder(''), { password })
+  return { protection, note: t.value.explorerCantOpen }
 }
 
 const skipUnnamed = (skipped: Failure[]) => (path: string, count: number) =>
@@ -1576,7 +1601,7 @@ const newPdfProblem = (name: string, taken: NameSet) =>
 /** More attached files than this are counted instead of named. */
 const MAX_NAMED = 3
 
-/** Puts a new PDF in the open folder. Returns whether that worked. */
+/** Puts a new PDF in the open folder. Returns its name, or null when that didn't work. */
 async function addPdf(
   typed: string,
   make: (name: string, options: JobOptions) => Promise<File>,
@@ -1584,8 +1609,8 @@ async function addPdf(
   more = () => '',
 ) {
   const folder = here.value
-  if (!folder || !(await canChange(folder))) return false
-  let isMade = false
+  if (!folder || !(await canChange(folder))) return null
+  let madeName: string | null = null
   let name = withPdfEnding(typed)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
@@ -1594,8 +1619,7 @@ async function addPdf(
       const made = fileEntry(await make(name, options))
       const pdf = inWorkingCopy ? asEdited(made) : made
       const taken = folder.nameSet(await folder.names())
-      name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
-      isMade = true
+      madeName = name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
     } catch (error) {
       if (error instanceof PdfError && error.file) return [{ name: error.file, reason: explainError(error) }]
       throw error
@@ -1603,7 +1627,7 @@ async function addPdf(
     markChanged(level)
     return []
   })
-  return isMade
+  return madeName
 }
 
 /** Asks whether to go on without the pages of a damaged PDF that can't be read. */
@@ -1623,19 +1647,27 @@ function attachedText(names: string[]) {
   return names.length > MAX_NAMED ? t.value.attachedCount(names.length) : t.value.attachedNames(names.join(', '))
 }
 
-/** Makes one PDF from PDFs and images, in this order. */
-async function combinePdfs(items: FileEntry[], name: string, pageSize: PageSize) {
+/** Makes one PDF from PDFs and images, in this order, and opens it. */
+async function combinePdfs(files: Turned<FileEntry>[], name: string, pageSize: PageSize) {
+  const items = files.map(({ item }) => item)
   if (!(await mayUse(items)) || !(await unlocked(archive.value))) return
   let attached: string[] = []
+  const [folder, before] = [here.value, opened.value]
   const onAttachments = (names: string[]) => (attached = names)
-  await addPdf(
+  const made = await addPdf(
     name,
     (fullName, options) => {
       closeDiscarded(items)
-      return combine(items, fullName, { ...options, pageSize, acceptsMissing, onAttachments })
+      const sources = files.map(({ item, turn }) => ({ name: item.name, turn, read: (signal?: AbortSignal) => item.read(signal) }))
+      return combine(sources, fullName, { ...options, pageSize, acceptsMissing, onAttachments })
     },
     () => attachedText(attached),
   )
+  // Not when someone went on with something else meanwhile.
+  const isElsewhere = opened.value && opened.value.name !== before?.name
+  if (!made || here.value !== folder || isElsewhere || editorChanged.value) return
+  const entry = entries.value.find((item) => item.name === made)
+  if (entry) await open(entry)
 }
 
 /** Asks for a name, and saves a PDF made from the open file next to it. Returns whether it was saved. */
@@ -1654,7 +1686,37 @@ async function savePdfCopy(suggestion: string, make: (name: string) => Promise<F
       check: (value) => newPdfProblem(value, taken),
     },
   })
-  return name !== null && addPdf(name, make)
+  return name !== null && (await addPdf(name, make)) !== null
+}
+
+/** Saves pictures of pages next to the open file, or in a new folder when there are more. */
+async function savePictures(name: string, count: number, make: (signal?: AbortSignal) => AsyncGenerator<SavedPicture>) {
+  const folder = here.value
+  if (!folder || (await explainsBlocked(folder)) || !(await canChange(folder))) return
+  const level = container.value
+  const inWorkingCopy = isWorkingCopy()
+  let made = name
+  await runJob(t.value.savingPictures, () => t.value.picturesSaved(count, made), async ({ signal, onProgress }) => {
+    const failures: Failure[] = []
+    const taken = folder.nameSet(await folder.names())
+    let target = folder
+    let files = 0
+    onProgress?.({ name, files })
+    for await (const { file, isComplete } of make(signal)) {
+      signal?.throwIfAborted()
+      if (count > 1 && target === folder) {
+        made = await makeNew(name, taken, async (free) => (target = await folder.createFolder(free)), true)
+      }
+      const entry = inWorkingCopy ? asEdited(fileEntry(file)) : fileEntry(file)
+      const names = target === folder ? taken : target.nameSet(await target.names())
+      const saved = await makeNew(file.name, names, (free) => target.createFile(free, entry, signal))
+      if (count === 1) made = saved
+      markChanged(level)
+      if (!isComplete) failures.push({ name: saved, reason: t.value.pageIncomplete })
+      onProgress?.({ name: saved, files: ++files })
+    }
+    return failures
+  })
 }
 
 /** Saved versions that the editor already shows. */
@@ -1950,7 +2012,7 @@ async function sendItems(
 export const useFiles = () => ({
   locations, current, path, entries, listProblem, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
-  offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
+  offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, addDropped, rename, renameSeveral, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, addDropped, rename, renameSeveral, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, savePictures, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
