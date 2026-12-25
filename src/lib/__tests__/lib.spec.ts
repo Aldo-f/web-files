@@ -689,6 +689,13 @@ describe('more kinds of suspicious files', () => {
     }
   })
 
+  it('warns for every kind of picture, sound and video in the same way', async () => {
+    for (const ending of ['jpg', 'jfif', 'jpe', 'pjpeg', 'pjp', 'opus', 'oga', 'aac', 'mkv', 'mka', 'weba', 'm4b']) {
+      expect(await reasonOf(`a.${ending}`, EXE), ending).toEqual({ level: 'danger', reason: 'hiddenProgram' })
+      expect(nameRisk(`a.${ending}.exe`), ending).toEqual({ level: 'danger', reason: 'doubleExtension' })
+    }
+  })
+
   it('finds macros in old Office files', async () => {
     const office = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
     const part = [...'_VBA_PROJECT'].flatMap((letter) => [letter.charCodeAt(0), 0])

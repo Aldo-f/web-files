@@ -2,13 +2,16 @@ import { extensionOf } from './names'
 
 export type PreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'document' | 'sheet' | 'mail'
 
+/** Other names for the same kind of picture. Browsers on Windows often save a JPG as .jfif. */
+export const JPG_ENDINGS = ['jpg', 'jpeg', 'jfif', 'jpe', 'pjpeg', 'pjp']
+export const isJpgName = (name: string) => JPG_ENDINGS.includes(extensionOf(name))
+
 /**
  * The type comes from this list, never from the file itself. That way a downloaded
  * HTML file is always shown as text and can't run scripts inside this app.
  */
 const TYPES: Record<string, [PreviewKind, string]> = {
-  jpg: ['image', 'image/jpeg'],
-  jpeg: ['image', 'image/jpeg'],
+  ...Object.fromEntries(JPG_ENDINGS.map((ending) => [ending, ['image', 'image/jpeg']])),
   png: ['image', 'image/png'],
   gif: ['image', 'image/gif'],
   webp: ['image', 'image/webp'],
@@ -23,10 +26,17 @@ const TYPES: Record<string, [PreviewKind, string]> = {
   m4v: ['video', 'video/mp4'],
   webm: ['video', 'video/webm'],
   mov: ['video', 'video/mp4'],
+  mkv: ['video', 'video/x-matroska'],
   mp3: ['audio', 'audio/mpeg'],
   m4a: ['audio', 'audio/mp4'],
+  m4b: ['audio', 'audio/mp4'],
+  aac: ['audio', 'audio/aac'],
   wav: ['audio', 'audio/wav'],
   ogg: ['audio', 'audio/ogg'],
+  oga: ['audio', 'audio/ogg'],
+  opus: ['audio', 'audio/ogg'],
+  weba: ['audio', 'audio/webm'],
+  mka: ['audio', 'audio/x-matroska'],
   flac: ['audio', 'audio/flac'],
   pdf: ['pdf', 'application/pdf'],
   docx: ['document', ''],

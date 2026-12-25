@@ -214,7 +214,7 @@ function place() {
       <input v-model="name" class="field" autocomplete="off" spellcheck="false" maxlength="80" @keydown.enter="!$event.isComposing && place()" />
     </label>
     <div v-if="way === 'picture'" class="actions">
-      <FilePicker accept=".jpg,.jpeg,.png" @pick="pick">{{ t.choosePicture }}</FilePicker>
+      <FilePicker accept=".jpg,.jpeg,.jfif,.png" @pick="pick">{{ t.choosePicture }}</FilePicker>
       <label class="strength">
         {{ t.signatureStrength }}
         <input v-model.number="strength" type="range" min="0" max="1" step="0.05" />

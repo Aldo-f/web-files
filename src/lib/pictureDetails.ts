@@ -1,5 +1,6 @@
 import { isPng, withoutDetails } from './imageHead'
 import { newDetails, withDetails } from './photoDetails'
+import { isJpgName } from './preview'
 
 /** What a picture tells apart from the picture itself. */
 export interface PictureDetails {
@@ -11,7 +12,7 @@ export interface PictureDetails {
 }
 
 /** By the name, to know whether to offer it. */
-export const canRemoveDetails = (name: string) => /\.(jpe?g|jfif|png|webp)$/i.test(name)
+export const canRemoveDetails = (name: string) => isJpgName(name) || /\.(png|webp)$/i.test(name)
 
 /** The format of the picture isn't one of which the details can be removed. */
 export class NoPictureError extends Error {}

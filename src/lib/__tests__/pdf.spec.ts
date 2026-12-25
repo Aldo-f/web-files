@@ -174,7 +174,7 @@ describe('combining', () => {
   })
 
   it('accepts only PDF, JPG and PNG', () => {
-    expect(['a.PDF', 'b.jpg', 'c.jpeg', 'd.png'].every(fitsInPdf)).toBe(true)
+    expect(['a.PDF', 'b.jpg', 'c.jpeg', 'd.png', 'e.jfif'].every(fitsInPdf)).toBe(true)
     expect(['a.webp', 'b.docx', 'pdf'].some(fitsInPdf)).toBe(false)
   })
 })

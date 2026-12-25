@@ -1,5 +1,6 @@
 import { hasFrames } from './animated'
 import { pictureTypeOf, removePictureDetails } from './pictureDetails'
+import { isJpgName } from './preview'
 
 export type PictureType = 'image/jpeg' | 'image/png' | 'image/webp'
 
@@ -30,7 +31,7 @@ export class ConvertError extends Error {
 }
 
 /** By the name, to know whether to offer it. The browser has to be able to show it. */
-export const canConvert = (name: string) => /\.(jpe?g|jfif|png|webp|bmp|gif|avif)$/i.test(name)
+export const canConvert = (name: string) => isJpgName(name) || /\.(png|webp|bmp|gif|avif)$/i.test(name)
 
 /** Safari can show WebP, but gives a PNG when it has to write one. */
 export const canWrite = (mime: string) =>
