@@ -114,7 +114,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 700 
     await button(page, 'Delete').click()
     await expect(title(page)).toContainText('c.txt')
     await expect(button(page, 'Show list')).toBeVisible()
-    await button(page, 'Close file').click()
+    await button(page, viewport.width > 1024 ? 'Close file' : 'Back to Opened files').click()
     await expect(page.locator('.folder')).toBeVisible()
     await expect(page.locator('[data-row]')).toHaveCount(3)
   })
