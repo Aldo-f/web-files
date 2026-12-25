@@ -7,11 +7,13 @@ import { OfficeTooLargeError } from './office'
 import type { UnpackRequest, UnpackResult } from './sevenZip'
 import { ZipArchive } from './zip'
 
-const ZIPS = new Set(['zip', 'zipx', 'cbz'])
+const ZIPS = new Set(['zip', 'zipx', 'cbz', 'jar'])
 /** These are zips as well, but have a use of their own. */
-const ZIPS_INSIDE = new Set('epub jar docx docm dotx xlsx xlsm xltx pptx pptm potx odt ods odp'.split(' '))
+const ZIPS_INSIDE = new Set('epub docx docm dotx xlsx xlsm xltx pptx pptm potx odt ods odp'.split(' '))
 /** Besides zip. These are unpacked into memory as a whole. */
-const OTHERS = new Set('7z rar tar gz tgz bz2 tbz2 xz txz'.split(' '))
+const OTHERS = new Set((
+  '7z cb7 rar cbr tar gz tgz tpz bz2 tbz tbz2 xz txz zst tzst lzma tlz z ' +
+  'iso cab wim lzh lha arj cpio deb rpm').split(' '))
 /** Contents that only 7-Zip can read, whatever the name says. */
 const OTHER_TYPES = new Set<ArchiveStart['type']>(['rar', '7z', 'gz'])
 export const MEMORY_LIMIT = 500 * 1024 * 1024

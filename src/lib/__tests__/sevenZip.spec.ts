@@ -3,9 +3,11 @@ import { createHash } from 'node:crypto'
 import { crc32 } from 'node:zlib'
 import SevenZip from '7z-wasm'
 import { describe, expect, it, vi } from 'vitest'
-import { openArchive } from '../archives'
-import type { FileEntry, Folder } from '../folders'
+import { isArchive, openArchive } from '../archives'
+import { fileEntry, type FileEntry, type Folder } from '../folders'
+import { findRisks, nameRisk } from '../risk'
 import { unpack, type UnpackRequest } from '../sevenZip'
+import { sample, type SampleName } from './archiveSamples'
 
 const KB = 1024
 
@@ -366,5 +368,64 @@ describe('an archive with another name than its contents', () => {
     await zip.root.createFolder('new')
     const saved = await (await zip.toFile()).read()
     expect((await saved.text()).slice(30, 38)).toBe('mimetype')
+  })
+})
+
+describe('other archives that 7-Zip can read', () => {
+  const FILES = { 'a.txt': 'hello', 'dir/b.txt': 'world' }
+
+  async function read(folder: Folder, path = ''): Promise<Record<string, string>> {
+    const found: Record<string, string> = {}
+    for (const item of await folder.list()) {
+      if (item.kind === 'directory') Object.assign(found, await read(await item.open(), `${path}${item.name}/`))
+      else found[path + item.name] = await (await item.read()).text()
+    }
+    return found
+  }
+
+  it.each<[SampleName, Record<string, string>]>([
+    ['x.iso', FILES], ['x.cab', FILES], ['x.cpio', FILES], ['x.deb', FILES], ['x.arj', FILES], ['x.lzh', FILES],
+    ['x.tar.zst', FILES], ['x.tzst', FILES], ['x.tbz', FILES], ['x.tpz', FILES], ['x.tlz', FILES],
+    ['x.rpm', { 'usr/a.txt': 'hello', 'usr/b.txt': 'world' }], ['x.wim', { 'a.txt': 'hello' }],
+    ['a.txt.zst', { 'a.txt': 'hello' }], ['a.txt.lzma', { 'a.txt': 'hello' }], ['a.txt.z', { 'a.txt': 'hello' }],
+  ])('opens %s, which becomes a new zip', async (name, files) => {
+    const file = new File([sample(name)], name)
+    expect(isArchive(fileEntry(file))).toBe(true)
+    const archive = await openArchive(file, name)
+    expect(archive).toMatchObject({ isZip: false, failed: [] })
+    expect(await read(archive.root)).toEqual(files)
+    const zip = await openArchive(await (await archive.toFile('new.zip')).read(), 'new.zip')
+    expect(await read(zip.root)).toEqual(files)
+  })
+
+  it('opens comic books and .jar by their contents', async () => {
+    const files = { '1.txt': 'page' }
+    for (const [name, packed, isZip] of [
+      ['a.cb7', await pack('a.7z', files), false],
+      ['a.cbr', await pack('a.zip', files), true],
+      ['a.jar', await pack('a.zip', files), true],
+    ] as const) {
+      const archive = await openArchive(new File([packed as Uint8Array<ArrayBuffer>], name), name)
+      expect(archive.isZip).toBe(isZip)
+      expect(await read(archive.root)).toEqual(files)
+    }
+    expect((await openArchive(new File([RAR], 'a.cbr'), 'a.cbr')).isZip).toBe(false)
+  })
+
+  it('are checked for suspicious files inside, and a .jar keeps its warning', async () => {
+    const packed = await pack('a.wim', { 'photo.jpg.exe': 'x', 'a.txt': 'a' })
+    const { root } = await openArchive(new File([packed as Uint8Array<ArrayBuffer>], 'a.wim'), 'a.wim')
+    expect((await findRisks(await root.list(), true)).findings).toMatchObject([{ path: 'photo.jpg.exe' }])
+    expect(nameRisk('a.jar')).toMatchObject({ reason: 'program' })
+  })
+
+  it('leaves a .tar in a .wim as it is, but not in a .7z', async () => {
+    const tar = await pack('a.tar', { 'a.txt': 'hello' })
+    expect(await contents(await open('a.wim', await pack('a.wim', { 'a.tar': tar })))).toHaveProperty('a.tar')
+    expect(await contents(await open('a.7z', await pack('a.7z', { 'a.tar': tar })))).toEqual({ 'a.txt': 'hello' })
+  })
+
+  it.each(['zeros.zst', 'zeros.lzma'] as const)('stops when too much comes out of %s', async (name) => {
+    expect(await open(name, sample(name), 100 * KB)).toEqual({ status: 'large' })
   })
 })

@@ -46,7 +46,7 @@ const ENDING_LIMIT = 40
 /** Everything after the number that a duplicate gets, so "a.tar.gz" stays an archive that opens. */
 export function endingOf(name: string, isFolder: boolean): string {
   if (isFolder) return ''
-  const ending = /.(\.tar\.(gz|bz2|xz))$/i.exec(name)?.[1] ?? splitName(name).extension
+  const ending = /.(\.tar\.(gz|bz2|xz|zst))$/i.exec(name)?.[1] ?? splitName(name).extension
   return ending.length > ENDING_LIMIT ? '' : ending
 }
 
