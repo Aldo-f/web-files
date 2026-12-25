@@ -18,6 +18,7 @@ import {
   type FileEntry,
   type Folder,
   versionOf,
+  loadDetails,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
 import { extensionOf, formatSize, nameProblem, NameSet, safeName, splitName, withEnding as withNameEnding, withEnding } from '@/lib/names'
@@ -134,6 +135,8 @@ const entries = shallowRef<Entry[]>([])
 /** Shown in place of the list, which would look as if the files are gone. */
 const listProblem = shallowRef<ListProblem | null>(null)
 const loading = ref(false)
+/** The list already shows, but not yet the size and date of every file. */
+const loadingDetails = ref(false)
 const selected = ref(new Set<string>())
 const opened = shallowRef<FileEntry | null>(null)
 interface Job {
@@ -361,23 +364,100 @@ const track = <T>(folder: Folder, level: Level | null, mark: 'edited' | 'moved',
 
 let listing = 0
 
-async function refresh() {
+/** More files than this show before their sizes and dates are read, because that can take many seconds. */
+const LARGE_FOLDER = 500
+/** How many files get their details first, about what the list shows, and how many together after that. */
+const FIRST_DETAILS = 300
+const DETAILS_TOGETHER = 200
+
+const isUnread = (entry: Entry) => entry.kind === 'file' && !!entry.load
+const isSameFile = (some: Entry, other: Entry) =>
+  some.kind === 'file' && other.kind === 'file' && listedVersion(some) === listedVersion(other)
+
+/** Reads the details in the order of the list. Returns false when the list isn't wanted any more. */
+async function readDetails(list: Entry[], request: number, onFirst?: () => void): Promise<boolean> {
+  const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
+  const unread = list.filter(isUnread).sort((a, b) => byName(a.name, b.name))
+  await loadDetails(unread.slice(0, FIRST_DETAILS))
+  if (request === listing) onFirst?.()
+  for (let from = FIRST_DETAILS; from < unread.length && request === listing; from += DETAILS_TOGETHER) {
+    await loadDetails(unread.slice(from, from + DETAILS_TOGETHER))
+  }
+  return request === listing
+}
+
+/** Fills in the sizes and dates of a large folder that already shows. */
+async function completeList(folder: DiskFolder, list: Entry[], request: number) {
+  loadingDetails.value = true
+  if (!(await readDetails(list, request, () => (entries.value = [...list])))) return
+  entries.value = [...list]
+  loadingDetails.value = false
+  const found = await findLeftovers(folder, list)
+  if (request === listing) incomplete.value = found
+}
+
+/**
+ * Looks for changes in a large folder that is already open, while the list stays as it is. An
+ * unchanged file keeps its entry.
+ */
+async function checkList(folder: DiskFolder, list: Entry[], request: number) {
+  const known = new Map(entries.value.map((entry) => [entry.name, entry]))
+  const merge = () =>
+    list.map((entry) => {
+      const old = known.get(entry.name)
+      return old?.kind === entry.kind && (entry.kind === 'directory' || isUnread(entry) || isSameFile(entry, old)) ? old : entry
+    })
+  const show = (merged: Entry[]) => {
+    const isChanged = merged.length !== entries.value.length || merged.some((entry) => known.get(entry.name) !== entry)
+    if (isChanged) entries.value = merged
+  }
+  const added = list.filter(({ name }) => !known.has(name))
+  if (added.length <= LARGE_FOLDER) await loadDetails(added)
+  if (request !== listing) return
+  show(merge())
+  if (entries.value.some(isUnread)) return completeList(folder, entries.value, request)
+  if (await readDetails(list, request)) show(merge())
+}
+
+/**
+ * Reads the open folder again. After a job, everything has to be known at once. When a folder
+ * `opens`, its names are enough to start with, and when the person `returns` to it, the list
+ * that is still there.
+ */
+async function refresh(reason: 'job' | 'opens' | 'returns' = 'job') {
   const folder = here.value
   const request = ++listing
   if (!folder) {
     entries.value = []
+    loadingDetails.value = false
     return
   }
-  loading.value = true
+  const isQuiet = reason === 'returns' && entries.value.length > LARGE_FOLDER
+  loading.value = !isQuiet
   try {
-    const list = await withoutOrigin(path.value.map((level) => level.folder), await folder.list())
+    const listed = await folder.list({ onlyNames: reason !== 'job' })
+    const list = await withoutOrigin(path.value.map((level) => level.folder), listed)
+    const isLarge = list.filter(isUnread).length > LARGE_FOLDER
+    if (!isLarge) await loadDetails(list)
     if (request !== listing) return
+    if (isLarge && isQuiet && folder instanceof DiskFolder) {
+      listProblem.value = null
+      const names = new Set(list.map((entry) => entry.name))
+      selected.value = new Set([...selected.value].filter((name) => names.has(name)))
+      void checkList(folder, list, request)
+      return
+    }
     entries.value = list
+    loadingDetails.value = false
     listProblem.value = null
     if (retryNotice && notice.value === retryNotice) notice.value = null
     unnamed.value = folder.unnamed ?? 0
     const names = new Set(list.map((entry) => entry.name))
     selected.value = new Set([...selected.value].filter((name) => names.has(name)))
+    if (isLarge && folder instanceof DiskFolder) {
+      void completeList(folder, list, request)
+      return
+    }
     const found = folder instanceof DiskFolder ? await findLeftovers(folder, list) : []
     if (request === listing) incomplete.value = found
   } catch (error) {
@@ -385,6 +465,7 @@ async function refresh() {
     const found = await explainList(folder, error)
     if (request !== listing) return
     entries.value = []
+    loadingDetails.value = false
     incomplete.value = []
     unnamed.value = 0
     // The same object for the same problem, so a screen reader doesn't repeat it at each visit.
@@ -532,7 +613,7 @@ async function show(levels: Level[]) {
   unnamed.value = 0
   selected.value = new Set()
   opened.value = null
-  await refresh()
+  await refresh('opens')
 }
 
 // The only place that forgets typed text, so it stays marked until its file is really closed.
@@ -646,6 +727,8 @@ async function open(entry: Entry, asArchive = isArchive(entry)) {
   } else if (await unlocked(archive.value)) {
     opening?.stop()
     forgetError()
+    // Limits depend on its size.
+    if (entry.load) await entry.load()
     opened.value = entry
   }
 }
@@ -1797,7 +1880,7 @@ async function openRisk(filePath: string) {
   const name = folders.pop()!
   try {
     for (const folder of folders) {
-      const found = (await levels.at(-1)!.folder.list()).find((entry) => entry.name === folder)
+      const found = (await levels.at(-1)!.folder.list({ onlyNames: true })).find((entry) => entry.name === folder)
       if (found?.kind !== 'directory') return
       levels.push({ folder: await found.open() })
     }
@@ -2569,7 +2652,7 @@ async function sendItems(
 }
 
 export const useFiles = () => ({
-  locations, current, path, entries, listProblem, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
+  locations, current, path, entries, listProblem, loading, loadingDetails, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,

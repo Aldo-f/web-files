@@ -31,7 +31,7 @@ const COLUMNS = [
 
 const props = defineProps<{ search: string; grid: boolean; dialogs: EntryDialogs; blocked?: boolean }>()
 const emit = defineEmits<{ searchBelow: [] }>()
-const { entries, editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, remove } =
+const { entries, editedHere, selected, selection, opened, loading, loadingDetails, here, path, current, container, editorChanged, archive, open, goUp, remove } =
   useFiles()
 const { sizesHere, counting } = useFolderSizes()
 const locked = computed(() => !!archive.value?.locked)
@@ -44,7 +44,8 @@ const limit = ref(PAGE)
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
 
 function sortValue(entry: Entry): number {
-  if (column.value === 'name') return 0
+  // By name until everything is known, because otherwise files would keep changing places.
+  if (column.value === 'name' || loadingDetails.value) return 0
   if (entry.kind === 'file') return Number(entry[column.value] ?? 0)
   // Not while counting, because then folders would keep changing places.
   return column.value === 'size' && !counting.value ? (sizesHere.value.get(entry.name)?.size ?? 0) : 0
@@ -139,6 +140,7 @@ const details = (entry: Entry) => {
     return known.isComplete ? formatSize(known.size) : t.value.sizeSoFar(formatSize(known.size))
   }
   if (entry.size !== null) return formatSize(entry.size)
+  if (entry.load) return '…'
   return extensionOf(entry.name).toUpperCase() || t.value.file
 }
 

@@ -47,7 +47,7 @@ const files = useFiles()
 const folderSizes = useFolderSizes()
 const { ask } = useDialogs()
 useBackButton()
-const { current, path, here, archive, archiveChanged, selection, selected, listProblem, opened, loading, job, notice, unsaved, inTrash, atTrashTop, incomplete, unnamed, downloadsToCheck, downloadNotes } = files
+const { current, path, here, archive, archiveChanged, selection, selected, listProblem, opened, loading, loadingDetails, job, notice, unsaved, inTrash, atTrashTop, incomplete, unnamed, downloadsToCheck, downloadNotes } = files
 
 const search = ref('')
 const below = ref(false)
@@ -337,7 +337,7 @@ function paste(event: ClipboardEvent) {
 
 /** Shows new downloads when you come back to this tab. */
 function comeBack() {
-  if (current.value?.onDisk && !archive.value && !job.value) files.refresh()
+  if (current.value?.onDisk && !archive.value && !job.value) files.refresh('returns')
 }
 
 let isClosing = false
@@ -579,6 +579,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </div>
+        <p v-else-if="loadingDetails" class="toast">{{ t.loadingDetails }}</p>
       </div>
     </main>
 

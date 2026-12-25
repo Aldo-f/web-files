@@ -110,6 +110,7 @@ export const nl: Messages = {
   selectAll: 'Alles selecteren',
   select: (name) => `${name} selecteren`,
   loadingFiles: 'Bestanden laden…',
+  loadingDetails: 'Groottes en datums worden nog geladen. Tot dan staan bestanden op naam.',
   noMatches: (search) => `Geen namen met ‘${search}’ in deze map.`,
   emptyFolder: 'Deze map is leeg.',
   dropHere: 'Sleep bestanden hierheen om ze toe te voegen.',

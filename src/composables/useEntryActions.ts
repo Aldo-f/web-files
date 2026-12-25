@@ -4,7 +4,7 @@ import { t } from '@/i18n'
 import { hasArchiveInside, isArchive } from '@/lib/archives'
 import { isChecksumList } from '@/lib/checksumList'
 import { canConvert } from '@/lib/convert'
-import type { Entry, FileEntry } from '@/lib/folders'
+import { type Entry, type FileEntry, loadDetails } from '@/lib/folders'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { canRemoveDetails } from '@/lib/pictureDetails'
 import { pieceInName } from '@/lib/zipParts'
@@ -89,5 +89,8 @@ export function entryActions(items: Entry[], dialogs: EntryDialogs): EntryAction
     !!convertible && { id: 'convert', icon: ImageDown, label: t.value.convertPictures, changes: true, run: () => dialogs.convert(convertible) },
     !!pictures && { id: 'details', icon: ShieldCheck, label: t.value.copyWithoutDetails(items.length), changes: true, run: () => copyWithoutDetails(pictures) },
   ]
-  return actions.filter((action) => action !== false)
+  const isUnread = items.some((entry) => entry.kind === 'file' && entry.load)
+  // In a large folder, an action can come before the sizes and dates of its files.
+  const afterDetails = (run: () => unknown) => () => loadDetails(items).then(run)
+  return actions.filter((action) => action !== false).map((action) => (isUnread ? { ...action, run: afterDetails(action.run) } : action))
 }
