@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, FilePen, TextCursorInput } from '@lucide/vue'
+import { ArrowLeft, FileDown, FilePen, TextCursorInput } from '@lucide/vue'
 import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
@@ -12,6 +12,7 @@ import { part } from './part'
 const PdfEditor = part(() => import('./PdfEditor.vue'))
 const PdfViewer = part(() => import('./PdfViewer.vue'))
 const PdfForm = part(() => import('./PdfForm.vue'))
+const PdfSmaller = part(() => import('./PdfSmaller.vue'))
 
 const props = defineProps<{ url: string; file: File; saving: boolean }>()
 defineEmits<{ change: [changed: boolean]; save: [] }>()
@@ -19,6 +20,7 @@ const { mayCloseEditor, editorChanged } = useFiles()
 
 const mode = ref<'view' | 'pages' | 'form'>('view')
 const isStamping = ref(false)
+const isMakingSmaller = ref(false)
 const form = shallowRef<FormInfo | null>(null)
 const editor = useTemplateRef<{ makeFile(): Promise<File | null> }>('editor')
 const bar = useTemplateRef('bar')
@@ -44,6 +46,12 @@ async function show(next: typeof mode.value) {
   giveFocus(() => bar.value?.querySelector('button'))
 }
 
+async function makeSmaller() {
+  // It starts from the saved file, without the answers that were typed.
+  if (editorChanged.value) await show('view')
+  if (!editorChanged.value) isMakingSmaller.value = true
+}
+
 defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
 </script>
 
@@ -60,7 +68,11 @@ defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null })
     <button v-if="form?.kind === 'fields' && mode !== 'form'" type="button" class="button" :disabled="saving" @click="show('form')">
       <TextCursorInput aria-hidden="true" />{{ t.fillForm }}
     </button>
+    <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving" @click="makeSmaller">
+      <FileDown aria-hidden="true" />{{ t.makeSmaller }}
+    </button>
   </div>
+  <PdfSmaller v-if="isMakingSmaller" :file="file" @close="isMakingSmaller = false" />
   <PdfEditor
     v-if="mode === 'pages'"
     ref="editor"

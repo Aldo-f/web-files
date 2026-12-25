@@ -645,6 +645,17 @@ export const fr: Messages = {
   extractRangeWrong: (count) => `Saisissez des pages comprises entre 1 et ${count}, par exemple 1-3, 5.`,
   extractedPages: (pages) => `pages ${pages}`,
   extractedCount: (count) => `${count} pages`,
+  makeSmaller: 'Réduire la taille',
+  smallerHelp: 'Les images de ce PDF deviennent plus petites. Le texte et les dessins restent nets, et ce fichier ne change pas.',
+  smallerUse: 'Utilisation',
+  smallerReading: 'Pour la lecture (150 ppp)',
+  smallerPrinting: 'Pour l’impression (200 ppp)',
+  makingSmaller: 'Réduction en cours',
+  pictureOf: (done: number, total: number) => `Image ${done} sur ${total}`,
+  smallerResult: (before: string, after: string, part: string) => `De ${before} à ${after}, soit ${part} de moins.`,
+  smallerLittle: 'Ce PDF ne devient presque pas plus petit. Il contient sans doute surtout du texte, ou ses images sont déjà petites.',
+  /** Part of the name of the new file. */
+  smallerName: 'réduit',
   savePictures: 'Enregistrer les pages comme images',
   savePicturesHelp: (count) =>
     count === 1 ? 'La page devient une image à côté de ce fichier.' : `Les ${count} pages deviennent des images dans un nouveau dossier.`,
