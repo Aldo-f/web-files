@@ -535,6 +535,17 @@ export const en = {
   extractRangeWrong: (count: number) => `Enter pages from 1 to ${count}, such as 1-3, 5.`,
   extractedPages: (pages: string) => `pages ${pages}`,
   extractedCount: (count: number) => `${count} pages`,
+  makeSmaller: 'Make smaller',
+  smallerHelp: 'The pictures in this PDF become smaller. Text and drawings stay sharp, and this file doesn’t change.',
+  smallerUse: 'Use',
+  smallerReading: 'Good for reading (150 dpi)',
+  smallerPrinting: 'Good for printing (200 dpi)',
+  makingSmaller: 'Making it smaller',
+  pictureOf: (done: number, total: number) => `Picture ${done} of ${total}`,
+  smallerResult: (before: string, after: string, part: string) => `From ${before} to ${after}, ${part} smaller.`,
+  smallerLittle: 'This PDF hardly gets smaller. Most of it is probably text, or its pictures are already small.',
+  /** Part of the name of the new file. */
+  smallerName: 'smaller',
   savePictures: 'Save pages as pictures',
   savePicturesHelp: (count: number) =>
     count === 1 ? 'The page becomes a picture next to this file.' : `The ${count} pages become pictures in a new folder.`,

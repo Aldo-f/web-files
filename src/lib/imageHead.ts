@@ -105,6 +105,19 @@ export function densityOf(bytes: Uint8Array): Density | null {
   }
 }
 
+export const isJpg = (bytes: Uint8Array) => bytes[0] === 0xff && bytes[1] === 0xd8
+
+/** How many colours each pixel of a JPG has, or 0 when that isn't clear. */
+export function jpgColours(bytes: Uint8Array): number {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  for (let offset = 2; offset + 10 <= bytes.length && isMarker(bytes, offset); offset += 2 + view.getUint16(offset + 2)) {
+    const marker = bytes[offset + 1]!
+    // These markers in between are for tables, not for the size of a picture.
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return bytes[offset + 9]!
+  }
+  return 0
+}
+
 /** How a JPG has to be turned to stand upright. Phones often save photos on their side. */
 export function imageTurn(bytes: Uint8Array): number {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -135,11 +148,11 @@ const isMarker = (bytes: Uint8Array, offset: number) => {
 }
 
 /** Colours need the JFIF part, the colour profile and APP14. Other APP parts and comments are details. */
-function isDetail(bytes: Uint8Array, offset: number) {
+function isDetail(bytes: Uint8Array, offset: number, keepsProfile: boolean) {
   const marker = bytes[offset + 1]!
   const holds = (name: string) => [...name].every((letter, index) => bytes[offset + 4 + index] === letter.charCodeAt(0))
   if (marker === 0xe0) return !holds('JFIF')
-  if (marker === 0xe2) return !holds('ICC_PROFILE')
+  if (marker === 0xe2) return !(keepsProfile && holds('ICC_PROFILE'))
   return marker === 0xfe || (marker > 0xe0 && marker <= 0xef && marker !== 0xee)
 }
 
@@ -147,7 +160,7 @@ function isDetail(bytes: Uint8Array, offset: number) {
  * Copies a JPG without details such as the location, and without what phones put after the
  * picture. The picture is not compressed again. The orientation is lost too, so read it first.
  */
-export function withoutDetails(bytes: Uint8Array): Uint8Array {
+export function withoutDetails(bytes: Uint8Array, keepsProfile = true): Uint8Array {
   const kept = [bytes.subarray(0, 2)]
   let offset = 2
   while (offset + 1 < bytes.length) {
@@ -159,7 +172,7 @@ export function withoutDetails(bytes: Uint8Array): Uint8Array {
     const length = 2 + ((bytes[offset + 2] ?? 0) << 8) + (bytes[offset + 3] ?? 0)
     let end = Math.min(offset + Math.max(length, 4), bytes.length)
     if (bytes[offset + 1] === START_OF_SCAN) while (end < bytes.length && !isMarker(bytes, end)) end++
-    if (!isDetail(bytes, offset)) kept.push(bytes.subarray(offset, end))
+    if (!isDetail(bytes, offset, keepsProfile)) kept.push(bytes.subarray(offset, end))
     offset = end
   }
   kept.push(Uint8Array.of(0xff, END_OF_PICTURE))

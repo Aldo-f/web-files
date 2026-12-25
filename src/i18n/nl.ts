@@ -536,6 +536,17 @@ export const nl: Messages = {
   extractRangeWrong: (count) => `Vul pagina’s van 1 tot en met ${count} in, zoals 1-3, 5.`,
   extractedPages: (pages) => `pagina’s ${pages}`,
   extractedCount: (count) => `${count} pagina’s`,
+  makeSmaller: 'Verkleinen',
+  smallerHelp: 'De afbeeldingen in deze pdf worden kleiner. Tekst en tekeningen blijven scherp, en dit bestand verandert niet.',
+  smallerUse: 'Gebruik',
+  smallerReading: 'Goed om te lezen (150 dpi)',
+  smallerPrinting: 'Goed om af te drukken (200 dpi)',
+  makingSmaller: 'Bezig met verkleinen',
+  pictureOf: (done: number, total: number) => `Afbeelding ${done} van ${total}`,
+  smallerResult: (before: string, after: string, part: string) => `Van ${before} naar ${after}, ${part} kleiner.`,
+  smallerLittle: 'Deze pdf wordt bijna niet kleiner. Waarschijnlijk is het vooral tekst, of zijn de afbeeldingen al klein.',
+  /** Part of the name of the new file. */
+  smallerName: 'kleiner',
   savePictures: 'Pagina’s opslaan als afbeeldingen',
   savePicturesHelp: (count) =>
     count === 1 ? 'De pagina wordt een afbeelding naast dit bestand.' : `De ${count} pagina’s worden afbeeldingen in een nieuwe map.`,
