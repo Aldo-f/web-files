@@ -96,7 +96,7 @@ test('keeps focus after moving, copying, extracting and clearing the selection',
     await dialog.getByRole('button', { name: 'Folder', exact: true }).press('Enter')
     await dialog.getByRole('button', { name: confirm }).press('Enter')
   }
-  await send('Copy to', 'Copy here')
+  await send('Copy to', 'Copy to Folder')
   await expect(page.getByText('Copied b.txt to “Folder”.')).toBeVisible()
   await expect(row(page, 'b.txt')).toBeFocused()
 
@@ -108,7 +108,7 @@ test('keeps focus after moving, copying, extracting and clearing the selection',
   await page.getByRole('button', { name: 'Clear selection' }).press('Enter')
   await expect(row(page, 'b.txt')).toBeFocused()
 
-  await send('Move to', 'Move here')
+  await send('Move to', 'Move to Folder')
   await expect(page.getByText('Moved b.txt to “Folder”.')).toBeVisible()
   await expect(row(page, 'b.zip')).toBeFocused()
 
@@ -116,7 +116,7 @@ test('keeps focus after moving, copying, extracting and clearing the selection',
   await page.getByRole('button', { name: 'Extract' }).press('Enter')
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Opened files' }).first().press('Enter')
-  await dialog.getByRole('button', { name: 'Extract here' }).press('Enter')
+  await dialog.getByRole('button', { name: 'Extract to Opened files' }).press('Enter')
   await expect(page.getByText('Extracted to “b”.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Extract' })).toBeFocused()
 
