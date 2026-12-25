@@ -496,7 +496,7 @@ export const fr: Messages = {
   pages: 'Pages',
   page: (number) => `Page ${number}`,
   pageName: (place, before, isTurned) =>
-    `Page ${place}${before === place ? '' : `, auparavant page ${before}`}${isTurned ? ', pivotée' : ''}`,
+    `Page ${place}${before === null ? ', ajoutée' : before === place ? '' : `, auparavant page ${before}`}${isTurned ? ', pivotée' : ''}`,
   pagesTurned: (pages, isRight) =>
     `${pages.length === 1 ? `Page ${pages[0]} pivotée` : `${pages.length} pages pivotées`} vers la ${isRight ? 'droite' : 'gauche'}.`,
   pagesMoved: (count, place, total) =>
@@ -536,6 +536,23 @@ export const fr: Messages = {
   savingPictures: 'Enregistrement des images',
   picturesSaved: (count, name) =>
     count === 1 ? `${name} est enregistré.` : `${count} images sont enregistrées dans ${name}.`,
+  addPages: 'Ajouter des pages',
+  blankPage: 'Page vierge',
+  pagesFromFile: 'Depuis un PDF ou une image',
+  pagesAdded: (count) => (count === 1 ? '1 page ajoutée.' : `${count} pages ajoutées.`),
+  addPagesHelp: 'Les pages ajoutées se placent après la page sélectionnée, ou à la fin. Leurs champs de formulaire ne pourront peut-être plus être remplis, et les fichiers joints ne sont pas inclus.',
+  addingPages: 'Ajout de pages',
+  pageNumbers: 'Numéros de page',
+  numbersPlace: 'Emplacement',
+  numbersBottom: 'En bas au centre',
+  numbersBottomRight: 'En bas à droite',
+  numbersTopRight: 'En haut à droite',
+  numbersNone: 'Pas de numéro',
+  numbersFirst: 'Premier numéro',
+  numbersStyle: 'Style',
+  numbersText: 'Texte sur chaque page, en bas à gauche',
+  numbersHelp: 'Les numéros suivent l’ordre des pages. Vérifiez qu’ils ne cachent rien.',
+  numbersRemove: 'Retirer les numéros et le texte',
   addToPage: 'Ajouter du texte ou une signature, ou noircir',
   addText: 'Ajouter du texte',
   addSignature: 'Ajouter une signature',

@@ -496,7 +496,7 @@ export const nl: Messages = {
   pages: 'Pagina’s',
   page: (number) => `Pagina ${number}`,
   pageName: (place, before, isTurned) =>
-    `Pagina ${place}${before === place ? '' : `, was pagina ${before}`}${isTurned ? ', gedraaid' : ''}`,
+    `Pagina ${place}${before === null ? ', toegevoegd' : before === place ? '' : `, was pagina ${before}`}${isTurned ? ', gedraaid' : ''}`,
   pagesTurned: (pages, isRight) =>
     `${pages.length === 1 ? `Pagina ${pages[0]}` : `${pages.length} pagina’s`} ${isRight ? 'rechtsom' : 'linksom'} gedraaid.`,
   pagesMoved: (count, place, total) =>
@@ -536,6 +536,23 @@ export const nl: Messages = {
   savingPictures: 'Bezig met afbeeldingen opslaan',
   picturesSaved: (count, name) =>
     count === 1 ? `${name} is opgeslagen.` : `${count} afbeeldingen zijn opgeslagen in ${name}.`,
+  addPages: 'Pagina’s toevoegen',
+  blankPage: 'Lege pagina',
+  pagesFromFile: 'Uit een pdf of afbeelding',
+  pagesAdded: (count) => (count === 1 ? '1 pagina toegevoegd.' : `${count} pagina’s toegevoegd.`),
+  addPagesHelp: 'Toegevoegde pagina’s komen na de geselecteerde pagina, of achteraan. Formuliervelden erin zijn misschien niet meer invulbaar, en bijlagen gaan niet mee.',
+  addingPages: 'Pagina’s toevoegen',
+  pageNumbers: 'Paginanummers',
+  numbersPlace: 'Plaats',
+  numbersBottom: 'Onderaan in het midden',
+  numbersBottomRight: 'Rechtsonder',
+  numbersTopRight: 'Rechtsboven',
+  numbersNone: 'Geen nummer',
+  numbersFirst: 'Eerste nummer',
+  numbersStyle: 'Stijl',
+  numbersText: 'Tekst op elke pagina, linksonder',
+  numbersHelp: 'De nummers volgen de volgorde van de pagina’s. Controleer of ze niets bedekken.',
+  numbersRemove: 'Nummers en tekst verwijderen',
   addToPage: 'Tekst of handtekening toevoegen, of zwart maken',
   addText: 'Tekst toevoegen',
   addSignature: 'Handtekening toevoegen',

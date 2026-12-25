@@ -55,7 +55,7 @@ const observer = new IntersectionObserver((changes) => {
 }, { rootMargin: '300px' })
 
 watch(
-  () => [props.index, props.turn, props.width],
+  () => [props.pages, props.index, props.turn, props.width],
   () => {
     isDrawn = false
     if (isVisible) draw()

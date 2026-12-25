@@ -493,8 +493,9 @@ export const en = {
   formField: 'Field',
   pages: 'Pages',
   page: (number: number) => `Page ${number}`,
-  pageName: (place: number, before: number, isTurned: boolean) =>
-    `Page ${place}${before === place ? '' : `, was page ${before}`}${isTurned ? ', turned' : ''}`,
+  /** `before` is null for a page that was added. */
+  pageName: (place: number, before: number | null, isTurned: boolean) =>
+    `Page ${place}${before === null ? ', added' : before === place ? '' : `, was page ${before}`}${isTurned ? ', turned' : ''}`,
   pagesTurned: (pages: number[], isRight: boolean) =>
     `${pages.length === 1 ? `Page ${pages[0]}` : `${pages.length} pages`} turned ${isRight ? 'right' : 'left'}.`,
   pagesMoved: (count: number, place: number, total: number) =>
@@ -534,6 +535,23 @@ export const en = {
   savingPictures: 'Saving pictures',
   picturesSaved: (count: number, name: string) =>
     count === 1 ? `Saved ${name}.` : `Saved ${count} pictures in ${name}.`,
+  addPages: 'Add pages',
+  blankPage: 'Blank page',
+  pagesFromFile: 'From a PDF or picture',
+  pagesAdded: (count: number) => (count === 1 ? 'Added 1 page.' : `Added ${count} pages.`),
+  addPagesHelp: 'Added pages go after the selected page, or at the end. Form fields in them may no longer be fillable, and attached files are not included.',
+  addingPages: 'Adding pages',
+  pageNumbers: 'Page numbers',
+  numbersPlace: 'Place',
+  numbersBottom: 'Bottom centre',
+  numbersBottomRight: 'Bottom right',
+  numbersTopRight: 'Top right',
+  numbersNone: 'No number',
+  numbersFirst: 'First number',
+  numbersStyle: 'Style',
+  numbersText: 'Text on every page, at the bottom left',
+  numbersHelp: 'The numbers follow the order of the pages. Check that they don’t cover anything.',
+  numbersRemove: 'Remove numbers and text',
   addToPage: 'Add text or signature, or black out',
   addText: 'Add text',
   addSignature: 'Add signature',
