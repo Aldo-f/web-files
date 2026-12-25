@@ -89,3 +89,34 @@ async function readAll(dropped: FileSystemEntry[], { signal, onProgress }: JobOp
   const entries = (await Promise.all(dropped.map(read))).filter((entry) => entry !== null)
   return { entries, failures }
 }
+
+export type Pasted =
+  | { kind: 'picture'; file: File }
+  | { kind: 'text'; text: string }
+  | { kind: 'files'; read: (options?: JobOptions) => Promise<Dropped> }
+
+/** A picture that isn't a file, such as a screenshot. Browsers name it image.png, and made it just now. */
+const JUST_NOW = 10_000
+const isScreenshot = (file: File) =>
+  file.type.startsWith('image/') && /^image\.\w+$/.test(file.name) && Date.now() - file.lastModified < JUST_NOW
+
+/** Must be called while the event is handled. Returns null when there is nothing to add. */
+export function takePasted(data: DataTransfer): Pasted | null {
+  const files = [...data.files]
+  const text = data.getData('text/plain')
+  const [file] = files
+  if (file && !(files.length === 1 && isScreenshot(file))) {
+    const read = takeDropped(data)
+    return {
+      kind: 'files',
+      read: async (options) => {
+        const pasted = await read(options)
+        // Not every browser tells more about a pasted file than its contents.
+        return pasted.entries.length || pasted.failures.length ? pasted : { entries: files.map((one) => fileEntry(one)), failures: [] }
+      },
+    }
+  }
+  // Cells from a spreadsheet come with a picture of them.
+  if (text.trim()) return { kind: 'text', text }
+  return file ? { kind: 'picture', file } : null
+}

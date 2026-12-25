@@ -2,7 +2,7 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
 import { ArchiveError, isArchive, MEMORY_LIMIT, openArchive } from '@/lib/archives'
 import { canChoosePlace, choosePlace, download, downloadedName, type Place, writeTo } from '@/lib/download'
-import type { Dropped } from '@/lib/drop'
+import type { Dropped, Pasted } from '@/lib/drop'
 import { type ConvertChoices, ConvertError, convertPicture, ENDINGS } from '@/lib/convert'
 import { asEdited, asSecret, type Edit, editsOf, filesIn, type FoundFile, hasSecret, isEdited, markNew, markSecret, type TrackedFile } from '@/lib/edits'
 import {
@@ -20,7 +20,7 @@ import {
   versionOf,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
-import { formatSize, nameProblem, NameSet, safeName, splitName, withEnding as withNameEnding, withEnding } from '@/lib/names'
+import { extensionOf, formatSize, nameProblem, NameSet, safeName, splitName, withEnding as withNameEnding, withEnding } from '@/lib/names'
 import {
   copyEntries,
   deleteEntries,
@@ -54,7 +54,7 @@ import {
   deletableIn, DiskTrash, emptyTrash, isTrashName, MemoryTrash, tidyTrash, TRASH, trashPlaceOf, withoutOrigin,
   type TrashPlace,
 } from '@/lib/trash'
-import { spotOf, undoCreate, undoDelete, undoTogether, undoMove, undoRename, type Spot, type Undo } from '@/lib/undo'
+import { spotOf, undoCreate, undoCreateFile, undoDelete, undoTogether, undoMove, undoRename, type Spot, type Undo } from '@/lib/undo'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
 import { withoutSystemFiles } from '@/lib/systemFiles'
 import { readable, ZipArchive, zipFile } from '@/lib/zip'
@@ -1230,6 +1230,64 @@ async function createFolder() {
     })
     return []
   })
+}
+
+/** Adds a file that didn't exist yet, such as a screenshot, under a free name. */
+async function addNew(file: File, opens: boolean) {
+  const folder = here.value
+  if (!folder) return openUploads([asEdited(fileEntry(file))])
+  if ((await explainsBlocked(folder)) || !(await canChange(folder))) return
+  const level = container.value
+  const before = opened.value
+  const entry = isWorkingCopy() ? asEdited(fileEntry(file)) : fileEntry(file)
+  let made = ''
+  const step: Step = {
+    label: () => t.value.undoCreateFile(made),
+    undo: undoCreateFile(await spotOf(folder, level), () => made, file),
+    places: [placeOf(level)],
+    edits: [],
+    doing: () => t.value.undoing,
+    done: () => () => t.value.undoneCreate(made),
+  }
+  const run = async ({ signal }: JobOptions) => {
+    made = await makeNew(file.name, folder.nameSet(await folder.names()), (free) => folder.createFile(free, entry, signal))
+    markChanged(level)
+    return []
+  }
+  await runJob(t.value.addingFiles, () => t.value.created(made), run, {
+    undoes: step,
+    undo: () => (step.undo.left() ? { label: t.value.undo, run: () => undoStep(step) } : undefined),
+  })
+  remember(step)
+  if (!opens || !made || here.value !== folder || editorChanged.value || opened.value?.name !== before?.name) return
+  const found = entries.value.find((item) => item.name === made)
+  if (found) await open(found)
+}
+
+async function createText() {
+  const folder = here.value
+  if (!folder || (await explainsBlocked(folder))) return
+  const names = await namesOf(folder)
+  if (!names) return
+  const taken = folder.nameSet(names)
+  const withType = (name: string) => (!name.trim() || extensionOf(name) ? name : `${name.trim()}.txt`)
+  const name = await ask({
+    title: t.value.newText,
+    body: t.value.newTextBody,
+    confirm: t.value.createText,
+    input: { label: t.value.name, check: (value) => taken.problem(withType(value)) },
+  })
+  if (name !== null) await addNew(new File([], withType(name)), true)
+}
+
+/** Adds what was pasted. Text opens, because it often still needs a change. */
+async function addPasted(pasted: Pasted) {
+  if (pasted.kind === 'files') return addDropped(pasted.read)
+  const time = new Date().toLocaleString('sv').replace(/:/g, '.')
+  if (pasted.kind === 'text') return addNew(new File([pasted.text], `${t.value.pastedText} ${time}.txt`), true)
+  const { file } = pasted
+  const ending = file.type === 'image/png' ? 'png' : extensionOf(file.name)
+  return addNew(new File([file], `${t.value.screenshot} ${time}.${ending}`, { type: file.type }), false)
 }
 
 async function addEntries(added: Entry[]) {
@@ -2515,5 +2573,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,
-  canRemoveCopies, removeCopies, openSide, copyMissingFiles, saveChecksumList, createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  canRemoveCopies, removeCopies, openSide, copyMissingFiles, saveChecksumList, createFolder, createText, addPasted, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

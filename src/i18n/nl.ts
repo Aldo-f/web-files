@@ -140,6 +140,14 @@ export const nl: Messages = {
     blocked: 'Deze browser staat geen wijzigingen toe in deze map. Je kunt het bestand alleen bekijken.',
   },
 
+  // New files and pasting
+  newText: 'Nieuw tekstbestand',
+  newTextBody: 'Zonder extensie, zoals .md, wordt het een .txt-bestand.',
+  createText: 'Bestand maken',
+  undoCreateFile: (name) => `Nieuw bestand ${name} ongedaan maken`,
+  pastedText: 'Geplakte tekst',
+  screenshot: 'Schermafbeelding',
+
   // Folder sizes
   folderSizes: 'Mapgroottes',
   countingSizes: 'Mapgroottes tellen',
@@ -431,6 +439,7 @@ export const nl: Messages = {
     notEmpty: 'De map is niet leeg en blijft daarom staan.',
     notReadable: 'Het kan niet worden gelezen. Misschien is het gewijzigd of gebruikt een ander programma het.',
     refusedName: (name: string) => `De browser laat sites geen ‘${name}’ maken. Doe dit in je bestandsbeheer.`,
+    changedSince: 'Je hebt het sindsdien gewijzigd, dus het blijft staan.',
     changed: 'Een ander programma heeft het ondertussen gewijzigd.',
     inUse: 'Het kan niet worden gewijzigd. Gebruikt een ander programma het, sluit dat dan en probeer het opnieuw. Anders is het bestand, de map of de schijf misschien alleen-lezen of beveiligd tegen schrijven.',
     noReadAccess: 'Deze map kan niet worden gelezen. Misschien heb je er op deze pc geen toegang toe. Controleer dat in je bestandsbeheer.',

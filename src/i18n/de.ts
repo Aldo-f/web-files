@@ -139,6 +139,14 @@ export const de: Messages = {
     blocked: 'Dieser Browser erlaubt keine Änderungen in diesem Ordner, daher kann die Datei nur angezeigt werden.',
   },
 
+  // New files and pasting
+  newText: 'Neue Textdatei',
+  newTextBody: 'Ohne Endung wie .md wird es eine .txt-Datei.',
+  createText: 'Datei erstellen',
+  undoCreateFile: (name) => `Neue Datei ${name} rückgängig machen`,
+  pastedText: 'Eingefügter Text',
+  screenshot: 'Bildschirmfoto',
+
   // Folder sizes
   folderSizes: 'Ordnergrößen',
   countingSizes: 'Ordnergrößen werden berechnet',
@@ -430,6 +438,7 @@ export const de: Messages = {
     notEmpty: 'Der Ordner ist nicht leer und bleibt deshalb bestehen.',
     notReadable: 'Das Lesen ist nicht möglich. Möglicherweise wurde die Datei geändert, oder ein anderes Programm verwendet sie gerade.',
     refusedName: (name: string) => `Der Browser erlaubt Websites nicht, „${name}“ zu erstellen. Machen Sie das in Ihrem Dateimanager.`,
+    changedSince: 'Sie haben sie seitdem geändert, daher bleibt sie erhalten.',
     changed: 'Ein anderes Programm hat die Datei inzwischen geändert.',
     inUse: 'Das Ändern ist nicht möglich. Wenn ein anderes Programm darauf zugreift, schließen Sie es und versuchen Sie es erneut. Andernfalls ist die Datei, der Ordner oder der Datenträger möglicherweise schreibgeschützt.',
     noReadAccess: 'Dieser Ordner kann nicht gelesen werden. Möglicherweise haben Sie auf diesem PC keinen Zugriff darauf. Prüfen Sie das in Ihrem Dateimanager.',
