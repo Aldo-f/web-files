@@ -140,6 +140,13 @@ export const fr: Messages = {
     blocked: 'Ce navigateur n’autorise pas de modifications dans ce dossier, le fichier ne peut donc être que consulté.',
   },
 
+  // How far a job is
+  doneOf: (done, total) => `${done} sur ${total}`,
+  secondsLeft: 'Moins d’une minute restante',
+  minutesLeft: (minutes) => `Encore environ ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`,
+  hoursLeft: (hours) => `Encore environ ${hours} ${hours === 1 ? 'heure' : 'heures'}`,
+  keepConnected: 'Laissez le disque connecté jusqu’à la fin.',
+
   // Types and sizes in the list
   type: 'Type',
   atLeast: (size) => `au moins ${size}`,

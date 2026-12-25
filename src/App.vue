@@ -16,6 +16,7 @@ import FileName from '@/components/FileName'
 import FilePane from '@/components/FilePane.vue'
 import FilePicker from '@/components/FilePicker.vue'
 import FolderSizes from '@/components/FolderSizes.vue'
+import JobMessage from '@/components/JobMessage.vue'
 import LargestFiles from '@/components/LargestFiles.vue'
 import ListProblem from '@/components/ListProblem.vue'
 import LocationList from '@/components/LocationList.vue'
@@ -184,13 +185,15 @@ const dialogs: EntryDialogs = {
 
 // --- Place on the page ---------------------------------------------------
 
+const shownJob = computed(() => (job.value?.isShown ? job.value : null))
+
 // On small screens the page scrolls, and an opened file takes the place of the list.
 const work = useTemplateRef('work')
 let listPosition = 0
 let bottom = 0
 
 /** Keeps Save under the pointer when a message comes in above it, or goes away. */
-const message = () => [job.value, notice.value, downloadsToCheck.value]
+const message = () => [shownJob.value, notice.value, downloadsToCheck.value]
 watch(message, () => (bottom = work.value!.getBoundingClientRect().bottom))
 watch(message, () => {
   const isUsingHeader = !!document.activeElement?.closest('header')
@@ -549,14 +552,7 @@ onBeforeUnmount(() => {
 
       <div class="status" aria-live="polite">
         <!-- Changes with every file, so only the hidden status tells about it now and then. -->
-        <div v-if="job" class="toast" aria-live="off">
-          <div>
-            <strong>{{ job.label }}</strong>
-            <p class="progress"><FileName :name="job.progress.name" /></p>
-            <p v-if="job.progress.files">{{ t.filesDone(job.progress.files) }}</p>
-          </div>
-          <button type="button" class="button" @click="job.cancel">{{ t.stop }}</button>
-        </div>
+        <JobMessage v-if="shownJob" :job="shownJob" class="toast" aria-live="off" />
         <div v-else-if="notice" class="toast" :class="notice.kind">
           <div>
             <p translate="no">{{ notice.text }}</p>
@@ -875,13 +871,6 @@ onBeforeUnmount(() => {
   max-height: 10rem;
   margin-top: 0.5rem;
   overflow: auto;
-}
-
-.progress {
-  overflow: hidden;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .drop {

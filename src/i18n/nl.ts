@@ -141,6 +141,13 @@ export const nl: Messages = {
     blocked: 'Deze browser staat geen wijzigingen toe in deze map. Je kunt het bestand alleen bekijken.',
   },
 
+  // How far a job is
+  doneOf: (done, total) => `${done} van ${total}`,
+  secondsLeft: 'Nog minder dan een minuut',
+  minutesLeft: (minutes) => `Nog ongeveer ${minutes} ${minutes === 1 ? 'minuut' : 'minuten'}`,
+  hoursLeft: (hours) => `Nog ongeveer ${hours} uur`,
+  keepConnected: 'Laat de schijf aangesloten tot dit klaar is.',
+
   // Types and sizes in the list
   type: 'Type',
   atLeast: (size) => `minstens ${size}`,

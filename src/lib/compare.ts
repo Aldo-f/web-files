@@ -4,6 +4,7 @@ import type { ListedChecksum } from './checksumList'
 import type { Entry, FileEntry, Folder } from './folders'
 import { copyEntries, explainError, type Failure, type JobOptions } from './operations'
 import { isTrashName } from './trash'
+import { Counter } from './totals'
 
 /** `path` has a slash between the names. A file that is only in a list has no `entry`. */
 export interface ComparedFile {
@@ -200,13 +201,15 @@ export async function copyMissing(files: ComparedFile[], target: Folder, options
     if (entry) byFolder.set(folder, [...(byFolder.get(folder) ?? []), entry])
   }
   const failures: Failure[] = []
+  const total = await new Counter().count([...byFolder.values()].flat())
+  if (total) options.onTotal?.(total)
   let before = 0
   for (const [path, entries] of byFolder) {
     options.signal?.throwIfAborted()
     try {
       const folder = await folderAt(target, path ? path.split('/') : [])
       const onProgress: JobOptions['onProgress'] = (progress) => options.onProgress?.({ ...progress, files: before + progress.files })
-      failures.push(...(await copyEntries(entries, folder, { ...options, onProgress })))
+      failures.push(...(await copyEntries(entries, folder, { ...options, onProgress, onTotal: undefined })))
     } catch (error) {
       if (options.signal?.aborted || error instanceof DOMException) throw error
       failures.push({ name: path, reason: (error as Error).message })

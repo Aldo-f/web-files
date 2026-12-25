@@ -1,7 +1,7 @@
 import { t } from '@/i18n'
 import { markSecret } from './edits'
 import { DiskFolder, isNotEmpty, type Folder } from './folders'
-import { explainError, moveEntries, type Failure, type JobOptions, type Placed } from './operations'
+import { explainError, forParts, moveEntries, type Failure, type JobOptions, type Placed } from './operations'
 import { renameEntries } from './renameSeveral'
 import type { Level } from './search'
 import type { Trash } from './trash'
@@ -185,10 +185,11 @@ export function undoTogether(undos: [Undo, ...Undo[]]): Undo {
     spots: undos.flatMap(({ spots }) => spots),
     run: async (options) => {
       const failures: Failure[] = []
+      const each = forParts(options, undos.length)
       for (const undo of undos) {
         if (!undo.left()) continue
         try {
-          failures.push(...(await undo.run(options)))
+          failures.push(...(await undo.run(each)))
         } catch (error) {
           options.signal?.throwIfAborted()
           failures.push({ name: undo.at.names.at(-1) ?? undo.at.level.folder.name, reason: explainError(error) })

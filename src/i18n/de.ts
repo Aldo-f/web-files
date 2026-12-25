@@ -140,6 +140,13 @@ export const de: Messages = {
     blocked: 'Dieser Browser erlaubt keine Änderungen in diesem Ordner, daher kann die Datei nur angezeigt werden.',
   },
 
+  // How far a job is
+  doneOf: (done, total) => `${done} von ${total}`,
+  secondsLeft: 'Noch weniger als eine Minute',
+  minutesLeft: (minutes) => `Noch etwa ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'}`,
+  hoursLeft: (hours) => `Noch etwa ${hours} ${hours === 1 ? 'Stunde' : 'Stunden'}`,
+  keepConnected: 'Lassen Sie das Laufwerk angeschlossen, bis dies fertig ist.',
+
   // Types and sizes in the list
   type: 'Typ',
   atLeast: (size) => `mindestens ${size}`,
