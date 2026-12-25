@@ -653,7 +653,7 @@ describe('what comes from an archive with a password', () => {
     // Hardly gets smaller in a zip.
     const long = SECRET + Array.from({ length: 200 }, () => Math.random().toString(36).slice(2, 12)).join('')
     const tab = await openCopies({ 'a.txt': long, 'b.txt': long })
-    await zipInParts(tab, ['a.txt', 'b.txt'], 3000)
+    await zipInParts(tab, ['a.txt', 'b.txt'], 2300)
     expect(tab.names()).toEqual(expect.arrayContaining(['new 1 of 2.zip', 'new 2 of 2.zip']))
     await expectNothing(tab, /no backup of new 1 of 2\.zip and 1 other file,/)
   })
