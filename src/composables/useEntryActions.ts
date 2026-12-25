@@ -1,4 +1,4 @@
-import { Archive, Copy, Download, Files, FolderInput, Merge, ImageDown, PackagePlus, Pencil, ShieldCheck, Trash2, Undo2 } from '@lucide/vue'
+import { Archive, Copy, Download, Files, FolderInput, Merge, ImageDown, PackagePlus, TextCursorInput, ShieldCheck, Trash2, Undo2 } from '@lucide/vue'
 import type { FunctionalComponent } from 'vue'
 import { t } from '@/i18n'
 import { hasArchiveInside, isArchive } from '@/lib/archives'
@@ -74,7 +74,7 @@ export function entryActions(items: Entry[], dialogs: EntryDialogs): EntryAction
     !!sources && { id: 'pdf', icon: Files, label: pdfLabel, changes: true, run: () => dialogs.combine(sources, pdfLabel) },
     { id: 'copy', icon: Copy, label: t.value.copyTo, run: () => dialogs.copy(items) },
     { id: 'move', icon: FolderInput, label: t.value.moveTo, changes: true, run: () => dialogs.move(items) },
-    { id: 'rename', icon: Pencil, label: t.value.rename, key: 'F2', changes: true, run: () => dialogs.rename(items) },
+    { id: 'rename', icon: TextCursorInput, label: t.value.rename, key: 'F2', changes: true, run: () => dialogs.rename(items) },
     { id: 'delete', icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: t.value.deleteKey, changes: true, run: () => remove(items) },
     // After the others, so these stay in the bar when there is little room.
     !!convertible && { id: 'convert', icon: ImageDown, label: t.value.convertPictures, changes: true, run: () => dialogs.convert(convertible) },

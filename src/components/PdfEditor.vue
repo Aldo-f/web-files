@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, FileOutput, FilePlus, Hash, Images, PenLine, Plus, RotateCcw, RotateCw, Save, Trash2, Undo2 } from '@lucide/vue'
+import {
+  ArrowBigLeft, ArrowBigRight, FileOutput, FilePlus, Hash, Images, Plus, RotateCcw, RotateCw, Save, Signature, Trash2, Undo2,
+} from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { useFiles } from '@/composables/useFiles'
@@ -23,13 +25,15 @@ import PdfNumbers from './PdfNumbers.vue'
 import PdfPage from './PdfPage.vue'
 import PdfPictures from './PdfPictures.vue'
 import PdfStamp from './PdfStamp.vue'
+import ToolButton from './ToolButton.vue'
 import UnsavedText from './UnsavedText.vue'
 
 const THUMBNAIL_WIDTH = 280
 /** A longer list of pages is only counted in the name of a new file. */
 const MAX_LIST = 40
 
-const props = defineProps<{ file: File; saving: boolean }>()
+/** With `signs` someone came to write on a page, so the page for that comes first. */
+const props = defineProps<{ file: File; saving: boolean; signs?: boolean }>()
 const emit = defineEmits<{ change: [changed: boolean]; save: []; stamping: [isStamping: boolean] }>()
 const { savePdfCopy, savePictures } = useFiles()
 const { announcement, announce } = useAnnouncement()
@@ -108,6 +112,12 @@ onMounted(async () => {
     pdf.value = untouched = opened
     originalCount.value = opened.count
     choices.value = original()
+    if (!props.signs) return
+    if (choices.value.length === 1) stamp(choices.value[0]!.index)
+    else {
+      picksPage.value = true
+      announce(t.value.pickPage)
+    }
   } catch (error) {
     problem.value = () => explainError(error)
   }
@@ -117,6 +127,16 @@ onBeforeUnmount(() => {
   if (pdf.value !== untouched) pdf.value?.close()
   untouched?.close()
 })
+
+/** The next click on a page opens it to write on. */
+const picksPage = ref(false)
+
+function stamp(index: number) {
+  picksPage.value = false
+  // Also selected, so the button to go on with this page works afterwards.
+  selected.value = new Set([index])
+  stamping.value = index
+}
 
 const pageList = useTemplateRef('pageList')
 const addButton = useTemplateRef('addButton')
@@ -138,6 +158,7 @@ function toggle(index: number) {
 }
 
 function selectAll(select: boolean) {
+  picksPage.value = false
   selected.value = new Set(select ? choices.value.map(({ index }) => index) : [])
   rangeStart = null
 }
@@ -152,7 +173,8 @@ function selectUpTo(position: number, from: number) {
 }
 
 function click(event: MouseEvent, position: number) {
-  if (event.shiftKey) selectUpTo(position, position)
+  if (picksPage.value) stamp(choices.value[position]!.index)
+  else if (event.shiftKey) selectUpTo(position, position)
   else toggle(choices.value[position]!.index)
 }
 
@@ -317,7 +339,7 @@ function startOver() {
 
 function stopStamping() {
   stamping.value = null
-  giveFocus(() => addButton.value)
+  giveFocus(() => addButton.value?.$el)
 }
 
 function toggleExtract() {
@@ -344,7 +366,7 @@ async function showBlackedOut(pages: PageChoice[], isPart = false) {
 
 function closeResult() {
   result.value = null
-  giveFocus(() => addButton.value)
+  giveFocus(() => addButton.value?.$el)
 }
 
 async function saveBlackedOut() {
@@ -396,7 +418,7 @@ async function saveAsPictures(type: PictureType, dotsPerInch: number) {
 
 function stopPicturing() {
   picturing.value = false
-  giveFocus(() => picturesButton.value)
+  giveFocus(() => picturesButton.value?.$el)
 }
 
 async function makeFile(): Promise<File | null> {
@@ -467,7 +489,7 @@ defineExpose({ makeFile })
 
     <template v-if="pdf && stamping === null && !result && !picturing">
       <div class="selecting">
-        <p aria-live="polite">{{ positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
+        <p aria-live="polite">{{ picksPage ? t.pickPage : positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
         <button ref="selectButton" type="button" class="button" :disabled="positions.length === choices.length" @click="selectAll(true); giveFocus(() => clearButton)">{{ t.selectAll }}</button>
         <button ref="clearButton" type="button" class="button" :disabled="!positions.length" @click="selectAll(false); giveFocus(() => selectButton)">{{ t.clearSelection }}</button>
       </div>
@@ -526,42 +548,20 @@ defineExpose({ makeFile })
         </FilePicker>
         <p>{{ isWorking ? t.addingPages : t.addPagesHelp }}</p>
       </div>
-      <PdfNumbers v-if="isNumbering" v-model="numbering" @close="isNumbering = false; giveFocus(() => numbersButton)" />
+      <PdfNumbers v-if="isNumbering" v-model="numbering" @close="isNumbering = false; giveFocus(() => numbersButton?.$el)" />
 
       <footer>
-        <button type="button" class="icon-button" :title="t.rotateLeft" :aria-label="t.rotateLeft" :disabled="!positions.length" @click="rotate(-1)">
-          <RotateCcw aria-hidden="true" />
-        </button>
-        <button type="button" class="icon-button" :title="t.rotateRight" :aria-label="t.rotateRight" :disabled="!positions.length" @click="rotate(1)">
-          <RotateCw aria-hidden="true" />
-        </button>
-        <button type="button" class="icon-button" :title="t.moveEarlier" :aria-label="t.moveEarlier" :disabled="!positions.length" @click="moveEarlier">
-          <ArrowLeft aria-hidden="true" />
-        </button>
-        <button type="button" class="icon-button" :title="t.moveLater" :aria-label="t.moveLater" :disabled="!positions.length" @click="moveLater">
-          <ArrowRight aria-hidden="true" />
-        </button>
-        <button type="button" class="icon-button" :title="t.deletePages" :aria-label="t.deletePages" :disabled="!positions.length || positions.length === choices.length" @click="remove">
-          <Trash2 aria-hidden="true" />
-        </button>
-        <button ref="addButton" type="button" class="icon-button" :title="t.addToPage" :aria-label="t.addToPage" :disabled="positions.length !== 1" @click="stamping = choices[positions[0]!]!.index">
-          <PenLine aria-hidden="true" />
-        </button>
-        <button type="button" class="icon-button" :title="t.extractPages" :aria-label="t.extractPages" :aria-pressed="range !== null" @click="toggleExtract">
-          <FileOutput aria-hidden="true" />
-        </button>
-        <button type="button" class="icon-button" :title="t.addPages" :aria-label="t.addPages" :aria-expanded="isAdding" @click="isAdding = !isAdding">
-          <FilePlus aria-hidden="true" />
-        </button>
-        <button ref="numbersButton" type="button" class="icon-button" :title="t.pageNumbers" :aria-label="t.pageNumbers" :aria-expanded="isNumbering" @click="isNumbering = !isNumbering">
-          <Hash aria-hidden="true" />
-        </button>
-        <button ref="picturesButton" type="button" class="icon-button" :title="t.savePictures" :aria-label="t.savePictures" :disabled="!positions.length" @click="picturing = true">
-          <Images aria-hidden="true" />
-        </button>
-        <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!changed" @click="startOver">
-          <Undo2 aria-hidden="true" />
-        </button>
+        <ToolButton :icon="RotateCcw" :label="t.toolLabels.rotateLeft" :help="t.rotateLeft" :disabled="!positions.length" @click="rotate(-1)" />
+        <ToolButton :icon="RotateCw" :label="t.toolLabels.rotateRight" :help="t.rotateRight" :disabled="!positions.length" @click="rotate(1)" />
+        <ToolButton :icon="ArrowBigLeft" :label="t.toolLabels.earlier" :help="t.moveEarlier" :disabled="!positions.length" @click="moveEarlier" />
+        <ToolButton :icon="ArrowBigRight" :label="t.toolLabels.later" :help="t.moveLater" :disabled="!positions.length" @click="moveLater" />
+        <ToolButton :icon="Trash2" :label="t.toolLabels.delete" :help="t.deletePages" :disabled="!positions.length || positions.length === choices.length" @click="remove" />
+        <ToolButton ref="addButton" :icon="Signature" :label="t.toolLabels.stamp" :help="t.addToPage" :disabled="positions.length !== 1" @click="stamp(choices[positions[0]!]!.index)" />
+        <ToolButton :icon="FileOutput" :label="t.toolLabels.extract" :help="t.extractPages" :aria-pressed="range !== null" @click="toggleExtract" />
+        <ToolButton :icon="FilePlus" :label="t.addPages" :aria-expanded="isAdding" @click="isAdding = !isAdding" />
+        <ToolButton ref="numbersButton" :icon="Hash" :label="t.pageNumbers" :aria-expanded="isNumbering" @click="isNumbering = !isNumbering" />
+        <ToolButton ref="picturesButton" :icon="Images" :label="t.toolLabels.pictures" :help="t.savePictures" :disabled="!positions.length" @click="picturing = true" />
+        <ToolButton :icon="Undo2" :label="t.toolLabels.startOver" :help="t.startOver" :disabled="!changed" @click="startOver" />
         <span class="saving">
           <UnsavedText :shown="changed" />
           <button type="button" class="button primary" :disabled="!changed || saving || blackingOut || isWorking" @click="hasBoxes(choices) ? showBlackedOut(choices) : emit('save')">
