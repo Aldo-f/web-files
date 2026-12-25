@@ -450,7 +450,10 @@ interface Build extends ZipOptions {
 
 async function addAll(build: Build, entries: Entry[], path: string) {
   const { writer, signal, onSkip, onUnnamed, originals } = build
-  for (const entry of entries) {
+  // An e-book reader looks for this file at the start.
+  const isFirst = ({ name }: Entry) => !path && name === 'mimetype'
+  const sorted = originals ? [...entries.filter(isFirst), ...entries.filter((entry) => !isFirst(entry))] : entries
+  for (const entry of sorted) {
     signal?.throwIfAborted()
     if (entry.kind === 'directory') {
       const folder = await entry.open()

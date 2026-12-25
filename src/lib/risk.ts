@@ -55,6 +55,9 @@ const SIGNATURES: [Type, number[]][] = [
   ['jpg', [0xff, 0xd8, 0xff]],
   ['gif', [0x47, 0x49, 0x46, 0x38]],
   ['zip', [0x50, 0x4b, 0x03, 0x04]],
+  // An empty zip, and the first part of a split one.
+  ['zip', [0x50, 0x4b, 0x05, 0x06]],
+  ['zip', [0x50, 0x4b, 0x07, 0x08]],
   ['rar', [0x52, 0x61, 0x72, 0x21]],
   ['7z', [0x37, 0x7a, 0xbc, 0xaf]],
   ['gz', [0x1f, 0x8b]],
@@ -108,7 +111,7 @@ export function nameRisk(name: string): Risk | null {
   return MACROS.has(extension) ? { level: 'caution', reason: 'macros' } : null
 }
 
-function detectType(head: Uint8Array): Type | null {
+export function detectType(head: Uint8Array): Type | null {
   const match = SIGNATURES.find(([, bytes]) => bytes.every((byte, index) => head[index] === byte))
   if (match) return match[0]
   const start = new TextDecoder().decode(head).trimStart().toLowerCase()

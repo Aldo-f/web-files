@@ -273,6 +273,10 @@ export const de: Messages = {
     'Sie können die Dateien in diesem Ordner ansehen, aber dieser Browser erlaubt hier keine Änderungen. Vielleicht hat der Administrator dieses PCs das so eingestellt.',
   foldersBlocked:
     'Dieser Browser lässt Websites keine Ordner öffnen. Vielleicht hat der Administrator dieses PCs das so eingestellt. „Dateien öffnen“ und „Downloads ansehen“ funktionieren weiterhin.',
+  splitArchive: (part) =>
+    `Das ist ${part ? `Teil ${part}` : 'ein Teil'} eines geteilten Archivs. Alle Teile werden benötigt, und das kann hier nicht geöffnet werden. Fügen Sie sie zuerst mit 7-Zip zusammen.`,
+  webPageArchive: 'Das ist eine Webseite, kein Archiv. Vielleicht wollte die Website, dass Sie sich anmelden, oder sie zeigte einen Fehler. Öffnen Sie die Website und laden Sie die Datei erneut herunter.',
+  openAsArchive: 'Als Archiv öffnen',
   zipDamaged: 'Das Archiv ist möglicherweise beschädigt oder nicht vollständig heruntergeladen. Laden Sie es erneut herunter, oder bitten Sie den Absender um eine neue Kopie.',
   zipSourceGone:
     'Das Original wurde nach dem Öffnen vielleicht geändert, ersetzt oder gelöscht. Deshalb kann diese ZIP-Datei nicht erstellt werden. Die Dateien, die Sie darin bearbeitet haben, können Sie noch herunterladen.',

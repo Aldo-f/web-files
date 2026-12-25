@@ -273,6 +273,10 @@ export const fr: Messages = {
     'Vous pouvez consulter les fichiers de ce dossier, mais ce navigateur n’y autorise pas de modifications. L’administrateur de ce PC l’a peut-être configuré ainsi.',
   foldersBlocked:
     'Ce navigateur ne permet pas aux sites d’ouvrir des dossiers. L’administrateur de ce PC l’a peut-être configuré ainsi. Vous pouvez toujours utiliser Ouvrir des fichiers et Voir les téléchargements.',
+  splitArchive: (part) =>
+    `Il s’agit ${part ? `de la partie ${part}` : 'd’une partie'} d’une archive fractionnée. Toutes les parties sont nécessaires, et cela ne peut pas être ouvert ici. Assemblez-les d’abord avec 7-Zip.`,
+  webPageArchive: 'Il s’agit d’une page web, pas d’une archive. Le site vous a peut-être demandé de vous connecter, ou a affiché une erreur. Ouvrez ce site et téléchargez-la à nouveau.',
+  openAsArchive: 'Ouvrir comme archive',
   zipDamaged: 'L’archive est peut-être endommagée ou son téléchargement est incomplet. Téléchargez-la à nouveau, ou demandez une nouvelle copie à l’expéditeur.',
   zipSourceGone:
     'L’original a peut-être été modifié, remplacé ou supprimé après son ouverture. Ce fichier ZIP ne peut donc pas être créé. Vous pouvez toujours télécharger les fichiers que vous y avez modifiés.',

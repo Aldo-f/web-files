@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import {
-  Archive, Check, ChevronUp, Copy, Download, Files, FolderInput, PackagePlus, Pencil, Trash2, Undo2, X,
+  Archive, Check, ChevronUp, Copy, Download, Files, FolderInput, FolderOpen, PackagePlus, Pencil, Trash2, Undo2, X,
 } from '@lucide/vue'
 import {
   computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type FunctionalComponent,
 } from 'vue'
 import { useFiles } from '@/composables/useFiles'
 import { t } from '@/i18n'
-import { isArchive } from '@/lib/archives'
+import { hasArchiveInside, isArchive } from '@/lib/archives'
 import type { Entry, FileEntry } from '@/lib/folders'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
 
@@ -25,7 +25,7 @@ const emit = defineEmits<{
   restore: [items: Entry[]]
 }>()
 
-const { selection, selected, inTrash, downloadItems, createZip, rename, remove } = useFiles()
+const { selection, selected, inTrash, open, downloadItems, createZip, rename, remove } = useFiles()
 
 const selectedZip = computed(() => {
   const [entry, ...others] = selection.value
@@ -52,6 +52,7 @@ const actions = computed<Action[]>(() => {
     ...(zip ? [{ icon: Archive, label: t.value.extract, run: () => emit('extract', zip) }] : []),
     { icon: Download, label: items.length > 1 ? t.value.downloadAsZip : t.value.download, short: t.value.download, run: () => downloadItems(items) },
     { icon: PackagePlus, label: t.value.createZip, changes: true, run: () => createZip(items) },
+    ...(items.length === 1 && hasArchiveInside(first) ? [{ icon: FolderOpen, label: t.value.openAsArchive, run: () => open(first, true) }] : []),
     ...(sources ? [{ icon: Files, label: pdfLabel, changes: true, run: () => emit('combine', sources, pdfLabel) }] : []),
     { icon: Copy, label: t.value.copyTo, run: () => emit('copy', items) },
     { icon: FolderInput, label: t.value.moveTo, changes: true, run: () => emit('move', items) },

@@ -274,6 +274,10 @@ export const nl: Messages = {
     'Je kunt de bestanden in deze map bekijken, maar deze browser staat hier geen wijzigingen toe. Misschien heeft de beheerder van deze pc dat ingesteld.',
   foldersBlocked:
     'Deze browser laat sites geen mappen openen. Misschien heeft de beheerder van deze pc dat ingesteld. Bestanden openen en Downloads bekijken werken wel.',
+  splitArchive: (part) =>
+    `Dit is ${part ? `deel ${part}` : 'een deel'} van een gesplitst archief. Alle delen zijn nodig, en dat kan hier niet worden geopend. Voeg ze eerst samen met 7-Zip.`,
+  webPageArchive: 'Dit is een webpagina, geen archief. Misschien vroeg de site om in te loggen, of gaf die een fout. Open die site en download het opnieuw.',
+  openAsArchive: 'Openen als archief',
   zipDamaged: 'Misschien is het archief beschadigd of niet volledig gedownload. Download het opnieuw, of vraag de afzender om een nieuwe kopie.',
   zipSourceGone:
     'Het origineel is misschien gewijzigd, vervangen of verwijderd nadat je het opende, dus deze zip kan niet worden gemaakt. De bestanden die je erin hebt bewerkt, kun je nog wel downloaden.',
