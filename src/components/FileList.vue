@@ -4,6 +4,7 @@ import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { entryActions, type EntryAction, type EntryDialogs } from '@/composables/useEntryActions'
 import { useDropPlaces, useEntryDrag, type DropPlace } from '@/composables/useEntryDrag'
 import { useFiles } from '@/composables/useFiles'
+import { useFolderSizes } from '@/composables/useFolderSizes'
 import { useLongPress } from '@/composables/useLongPress'
 import { t } from '@/i18n'
 import { successor } from '@/lib/focus'
@@ -32,6 +33,7 @@ const props = defineProps<{ search: string; grid: boolean; dialogs: EntryDialogs
 const emit = defineEmits<{ searchBelow: [] }>()
 const { entries, editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, remove } =
   useFiles()
+const { sizesHere, counting } = useFolderSizes()
 const locked = computed(() => !!archive.value?.locked)
 
 // Newest first, because checking recent downloads is the main job.
@@ -41,8 +43,12 @@ const limit = ref(PAGE)
 
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
 
-const sortValue = (entry: Entry) =>
-  column.value === 'name' || entry.kind === 'directory' ? 0 : Number(entry[column.value] ?? 0)
+function sortValue(entry: Entry): number {
+  if (column.value === 'name') return 0
+  if (entry.kind === 'file') return Number(entry[column.value] ?? 0)
+  // Not while counting, because then folders would keep changing places.
+  return column.value === 'size' && !counting.value ? (sizesHere.value.get(entry.name)?.size ?? 0) : 0
+}
 
 function compare(a: Entry, b: Entry): number {
   if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1
@@ -127,7 +133,11 @@ function keepTextUnselected(event: MouseEvent) {
 }
 
 const details = (entry: Entry) => {
-  if (entry.kind === 'directory') return t.value.folder
+  if (entry.kind === 'directory') {
+    const known = sizesHere.value.get(entry.name)
+    if (!known) return t.value.folder
+    return known.isComplete ? formatSize(known.size) : t.value.sizeSoFar(formatSize(known.size))
+  }
   if (entry.size !== null) return formatSize(entry.size)
   return extensionOf(entry.name).toUpperCase() || t.value.file
 }

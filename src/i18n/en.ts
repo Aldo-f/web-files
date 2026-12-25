@@ -139,6 +139,21 @@ export const en = {
     blocked: 'This browser doesn’t allow changes in this folder, so the file can only be viewed.',
   },
 
+  // Folder sizes
+  folderSizes: 'Folder sizes',
+  countingSizes: 'Counting folder sizes',
+  sizeSoFar: (size: string) => `≥ ${size}`,
+  sizesTotal: (files: string, size: string) => `${files} ${files === '1' ? 'file' : 'files'}, ${size}.`,
+  sizesStopped: 'Stopped, so some folders are incomplete (≥).',
+  sizesOutdated: 'Something may have changed since.',
+  sizesSkipped: (count: number) => (count === 1 ? '1 file or folder could not be read.' : `${count} files or folders could not be read.`),
+  sizesDeleted: (size: string, folder: string) => `“${folder}” takes ${size} of it.`,
+  countAgain: 'Count again',
+  largestFiles: 'Largest files',
+  noLargestFiles: 'There are no files to show yet.',
+  closeSizes: 'Close folder sizes',
+  deleteNamed: (name: string) => `Delete ${name}`,
+
   // Any file as text
   showAsText: 'Show as text',
   showBytes: 'Show bytes',

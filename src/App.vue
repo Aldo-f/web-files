@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  Archive, ChevronRight, CopyCheck, Download, FilePlus, Files, FolderPlus, HardDrive, LayoutGrid, List, RefreshCw, Save, Trash2,
+  Archive, ChevronRight, ChartBarDecreasing, CopyCheck, Download, FilePlus, Files, FolderPlus, HardDrive, LayoutGrid, List, RefreshCw, Save, Trash2,
   TriangleAlert, Undo2, X,
 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
@@ -15,6 +15,8 @@ import FileList from '@/components/FileList.vue'
 import FileName from '@/components/FileName'
 import FilePane from '@/components/FilePane.vue'
 import FilePicker from '@/components/FilePicker.vue'
+import FolderSizes from '@/components/FolderSizes.vue'
+import LargestFiles from '@/components/LargestFiles.vue'
 import ListProblem from '@/components/ListProblem.vue'
 import LocationList from '@/components/LocationList.vue'
 import QuestionDialog from '@/components/QuestionDialog.vue'
@@ -28,6 +30,7 @@ import type { EntryDialogs } from '@/composables/useEntryActions'
 import { useDialogs } from '@/composables/useDialogs'
 import { useDropPlaces, type DropPlace } from '@/composables/useEntryDrag'
 import { useFiles, type Level } from '@/composables/useFiles'
+import { useFolderSizes } from '@/composables/useFolderSizes'
 import { useFocus } from '@/composables/useFocus'
 import { useListAnnouncements } from '@/composables/useListAnnouncements'
 import { t } from '@/i18n'
@@ -41,6 +44,7 @@ import { onMissingPart } from '@/lib/parts'
 import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
+const folderSizes = useFolderSizes()
 const { ask } = useDialogs()
 useBackButton()
 const { current, path, here, archive, archiveChanged, selection, selected, listProblem, opened, loading, job, notice, unsaved, inTrash, atTrashTop, incomplete, unnamed, downloadsToCheck, downloadNotes } = files
@@ -130,6 +134,10 @@ watch([path, files.entries, notice], async () => {
 
 /** The list makes place for results from subfolders, which can't be ticked. */
 const searchesBelow = computed(() => below.value && !!search.value.trim())
+const wantsLargest = ref(false)
+const showsLargest = computed(() => wantsLargest.value && folderSizes.applies.value && !searchesBelow.value)
+// Opening one of them goes to its folder.
+watch(files.path, () => (wantsLargest.value = false))
 watch(searchesBelow, (is) => {
   if (is) selected.value = new Set()
 })
@@ -475,6 +483,9 @@ onBeforeUnmount(() => {
               <button v-if="!inTrash" type="button" class="button" @click="isFindingCopies = true">
                 <CopyCheck aria-hidden="true" />{{ t.findDuplicates }}
               </button>
+              <button v-if="!folderSizes.applies.value" type="button" class="button" @click="folderSizes.count">
+                <ChartBarDecreasing aria-hidden="true" />{{ t.folderSizes }}
+              </button>
               <span class="view" role="group" :aria-label="t.view">
                 <button type="button" class="icon-button" :title="t.listView" :aria-label="t.listView" :aria-pressed="!grid" @click="showGrid(false)">
                   <List aria-hidden="true" />
@@ -489,8 +500,10 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
+          <FolderSizes v-if="folderSizes.applies.value && !listProblem" v-model:largest="wantsLargest" />
           <ListProblem v-if="listProblem" @remove="removeLocation" />
           <SearchResults v-else-if="searchesBelow" :search="search" :refreshes="refreshes" />
+          <LargestFiles v-else-if="showsLargest" :blocked="isFolderBlocked" />
           <FileList v-else ref="list" :search="search" :grid="grid" :dialogs="dialogs" :blocked="isFolderBlocked" @search-below="searchBelow" />
         </template>
 
@@ -501,7 +514,7 @@ onBeforeUnmount(() => {
         v-if="here"
         :inert="!!job"
         :blocked="isFolderBlocked"
-        :can-tick="!searchesBelow && files.entries.value.length > 0"
+        :can-tick="!searchesBelow && !showsLargest && files.entries.value.length > 0"
         :dialogs="dialogs"
       />
 

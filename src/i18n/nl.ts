@@ -140,6 +140,21 @@ export const nl: Messages = {
     blocked: 'Deze browser staat geen wijzigingen toe in deze map. Je kunt het bestand alleen bekijken.',
   },
 
+  // Folder sizes
+  folderSizes: 'Mapgroottes',
+  countingSizes: 'Mapgroottes tellen',
+  sizeSoFar: (size) => `≥ ${size}`,
+  sizesTotal: (files, size) => `${files} ${files === '1' ? 'bestand' : 'bestanden'}, ${size}.`,
+  sizesStopped: 'Gestopt, dus sommige mappen zijn onvolledig (≥).',
+  sizesOutdated: 'Er is sindsdien misschien iets veranderd.',
+  sizesSkipped: (count) => (count === 1 ? '1 bestand of map kon niet worden gelezen.' : `${count} bestanden of mappen konden niet worden gelezen.`),
+  sizesDeleted: (size, folder) => `“${folder}” neemt daarvan ${size} in.`,
+  countAgain: 'Opnieuw tellen',
+  largestFiles: 'Grootste bestanden',
+  noLargestFiles: 'Er zijn nog geen bestanden om te tonen.',
+  closeSizes: 'Mapgroottes sluiten',
+  deleteNamed: (name) => `${name} verwijderen`,
+
   // Any file as text
   showAsText: 'Als tekst tonen',
   showBytes: 'Bytes tonen',

@@ -139,6 +139,21 @@ export const fr: Messages = {
     blocked: 'Ce navigateur n’autorise pas de modifications dans ce dossier, le fichier ne peut donc être que consulté.',
   },
 
+  // Folder sizes
+  folderSizes: 'Taille des dossiers',
+  countingSizes: 'Calcul de la taille des dossiers',
+  sizeSoFar: (size) => `≥ ${size}`,
+  sizesTotal: (files, size) => `${files} ${files === '0' || files === '1' ? 'fichier' : 'fichiers'}, ${size}.`,
+  sizesStopped: 'Arrêté, certains dossiers sont donc incomplets (≥).',
+  sizesOutdated: 'Quelque chose a peut-être changé depuis.',
+  sizesSkipped: (count) => (count === 1 ? '1 fichier ou dossier n’a pas pu être lu.' : `${count} fichiers ou dossiers n’ont pas pu être lus.`),
+  sizesDeleted: (size, folder) => `« ${folder} » en occupe ${size}.`,
+  countAgain: 'Recalculer',
+  largestFiles: 'Fichiers les plus gros',
+  noLargestFiles: 'Il n’y a pas encore de fichiers à afficher.',
+  closeSizes: 'Fermer la taille des dossiers',
+  deleteNamed: (name) => `Supprimer ${name}`,
+
   // Any file as text
   showAsText: 'Afficher comme texte',
   showBytes: 'Afficher les octets',
