@@ -59,12 +59,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
       for (const button of [null, 'Edit pages']) {
         if (button) await page.getByRole('button', { name: button }).click()
         const sheet = page.locator('.page:has(canvas)')
-        await expect(sheet).toHaveCount(1)
-        const { x, y, height } = (await sheet.boundingBox())!
-        const clip = { x: Math.round(x) - 5, y: y + height / 2, width: 10, height: 2 }
-        const strip = await page.screenshot({ clip })
-        const found = await lightnessIn(page, strip, Array.from({ length: 10 }, (_, index) => [(index + 0.5) / 10, 0.5]))
-        expect(Math.max(...found) - Math.min(...found)).toBeGreaterThan(100)
+        // The page of the view before can still be there for a moment.
+        await expect(async () => {
+          await expect(sheet).toHaveCount(1)
+          const { x, y, height } = (await sheet.boundingBox())!
+          const clip = { x: Math.round(x) - 5, y: y + height / 2, width: 10, height: 2 }
+          const strip = await page.screenshot({ clip })
+          const found = await lightnessIn(page, strip, Array.from({ length: 10 }, (_, index) => [(index + 0.5) / 10, 0.5]))
+          expect(Math.max(...found) - Math.min(...found)).toBeGreaterThan(100)
+        }).toPass({ timeout: 10_000 })
       }
     })
 
