@@ -130,6 +130,7 @@ export const en = {
   cantShow: (reason: string) => `Can’t show this file. ${reason}`,
   onlySound:
     'The browser can only play the sound of this video, or the video has only sound. If there should be a picture, open it in another program.',
+  lacksSound: 'The browser can’t play the sound of this video. Open it in another program to hear it.',
   previewFailed: 'The browser can’t show this file. It may be damaged, or not be the kind of file its name says. Download it to try another program.',
   viewOnly: {
     large: (limit: string) => `This file is large, so only the first ${limit} is shown.`,

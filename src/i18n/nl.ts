@@ -131,6 +131,7 @@ export const nl: Messages = {
   cantShow: (reason) => `Dit bestand kan niet worden getoond. ${reason}`,
   onlySound:
     'De browser kan alleen het geluid van deze video afspelen, of de video heeft alleen geluid. Open de video in een ander programma als er beeld bij hoort.',
+  lacksSound: 'De browser kan het geluid van deze video niet afspelen. Open de video in een ander programma om het te horen.',
   previewFailed: 'De browser kan dit bestand niet tonen. Misschien is het beschadigd, of is het een ander soort bestand dan de naam zegt. Download het om een ander programma te proberen.',
   viewOnly: {
     large: (limit) => `Dit bestand is groot. Alleen de eerste ${limit} wordt getoond.`,
