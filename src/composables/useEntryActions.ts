@@ -65,9 +65,10 @@ export function entryActions(items: Entry[], dialogs: EntryDialogs): EntryAction
     { id: 'copy', icon: Copy, label: t.value.copyTo, run: () => dialogs.copy(items) },
     { id: 'move', icon: FolderInput, label: t.value.moveTo, changes: true, run: () => dialogs.move(items) },
     { id: 'rename', icon: Pencil, label: t.value.rename, key: 'F2', changes: true, run: () => dialogs.rename(items) },
+    { id: 'delete', icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: t.value.deleteKey, changes: true, run: () => remove(items) },
+    // After the others, so these stay in the bar when there is little room.
     !!convertible && { id: 'convert', icon: ImageDown, label: t.value.convertPictures, changes: true, run: () => dialogs.convert(convertible) },
     !!pictures && { id: 'details', icon: ShieldCheck, label: t.value.copyWithoutDetails(items.length), changes: true, run: () => copyWithoutDetails(pictures) },
-    { id: 'delete', icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: t.value.deleteKey, changes: true, run: () => remove(items) },
   ]
   return actions.filter((action) => action !== false)
 }
