@@ -639,6 +639,8 @@ describe('what comes from an archive with a password', () => {
     const [top] = tab.files.path.value
     await tab.files.transfer('copy', [first!, ...others].map((name) => find(tab, name)), top!.folder, top!)
     await tab.files.goUp(0)
+    // Otherwise the next message can be about these as well.
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of/))
     return tab
   }
 
