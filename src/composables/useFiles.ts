@@ -3,6 +3,7 @@ import { t } from '@/i18n'
 import { ArchiveError, isArchive, MEMORY_LIMIT, openArchive } from '@/lib/archives'
 import { canChoosePlace, choosePlace, download, downloadedName, type Place, writeTo } from '@/lib/download'
 import type { Dropped } from '@/lib/drop'
+import { type ConvertChoices, ConvertError, convertPicture, ENDINGS } from '@/lib/convert'
 import { asEdited, type Edit, editsOf, filesIn, type FoundFile, isEdited, markNew } from '@/lib/edits'
 import {
   AccessLostError,
@@ -19,7 +20,7 @@ import {
   versionOf,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
-import { formatSize, nameProblem, NameSet, safeName, withEnding as withNameEnding } from '@/lib/names'
+import { formatSize, nameProblem, NameSet, safeName, withEnding as withNameEnding, splitName, withEnding } from '@/lib/names'
 import {
   copyEntries,
   deleteEntries,
@@ -1910,12 +1911,18 @@ async function savePdfCopy(suggestion: string, make: (name: string) => Promise<F
 }
 
 /** Saves pictures of pages next to the open file, or in a new folder when there are more. */
+function pictureProblem(error: unknown) {
+  if (error instanceof ConvertError) return t.value.convertProblems[error.problem]
+  return error instanceof NoPictureError ? t.value.notAPicture : explainError(error)
+}
+
+/** Makes a new picture from each file, next to it. */
 async function newPictures(
   items: FileEntry[],
   label: string,
   done: (made: string[]) => string,
   nameFor: (name: string) => string,
-  change: (file: File, name: string) => Promise<File | null>,
+  change: (file: File, name: string, signal?: AbortSignal) => Promise<File | null>,
 ) {
   const folder = here.value
   if (!folder || (await explainsBlocked(folder)) || !(await mayUse(items)) || !(await unlocked(archive.value))) return
@@ -1932,10 +1939,10 @@ async function newPictures(
       onProgress?.({ name: item.name, files: index })
       let file: File | null
       try {
-        file = await change(await item.read(signal), nameFor(item.name))
+        file = await change(await item.read(signal), nameFor(item.name), signal)
       } catch (error) {
         signal?.throwIfAborted()
-        failures.push({ name: item.name, reason: error instanceof NoPictureError ? t.value.notAPicture : explainError(error) })
+        failures.push({ name: item.name, reason: pictureProblem(error) })
         continue
       }
       if (!file) continue
@@ -1945,6 +1952,25 @@ async function newPictures(
     }
     return failures
   })
+}
+
+function convertPictures(items: FileEntry[], choices: ConvertChoices) {
+  let [before, after] = [0, 0]
+  return newPictures(
+    items,
+    t.value.convertingPictures,
+    (made) => t.value.picturesConverted(made.length, made[0] ?? '', formatSize(before), formatSize(after)),
+    (name) => {
+      const converted = withEnding(splitName(name).base, ENDINGS[choices.type])
+      return converted === name ? withEnding(t.value.convertedName(splitName(name).base), ENDINGS[choices.type]) : converted
+    },
+    async (file, name, signal) => {
+      const { blob } = await convertPicture({ ...choices, file }, signal)
+      before += file.size
+      after += blob.size
+      return new File([blob], name, { type: blob.type })
+    },
+  )
 }
 
 /** Puts a copy without hidden details next to each picture that has them. */
@@ -2289,5 +2315,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, savePictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

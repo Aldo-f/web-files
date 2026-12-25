@@ -542,6 +542,35 @@ export const de: Messages = {
   },
   notAPicture: 'Das ist kein JPG-, PNG- oder WebP-Bild, oder es ist beschädigt.',
 
+  // Converting and shrinking images
+  convertPictures: 'Umwandeln oder verkleinern',
+  picturesTogether: (count, size) => `${count} Bilder, zusammen ${size}.`,
+  format: 'Format',
+  longestSide: 'Längste Seite in Pixeln',
+  asItIs: 'Unverändert',
+  fileSize: 'Dateigröße',
+  byQuality: 'Nach Qualität',
+  quality: 'Qualität',
+  qualities: { high: 'Hoch', normal: 'Normal', low: 'Niedrig' },
+  atMost: 'Höchstens',
+  megabytes: 'Höchstens, in MB',
+  sizeBecomes: (before, after) => `Vorher ${before}, nachher ${after}.`,
+  pixels: (width, height) => `${width} mal ${height} Pixel.`,
+  calculatingSize: 'Die neue Größe wird berechnet…',
+  convertHelp: 'Sie erhalten neue Dateien ohne Datum, Kamera und Ort. Die Originale bleiben.',
+  becomesWhite: 'Durchsichtige Teile werden in einem JPG weiß.',
+  makeCopies: (count) => (count === 1 ? 'Kopie erstellen' : `${count} Kopien erstellen`),
+  convertedName: (name) => `${name} (kleiner)`,
+  convertingPictures: 'Bilder werden umgewandelt',
+  picturesConverted: (count, name, before, after) =>
+    `${count === 1 ? `${name} wurde gespeichert.` : `${count} Bilder gespeichert.`} Vorher ${before}, nachher ${after}.`,
+  convertProblems: {
+    damaged: 'Der Browser kann dieses Bild nicht lesen. Vielleicht ist es beschädigt.',
+    large: 'Dieses Bild ist zu groß, um es hier umzuwandeln. Wählen Sie eine kürzere längste Seite.',
+    animated: 'Dieses Bild ist animiert. Es wurde ausgelassen, weil nur das erste Einzelbild bleiben würde.',
+    impossible: 'Dieses Bild kann nicht so klein werden. Erlauben Sie eine größere Datei oder wählen Sie ein anderes Format.',
+  },
+
   // Editing PDFs
   combinePdfs: 'PDFs zusammenführen',
   createPdf: 'PDF erstellen',

@@ -542,6 +542,35 @@ export const fr: Messages = {
   },
   notAPicture: 'Ce n’est pas une image JPG, PNG ou WebP, ou elle est endommagée.',
 
+  // Converting and shrinking images
+  convertPictures: 'Convertir ou réduire',
+  picturesTogether: (count, size) => `${count} images, ${size} au total.`,
+  format: 'Format',
+  longestSide: 'Côté le plus long en pixels',
+  asItIs: 'Inchangé',
+  fileSize: 'Taille du fichier',
+  byQuality: 'Selon la qualité',
+  quality: 'Qualité',
+  qualities: { high: 'Élevée', normal: 'Normale', low: 'Basse' },
+  atMost: 'Au maximum',
+  megabytes: 'Au maximum, en Mo',
+  sizeBecomes: (before, after) => `Avant ${before}, après ${after}.`,
+  pixels: (width, height) => `${width} sur ${height} pixels.`,
+  calculatingSize: 'Calcul de la nouvelle taille…',
+  convertHelp: 'Vous obtenez de nouveaux fichiers sans la date, l’appareil et le lieu. Les originaux restent.',
+  becomesWhite: 'Les parties transparentes deviennent blanches dans un JPG.',
+  makeCopies: (count) => (count === 1 ? 'Créer une copie' : `Créer ${count} copies`),
+  convertedName: (name) => `${name} (réduit)`,
+  convertingPictures: 'Conversion des images',
+  picturesConverted: (count, name, before, after) =>
+    `${count === 1 ? `${name} a été enregistré.` : `${count} images ont été enregistrées.`} Avant ${before}, après ${after}.`,
+  convertProblems: {
+    damaged: 'Le navigateur ne peut pas lire cette image. Elle est peut-être endommagée.',
+    large: 'Cette image est trop grande pour être convertie ici. Choisissez un côté plus court.',
+    animated: 'Cette image est animée. Elle a été ignorée, car seule sa première image serait conservée.',
+    impossible: 'Cette image ne peut pas devenir aussi petite. Autorisez un fichier plus grand ou choisissez un autre format.',
+  },
+
   // Editing PDFs
   combinePdfs: 'Fusionner les PDF',
   createPdf: 'Créer un PDF',
