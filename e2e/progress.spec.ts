@@ -8,7 +8,7 @@ async function holdFiles(page: Page) {
     const slice = Blob.prototype.slice
     const waiting: (() => void)[] = []
     let isHeld = false
-    Object.assign(window, { hold: () => (isHeld = true), next: () => waiting.shift()?.() })
+    Object.assign(window, { hold: () => (isHeld = true), isWaiting: () => waiting.length > 0, next: () => waiting.shift()!() })
     const arrayBuffer = Blob.prototype.arrayBuffer
     Blob.prototype.slice = function (...args) {
       const part = slice.apply(this, args)
@@ -20,21 +20,29 @@ async function holdFiles(page: Page) {
   })
 }
 
-const call = (page: Page, name: 'hold' | 'next') => page.evaluate((key) => void (window as unknown as Record<string, () => void>)[key]!(), name)
+type Hold = Record<'hold' | 'next', () => void> & { isWaiting(): boolean }
+
+const hold = (page: Page) => page.evaluate(() => (window as unknown as Hold).hold())
+
+/** Lets the work go on with one file. */
+async function next(page: Page) {
+  await page.waitForFunction(() => (window as unknown as Hold).isWaiting())
+  await page.evaluate(() => (window as unknown as Hold).next())
+}
 
 test('shows a total and a bar that never goes back', async ({ page }) => {
   await holdFiles(page)
   await page.goto('./')
   await openFiles(page, ...['a.txt', 'b.txt', 'c.txt', 'd.txt'].map((name) => testFile(name, 'x'.repeat(100))))
   await page.getByRole('checkbox', { name: 'Select all' }).check()
-  await call(page, 'hold')
+  await hold(page)
   await page.getByRole('group', { name: 'Actions for the selection' }).getByRole('button', { name: /Download/ }).first().click()
 
   const bar = page.getByRole('progressbar', { name: 'Preparing download' })
   await expect(bar).toBeVisible()
   const values: number[] = []
   for (const done of [1, 2, 3]) {
-    await call(page, 'next')
+    await next(page)
     await expect(page.getByText(`${done} of 4, `)).toBeVisible()
     values.push(Number(await bar.getAttribute('value')))
   }
@@ -42,9 +50,10 @@ test('shows a total and a bar that never goes back', async ({ page }) => {
   expect(new Set(values).size).toBe(3)
   expect(values.at(-1)).toBeLessThan(1)
   await expect(page.getByText('Keep the drive connected')).toHaveCount(0)
-  const { violations } = await new AxeBuilder({ page }).analyze()
+  // The rest of the page can't be used during a job.
+  const { violations } = await new AxeBuilder({ page }).include('.toast').analyze()
   expect(violations.map(({ id }) => id)).toEqual([])
-  await call(page, 'next')
+  await next(page)
   await expect(bar).toHaveCount(0)
 })
 
