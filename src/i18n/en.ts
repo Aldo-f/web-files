@@ -139,6 +139,14 @@ export const en = {
     blocked: 'This browser doesn’t allow changes in this folder, so the file can only be viewed.',
   },
 
+  // New files and pasting
+  newText: 'New text file',
+  newTextBody: 'Without an ending such as .md, it becomes a .txt file.',
+  createText: 'Create file',
+  undoCreateFile: (name: string) => `Undo new file ${name}`,
+  pastedText: 'Pasted text',
+  screenshot: 'Screenshot',
+
   // Folder sizes
   folderSizes: 'Folder sizes',
   countingSizes: 'Counting folder sizes',
@@ -430,6 +438,7 @@ export const en = {
     notEmpty: 'The folder isn’t empty, so it stays.',
     notReadable: 'It can’t be read. It may have changed, or another program is using it.',
     refusedName: (name: string) => `The browser doesn’t let sites create “${name}”. Do this in your file manager.`,
+    changedSince: 'You changed it since, so it stays.',
     changed: 'Another program changed it in the meantime.',
     inUse: 'It can’t be changed. If another program is using it, close that program and try again. Otherwise the file, folder or disk may be read-only or write-protected.',
     noReadAccess: 'This folder can’t be read. You may not have access to it on this PC. Check that in your file manager.',

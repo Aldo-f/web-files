@@ -139,6 +139,14 @@ export const fr: Messages = {
     blocked: 'Ce navigateur n’autorise pas de modifications dans ce dossier, le fichier ne peut donc être que consulté.',
   },
 
+  // New files and pasting
+  newText: 'Nouveau fichier texte',
+  newTextBody: 'Sans extension, comme .md, il devient un fichier .txt.',
+  createText: 'Créer le fichier',
+  undoCreateFile: (name) => `Annuler le nouveau fichier ${name}`,
+  pastedText: 'Texte collé',
+  screenshot: 'Capture d’écran',
+
   // Folder sizes
   folderSizes: 'Taille des dossiers',
   countingSizes: 'Calcul de la taille des dossiers',
@@ -430,6 +438,7 @@ export const fr: Messages = {
     notEmpty: 'Le dossier n’est pas vide, il reste donc en place.',
     notReadable: 'La lecture est impossible. Le fichier a peut-être été modifié, ou un autre programme est en train de l’utiliser.',
     refusedName: (name: string) => `Le navigateur ne laisse pas les sites créer « ${name} ». Faites-le dans votre gestionnaire de fichiers.`,
+    changedSince: 'Vous l’avez modifié depuis, il reste donc en place.',
     changed: 'Un autre programme l’a modifié entre-temps.',
     inUse: 'La modification est impossible. Si un autre programme l’utilise, fermez ce programme et réessayez. Sinon, le fichier, le dossier ou le disque est peut-être en lecture seule ou protégé en écriture.',
     noReadAccess: 'Ce dossier ne peut pas être lu. Vous n’y avez peut-être pas accès sur ce PC. Vérifiez-le dans votre gestionnaire de fichiers.',

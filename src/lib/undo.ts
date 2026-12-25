@@ -137,6 +137,33 @@ export function undoCreate(at: Spot, name: string): Undo {
   }
 }
 
+async function hasSameContents(some: Blob, other: Blob) {
+  if (some.size !== other.size) return false
+  const [bytes, others] = await Promise.all([some, other].map(async (blob) => new Uint8Array(await blob.arrayBuffer())))
+  return bytes!.every((byte, index) => byte === others![index])
+}
+
+/** For a file that this app just made. What was changed in it since may not be lost. */
+export function undoCreateFile(at: Spot, name: () => string, made: File): Undo {
+  let isUndone = false
+  return {
+    at,
+    names: () => [name()],
+    left: () => (name() && !isUndone ? 1 : 0),
+    spots: [at],
+    async run({ signal }) {
+      const folder = await openSpot(at)
+      const entry = (await folder.list()).find((item) => item.kind === 'file' && item.name === name())
+      if (entry?.kind === 'file') {
+        if (!(await hasSameContents(await entry.read(signal), made))) return [{ name: name(), reason: t.value.errors.changedSince }]
+        await folder.removeSingle(name())
+      }
+      isUndone = true
+      return entry ? [] : [gone({ from: name(), to: name() })]
+    },
+  }
+}
+
 export function undoDelete(at: Spot, trash: Trash): Undo {
   return {
     at,
