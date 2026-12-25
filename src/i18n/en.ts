@@ -289,6 +289,10 @@ export const en = {
     'You can look at the files in this folder, but this browser doesn’t allow changes here. The administrator of this PC may have set that.',
   foldersBlocked:
     'This browser doesn’t let sites open folders. The administrator of this PC may have set that. You can still use Open files and Check Downloads.',
+  splitArchive: (part: number | null) =>
+    `This is ${part ? `part ${part}` : 'one part'} of a split archive. All parts are needed, and that can’t be opened here. Join them with 7-Zip first.`,
+  webPageArchive: 'This is a web page, not an archive. The site may have asked you to log in, or shown an error. Open that site and download it again.',
+  openAsArchive: 'Open as archive',
   zipDamaged: 'The archive may be damaged or not completely downloaded. Download it again, or ask the sender for a new copy.',
   zipSourceGone:
     'The original may have been changed, replaced or deleted after you opened it, so this zip can’t be made. You can still download the files you edited in it.',

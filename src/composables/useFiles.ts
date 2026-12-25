@@ -620,8 +620,8 @@ async function goUp(index: number) {
   if (levels.length < path.value.length && (await mayLeaveFor(levels))) await show(levels)
 }
 
-async function open(entry: Entry) {
-  if (entry === opened.value) return
+async function open(entry: Entry, asArchive = isArchive(entry)) {
+  if (entry === opened.value && !asArchive) return
   // Refreshing the list makes new entries, but this is still the file with the typed text.
   if (editorChanged.value && isOpenIn([entry])) return
   const isAgreed = editorChanged.value
@@ -630,7 +630,7 @@ async function open(entry: Entry) {
     const levels = path.value
     const folder = await entry.open()
     if (path.value === levels) await show([...levels, { folder }])
-  } else if (isArchive(entry)) {
+  } else if (asArchive) {
     await openZip(entry, isAgreed)
   } else if (await unlocked(archive.value)) {
     opening?.stop()
@@ -703,6 +703,8 @@ async function readArchive(
       error instanceof ArchiveError
         ? {
             damaged: t.value.zipDamaged,
+            split: t.value.splitArchive(error.part.number),
+            webPage: t.value.webPageArchive,
             large: `${t.value.archiveLarge(formatSize(MEMORY_LIMIT))} ${t.value.use7Zip}`,
             password: t.value.wrongPassword,
             unsupported: `${t.value.methodUnsupported} ${t.value.use7Zip}`,

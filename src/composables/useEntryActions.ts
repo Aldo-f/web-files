@@ -1,14 +1,14 @@
 import { Archive, Copy, Download, Files, FolderInput, PackagePlus, Pencil, Trash2, Undo2 } from '@lucide/vue'
 import type { FunctionalComponent } from 'vue'
 import { t } from '@/i18n'
-import { isArchive } from '@/lib/archives'
+import { hasArchiveInside, isArchive } from '@/lib/archives'
 import type { Entry, FileEntry } from '@/lib/folders'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
 import { useFiles } from './useFiles'
 
 /** `changes` is for what changes this folder. */
 export interface EntryAction {
-  id: 'open' | 'restore' | 'extract' | 'download' | 'zip' | 'pdf' | 'copy' | 'move' | 'rename' | 'delete'
+  id: 'open' | 'restore' | 'openArchive' | 'extract' | 'download' | 'zip' | 'pdf' | 'copy' | 'move' | 'rename' | 'delete'
   icon: FunctionalComponent
   label: string
   short?: string
@@ -39,7 +39,7 @@ function pdfSourcesIn(items: Entry[]) {
   return isUseful && sources.length === items.length ? sources : null
 }
 
-const { inTrash, downloadItems, createZip, remove } = useFiles()
+const { inTrash, open, downloadItems, createZip, remove } = useFiles()
 
 /** What can be done with these items, for the bar below the list and the menu of a file. */
 export function entryActions(items: Entry[], dialogs: EntryDialogs): EntryAction[] {
@@ -52,6 +52,7 @@ export function entryActions(items: Entry[], dialogs: EntryDialogs): EntryAction
     !!zip && { id: 'extract', icon: Archive, label: t.value.extract, run: () => dialogs.extract(zip) },
     { id: 'download', icon: Download, label: items.length > 1 ? t.value.downloadAsZip : t.value.download, short: t.value.download, run: () => downloadItems(items) },
     { id: 'zip', icon: PackagePlus, label: t.value.createZip, changes: true, run: () => createZip(items) },
+    items.length === 1 && hasArchiveInside(items[0]!) && { id: 'openArchive', icon: Archive, label: t.value.openAsArchive, run: () => open(items[0]!, true) },
     !!sources && { id: 'pdf', icon: Files, label: pdfLabel, changes: true, run: () => dialogs.combine(sources, pdfLabel) },
     { id: 'copy', icon: Copy, label: t.value.copyTo, run: () => dialogs.copy(items) },
     { id: 'move', icon: FolderInput, label: t.value.moveTo, changes: true, run: () => dialogs.move(items) },

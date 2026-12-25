@@ -9,6 +9,14 @@ import { unpack, type UnpackRequest } from '../sevenZip'
 
 const KB = 1024
 
+/** Made by hand: a.txt, and a hard link, a symbolic link and a copy of it. */
+const RAR = Buffer.from(
+  'UmFyIRoHAQDFGjMyAwEAAGRid9UTAgIFBAWkA4amEDYAAQVhLnR4dGhlbGxvoGI74x0CAwoAAACkAwABCGhhcmQu' +
+  'dHh0CQUEAAVhLnR4dHJW/08dAgMKAAAApAMAAQhzb2Z0LnR4dAkFAQAFYS50eHTmIa6sHQIDCgAAAKQDAAEIY29w' +
+  'eS50eHQJBQUABWEudHh0GbI6NQMFAAA=',
+  'base64',
+)
+
 const start = (print: (line: string) => void) => SevenZip({ print, printErr: print })
 
 const worker = vi.hoisted(() => ({ used: 0, limit: Infinity }))
@@ -145,12 +153,7 @@ describe('links', () => {
     const packed = await pack('a.tar.gz', { 'a.tar': tar(A, { path: 'b.txt', hard: 'dir/a.txt' }) })
     expect(await contents(await open('a.tar.gz', packed))).toEqual({ 'dir/a.txt': 'hello', 'b.txt': 'hello' })
 
-    // Made by hand: a.txt, and a hard link, a symbolic link and a copy of it.
-    const rar =
-      'UmFyIRoHAQDFGjMyAwEAAGRid9UTAgIFBAWkA4amEDYAAQVhLnR4dGhlbGxvoGI74x0CAwoAAACkAwABCGhhcmQu' +
-      'dHh0CQUEAAVhLnR4dHJW/08dAgMKAAAApAMAAQhzb2Z0LnR4dAkFAQAFYS50eHTmIa6sHQIDCgAAAKQDAAEIY29w' +
-      'eS50eHQJBQUABWEudHh0GbI6NQMFAAA='
-    const fromRar = await open('a.rar', Buffer.from(rar, 'base64'))
+    const fromRar = await open('a.rar', RAR)
     expect(fromRar).toMatchObject({ links: 1 })
     expect(await contents(fromRar)).toEqual({ 'a.txt': 'hello', 'hard.txt': 'hello', 'copy.txt': 'hello' })
 
@@ -312,5 +315,56 @@ describe('a .zip with another compression method', () => {
     const zip = await openZip(packed)
     expect(await read(zip.root)).toEqual({ 'b.txt': FILES['b.txt'] })
     expect(zip).toMatchObject({ isZip: false, failed: [{ path: 'a.txt', problem: 'damaged' }] })
+  })
+})
+
+describe('an archive with another name than its contents', () => {
+  const openAs = (name: string, packed: Uint8Array | string) =>
+    openArchive(new File([packed as Uint8Array<ArrayBuffer>], name), name)
+  const problemOf = (name: string, packed: Uint8Array | string) =>
+    openAs(name, packed).then(() => null, ({ problem, part }) => ({ problem, number: part?.number }))
+
+  it('opens by its contents, and becomes a new zip unless it is one', async () => {
+    const files = { 'a.txt': 'a' }
+    expect(await (await openAs('a.zip', RAR)).root.names()).toContain('a.txt')
+    expect(await openAs('a.zip', RAR)).toMatchObject({ isZip: false })
+    expect(await openAs('a.zip', await pack('a.7z', files))).toMatchObject({ isZip: false })
+    for (const name of ['a.rar', 'a.zipx', 'a.cbz', 'a.epub', 'a.jar', 'a.docx']) {
+      const zip = await openAs(name, await pack('a.zip', files))
+      expect(zip).toMatchObject({ isZip: true })
+      expect(await zip.root.names()).toEqual(['a.txt'])
+    }
+  })
+
+  it('says that the other parts are needed', async () => {
+    const zip = await pack('a.zip', { 'a.txt': 'a' })
+    const last = zip.slice()
+    // The number of this disk, in the record at the end.
+    last[last.length - 22 + 4] = 1
+    const volume = Uint8Array.from(RAR)
+    volume[15] = 1
+    expect(await problemOf('x.zip', last)).toEqual({ problem: 'split', number: null })
+    expect(await problemOf('x.rar', volume)).toEqual({ problem: 'split', number: null })
+    expect(await problemOf('x.part1.rar', volume)).toEqual({ problem: 'split', number: 1 })
+    for (const name of ['x.zip.001', 'x.7z.001', 'x.z01']) {
+      expect(await problemOf(name, zip.slice(0, 50))).toEqual({ problem: 'split', number: 1 })
+    }
+  })
+
+  it('tells a web page from a damaged archive', async () => {
+    expect(await problemOf('download.zip', '<!DOCTYPE html><title>Log in</title>')).toMatchObject({ problem: 'webPage' })
+    const zip = await pack('a.zip', { 'a.txt': 'a' })
+    expect(await problemOf('a.zip', zip.slice(0, -10))).toMatchObject({ problem: 'damaged' })
+    expect(await problemOf('a.zip', 'x'.repeat(200))).toMatchObject({ problem: 'damaged' })
+    const packed = await pack('a.7z', { 'a.txt': 'a' })
+    expect(await problemOf('a.7z', packed.slice(0, 60))).toMatchObject({ problem: 'damaged' })
+  })
+
+  it('keeps the first file of an e-book first', async () => {
+    const epub = await pack('a.zip', { mimetype: 'application/epub+zip', 'a.txt': 'a' }, '-mx0')
+    const zip = await openAs('a.epub', epub)
+    await zip.root.createFolder('new')
+    const saved = await (await zip.toFile()).read()
+    expect((await saved.text()).slice(30, 38)).toBe('mimetype')
   })
 })
