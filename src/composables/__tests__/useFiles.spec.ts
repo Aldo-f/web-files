@@ -140,6 +140,75 @@ describe('system files of other computers', () => {
   })
 })
 
+describe('a zip in parts', () => {
+  const LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789'
+  /** Text that hardly gets smaller in a zip. */
+  const noise = (length: number) =>
+    Array.from({ length }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('')
+
+  async function zipInParts(items: string[], partSize: number) {
+    const zipping = files.createZip(items.map(entry))
+    const question = await vi.waitFor(() => dialogs.question.value ?? Promise.reject(new Error('No question')))
+    question.zip!.partSize = partSize
+    const sizes = await question.zip!.loadSizes()
+    question.answer('Photos')
+    await zipping
+    return sizes
+  }
+
+  it('gets numbered names, and a large file becomes pieces that can be joined', async () => {
+    const film = noise(9000)
+    for (const name of ['a.jpg', 'b.jpg', 'c.jpg']) disk.write(name, noise(4000))
+    disk.write('film.mp4', film)
+    await openDisk()
+    const sizes = await zipInParts(['a.jpg', 'b.jpg', 'c.jpg', 'film.mp4'], 4000)
+    expect(sizes).toContainEqual({ name: 'film.mp4', size: 9000 })
+    expect(files.notice.value?.text).toMatch(/^Created 3 zips\. Cut into pieces: film\.mp4\./)
+    expect(names()).toEqual(expect.arrayContaining(['Photos 1 of 3.zip', 'Photos 3 of 3.zip', 'film.mp4.001', 'film.mp4.003']))
+    expect(names()).not.toContain('Photos.zip')
+
+    await disk.root.removeEntry('film.mp4')
+    await files.refresh()
+    await files.joinPieces(entry('film.mp4.002'))
+    expect(files.notice.value?.text).toBe('Joined the pieces into film.mp4.')
+    expect(disk.contents()).toMatchObject({ 'film.mp4': film })
+  })
+
+  it('stays one zip when it fits', async () => {
+    disk.write('a.jpg', noise(1000))
+    await openDisk()
+    await zipInParts(['a.jpg'], 4000)
+    expect(files.notice.value?.text).toBe('Created Photos.zip.')
+  })
+
+  it('tells to join the pieces first when one of them is opened', async () => {
+    disk.write('movie.zip.001', 'PK')
+    disk.write('movie.part1.rar', 'Rar!')
+    await openDisk()
+    await files.open(entry('movie.zip.001'))
+    expect(files.notice.value?.text).toContain('This is a piece of a larger file. Select it, and choose “Join pieces” first.')
+    await files.open(entry('movie.part1.rar'))
+    expect(files.notice.value?.text).toContain('This is part 1 of a split archive.')
+  })
+
+  it('is not joined when a piece is missing or not complete', async () => {
+    disk.write('film.mp4.001', 'abc')
+    disk.write('film.mp4.003', 'a')
+    await openDisk()
+    await files.joinPieces(entry('film.mp4.001'))
+    expect(files.notice.value?.text).toBe('Not all pieces are here. Missing: film.mp4.002.')
+    disk.write('film.mp4.002', 'ab')
+    await files.refresh()
+    await files.joinPieces(entry('film.mp4.001'))
+    expect(names()).not.toContain('film.mp4')
+    disk.write('film.mp4.002', 'abc')
+    disk.write('film.mp4.003', 'abc')
+    await files.refresh()
+    await files.joinPieces(entry('film.mp4.001'))
+    expect(files.notice.value?.text).toMatch(/^Joined the pieces into film\.mp4\. The last piece is as large/)
+  })
+})
+
 describe('leaving out suspicious files', () => {
   const openRisky = async () =>
     files.openUploads([

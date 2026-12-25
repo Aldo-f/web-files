@@ -11,6 +11,8 @@ describe('the menu of a file', () => {
     ['book.epub', 'Open as archive', true],
     ['a.txt', 'Open as archive', false],
     ['a.zip', 'Open as archive', false],
+    ['film.mp4.002', 'Join pieces', true],
+    ['movie.zip.001', 'Extract', false],
   ])('for %s: "%s" is %s, and every action of the bar is in it', async (name, label, isThere) => {
     const actions = entryActions([fileEntry(new File(['x'], name))], dialogs)
     // The menu goes to this part of the page.

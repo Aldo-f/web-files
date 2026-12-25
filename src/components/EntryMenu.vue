@@ -17,7 +17,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [isBack: boolean]; run: [action: EntryAction] }>()
 
 const SECTIONS: EntryAction['id'][][] = [
-  ['open', 'openArchive', 'restore', 'extract', 'download', 'pdf'],
+  ['open', 'join', 'openArchive', 'restore', 'extract', 'download', 'pdf'],
   ['copy', 'move', 'rename', 'zip'],
   ['delete'],
 ]

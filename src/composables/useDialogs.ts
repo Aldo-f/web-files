@@ -13,6 +13,10 @@ export interface ZipChoices {
   password: string
   /** With this password the zip still opens in Windows File Explorer, because it keeps its older encryption. */
   explorerPassword: string | null
+  /** The most bytes in one zip, null without a limit, and 0 while that isn't known yet. */
+  partSize: number | null
+  /** To warn about the files that are larger than one zip may be. */
+  loadSizes(): Promise<{ name: string; size: number }[]>
 }
 
 export interface Question {

@@ -3,8 +3,8 @@ import { chooseAction, expect, openFiles, test, testFile } from './fixtures'
 
 test('a part and a web page say what is wrong', async ({ page }) => {
   await page.goto('./')
-  await openFiles(page, testFile('movie.zip.001', 'PK'), testFile('download.zip', '<html><body>Log in</body></html>'))
-  await page.getByRole('button', { name: 'movie.zip.001', exact: true }).click()
+  await openFiles(page, testFile('movie.part1.rar', 'Rar!'), testFile('download.zip', '<html><body>Log in</body></html>'))
+  await page.getByRole('button', { name: 'movie.part1.rar', exact: true }).click()
   await expect(page.getByText('This is part 1 of a split archive. All parts are needed')).toBeVisible()
   await page.getByRole('button', { name: 'download.zip', exact: true }).click()
   await expect(page.getByText('This is a web page, not an archive.')).toBeVisible()
