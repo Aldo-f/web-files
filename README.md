@@ -30,7 +30,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 ### View and edit
 
-- **Preview** images, video, audio, PDF and text.
+- **Preview** images, video, audio, PDF and text. The large view hides the list, and you can go to the previous or next file. Zoom in on pictures, and on a PDF page while you edit it.
 - **Office files:** a simple, view-only preview of Word, Excel and PowerPoint files (`.docx`, `.xlsx`, `.pptx`) and OpenDocument files (`.odt`, `.ods`, `.odp`). Slides show their text and pictures, without the layout.
 - **Emails** saved as `.eml` or `.msg`: read the message and open or extract the attachments. Pictures from the internet are never loaded.
 - **CSV files** (`.csv`, `.tsv`) as a table or as text.

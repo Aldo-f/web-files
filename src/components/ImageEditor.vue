@@ -2,9 +2,11 @@
 import { Crop, EyeOff, ListRestart, MapPin, MoveUpRight, RotateCcw, RotateCw, Ruler, Save, Type, Undo2 } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
+import { keepMiddle } from '@/composables/useZoom'
 import { t } from '@/i18n'
 import { canWrite } from '@/lib/convert'
 import { type Area, keepInside as keepAreaInside, limit, type Point, shapeInside } from '@/lib/crop'
+import { followDrag } from '@/lib/drag'
 import { giveFocus } from '@/lib/focus'
 import { copyDetails, turnPhoto } from '@/lib/photoDetails'
 import { drawMark, type Mark, sizeOfText } from '@/lib/marks'
@@ -16,6 +18,7 @@ import MarkLayer from './MarkLayer.vue'
 import PictureFrame from './PictureFrame.vue'
 import ToolButton from './ToolButton.vue'
 import UnsavedText from './UnsavedText.vue'
+import ZoomBar from './ZoomBar.vue'
 
 /** Formats the browser can write. GIF and vector images would lose what makes them special. */
 const EDITABLE = new Set(['image/jpeg', 'image/png', 'image/webp'])
@@ -38,7 +41,7 @@ const ARROW_SIDES = ['fromLeft', 'fromTop', 'toLeft', 'toTop'] as const
 const MIN_TEXT = 8
 
 const props = defineProps<{ name: string; url: string; file: File; mime: string; animated?: boolean; changed: boolean; saving: boolean }>()
-const emit = defineEmits<{ change: [changed: boolean]; save: []; failed: [] }>()
+const emit = defineEmits<{ change: [changed: boolean]; save: []; failed: []; step: [way: 'previous' | 'next'] }>()
 
 /** Why the tools are left out, when a person could expect them. */
 const obstacle = computed(() => {
@@ -168,6 +171,47 @@ function measure() {
   shown.scale = inner.width / naturalSize().width || 1
   shown.width = outer.width
   shown.height = outer.height
+}
+
+// --- Zoom ----------------------------------------------------------------
+
+/** 1 is one pixel of the picture for each pixel of the page. Null shows the whole picture. */
+const zoom = ref<number | null>(null)
+/** These draw over the whole picture. */
+const isDrawing = computed(() => tool.value !== null && tool.value !== 'resize')
+const usedZoom = computed(() => (isDrawing.value ? null : zoom.value))
+const pictureStyle = computed(() => {
+  if (usedZoom.value === null) return undefined
+  // Also read when the picture changes.
+  void steps.value
+  return { width: `${naturalSize().width * usedZoom.value}px`, maxWidth: 'none', maxHeight: 'none' }
+})
+
+async function setZoom(next: number | null) {
+  await keepMiddle(stage.value, () => (zoom.value = next))
+  measure()
+}
+
+/** Touch screens and the arrow keys scroll by themselves. */
+function startPan(event: PointerEvent) {
+  const view = stage.value!
+  if (usedZoom.value === null || event.pointerType === 'touch') return
+  const { scrollLeft, scrollTop } = view
+  followDrag(event, () => ({
+    move({ clientX, clientY }) {
+      view.scrollLeft = scrollLeft + event.clientX - clientX
+      view.scrollTop = scrollTop + event.clientY - clientY
+    },
+  }))
+}
+
+/** To another picture, unless the arrow keys are needed to look around in this one. */
+function stepWithArrows(event: KeyboardEvent) {
+  const { key, target, shiftKey, ctrlKey, altKey, metaKey } = event
+  if (target !== stage.value || usedZoom.value !== null || shiftKey || ctrlKey || altKey || metaKey) return
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return
+  event.preventDefault()
+  emit('step', key === 'ArrowLeft' ? 'previous' : 'next')
 }
 
 function ready() {
@@ -422,7 +466,7 @@ async function makeFile(): Promise<File | null> {
   return null
 }
 
-defineExpose({ makeFile })
+defineExpose({ makeFile, focusPicture: () => stage.value?.focus() })
 
 const observer = new ResizeObserver(measure)
 onMounted(() => observer.observe(stage.value!))
@@ -432,9 +476,9 @@ onBeforeUnmount(() => observer.disconnect())
 <template>
   <div class="editor" @keydown="undoWithKeys">
     <p class="visually-hidden" role="status">{{ announcement }}</p>
-    <div ref="stage" class="stage">
-      <img v-show="!edited" ref="image" data-print translate="no" :src="url" :alt="showName(name)" @load="ready" @error="emit('failed')" />
-      <canvas v-show="edited" ref="canvas" data-print translate="no" role="img" :aria-label="showName(name)"></canvas>
+    <div ref="stage" class="stage" :class="{ zoomed: usedZoom !== null }" tabindex="0" role="group" :aria-label="t.pictureView" @keydown="stepWithArrows" @pointerdown="startPan">
+      <img v-show="!edited" ref="image" draggable="false" :style="pictureStyle" data-print translate="no" :src="url" :alt="showName(name)" @load="ready" @error="emit('failed')" />
+      <canvas v-show="edited" ref="canvas" :style="pictureStyle" data-print translate="no" role="img" :aria-label="showName(name)"></canvas>
       <PictureFrame
         v-if="tool === 'crop' || tool === 'cover'"
         :area="typedArea()"
@@ -446,6 +490,9 @@ onBeforeUnmount(() => observer.disconnect())
       />
       <MarkLayer v-else-if="tool === 'text' || tool === 'arrow'" :mark="mark" :picture="naturalSize()" :shown="shown" @start="startMark" @move="moveMark" />
     </div>
+
+    <!-- Drawing needs the whole picture, and all the room there is. -->
+    <ZoomBar v-if="isLoaded && !isDrawing" :zoom="zoom ?? shown.scale" :min="0.1" :fits="zoom === null" @change="setZoom" />
 
     <div v-if="details" class="details" :class="{ location: details.hasLocation && leavesDetails }">
       <MapPin v-if="details.hasLocation && leavesDetails" aria-hidden="true" />
@@ -541,6 +588,12 @@ onBeforeUnmount(() => observer.disconnect())
   place-items: center;
   min-height: 0;
   margin: 0 1rem 1rem;
+}
+
+.zoomed {
+  overflow: auto;
+  place-items: safe center;
+  cursor: grab;
 }
 
 img,

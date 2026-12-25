@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, shallowRef, useTemplateRef } from 'vue'
 import { followDrag, type Drag } from '@/lib/drag'
+import { edgeScroll } from '@/lib/edgeScroll'
 import { handlePlace, handleSide, TARGET, type HandleSide } from '@/lib/handlePlace'
 import { LINE_HEIGHT, quarterTurns, TEXT_SIZES, type BlackBox, type Placed } from '@/lib/pdf'
 
@@ -106,13 +107,25 @@ onMounted(() => {
 onBeforeUnmount(() => observer.disconnect())
 
 /** Follows the pointer. Distances are measured along the stamp, also when it is turned. */
-function follow(event: PointerEvent, move: (right: number, down: number) => void): Drag {
+function follow(event: PointerEvent, move: (right: number, down: number) => void): Required<Drag> {
   const angle = (-turned.value * Math.PI) / 2
-  const track = ({ clientX, clientY }: PointerEvent) => {
-    const [x, y] = [clientX - event.clientX, clientY - event.clientY]
+  const view = layer.value!.closest('.stage')
+  const from = { left: view?.scrollLeft ?? 0, top: view?.scrollTop ?? 0 }
+  let last = event
+  const track = () => {
+    const x = last.clientX - event.clientX + (view?.scrollLeft ?? 0) - from.left
+    const y = last.clientY - event.clientY + (view?.scrollTop ?? 0) - from.top
     move(x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle))
   }
-  return { move: track }
+  const scroller = edgeScroll(view, track)
+  return {
+    move(moved) {
+      last = moved
+      track()
+      scroller.move(moved)
+    },
+    end: scroller.stop,
+  }
 }
 
 function startMove(event: PointerEvent) {
@@ -129,10 +142,16 @@ function startResize(event: PointerEvent) {
   const outward = start.side.right ? 1 : -1
   resizing.value = start
   const { offsetWidth, offsetHeight } = layer.value!
-  const { move } = follow(event, (right, down) => original.kind === 'box'
+  const { move, end } = follow(event, (right, down) => original.kind === 'box'
     ? resizeBox(original, right / offsetWidth, down / offsetHeight, start.side)
     : resize(original, Math.max(0, (width + right * outward) / width), start.side))
-  return { move, end: () => (resizing.value = null) }
+  return {
+    move,
+    end() {
+      end()
+      resizing.value = null
+    },
+  }
 }
 
 const ARROWS: Record<string, [number, number]> = {
@@ -149,6 +168,8 @@ function press(event: KeyboardEvent) {
   else if (event.key === 'Delete') emit('remove')
   else return
   event.preventDefault()
+  // The page can be larger than what is in view.
+  if (arrow) nextTick(() => item.value?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
 }
 
 /** Puts the middle of the stamp at a place on the screen. */

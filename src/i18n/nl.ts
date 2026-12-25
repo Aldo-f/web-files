@@ -141,6 +141,20 @@ export const nl: Messages = {
     blocked: 'Deze browser staat geen wijzigingen toe in deze map. Je kunt het bestand alleen bekijken.',
   },
 
+  // Large view and zoom
+  largeView: 'Grote weergave',
+  showList: 'Lijst tonen',
+  previousFile: 'Vorig bestand',
+  nextFile: 'Volgend bestand',
+  zoom: 'Zoomen',
+  zoomIn: 'Inzoomen',
+  zoomOut: 'Uitzoomen',
+  zoomReset: 'Terug naar 100%',
+  zoomIs: (percent) => `Zoom ${percent}`,
+  fitAll: 'Hele foto',
+  pictureView: 'Foto. Met pijl links en rechts ga je naar een ander bestand.',
+  pageInView: (page) => `Pagina ${page} in beeld`,
+
   // New files and pasting
   newText: 'Nieuw tekstbestand',
   newTextBody: 'Zonder extensie, zoals .md, wordt het een .txt-bestand.',

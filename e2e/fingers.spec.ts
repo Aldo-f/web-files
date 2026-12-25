@@ -143,6 +143,8 @@ test('a second finger does not move or resize text', async ({ page, browserName 
 })
 
 test('small text can be moved and resized, also at the edge of a page', async ({ page }) => {
+  // The whole page is in view, so nothing scrolls.
+  await page.setViewportSize({ width: 1280, height: 1200 })
   await openEditor(page)
   await page.getByRole('button', { name: 'Add text' }).click()
   const sheet = (await page.locator('.stage canvas').boundingBox())!

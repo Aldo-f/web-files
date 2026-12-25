@@ -140,6 +140,20 @@ export const fr: Messages = {
     blocked: 'Ce navigateur n’autorise pas de modifications dans ce dossier, le fichier ne peut donc être que consulté.',
   },
 
+  // Large view and zoom
+  largeView: 'Grand affichage',
+  showList: 'Afficher la liste',
+  previousFile: 'Fichier précédent',
+  nextFile: 'Fichier suivant',
+  zoom: 'Zoom',
+  zoomIn: 'Zoom avant',
+  zoomOut: 'Zoom arrière',
+  zoomReset: 'Revenir à 100 %',
+  zoomIs: (percent) => `Zoom ${percent}`,
+  fitAll: 'Image entière',
+  pictureView: 'Image. Les flèches gauche et droite passent à un autre fichier.',
+  pageInView: (page) => `Page ${page} affichée`,
+
   // New files and pasting
   newText: 'Nouveau fichier texte',
   newTextBody: 'Sans extension, comme .md, il devient un fichier .txt.',

@@ -140,6 +140,20 @@ export const en = {
     blocked: 'This browser doesn’t allow changes in this folder, so the file can only be viewed.',
   },
 
+  // Large view and zoom
+  largeView: 'Large view',
+  showList: 'Show list',
+  previousFile: 'Previous file',
+  nextFile: 'Next file',
+  zoom: 'Zoom',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  zoomReset: 'Back to 100%',
+  zoomIs: (percent: string) => `Zoom ${percent}`,
+  fitAll: 'Whole picture',
+  pictureView: 'Picture. Left and right arrow go to another file.',
+  pageInView: (page: number) => `Page ${page} in view`,
+
   // New files and pasting
   newText: 'New text file',
   newTextBody: 'Without an ending such as .md, it becomes a .txt file.',

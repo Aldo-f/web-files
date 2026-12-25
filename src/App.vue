@@ -30,6 +30,7 @@ import type { EntryDialogs } from '@/composables/useEntryActions'
 import { useDialogs } from '@/composables/useDialogs'
 import { useDropPlaces, type DropPlace } from '@/composables/useEntryDrag'
 import { useFiles, type Level } from '@/composables/useFiles'
+import { useLargeView } from '@/composables/useLargeView'
 import { useFolderSizes } from '@/composables/useFolderSizes'
 import { useFocus } from '@/composables/useFocus'
 import { useListAnnouncements } from '@/composables/useListAnnouncements'
@@ -45,6 +46,7 @@ import { TRASH } from '@/lib/trash'
 
 const files = useFiles()
 const folderSizes = useFolderSizes()
+const { isLarge } = useLargeView()
 const { ask } = useDialogs()
 useBackButton()
 const { current, path, here, archive, archiveChanged, selection, selected, listProblem, opened, loading, loadingDetails, job, notice, unsaved, inTrash, atTrashTop, incomplete, unnamed, downloadsToCheck, downloadNotes } = files
@@ -284,6 +286,13 @@ function undoWithKeys(event: KeyboardEvent) {
   if (files.undoLast()) event.preventDefault()
 }
 
+/** Back to the list. A dialog, a menu and a field have their own use for Escape. */
+function leaveLarge(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !isLarge.value || event.defaultPrevented) return
+  if ((event.target as HTMLElement).closest(TEXT_FIELDS) || document.querySelector('dialog[open]')) return
+  isLarge.value = false
+}
+
 // --- Dropping files ------------------------------------------------------
 
 type DropState = 'ready' | 'job' | 'dialog'
@@ -381,6 +390,7 @@ onMounted(() => {
   window.addEventListener('paste', paste)
   window.addEventListener('focus', comeBack)
   window.addEventListener('keydown', undoWithKeys)
+  window.addEventListener('keydown', leaveLarge)
   window.addEventListener('resize', reserveRoom)
   window.addEventListener('beforeunload', warnBeforeClosing)
 })
@@ -391,13 +401,14 @@ onBeforeUnmount(() => {
   window.removeEventListener('paste', paste)
   window.removeEventListener('focus', comeBack)
   window.removeEventListener('keydown', undoWithKeys)
+  window.removeEventListener('keydown', leaveLarge)
   window.removeEventListener('resize', reserveRoom)
   window.removeEventListener('beforeunload', warnBeforeClosing)
 })
 </script>
 
 <template>
-  <div class="app" :class="{ 'with-pane': opened, 'with-bar': here }">
+  <div class="app" :class="{ 'with-pane': opened, 'with-bar': here, large: isLarge }">
     <p class="visually-hidden" role="status" translate="no">{{ announcement }}</p>
     <LocationList :inert="!!job" />
 
@@ -911,6 +922,21 @@ onBeforeUnmount(() => {
     margin-top: 0;
     margin-bottom: 0.75rem;
   }
+}
+
+/* Only the opened file. Also while it is deleted, until the next one opens. */
+.app.large {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app.large > :deep(aside),
+.app.large .folder,
+.app.large .bar {
+  display: none;
+}
+
+.app.large .status {
+  grid-column: 1;
 }
 
 /* The page scrolls as a whole, because there is no room for parts that scroll on their own. */
