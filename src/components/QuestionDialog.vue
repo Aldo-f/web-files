@@ -167,7 +167,7 @@ async function submit() {
           <p translate="no">{{ note.text }}</p>
           <button type="button" class="button" translate="no" @click="useNote">{{ note.label }}</button>
         </div>
-        <p class="visually-hidden" role="status" translate="no">{{ readNote }}</p>
+        <p v-if="question.input.note" class="visually-hidden" role="status" translate="no">{{ readNote }}</p>
       </div>
       <ZipOptions v-if="question.zip" v-model="question.zip" />
       <div class="dialog-actions">
