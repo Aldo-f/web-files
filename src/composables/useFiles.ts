@@ -4,7 +4,7 @@ import { ArchiveError, isArchive, MEMORY_LIMIT, openArchive } from '@/lib/archiv
 import { canChoosePlace, choosePlace, download, downloadedName, type Place, writeTo } from '@/lib/download'
 import type { Dropped, Pasted } from '@/lib/drop'
 import { type ConvertChoices, ConvertError, convertPicture, ENDINGS } from '@/lib/convert'
-import { asEdited, asSecret, type Edit, editsOf, filesIn, type FoundFile, hasSecret, isEdited, markNew, markSecret, type TrackedFile } from '@/lib/edits'
+import { asEdited, asSecret, type Edit, editsOf, filesIn, type FoundFile, hasSecret, markNew, markSecret, type TrackedFile } from '@/lib/edits'
 import {
   AccessLostError,
   ChangedError,
@@ -62,6 +62,7 @@ import { withoutSystemFiles } from '@/lib/systemFiles'
 import { readable, ZipArchive, zipFile } from '@/lib/zip'
 import { cutInPieces, findPieces, freeForPieces, pieceInName, pieceName, splitZip } from '@/lib/zipParts'
 import { type CheckOptions, useDialogs, type ZipChoices } from './useDialogs'
+import { createUnsaved, editsIn, keepEdits } from './useUnsaved'
 
 export interface Location {
   id: string
@@ -168,14 +169,14 @@ const MAX_STEPS = 20
 /** What can be undone, with the last action at the end. */
 const steps = shallowRef<readonly Step[]>([])
 const lastStep = computed(() => steps.value.at(-1) ?? null)
-/** Text typed in the editor that has not been saved yet. */
-const editorChanged = ref(false)
+const {
+  editorChanged, changedZips, undownloaded, unsaved, unconfirmed,
+  editedIn, editsAt, findUndownloaded, markChanged, forgetZips, onlyHere, markSent, confirmSent, denySent, forgetAll,
+} = createUnsaved(() => locations.value)
 /** Saves what is open in the editor. The pane sets this, because it knows the editor. */
 const saveOpened = shallowRef<() => Promise<boolean>>(async () => false)
 /** Makes a file of what is open in the editor, without saving it. Also set by the pane. */
 const makeOpened = shallowRef<() => Promise<File | null>>(async () => null)
-/** Zips with edits that are not written back yet. */
-const changedZips = shallowRef<ReadonlySet<ZipArchive>>(new Set())
 /** Suspicious files in the opened archive. */
 const NO_RISKS: RiskReport = { findings: [], checkedOnly: null }
 const archiveRisks = shallowRef(NO_RISKS)
@@ -185,14 +186,6 @@ const systemFiles = shallowRef<string[]>([])
 const incomplete = shallowRef<Leftover[]>([])
 /** How many items in the open folder have a name that the browser can't read. */
 const unnamed = shallowRef(0)
-/** Changed files in each working copy that have not been downloaded yet. */
-const undownloaded = shallowRef<ReadonlyMap<Location, FoundFile[]>>(new Map())
-/**
- * Files given to the browser with changes that only exist here. A page can't see whether the
- * browser saved or blocked them, so the person has to say that they arrived.
- */
-const sent = shallowRef<{ name: string; edits: Edit[]; note?: string }[]>([])
-
 /** What the pane shows of a file on disk, to notice when another program saves it. */
 const shownVersion = shallowRef<{ entry: FileEntry; version: string } | null>(null)
 /** The version of the file on disk that a zip was opened from. */
@@ -210,16 +203,6 @@ const isSecretHere = computed(() => path.value.some(({ archive: zip }) => zip?.i
 const isSecretFrom = (sources: TrackedFile[]) => isSecretHere.value || sources.some((file) => file.secret)
 const archiveChanged = computed(() => !!archive.value && changedZips.value.has(archive.value))
 const selection = computed(() => entries.value.filter((entry) => selected.value.has(entry.name)))
-const unsaved = computed(
-  () => editorChanged.value || changedZips.value.size > 0 || undownloaded.value.size > 0,
-)
-/** Leaves out what was saved again or deleted since: an answer can't settle that. */
-const unconfirmed = computed(() => {
-  const waiting = new Set([...undownloaded.value.values()].flat().flatMap(({ file }) => editsOf(file)))
-  return sent.value.filter(({ edits }) => edits.some((edit) => waiting.has(edit)))
-})
-const editedIn = (location: Location | null) =>
-  (location && undownloaded.value.get(location)?.filter(({ file }) => isEdited(file))) ?? []
 /** Names in the open folder that are edited, or that have something edited inside. */
 const editedHere = computed(() => {
   if (archive.value) return new Set<string>()
@@ -265,9 +248,6 @@ function showsContents(entry: FileEntry, file: File) {
   if (entry === opened.value) shownVersion.value = { entry, version: versionOf(file) }
 }
 
-const without = <T>(set: ReadonlySet<T>, ...items: T[]) =>
-  new Set([...set].filter((item) => !items.includes(item)))
-
 function problem(text: string, failures?: Failure[]) {
   notice.value = { kind: 'problem', text, failures }
 }
@@ -280,26 +260,6 @@ function offerReload() {
 }
 
 const isWorkingCopy = () => !archive.value && !current.value?.onDisk
-
-/** Looks again which changes only exist here. Closing the tab can't wait for this, so it is kept. */
-async function findUndownloaded() {
-  const found = new Map<Location, FoundFile[]>()
-  for (const location of locations.value) {
-    if (location.onDisk) continue
-    const changed = (await filesIn(await location.folder.list())).filter(({ file }) => editsOf(file).length)
-    if (changed.length) found.set(location, changed)
-  }
-  undownloaded.value = found
-}
-
-const editsIn = async (items: Entry[]) => (await filesIn(items)).flatMap(({ file }) => editsOf(file))
-
-/** Everything that exists only here, except the edits in the zip that is being saved. */
-async function onlyHere(saving?: ZipArchive) {
-  const zips = [...changedZips.value].filter((zip) => zip !== saving)
-  const inZips = await Promise.all(zips.map(async (zip) => filesIn(await zip.root.list())))
-  return [...undownloaded.value.values(), ...inZips].flat().map(({ file }) => file)
-}
 
 /** Lets the person choose where to save, when the browser can do that. */
 async function chooseFor(file: File, signal?: AbortSignal, saving?: ZipArchive): Promise<{ file: File; place: Place }> {
@@ -338,7 +298,7 @@ async function deliver(
 ) {
   try {
     if (place && (await writeTo(place, file, signal))) {
-      for (const edit of edits) edit.kept = true
+      keepEdits(edits)
       notice.value = { kind: 'done', text: withNote(t.value.saved(place.name), note) }
       return true
     }
@@ -349,7 +309,7 @@ async function deliver(
   }
   download(file)
   const name = downloadedName(file.name)
-  if (edits.length) sent.value = [...sent.value, { name, edits, note }]
+  markSent({ name, edits, note })
   if (name !== file.name && downloadAsZip) {
     const action = { label: t.value.downloadAsZip, run: downloadAsZip }
     notice.value = { kind: 'done', text: withNote(t.value.losesDot(name), note), action }
@@ -357,15 +317,8 @@ async function deliver(
   return true
 }
 
-/** Only these versions are safe. What was changed after the download still counts. */
-async function confirmDownloads() {
-  for (const edit of unconfirmed.value.flatMap(({ edits }) => edits)) edit.kept = true
-  sent.value = []
-  await findUndownloaded()
-}
-
 function denyDownloads() {
-  sent.value = []
+  denySent()
   problem(supportsDisk ? t.value.downloadBlockedUseFolder : t.value.downloadBlocked)
 }
 
@@ -616,8 +569,7 @@ function forgetError() {
 async function show(levels: Level[]) {
   forgetError()
   opening?.stop()
-  const left = changedZipsLeftBy(levels)
-  changedZips.value = without(changedZips.value, ...left)
+  forgetZips(changedZipsLeftBy(levels))
   for (const level of path.value) if (level.archive && !levels.includes(level)) forgetUndo(level.archive)
   path.value = levels
   entries.value = []
@@ -1097,7 +1049,7 @@ async function removeLocation(location: Location) {
   const deleted = steps.value
     .filter(({ places }) => places.includes(location))
     .flatMap(({ edits }) => edits.filter((edit) => !edit.kept))
-  const lost = [...(undownloaded.value.get(location)?.flatMap(({ file }) => editsOf(file)) ?? []), ...deleted]
+  const lost = [...editsAt(location), ...deleted]
   if (lost.length) {
     const arriving = unconfirmed.value.filter(({ edits }) => edits.some((edit) => lost.includes(edit)))
     const isAllSent = lost.every((edit) => arriving.some(({ edits }) => edits.includes(edit)))
@@ -1161,9 +1113,7 @@ async function bringBack(items: Entry[]) {
 
 /** Asks nothing, so the person has to agree first. */
 async function closeAll() {
-  editorChanged.value = false
-  changedZips.value = new Set()
-  sent.value = []
+  forgetAll()
   steps.value = []
   notice.value = null
   locations.value = []
@@ -1188,10 +1138,6 @@ async function openFolderCopy(files: File[]) {
 }
 
 // --- Changing files ------------------------------------------------------
-
-function markChanged(level: Level | null) {
-  if (level?.archive) changedZips.value = new Set([...changedZips.value, level.archive])
-}
 
 let lastJob: Promise<void> = Promise.resolve()
 let unfinishedJobs = 0
@@ -1833,7 +1779,7 @@ async function emptyOpenTrash() {
 async function copyToKeep(items: Entry[], target: Folder, options: JobOptions) {
   const failures = await copyEntries(items, target, options)
   if (target instanceof DiskFolder && !current.value?.onDisk && !failures.length) {
-    for (const edit of await editsIn(items)) edit.kept = true
+    keepEdits(await editsIn(items))
   }
   return failures
 }
@@ -2702,7 +2648,7 @@ async function saveZip() {
       if (error instanceof ChangedError && version !== undefined) return outdated
       throw error
     }
-    changedZips.value = without(changedZips.value, zip)
+    forgetZips([zip])
     markChanged(outer)
 
     // The old contents point at the replaced file, so continue in the new one.
@@ -2822,5 +2768,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, arrived, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,
-  canRemoveCopies, removeCopies, openSide, copyMissingFiles, saveChecksumList, createFolder, createFolderIn, createText, addPasted, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  canRemoveCopies, removeCopies, openSide, copyMissingFiles, saveChecksumList, createFolder, createFolderIn, createText, addPasted, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads: confirmSent, denyDownloads,
 })

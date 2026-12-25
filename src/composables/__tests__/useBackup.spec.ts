@@ -142,7 +142,7 @@ describe('backups', () => {
 
     const { undownloaded } = tab.files
     for (const { file } of [...undownloaded.value.values()].flat()) file.edited!.kept = true
-    undownloaded.value = new Map()
+    await tab.files.confirmDownloads()
     await vi.waitFor(() => expect(backedUp()).toEqual([]))
   })
 
