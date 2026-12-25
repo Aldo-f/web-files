@@ -780,4 +780,34 @@ export const nl: Messages = {
   checksumTooLarge:
     'Dit bestand is te groot om te controleren, omdat een onderdeel dat deze browser daarvoor nodig heeft (WebAssembly) uit staat. Bestanden tot 500 MB werken wel.',
   checksumUnknown: 'Dit is geen volledige controlesom van het type MD5, SHA-1, SHA-256, SHA-384 of SHA-512.',
+
+  // Backups
+  clearEverything: 'Alles wissen',
+  clearTitle: 'Alles in deze browser wissen?',
+  clearBody:
+    'Alles wordt gesloten. Back-ups, de lijst met toegevoegde mappen en je instellingen worden verwijderd. Bestanden in je mappen en downloads blijven staan.',
+  clearBodyUnsaved:
+    'Alles wordt gesloten. Back-ups, de lijst met toegevoegde mappen en je instellingen worden verwijderd. Deze wijzigingen zijn niet gedownload en gaan verloren:',
+  cleared: 'Alles is gewist. De browser kan de toestemming voor een map nog onthouden.',
+  cantClear: (reason) =>
+    `Niet alles kon worden gewist. ${reason}`,
+  browserPermissions: 'Toestemmingen verwijderen',
+  backupTitle: 'Is dit je eigen pc?',
+  backupBody: (days) =>
+    `Deze browser kan een back-up bewaren van bestanden die je hier wijzigt, voor als het tabblad of de pc stopt. Die wordt verwijderd als je het bestand downloadt, of na ${days} dagen. Iedereen die deze browser gebruikt, kan de back-up openen. Met ‘Alles wissen’ kun je opnieuw kiezen.`,
+  backupYes: 'Ja, bewaar een back-up in deze browser',
+  backupNo: 'Nee, gedeelde pc',
+  backupFull: (name) =>
+    `Er is geen back-up van ${name}, omdat de browser geen ruimte meer heeft.`,
+  backupLarge: (name) =>
+    `Er is geen back-up van ${name}, omdat het groter is dan 200 MB.`,
+  backupSecret: (name, others) =>
+    `Er is geen back-up van ${name}${others ? ` en ${others} ${others === 1 ? 'ander bestand' : 'andere bestanden'}` : ''}, omdat de inhoud uit een archief met een wachtwoord komt en een back-up niet zo beschermd zou zijn. Als het tabblad of de pc stopt voordat je downloadt, ben je je wijzigingen kwijt.`,
+  backupFailed: (name) =>
+    `Er is geen back-up van ${name}, omdat het de browser niet lukte.`,
+  bringBackTitle: (count) => (count === 1 ? '1 bewerkt bestand terughalen?' : `${count} bewerkte bestanden terughalen?`),
+  bringBackBody: (days) =>
+    `De app stopte voordat ze waren gedownload. Back-ups worden na ${days} dagen verwijderd.`,
+  bringBack: 'Terughalen',
+  notNow: 'Niet nu',
 }

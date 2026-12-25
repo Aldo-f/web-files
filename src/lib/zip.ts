@@ -181,6 +181,8 @@ export class ZipArchive {
   password = ''
   /** True when some files can't be read here, because of the way they are compressed. */
   hasUnknownMethod = false
+  /** True when the zip itself came out of an archive with a password. */
+  isSecret = false
   private readonly encrypted: ZipFileEntry[] = []
   /** Files and folders as they are in the zip itself. Anything that is added or edited isn't here. */
   private readonly files = new WeakMap<FileEntry['read'], ZipFileEntry>()
@@ -250,6 +252,11 @@ export class ZipArchive {
   /** True when it has a password, also before someone typed it. */
   get isProtected(): boolean {
     return this.encrypted.length > 0 || this.hasPassword
+  }
+
+  /** What comes out of it was protected, by its own password or that of an archive around it. */
+  get isBehindPassword(): boolean {
+    return this.isProtected || this.isSecret
   }
 
   /** True when its password is known, so that a new zip can get the same one. */

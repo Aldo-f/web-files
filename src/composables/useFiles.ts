@@ -4,7 +4,7 @@ import { ArchiveError, isArchive, MEMORY_LIMIT, openArchive } from '@/lib/archiv
 import { canChoosePlace, choosePlace, download, downloadedName, type Place, writeTo } from '@/lib/download'
 import type { Dropped } from '@/lib/drop'
 import { type ConvertChoices, ConvertError, convertPicture, ENDINGS } from '@/lib/convert'
-import { asEdited, type Edit, editsOf, filesIn, type FoundFile, isEdited, markNew } from '@/lib/edits'
+import { asEdited, asSecret, type Edit, editsOf, filesIn, type FoundFile, hasSecret, isEdited, markNew, markSecret, type TrackedFile } from '@/lib/edits'
 import {
   AccessLostError,
   ChangedError,
@@ -184,6 +184,10 @@ const archive = computed(() => path.value.findLast((level) => level.archive)?.ar
 const passwordSource = computed(
   () => path.value.findLast((level) => level.archive?.hasPassword)?.archive ?? null,
 )
+/** What is in the open folder is protected by a password, also when that is of an archive around it. */
+const isSecretHere = computed(() => path.value.some(({ archive: zip }) => zip?.isBehindPassword))
+/** What is made from these files here may not be kept without a password either. */
+const isSecretFrom = (sources: TrackedFile[]) => isSecretHere.value || sources.some((file) => file.secret)
 const archiveChanged = computed(() => !!archive.value && changedZips.value.has(archive.value))
 const selection = computed(() => entries.value.filter((entry) => selected.value.has(entry.name)))
 const unsaved = computed(
@@ -687,9 +691,10 @@ interface ReadOptions {
  * takes a moment, so it only asks when the archive is still wanted by then.
  */
 async function readArchive(
-  entry: FileEntry,
+  entry: TrackedFile,
   { label, isWanted, unwanted }: ReadOptions,
 ): Promise<ZipArchive | null> {
+  const isSecret = !!entry.secret || isSecretHere.value
   const fail = async (error: unknown) => {
     if (unwanted?.aborted) return null
     // The message of a job that is still running would take the place of this one.
@@ -722,6 +727,7 @@ async function readArchive(
     const isHeld = !current.value?.onDisk && fitsInMemory(found.size)
     const file = isHeld ? await holdFile(found) : found
     const remember = (zip: ZipArchive) => {
+      zip.isSecret = isSecret
       if (entry.version) zipVersions.set(zip, versionOf(found))
       return zip
     }
@@ -1045,6 +1051,25 @@ async function putInUploads(items: Entry[], isAgreed: boolean) {
   await goTo(location, isAgreed)
   const only = items.length === 1 && entries.value.find((entry) => !before.has(entry.name))
   if (only) await open(only)
+}
+
+/** Puts back what an earlier tab left. Their marks show later which ones are really in the list. */
+async function bringBack(items: Entry[]) {
+  await openUploads(items)
+  await findUndownloaded()
+}
+
+/** Asks nothing, so the person has to agree first. */
+async function closeAll() {
+  editorChanged.value = false
+  changedZips.value = new Set()
+  sent.value = []
+  steps.value = []
+  notice.value = null
+  locations.value = []
+  current.value = null
+  await show([])
+  await findUndownloaded()
 }
 
 async function openFolderCopy(files: File[]) {
@@ -1518,6 +1543,8 @@ async function transfer(
   const { items, leftOut } = checked
   if (!(await canChange(target)) || (isMove && !(await canChange(source)))) return
   if (isOpenIn(items)) opened.value = null
+  // Not what is open now, because that can change while dragging.
+  if (zip?.isBehindPassword) await markSecret(items)
   // What comes out of an archive, or leaves this PC, has no original outside this tab.
   const mark = zip || source instanceof DiskFolder ? 'edited' : 'moved'
   if (isMove) {
@@ -1638,6 +1665,7 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
     root = new MemoryFolder('')
     await copyEntries(items, root)
   }
+  if (zip.isBehindPassword) await markSecret(await root.list())
   // Without ".zip", a name can end in a space, or be one that Windows keeps for itself.
   const folderName = zip.baseName.trim() ? safeName(zip.baseName) : t.value.extractedFolder
   const extracted = ([folder]: Placed[], names: string[]) => {
@@ -1657,11 +1685,11 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
 const putZip = async (
   folder: Folder,
   name: string,
-  zip: FileEntry,
+  zip: TrackedFile,
   signal?: AbortSignal,
   write: 'put' | 'createFile' = 'put',
 ) =>
-  folder[write](name, folder instanceof MemoryFolder ? fileEntry(await zip.read(signal)) : zip, signal)
+  folder[write](name, folder instanceof MemoryFolder ? { ...fileEntry(await zip.read(signal)), secret: zip.secret } : zip, signal)
 
 async function createZip(items: Entry[]) {
   const folder = here.value
@@ -1695,6 +1723,8 @@ async function createZip(items: Entry[]) {
   let name = withEnding(answer)
   const level = container.value
   const { protection, note } = protectionFor(choices, source)
+  const isPlain = !protection?.hasPassword && !(folder instanceof DiskFolder)
+  const isSecret = isPlain && (isSecretHere.value || (await hasSecret(items)))
   const skipped: Failure[] = []
   let leftOut: string[] = []
   let made = ''
@@ -1702,14 +1732,14 @@ async function createZip(items: Entry[]) {
     onProgress?.({ name, files: 0 })
     const found = await withoutSystemFiles(items, signal)
     leftOut = found.leftOut
-    const zip = zipFile(name, found.items, { source: protection, onUnnamed: skipUnnamed(skipped), onProgress })
+    const zip = { ...zipFile(name, found.items, { source: protection, onUnnamed: skipUnnamed(skipped), onProgress }), secret: isSecret }
     const whole = choices.partSize ? await zip.read(signal) : null
     const make = async () => {
       if (whole && choices.partSize && whole.size > choices.partSize) {
-        const target = { folder, taken, limit: choices.partSize, signal }
+        const target = { folder, taken, limit: choices.partSize, isSecret, signal }
         made = await makeParts(target, whole, name, found.items, protection)
       } else {
-        const only = whole ? fileEntry(whole) : zip
+        const only = whole ? { ...fileEntry(whole), secret: isSecret } : zip
         name = await makeNew(name, taken, (free) => putZip(folder, free, only, signal, 'createFile'))
       }
     }
@@ -1734,14 +1764,16 @@ interface PartsTarget {
   folder: Folder
   taken: NameSet
   limit: number
+  /** The files come from an archive with a password, and the parts have none. */
+  isSecret: boolean
   signal?: AbortSignal
 }
 
 /** Puts several zips in the folder, and pieces of the files that are too large for one. Returns what to say. */
 async function makeParts(target: PartsTarget, whole: File, name: string, items: Entry[], protection: ZipArchive | null) {
-  const { folder, taken, limit, signal } = target
+  const { folder, taken, limit, isSecret, signal } = target
   const put = (wanted: string, contents: Blob) =>
-    makeNew(wanted, taken, (free) => folder.createFile(free, fileEntry(new File([contents], free)), signal))
+    makeNew(wanted, taken, (free) => folder.createFile(free, asSecret(fileEntry(new File([contents], free)), isSecret), signal))
   const { parts, tooLarge } = await splitZip(whole, limit, signal)
   for (const [index, part] of parts.entries()) {
     const number = parts.length > 1 ? ` ${t.value.partOf(index + 1, parts.length)}` : ''
@@ -1782,9 +1814,11 @@ async function joinPieces(first: Entry) {
     onProgress?.({ name, files: 0 })
     const listed = new Map((await folder.list()).map((entry) => [entry.name, entry]))
     const files: File[] = []
+    const sources: TrackedFile[] = []
     for (const piece of pieces) {
       const entry = listed.get(piece)
       if (entry?.kind !== 'file') return [{ name: piece, reason: t.value.errors.notFound }]
+      sources.push(entry)
       files.push(await readable(entry, piece, signal))
     }
     // Only the last piece can be smaller.
@@ -1793,8 +1827,9 @@ async function joinPieces(first: Entry) {
     if (files.at(-1)!.size > files[0]!.size) return [{ name: pieces[0]!, reason: t.value.unevenPiece }]
     mayHaveMore = files.at(-1)!.size === files[0]!.size
     const taken = folder.nameSet(await folder.names())
+    const isSecret = isSecretFrom(sources)
     const make = () =>
-      makeNew(base, taken, (free) => folder.createFile(free, fileEntry(new File(files, free)), signal))
+      makeNew(base, taken, (free) => folder.createFile(free, asSecret(fileEntry(new File(files, free)), isSecret), signal))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
     return []
@@ -1825,6 +1860,7 @@ const MAX_NAMED = 3
 /** Puts a new PDF in the open folder. Returns its name, or null when that didn't work. */
 async function addPdf(
   typed: string,
+  sources: TrackedFile[],
   make: (name: string, options: JobOptions) => Promise<File>,
   /** What else to say afterwards. */
   more = () => '',
@@ -1833,11 +1869,12 @@ async function addPdf(
   if (!folder || !(await canChange(folder))) return null
   let madeName: string | null = null
   let name = withPdfEnding(typed)
+  const secret = isSecretFrom(sources)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
   await runJob(t.value.creatingPdf, () => `${t.value.created(name)} ${more()}`.trim(), async (options) => {
     try {
-      const made = fileEntry(await make(name, options))
+      const made = { ...fileEntry(await make(name, options)), secret }
       const pdf = inWorkingCopy ? asEdited(made) : made
       const taken = folder.nameSet(await folder.names())
       madeName = name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
@@ -1877,6 +1914,7 @@ async function combinePdfs(files: Turned<FileEntry>[], name: string, pageSize: P
   const onAttachments = (names: string[]) => (attached = names)
   const made = await addPdf(
     name,
+    items,
     (fullName, options) => {
       closeDiscarded(items)
       const sources = files.map(({ item, turn }) => ({ name: item.name, turn, read: (signal?: AbortSignal) => item.read(signal) }))
@@ -1894,6 +1932,7 @@ async function combinePdfs(files: Turned<FileEntry>[], name: string, pageSize: P
 /** Asks for a name, and saves a PDF made from the open file next to it. Returns whether it was saved. */
 async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>, title = t.value.extractPages): Promise<boolean> {
   const folder = here.value
+  const from = opened.value
   if (!folder || (await explainsBlocked(folder))) return false
   const names = await namesOf(folder)
   if (!names) return false
@@ -1907,7 +1946,7 @@ async function savePdfCopy(suggestion: string, make: (name: string) => Promise<F
       check: (value) => newPdfProblem(value, taken),
     },
   })
-  return name !== null && (await addPdf(name, make)) !== null
+  return name !== null && (await addPdf(name, from ? [from] : [], make)) !== null
 }
 
 /** Saves pictures of pages next to the open file, or in a new folder when there are more. */
@@ -1946,7 +1985,8 @@ async function newPictures(
         continue
       }
       if (!file) continue
-      const entry = inWorkingCopy ? asEdited(fileEntry(file)) : fileEntry(file)
+      const picture = asSecret(fileEntry(file), isSecretFrom([item]))
+      const entry = inWorkingCopy ? asEdited(picture) : picture
       made.push(await makeNew(file.name, taken, (free) => folder.createFile(free, entry, signal)))
       markChanged(level)
     }
@@ -1993,6 +2033,8 @@ async function savePictures(name: string, count: number, make: (signal?: AbortSi
   if (!folder || (await explainsBlocked(folder)) || !(await canChange(folder))) return
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
+  const from: TrackedFile | null = opened.value
+  const secret = isSecretHere.value || from?.secret
   let made = name
   await runJob(t.value.savingPictures, () => t.value.picturesSaved(count, made), async ({ signal, onProgress }) => {
     const failures: Failure[] = []
@@ -2005,7 +2047,8 @@ async function savePictures(name: string, count: number, make: (signal?: AbortSi
       if (count > 1 && target === folder) {
         made = await makeNew(name, taken, async (free) => (target = await folder.createFolder(free)), true)
       }
-      const entry = inWorkingCopy ? asEdited(fileEntry(file)) : fileEntry(file)
+      const picture = { ...fileEntry(file), secret }
+      const entry = inWorkingCopy ? asEdited(picture) : picture
       const names = target === folder ? taken : target.nameSet(await target.names())
       const saved = await makeNew(file.name, names, (free) => target.createFile(free, entry, signal))
       if (count === 1) made = saved
@@ -2080,9 +2123,10 @@ async function saveOnDisk(folder: DiskFolder, entry: FileEntry, file: File): Pro
  */
 async function saveFile(contents: File | (() => Promise<File | null>)) {
   const folder = here.value
-  const entry = opened.value
+  const entry: TrackedFile | null = opened.value
   let name = entry?.name
   const level = container.value
+  const secret = isSecretHere.value || entry?.secret
   const inWorkingCopy = isWorkingCopy()
   if (!folder || !entry || !name || !(await canChange(folder))) return false
   try {
@@ -2094,7 +2138,10 @@ async function saveFile(contents: File | (() => Promise<File | null>)) {
       const savedName = await saveOnDisk(folder, entry, file)
       if (savedName === null) return false
       name = savedName
-    } else await folder.put(name, inWorkingCopy ? asEdited(fileEntry(file)) : fileEntry(file))
+    } else {
+      const made = { ...fileEntry(file), secret }
+      await folder.put(name, inWorkingCopy ? asEdited(made) : made)
+    }
   } catch (error) {
     problem(t.value.cantSave(name, explainError(error)))
     return false
@@ -2169,6 +2216,8 @@ async function saveZip() {
   await runJob(t.value.savingZip, done, async ({ signal, onProgress }) => {
     // The save dialog shows the name, so it has to be known before that.
     if (isUpload && !zip.isZip) name = parent.nameSet(await parent.names()).claim(name)
+    const wasSecret = zip.isBehindPassword || (await hasSecret(await zip.root.list()))
+    const secret = !source?.hasPassword && wasSecret
     const zipped = await zip.toFile(name, { source, onProgress })
     let contents: File | null = null
     try {
@@ -2179,7 +2228,7 @@ async function saveZip() {
     }
     const chosen = isUpload && contents ? await chooseFor(new File([contents], name), signal, zip) : null
     if (chosen?.place === 'cancelled') return []
-    const file = contents ? fileEntry(contents) : zipped
+    const file = { ...(contents ? fileEntry(contents) : zipped), secret }
     const write = async () => {
       if (version !== undefined && parent instanceof DiskFolder) {
         const now = await parent.versionOf(name)
@@ -2204,6 +2253,7 @@ async function saveZip() {
     const written = await saved.read()
     const fresh = await openArchive(written, name)
     if (source) fresh.unlockLike(source)
+    fresh.isSecret = secret || zip.isSecret
     if (saved.version) zipVersions.set(fresh, versionOf(written))
     const levels: Level[] = [...before.slice(0, index), { folder: fresh.root, archive: fresh }]
     for (const depth of inside.keys()) {
@@ -2314,6 +2364,6 @@ export const useFiles = () => ({
   locations, current, path, entries, listProblem, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
-  restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy,
+  restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,
   createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

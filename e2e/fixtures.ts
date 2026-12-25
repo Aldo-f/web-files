@@ -1,12 +1,15 @@
 import { test as base, expect, type Page } from '@playwright/test'
 
 /** Every test also fails on an error in the page, or a request to another site. */
-export const test = base.extend<{ problems: string[] }>({
+export const test = base.extend<{ problems: string[]; answersBackup: boolean }>({
+  /** Otherwise the first save asks whether this is the person's own PC. */
+  answersBackup: [true, { option: true }],
   problems: [
-    async ({ page, baseURL }, use) => {
+    async ({ page, baseURL, answersBackup }, use) => {
       const problems: string[] = []
       // A test can't use the save dialog of the system, so files are downloaded as in Firefox.
       await page.addInitScript(() => Object.assign(window, { showSaveFilePicker: undefined }))
+      if (answersBackup) await page.addInitScript(() => localStorage.setItem('web-files-backup', 'no'))
       page.on('pageerror', (error) => problems.push(error.message))
       page.on('console', (message) => {
         if (message.type() === 'error') {

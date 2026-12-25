@@ -1,4 +1,5 @@
 import { t } from '@/i18n'
+import { markSecret } from './edits'
 import { DiskFolder, isNotEmpty, type Folder } from './folders'
 import { moveEntries, type Failure, type JobOptions, type Placed } from './operations'
 import { renameEntries } from './renameSeveral'
@@ -100,6 +101,8 @@ export function undoMove(source: Spot, target: Spot, moved: Pair[]): Undo {
       left = left.filter((pair) => !missing.includes(pair))
       const oldNames = new Map(left.map((pair) => [pair.to, pair.from]))
       const found = entries.filter(({ name }) => oldNames.has(name))
+      // Something else can have the name by now, such as a file that was already in the archive.
+      if (target.level.archive?.isBehindPassword) await markSecret(found)
       const onDone = (placed: Placed) => {
         left = left.filter((pair) => pair.to !== placed.from)
         options.onDone?.(placed)
