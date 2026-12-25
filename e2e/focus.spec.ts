@@ -38,7 +38,7 @@ test('deletes files one by one with the keyboard', async ({ page }) => {
   await expect(page.getByText('This folder is empty.')).toBeVisible()
   await expect(page.locator('.list')).toBeFocused()
 
-  await page.getByRole('button', { name: 'Undo' }).press('Enter')
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).press('Enter')
   await expect(row(page, 'b.txt')).toBeFocused()
 })
 

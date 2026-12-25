@@ -294,3 +294,27 @@ dialog::backdrop {
     visibility: hidden;
   }
 }
+
+/* Where dragged files land when they are dropped now. */
+.drop-target {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: -2px;
+  background: var(--selected) !important;
+}
+
+/* The picture under the pointer while files are dragged. */
+.drag-label {
+  position: fixed;
+  top: -10rem;
+  left: 0;
+  max-width: 20rem;
+  overflow: hidden;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
