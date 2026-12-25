@@ -86,7 +86,7 @@ test('an older deletion is restored to a folder that the user picks', async ({ p
   const dialog = page.getByRole('dialog', { name: 'Restore to' })
   await dialog.getByRole('list').getByRole('button').first().click()
   await dialog.getByRole('button', { name: 'Work', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Restore here' }).click()
+  await dialog.getByRole('button', { name: 'Restore to Work' }).click()
   await expect(page.getByText('a (2).txt').first()).toBeVisible()
   expect(await contentsOf(page)).toEqual({ 'Work/a.txt': 'new', 'Work/a (2).txt': 'old' })
 })
@@ -151,3 +151,20 @@ for (const width of [320, 390, 1280]) {
     }
   })
 }
+
+test('moves a file on the disk to a folder that is made on the way', async ({ page }) => {
+  await openDisk(page)
+  await writeFiles(page, { 'Work/a.txt': 'text', 'Work/b.txt': 'more' })
+  await addFolder(page)
+  await openItem(page, 'Work')
+  await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
+  await page.getByRole('button', { name: 'Move to' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Move to' })
+  await expect(dialog.getByRole('button', { name: 'Move to Work' })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'New folder' }).click()
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Done')
+  await page.keyboard.press('Enter')
+  await dialog.getByRole('button', { name: 'Move to Done' }).click()
+  await expect(page.getByText('Moved a.txt to “Done”.')).toBeVisible()
+  expect(await contentsOf(page)).toEqual({ 'Work/Done/a.txt': 'text', 'Work/b.txt': 'more' })
+})

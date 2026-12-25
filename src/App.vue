@@ -104,6 +104,7 @@ type Destination =
 const destination = shallowRef<Destination | null>(null)
 
 const LABELS = { copy: 'copyHere', move: 'moveHere', restore: 'restoreHere', extract: 'extractHere' } as const
+const LABELS_TO = { copy: 'copyInto', move: 'moveInto', restore: 'restoreInto', extract: 'extractInto' } as const
 const TITLES = { copy: 'copyTo', move: 'moveTo', restore: 'restoreTo', extract: 'extractTo' } as const
 
 const combining = shallowRef<{ items: FileEntry[]; title: string } | null>(null)
@@ -606,8 +607,11 @@ onBeforeUnmount(() => {
     v-if="destination"
     :title="t[TITLES[destination.action]]"
     :confirm="t[LABELS[destination.action]]"
+    :confirm-to="t[LABELS_TO[destination.action]]"
     :move="destination.action === 'move' || destination.action === 'restore'"
     :outside="destination.action === 'extract' && !destination.zip"
+    :starts-here="destination.action === 'extract' ? !!destination.zip : destination.action !== 'restore'"
+    :items="'items' in destination ? destination.items : []"
     @choose="choose"
     @close="destination = null"
   />

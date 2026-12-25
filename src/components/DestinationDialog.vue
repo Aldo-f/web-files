@@ -1,25 +1,32 @@
 <script setup lang="ts">
 import { Archive, ChevronRight, Folder as FolderIcon, FolderPlus } from '@lucide/vue'
-import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles, type Level, type Side } from '@/composables/useFiles'
 import { t } from '@/i18n'
 import { isArchive } from '@/lib/archives'
 import { DiskFolder, type Entry, type Folder } from '@/lib/folders'
 import { explainError } from '@/lib/operations'
+import { showName } from '@/lib/showName'
 import FileName from './FileName'
 
 const props = defineProps<{
   title: string
+  /** The text of the button before a folder is chosen, and then with its name. */
   confirm: string
+  confirmTo?(folder: string): string
   move: boolean
   /** The open archive is what gets extracted, so it can't be the destination. */
   outside: boolean
   /** To look in, also inside a zip, and not to put files in. */
   onlyReads?: boolean
+  /** Begins in the folder that is open now, instead of the list of locations. */
+  startsHere?: boolean
+  /** What goes there. A folder can't go inside itself. */
+  items?: Entry[]
 }>()
 const emit = defineEmits<{ choose: [target: Folder, level: Level]; read: [side: Side]; close: [] }>()
 
-const { locations, current, path: openPath, container, outerContainer, supportsDisk, addDiskFolder, isBlocked, openSide } = useFiles()
+const { locations, current, path: openPath, container, outerContainer, supportsDisk, addDiskFolder, isBlocked, openSide, createFolderIn } = useFiles()
 const dialog = useTemplateRef('dialog')
 
 interface Start {
@@ -62,9 +69,17 @@ const isOpenNow = (name: string) => {
   const names = [...path.value.slice(1).map((folder) => folder.name), name]
   return names.length === openNames.value?.length && names.every((part, index) => part === openNames.value![index])
 }
+const isHere = computed(() => {
+  const names = path.value.slice(1).map((folder) => folder.name)
+  return !!start.value && names.length === openNames.value?.length && names.every((name, index) => name === openNames.value![index])
+})
+const chosenFolders = computed(() => new Set(isHere.value ? props.items?.filter(({ kind }) => kind === 'directory').map(({ name }) => name) : []))
+const targetName = computed(() => (path.value.length > 1 ? target.value!.name : (start.value?.name ?? '')))
+const staysHere = computed(() => props.move && isHere.value)
 const holdsOpenFolder = ({ level }: Start) => openPath.value.some(({ folder }) => folder === level.folder)
 
 async function show(next: Folder[]) {
+  newName.value = null
   problem.value = null
   try {
     const list = await next.at(-1)!.list({ onlyNames: true })
@@ -130,12 +145,74 @@ async function begin(choice: Start) {
   await show([folder])
 }
 
+/** Only without a question from the browser, because the files may go somewhere else. */
+async function beginHere() {
+  // The open zip comes first, because it is also inside a location.
+  const choice = starts.value.find(holdsOpenFolder)
+  if (!choice) return
+  const { folder } = choice.level
+  if (folder instanceof DiskFolder && (await folder.root.queryPermission({ mode: 'readwrite' })) !== 'granted') return
+  const from = openPath.value.findIndex((level) => level.folder === folder)
+  start.value = choice
+  await show(openPath.value.slice(from).map((level) => level.folder))
+  if (!path.value.length) backToStart()
+}
+
+// --- New folder ----------------------------------------------------------
+
+/** Null when no name is asked. */
+const newName = ref<string | null>(null)
+const nameProblem = ref<string | null>(null)
+const isCreating = ref(false)
+const nameField = useTemplateRef('nameField')
+const newButton = useTemplateRef('newButton')
+
+async function askName() {
+  newName.value = ''
+  nameProblem.value = null
+  await nextTick()
+  nameField.value?.focus()
+}
+
+async function stopNaming() {
+  newName.value = null
+  nameProblem.value = null
+  await nextTick()
+  newButton.value?.focus()
+}
+
+async function create() {
+  const [folder, name] = [target.value, newName.value]
+  if (!folder || name === null || isCreating.value) return
+  isCreating.value = true
+  try {
+    nameProblem.value = folder.nameSet(await folder.names()).problem(name)
+    if (nameProblem.value) return nameField.value?.focus()
+    const made = await createFolderIn(folder, start.value!.level, name)
+    await show([...path.value, made])
+    await stopNaming()
+  } catch (error) {
+    nameProblem.value = explainError(error)
+  } finally {
+    isCreating.value = false
+  }
+}
+
+/** Escape first closes the name field. */
+function keepOpen(event: Event) {
+  if (newName.value === null) return
+  event.preventDefault()
+  event.stopPropagation()
+  stopNaming()
+}
+
 async function addFolder() {
   const location = await addDiskFolder()
   if (location) await begin({ id: location.id, name: location.name, level: { folder: location.folder } })
 }
 
 function backToStart() {
+  newName.value = null
   start.value = null
   entered.value = null
   path.value = []
@@ -145,14 +222,23 @@ function backToStart() {
 const folderList = useTemplateRef('folderList')
 const confirmButton = useTemplateRef('confirmButton')
 
-// The folder that was chosen is gone from the list, so go on with the first one in it.
-watch(path, () => (folderList.value?.querySelector('button') ?? confirmButton.value)?.focus(), { flush: 'post' })
+/** At the end there can be no folder to go into, and nothing to move either. */
+function firstChoice() {
+  const folder = folderList.value?.querySelector<HTMLElement>('button:not(:disabled)')
+  return folder ?? (confirmButton.value?.disabled ? newButton.value : confirmButton.value)
+}
 
-onMounted(() => dialog.value?.showModal())
+// The folder that was chosen is gone from the list, so go on with the first one in it.
+watch(path, () => firstChoice()?.focus(), { flush: 'post' })
+
+onMounted(() => {
+  dialog.value?.showModal()
+  if (props.startsHere) beginHere().catch(backToStart)
+})
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="destination-title" @close="emit('close')">
+  <dialog ref="dialog" aria-labelledby="destination-title" @cancel="keepOpen" @close="emit('close')">
     <h2 id="destination-title">{{ title }}</h2>
 
     <nav v-if="start" class="path" :aria-label="t.destination">
@@ -164,15 +250,38 @@ onMounted(() => dialog.value?.showModal())
         </button>
       </template>
     </nav>
-    <p class="visually-hidden" role="status"><FileName v-if="target" :name="path.length > 1 ? target.name : start!.name" /></p>
+    <p class="visually-hidden" role="status"><FileName v-if="target" :name="targetName" /></p>
+
+    <form v-if="newName !== null" class="new" @submit.prevent="create" @keydown.esc="keepOpen">
+      <label for="new-folder-name">{{ t.name }}</label>
+      <input
+        id="new-folder-name"
+        ref="nameField"
+        v-model="newName"
+        class="field"
+        type="text"
+        autocomplete="off"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        writingsuggestions="false"
+        :aria-invalid="!!nameProblem"
+        aria-describedby="new-folder-problem"
+        @input="nameProblem = null"
+      />
+      <button class="button" :disabled="isCreating">{{ t.createFolder }}</button>
+      <button type="button" class="button" @click="stopNaming">{{ t.cancel }}</button>
+      <p id="new-folder-problem" class="problem" role="alert">{{ nameProblem }}</p>
+    </form>
 
     <!-- The list changes after one click, so the second of a double-click would hit another folder. -->
     <ul ref="folderList" class="folders">
       <template v-if="start">
         <li v-for="folder in folders" :key="folder.name">
-          <button type="button" :aria-current="isOpenNow(folder.name) || undefined" @click="$event.detail < 2 && enter(folder)">
+          <button type="button" :disabled="chosenFolders.has(folder.name)" :aria-current="isOpenNow(folder.name) || undefined" @click="$event.detail < 2 && enter(folder)">
             <component :is="folder.kind === 'file' ? Archive : FolderIcon" aria-hidden="true" /><FileName :name="folder.name" />
             <small v-if="isOpenNow(folder.name)" aria-hidden="true">{{ t.openNow }}</small>
+            <small v-else-if="chosenFolders.has(folder.name)">{{ t.selected }}</small>
           </button>
         </li>
         <li v-if="!folders.length" class="empty">{{ onlyReads ? t.noFoldersOrZips : t.noSubfolders }}</li>
@@ -189,19 +298,24 @@ onMounted(() => dialog.value?.showModal())
     </ul>
 
     <p class="problem" role="alert">{{ problem }}</p>
+    <p v-if="staysHere" id="stays-here" class="stays">{{ t.alreadyHere }}</p>
     <div class="dialog-actions">
       <button v-if="supportsDisk && !start && !(move && isWorkingCopy)" type="button" class="button add" @click="addFolder">
         <FolderPlus aria-hidden="true" />{{ t.addFolder }}
+      </button>
+      <button v-if="start && !onlyReads" ref="newButton" type="button" class="button add" :disabled="newName !== null" @click="askName">
+        <FolderPlus aria-hidden="true" />{{ t.newFolder }}
       </button>
       <button type="button" class="button" @click="dialog?.close()">{{ t.cancel }}</button>
       <button
         ref="confirmButton"
         type="button"
-        class="button primary"
-        :disabled="!target"
+        class="button primary confirm"
+        :disabled="!target || staysHere || newName !== null"
+        :aria-describedby="staysHere ? 'stays-here' : undefined"
         @click="confirmChoice"
       >
-        {{ confirm }}
+        <span>{{ target && confirmTo ? confirmTo(showName(targetName)) : confirm }}</span>
       </button>
     </div>
   </dialog>
@@ -264,6 +378,57 @@ onMounted(() => dialog.value?.showModal())
 .folders small {
   margin-inline-start: auto;
   color: var(--muted);
+}
+
+.folders button:disabled {
+  opacity: 0.6;
+}
+
+.folders button:disabled:hover {
+  background: none;
+}
+
+@media (any-pointer: coarse) {
+  .folders button {
+    min-height: 2.75rem;
+  }
+}
+
+.new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.new .field {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.new .problem {
+  flex-basis: 100%;
+}
+
+.new .problem:empty {
+  display: none;
+}
+
+.stays {
+  color: var(--muted);
+}
+
+.confirm {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* A long name of a folder. */
+.confirm span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .empty {

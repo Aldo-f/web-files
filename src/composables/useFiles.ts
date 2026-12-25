@@ -1302,17 +1302,31 @@ async function createFolder() {
   const at = await spotOf(folder, level)
   await runJob(t.value.creatingFolder, t.value.created(name), async () => {
     await folder.createFolder(name)
-    markChanged(level)
-    remember({
-      label: () => t.value.undoCreate(name),
-      undo: undoCreate(at, name),
-      places: [placeOf(level)],
-      edits: [],
-      doing: () => t.value.undoing,
-      done: () => () => t.value.undoneCreate(name),
-    })
+    createdFolder(at, level, name)
     return []
   })
+}
+
+function createdFolder(at: Spot, level: Level | null, name: string) {
+  markChanged(level)
+  remember({
+    label: () => t.value.undoCreate(name),
+    undo: undoCreate(at, name),
+    places: [placeOf(level)],
+    edits: [],
+    doing: () => t.value.undoing,
+    done: () => () => t.value.undoneCreate(name),
+  })
+}
+
+/** While choosing where files go. Throws when it fails, because the dialog says why. */
+async function createFolderIn(folder: Folder, level: Level, name: string): Promise<Folder> {
+  const at = await spotOf(folder, level)
+  const made = await folder.createFolder(name)
+  createdFolder(at, level, name)
+  // It can be made in the folder behind the dialog.
+  await refresh()
+  return made
 }
 
 /** Adds a file that didn't exist yet, such as a screenshot, under a free name. */
@@ -2665,5 +2679,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,
-  canRemoveCopies, removeCopies, openSide, copyMissingFiles, saveChecksumList, createFolder, createText, addPasted, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  canRemoveCopies, removeCopies, openSide, copyMissingFiles, saveChecksumList, createFolder, createFolderIn, createText, addPasted, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

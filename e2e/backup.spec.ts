@@ -127,7 +127,7 @@ test('what comes out of a zip with a password is not kept, and the app says so',
   await openFiles(page, testFile('locked.zip', zip))
   await page.getByRole('button', { name: 'Extract all' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Opened files' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Extract here' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Extract to Opened files' }).click()
   await page.getByRole('dialog').getByRole('textbox').fill('hunter2')
   await page.getByRole('dialog').getByRole('button', { name: 'Unlock' }).click()
   const warning = page.getByText(/There is no backup of grades\.txt, .*password/)
