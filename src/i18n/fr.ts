@@ -524,6 +524,18 @@ export const fr: Messages = {
   extractRangeWrong: (count) => `Saisissez des pages comprises entre 1 et ${count}, par exemple 1-3, 5.`,
   extractedPages: (pages) => `pages ${pages}`,
   extractedCount: (count) => `${count} pages`,
+  savePictures: 'Enregistrer les pages comme images',
+  savePicturesHelp: (count) =>
+    count === 1 ? 'La page devient une image à côté de ce fichier.' : `Les ${count} pages deviennent des images dans un nouveau dossier.`,
+  pictureType: 'Type de fichier',
+  pictureJpg: 'JPG, fichiers plus petits',
+  picturePng: 'PNG, texte le plus net',
+  pictureQuality: 'Qualité',
+  pictureScreen: 'Pour un écran (150 ppp)',
+  picturePrint: 'Pour l’impression (300 ppp)',
+  savingPictures: 'Enregistrement des images',
+  picturesSaved: (count, name) =>
+    count === 1 ? `${name} est enregistré.` : `${count} images sont enregistrées dans ${name}.`,
   addToPage: 'Ajouter du texte ou une signature, ou noircir',
   addText: 'Ajouter du texte',
   addSignature: 'Ajouter une signature',

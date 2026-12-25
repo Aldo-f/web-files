@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, FileOutput, PenLine, RotateCcw, RotateCw, Save, Trash2, Undo2 } from '@lucide/vue'
+import { ArrowLeft, ArrowRight, FileOutput, Images, PenLine, RotateCcw, RotateCw, Save, Trash2, Undo2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { useFiles } from '@/composables/useFiles'
@@ -15,8 +15,10 @@ import {
 import { blackOut, type BlackedOut } from '@/lib/pdfBlackOut'
 import type { PdfDetails } from '@/lib/pdfDetails'
 import { openPages, type PdfPages } from '@/lib/pdfPages'
+import { picturesOf, type PictureType } from '@/lib/pdfPictures'
 import PdfBlackedOut from './PdfBlackedOut.vue'
 import PdfPage from './PdfPage.vue'
+import PdfPictures from './PdfPictures.vue'
 import PdfStamp from './PdfStamp.vue'
 import UnsavedText from './UnsavedText.vue'
 
@@ -26,7 +28,7 @@ const MAX_LIST = 40
 
 const props = defineProps<{ file: File; saving: boolean }>()
 const emit = defineEmits<{ change: [changed: boolean]; save: []; stamping: [isStamping: boolean] }>()
-const { savePdfCopy } = useFiles()
+const { savePdfCopy, savePictures } = useFiles()
 const { announcement, announce } = useAnnouncement()
 
 const pdf = shallowRef<PdfPages | null>(null)
@@ -289,6 +291,29 @@ async function extract() {
   await savePdfCopy(suggestion, (name) => extractPages(props.file, name, pages, withoutBoxes()))
 }
 
+// --- Pictures ------------------------------------------------------------
+
+/** Whether the selected pages are shown as they become pictures. */
+const picturing = ref(false)
+const isSavingPictures = ref(false)
+const picturesButton = useTemplateRef('picturesButton')
+const pagesToDraw = computed(() =>
+  choices.value.map((choice, position) => ({ ...choice, number: position + 1 })).filter(isSelected),
+)
+
+async function saveAsPictures(type: PictureType, dotsPerInch: number) {
+  const [pages, placed, count] = [pagesToDraw.value, stamps.value, choices.value.length]
+  const { base } = splitName(props.file.name)
+  isSavingPictures.value = true
+  await savePictures(base, pages.length, (signal) => picturesOf(props.file, base, pages, placed, { type, dotsPerInch, signal, count }))
+  isSavingPictures.value = false
+}
+
+function stopPicturing() {
+  picturing.value = false
+  giveFocus(() => picturesButton.value)
+}
+
 async function makeFile(): Promise<File | null> {
   const made = isApproved ? result.value : null
   isApproved = false
@@ -341,11 +366,20 @@ defineExpose({ makeFile })
       :number="stampedPosition + 1"
       @done="stopStamping"
     />
+    <PdfPictures
+      v-else-if="pdf && picturing"
+      :pages="pdf"
+      :choices="pagesToDraw"
+      :stamps="stamps"
+      :saving="isSavingPictures"
+      @save="saveAsPictures"
+      @back="stopPicturing"
+    />
     <footer v-if="pdf && stamping !== null">
       <span class="saving"><UnsavedText :shown="changed" /></span>
     </footer>
 
-    <template v-if="pdf && stamping === null && !result">
+    <template v-if="pdf && stamping === null && !result && !picturing">
       <div class="selecting">
         <p aria-live="polite">{{ positions.length ? t.pagesSelected(positions.length) : t.pagesHelp }}</p>
         <button ref="selectButton" type="button" class="button" :disabled="positions.length === choices.length" @click="selectAll(true); giveFocus(() => clearButton)">{{ t.selectAll }}</button>
@@ -420,6 +454,9 @@ defineExpose({ makeFile })
         </button>
         <button type="button" class="icon-button" :title="t.extractPages" :aria-label="t.extractPages" :aria-pressed="range !== null" @click="toggleExtract">
           <FileOutput aria-hidden="true" />
+        </button>
+        <button ref="picturesButton" type="button" class="icon-button" :title="t.savePictures" :aria-label="t.savePictures" :disabled="!positions.length" @click="picturing = true">
+          <Images aria-hidden="true" />
         </button>
         <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!changed" @click="startOver">
           <Undo2 aria-hidden="true" />
