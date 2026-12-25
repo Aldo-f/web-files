@@ -543,7 +543,7 @@ defineExpose({ makeFile })
 
       <div v-if="isAdding" class="adding" role="group" :aria-label="t.addPages">
         <button type="button" class="button" :disabled="isWorking" @click="addBlank"><Plus aria-hidden="true" />{{ t.blankPage }}</button>
-        <FilePicker accept=".pdf,.jpg,.jpeg,.png" :disabled="isWorking" @pick="([file]) => file && add(file)">
+        <FilePicker accept=".pdf,.jpg,.jpeg,.jfif,.png" :disabled="isWorking" @pick="([file]) => file && add(file)">
           <FilePlus aria-hidden="true" />{{ t.pagesFromFile }}
         </FilePicker>
         <p>{{ isWorking ? t.addingPages : t.addPagesHelp }}</p>

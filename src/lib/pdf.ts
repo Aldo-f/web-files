@@ -4,6 +4,7 @@ import type {
 import { HeicError, heicToJpeg, isHeic } from './heic'
 import { densityOf, imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
+import { JPG_ENDINGS } from './preview'
 import { drawAnswers } from './pdfAnswers'
 import { attachmentsIn, listAttachments } from './pdfAttachments'
 import { detailsOf, removeDetails, type PdfDetails } from './pdfDetails'
@@ -85,7 +86,7 @@ const PDF_TYPE = 'application/pdf'
 const POINTS_PER_PIXEL = 72 / 96
 export const MAX_PAGE_SIDE = 14_400
 
-const PICTURES = new Set(['jpg', 'jpeg', 'png', 'heic', 'heif'])
+const PICTURES = new Set([...JPG_ENDINGS, 'png', 'heic', 'heif'])
 export const isPdf = (name: string) => extensionOf(name) === 'pdf'
 export const fitsInPdf = (name: string) => isPdf(name) || PICTURES.has(extensionOf(name))
 

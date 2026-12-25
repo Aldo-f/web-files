@@ -61,6 +61,6 @@ describe('pictures with several frames', () => {
 })
 
 it('offers converting for pictures only', () => {
-  for (const name of ['a.JPG', 'a.jpeg', 'a.png', 'a.webp', 'a.bmp', 'a.gif', 'a.avif']) expect(canConvert(name)).toBe(true)
+  for (const name of ['a.JPG', 'a.jpeg', 'a.jfif', 'a.png', 'a.webp', 'a.bmp', 'a.gif', 'a.avif']) expect(canConvert(name)).toBe(true)
   for (const name of ['a.svg', 'a.pdf', 'a.jpg.exe', 'jpg']) expect(canConvert(name)).toBe(false)
 })

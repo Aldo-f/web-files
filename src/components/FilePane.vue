@@ -11,6 +11,7 @@ import { giveFocus } from '@/lib/focus'
 import { attachmentFolder, readMail, showMail, type Mail, type MailHtml } from '@/lib/mail'
 import { formatSize, splitName } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
+import { lacksSound } from '@/lib/matroska'
 import { explainError } from '@/lib/operations'
 import { isMissingPart } from '@/lib/parts'
 import { hasPdfViewer } from '@/lib/pdfViewer'
@@ -38,7 +39,7 @@ const HELD_PICTURES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 type Preview =
   | { kind: 'image'; url: string; file: File; mime: string; isAnimated: boolean }
-  | { kind: 'video' | 'audio'; url: string; mime: string }
+  | { kind: 'video' | 'audio'; url: string; mime: string; lacksSound: boolean }
   | { kind: 'pdf'; url: string; file: File }
   | { kind: 'text'; content: TextContent; file: File; isTable: boolean }
   | { kind: 'document'; word: WordPreview }
@@ -112,7 +113,7 @@ async function read(entry: FileEntry): Promise<Preview> {
   const typed = new File([isHeld ? await holdFile(file) : file], entry.name, { type: mime })
   const url = await previewUrl(typed)
   if (kind === 'pdf') return { kind, url, file: typed }
-  return kind === 'image' ? { kind, mime, url, file: typed, isAnimated: await isAnimated(typed) } : { kind, mime, url }
+  return kind === 'image' ? { kind, mime, url, file: typed, isAnimated: await isAnimated(typed) } : { kind, mime, url, lacksSound: mime === 'video/x-matroska' && (await lacksSound(typed)) }
 }
 
 /** Only use this when a text is shown, because the check can finish after the preview fails. */
@@ -287,6 +288,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         />
         <template v-else-if="preview.kind === 'video'">
           <p v-if="hasOnlySound" class="note" role="status">{{ t.onlySound }}</p>
+          <p v-else-if="preview.lacksSound" class="note" role="status">{{ t.lacksSound }}</p>
           <div class="media">
             <video
               :src="preview.url"

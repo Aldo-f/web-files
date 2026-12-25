@@ -130,6 +130,7 @@ export const fr: Messages = {
   cantShow: (reason) => `Impossible d’afficher ce fichier. ${reason}`,
   onlySound:
     'Le navigateur ne peut lire que le son de cette vidéo, ou la vidéo ne contient que du son. S’il devrait y avoir une image, ouvrez-la dans un autre programme.',
+  lacksSound: 'Le navigateur ne peut pas lire le son de cette vidéo. Ouvrez-la dans un autre programme pour l’entendre.',
   previewFailed: 'Le navigateur ne peut pas afficher ce fichier. Il est peut-être endommagé, ou d’un autre type que son nom l’indique. Téléchargez-le pour essayer un autre programme.',
   viewOnly: {
     large: (limit) => `Ce fichier est volumineux, seuls les premiers ${limit} sont affichés.`,
