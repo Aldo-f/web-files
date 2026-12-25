@@ -18,6 +18,7 @@ import QuestionDialog from '@/components/QuestionDialog.vue'
 import SearchResults from '@/components/SearchResults.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import StartScreen from '@/components/StartScreen.vue'
+import SystemFiles from '@/components/SystemFiles.vue'
 import { useBackButton } from '@/composables/useBackButton'
 import { useBackup } from '@/composables/useBackup'
 import type { EntryDialogs } from '@/composables/useEntryActions'
@@ -440,6 +441,7 @@ onBeforeUnmount(() => {
             </p>
 
             <ArchiveRisks v-if="archive" :key="archive.name" @vue:updated="reserveRoom" />
+            <SystemFiles v-if="archive" :key="`system ${archive.name}`" @vue:updated="reserveRoom" />
 
             <div v-if="incomplete.length" class="risks incomplete">
               <TriangleAlert aria-hidden="true" />
