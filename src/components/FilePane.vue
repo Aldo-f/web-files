@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { Download, TextCursorInput, Save, Printer, X } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { ChevronLeft, ChevronRight, Download, Maximize2, Minimize2, TextCursorInput, Save, Printer, Trash2, X } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
 import { useFiles } from '@/composables/useFiles'
+import { useLargeView } from '@/composables/useLargeView'
+import { useListOrder } from '@/composables/useListOrder'
 import { locale, t } from '@/i18n'
 import { isAnimated } from '@/lib/animated'
 import type { FileEntry } from '@/lib/folders'
 import { HEIC_LIMIT, HeicError, heicToJpeg, isHeic } from '@/lib/heic'
 import { fitsInMemory, holdFile } from '@/lib/hold'
-import { giveFocus } from '@/lib/focus'
+import { giveFocus, isFocusLost } from '@/lib/focus'
 import { readHead } from '@/lib/head'
 import { attachmentFolder, readMail, showMail, type Mail, type MailHtml } from '@/lib/mail'
 import { formatSize, splitName } from '@/lib/names'
@@ -51,9 +53,11 @@ type Preview =
   | { kind: 'mail'; mail: Mail; shown: MailHtml | null; attachments: FileEntry[] }
 
 defineProps<{ blocked?: boolean }>()
-const { opened, here, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems, saveJpg, inTrash } = useFiles()
+const { opened, here, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, open, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems, saveJpg, inTrash } = useFiles()
 
 const { ask } = useDialogs()
+const { neighbors } = useListOrder()
+const { isLarge, deleteOpened } = useLargeView()
 
 const preview = shallowRef<Preview | null>(null)
 /** Whether a file without a preview can still be shown as text or bytes. */
@@ -66,7 +70,7 @@ const message = shallowRef<(() => string) | null>(null)
 /** From the click on Save until the file is saved or failed. Making the file takes part of that time. */
 const saving = ref(false)
 /** `print` is only there for a PDF, which the browser prints itself. */
-const editor = useTemplateRef<{ makeFile(): Promise<File | null>; canPrint?: boolean; print?(): void }>('editor')
+const editor = useTemplateRef<{ makeFile(): Promise<File | null>; canPrint?: boolean; print?(): void; focusPicture?(): void }>('editor')
 
 /** The browser gives no error when it can play the sound of a video, but not the picture. */
 const hasOnlySound = ref(false)
@@ -158,6 +162,7 @@ async function load(entry: FileEntry) {
       return
     }
     preview.value = result
+    if (stepsFromPicture) focusNewPicture()
     canShowAnyway.value = !result
     message.value = result ? null : () => t.value.noPreview + (isDangerous() ? '' : ` ${t.value.canStillDownload}`)
   } catch (error) {
@@ -229,6 +234,24 @@ async function editAsUtf8() {
   // Saving is already useful now, without typing anything.
   editorChanged.value = true
   giveFocus(() => title.value)
+}
+
+/** The arrow keys go on from the next picture. */
+let stepsFromPicture = false
+
+async function step(way: 'previous' | 'next', isFromPicture = false) {
+  const file = neighbors.value[way]
+  if (!file || saving.value) return
+  stepsFromPicture = isFromPicture
+  await open(file)
+  // Someone can choose to stay, because of unsaved edits.
+  if (opened.value?.name !== file.name) stepsFromPicture = false
+}
+
+async function focusNewPicture() {
+  stepsFromPicture = false
+  await nextTick()
+  if (isFocusLost() || document.activeElement === title.value) editor.value?.focusPicture?.()
 }
 
 watch(
@@ -317,18 +340,32 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         <FileName :name="opened.name" />
         <small v-if="opened.size !== null">{{ formatSize(opened.size) }}</small>
       </h2>
-      <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" :disabled="blocked" @click="rename(opened)">
-        <TextCursorInput aria-hidden="true" />
-      </button>
-      <button v-if="canPrint" type="button" class="icon-button" :title="t.print" :aria-label="t.print" @click="print">
-        <Printer aria-hidden="true" />
-      </button>
-      <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" @click="downloadItems([opened])">
-        <Download aria-hidden="true" />
-      </button>
-      <button type="button" class="icon-button" :title="t.close" :aria-label="t.closeFile" @click="closeFile">
-        <X aria-hidden="true" />
-      </button>
+      <div class="actions">
+        <button type="button" class="icon-button" :title="t.previousFile" :aria-label="t.previousFile" :aria-disabled="!neighbors.previous" @click="step('previous')">
+          <ChevronLeft aria-hidden="true" />
+        </button>
+        <button type="button" class="icon-button" :title="t.nextFile" :aria-label="t.nextFile" :aria-disabled="!neighbors.next" @click="step('next')">
+          <ChevronRight aria-hidden="true" />
+        </button>
+        <button type="button" class="icon-button" :title="t.rename" :aria-label="t.rename" :disabled="blocked" @click="rename(opened)">
+          <TextCursorInput aria-hidden="true" />
+        </button>
+        <button v-if="canPrint" type="button" class="icon-button" :title="t.print" :aria-label="t.print" @click="print">
+          <Printer aria-hidden="true" />
+        </button>
+        <button type="button" class="icon-button" :title="t.download" :aria-label="t.download" @click="downloadItems([opened])">
+          <Download aria-hidden="true" />
+        </button>
+        <button v-if="isLarge" type="button" class="icon-button" :title="t.delete" :aria-label="t.delete" :disabled="blocked" @click="deleteOpened">
+          <Trash2 aria-hidden="true" />
+        </button>
+        <button type="button" class="icon-button" :title="isLarge ? t.showList : t.largeView" :aria-label="isLarge ? t.showList : t.largeView" @click="isLarge = !isLarge">
+          <component :is="isLarge ? Minimize2 : Maximize2" aria-hidden="true" />
+        </button>
+        <button type="button" class="icon-button" :title="t.close" :aria-label="t.closeFile" @click="closeFile">
+          <X aria-hidden="true" />
+        </button>
+      </div>
     </header>
 
     <div ref="body" class="body">
@@ -368,6 +405,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
           @change="editorChanged = $event"
           @save="save"
           @failed="failed"
+          @step="step($event, true)"
         />
         <template v-else-if="preview.kind === 'video'">
           <p v-if="hasOnlySound" class="note" role="status">{{ t.onlySound }}</p>
@@ -468,12 +506,24 @@ header,
 
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   padding: 0.75rem 0.5rem 0.75rem 1rem;
 }
 
+/* On their own line when there is little room, so the name stays readable. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+
+.actions [aria-disabled='true'] {
+  opacity: 0.5;
+}
+
 h2 {
-  flex: 1;
+  flex: 1 1 9rem;
   min-width: 0;
   padding-block: 0.25rem;
   font-size: 1rem;
