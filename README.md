@@ -20,11 +20,11 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Drop files and folders** on the page to open them, or to add them to the folder you're in.
 - **Search** in the current folder, or also in its subfolders and zips.
 - **Thumbnails:** switch between a list and a grid with small previews of your images.
-- **Undo delete:** the Undo button puts deleted files back. It stays until you close the message or the next one comes. After that, files from an added folder are still in `Deleted files (Web Files)`, where **Restore** puts them back where they came from, but files from a working copy or a zip can't be put back.
+- **Undo:** the button next to Refresh takes back the last 20 deletions, new names, moves and new folders, one by one, as long as this tab is open. It never replaces a file: a name that is taken gets a number. Changes to the contents of a file can't be undone there. Closing a working copy or a zip forgets its actions. Deleted files from an added folder are also in `Deleted files (Web Files)`, where **Restore** puts them back where they came from.
 
 ### Zips and other archives
 
-- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password, and a new zip can get one (AES-256). A new zip or a download with several files from a protected archive gets the same password.
+- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password, and a new zip can get one (AES-256). System files such as `__MACOSX` and `Thumbs.db` are left out when extracting and in new zips. A new zip or a download with several files from a protected archive gets the same password.
 - **Create a zip** from any selection.
 - **Other archives:** `.7z`, `.rar`, `.tar`, `.gz`, `.bz2` and `.xz`, including `.tar.gz`. Edits are saved as a new zip. If the archive had a password, you choose whether the zip gets it too. Windows File Explorer can't open a zip with that password, but 7-Zip and this app can. Unlike some `.7z` and `.rar` files, a zip can't hide the names of its files. The limit is 500 MB of unpacked files.
 
@@ -83,9 +83,11 @@ A number is the lowest version that has what the site uses, from MDN's browser d
 | Ctrl + click | Select or deselect a file without opening it |
 | Ctrl + A | Select everything |
 | Esc | Clear the selection |
-| F2 | Rename |
+| Shift + F10, or the Menu key | Show the actions for the file, like a right click or a long press |
+| Shift + right click | Show the menu of the browser |
+| F2 | Rename, also several files at once |
 | Delete | Delete, with undo |
-| Ctrl + Z | Undo the last delete, while its message is shown |
+| Ctrl + Z | Undo the last delete, new name, move or new folder. While typing it undoes the typing |
 | Shift + Delete | Delete permanently from an added folder |
 | Backspace | Go up one folder |
 | Back in the browser, or a back gesture | Close the open file, then go to the previous folder |

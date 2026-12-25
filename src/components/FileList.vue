@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp } from '@lucide/vue'
+import { ArrowDown, ArrowUp, Ellipsis, FolderOpen } from '@lucide/vue'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { entryActions, type EntryAction, type EntryDialogs } from '@/composables/useEntryActions'
+import { useDropPlaces, useEntryDrag, type DropPlace } from '@/composables/useEntryDrag'
 import { useFiles } from '@/composables/useFiles'
+import { useLongPress } from '@/composables/useLongPress'
 import { t } from '@/i18n'
 import { successor } from '@/lib/focus'
-import { DiskFolder, type Entry } from '@/lib/folders'
+import { DiskFolder, type Entry, type FolderEntry } from '@/lib/folders'
 import { extensionOf, formatDate, formatSize, searchable } from '@/lib/names'
 import { nameRisk, riskOf, type Risk } from '@/lib/risk'
 import { isShortcut } from '@/lib/shortcut'
 import { showName } from '@/lib/showName'
 import EntryIcon from './EntryIcon.vue'
+import EntryMenu from './EntryMenu.vue'
 import FileLabel from './FileLabel.vue'
 import FileThumbnail from './FileThumbnail.vue'
 import RiskIcon from './RiskIcon.vue'
@@ -24,9 +28,9 @@ const COLUMNS = [
   { key: 'size', label: 'size' },
 ] as const
 
-const props = defineProps<{ search: string; grid: boolean }>()
+const props = defineProps<{ search: string; grid: boolean; dialogs: EntryDialogs; blocked?: boolean }>()
 const emit = defineEmits<{ searchBelow: [] }>()
-const { entries, editedHere, selected, selection, opened, loading, here, path, archive, open, goUp, rename, remove, undoDelete } =
+const { entries, editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, remove } =
   useFiles()
 const locked = computed(() => !!archive.value?.locked)
 
@@ -242,12 +246,10 @@ function keydown(event: KeyboardEvent) {
     toggle(focused.name)
   } else if (key === 'Delete' && targets.length) {
     remove(targets, event.shiftKey)
-  } else if (key === 'F2' && targets.length === 1) {
-    rename(targets[0]!)
+  } else if (key === 'F2' && targets.length) {
+    props.dialogs.rename(targets)
   } else if (isShortcut(event, 'a')) {
     selectAll(true)
-  } else if (isShortcut(event, 'z') && !event.shiftKey) {
-    if (!undoDelete()) return
   } else if (key === 'Escape' && selection.value.length) {
     selectAll(false)
   } else if (key === 'Backspace' && path.value.length > 1) {
@@ -256,6 +258,96 @@ function keydown(event: KeyboardEvent) {
     return
   }
   event.preventDefault()
+}
+
+// --- Dragging to a folder -----------------------------------------------
+
+const { canDrag, notePointer, start: startDrag, end: endDrag } = useEntryDrag()
+const { over, dropOn } = useDropPlaces()
+
+const dropKey = (entry: Entry) => `entry ${entry.name}`
+
+function placeOf(entry: FolderEntry): DropPlace {
+  return {
+    key: dropKey(entry),
+    location: current.value,
+    level: container.value!,
+    folder: null,
+    entry,
+    find: () => entry.open(),
+    // Leaving a file with changes asks something, which can't be answered while dragging.
+    enter: () => !editorChanged.value && open(entry),
+  }
+}
+
+const dropEvents = (entry: Entry) => (entry.kind === 'directory' ? dropOn(() => placeOf(entry)) : {})
+
+// --- Menu ----------------------------------------------------------------
+
+const menu = shallowRef<{ name: string; x: number; y: number } | null>(null)
+/** The whole selection, when the menu belongs to one of it. */
+const menuItems = computed(() => {
+  const entry = visible.value.find(({ name }) => name === menu.value?.name)
+  if (!entry) return []
+  return selected.value.has(entry.name) ? selection.value : [entry]
+})
+const menuActions = computed<EntryAction[]>(() => {
+  const items = menuItems.value
+  const [first] = items
+  const openIt: EntryAction[] =
+    first && items.length === 1
+      ? [{ id: 'open', icon: FolderOpen, label: t.value.openItem, key: t.value.enterKey, run: () => open(first) }]
+      : []
+  return [...openIt, ...entryActions(items, props.dialogs)]
+})
+watch([path, () => menuItems.value.length], ([, count]) => {
+  if (!count) menu.value = null
+})
+
+/** Returns whether there is a file or folder at that place. */
+function showMenu(target: HTMLElement, x: number, y: number): boolean {
+  const entry = visible.value[rowOf(target, nameButtons())]
+  if (!entry) return false
+  menu.value = null
+  // A menu that is still open is for another file and has to go first.
+  nextTick(() => (menu.value = { name: entry.name, x, y }))
+  return true
+}
+
+function showMenuBelow(element: HTMLElement) {
+  const { left, bottom } = element.getBoundingClientRect()
+  return showMenu(element, left, bottom)
+}
+
+function clickedDots(event: MouseEvent) {
+  // With Shift or Ctrl the row selects, as with a click anywhere else on it.
+  if (isPick(event)) return
+  event.stopPropagation()
+  showMenuBelow(event.currentTarget as HTMLElement)
+}
+
+const press = useLongPress(showMenu)
+
+/** Also comes from Shift + F10 and the Menu key, and in some browsers from a long press. */
+function contextMenu(event: MouseEvent) {
+  const target = event.target as HTMLElement
+  const isMouse = event.button === 2 || event.ctrlKey
+  // Leaves the menu of the browser within reach.
+  if (event.button === 2 && event.shiftKey) return
+  const isShown = press.isPressing() || (isMouse ? showMenu(target, event.clientX, event.clientY) : showMenuBelow(target))
+  if (isShown) event.preventDefault()
+}
+
+function closeMenu(isBack: boolean) {
+  const name = menu.value?.name
+  menu.value = null
+  if (isBack && name !== undefined) focusEntry(name)
+}
+
+/** Closes the menu first, so a dialog gives the focus back to the file. */
+function runFromMenu(action: EntryAction) {
+  closeMenu(true)
+  action.run()
 }
 
 // --- Focus after an action -----------------------------------------------
@@ -320,11 +412,14 @@ function focusEntry(name: string): boolean {
   return !!row && row === document.activeElement
 }
 
-defineExpose({ focusRow, focusEntry, matches })
+/** Files as they are on screen, for numbers that follow each other. */
+const inOrder = (items: Entry[]) => matches.value.filter((entry) => items.includes(entry))
+
+defineExpose({ inOrder, focusRow, focusEntry, matches })
 </script>
 
 <template>
-  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @click="rememberClick" @mousedown="keepTextUnselected" @focusin="remember" @keydown="keydown" @keyup="keyup">
+  <div ref="list" class="list" tabindex="-1" :aria-busy="loading" @pointerdown="notePointer" @click="rememberClick" @mousedown="keepTextUnselected" @focusin="remember" @keydown="keydown" @keyup="keyup" @contextmenu="contextMenu" @touchstart.passive="press.start" @touchmove.passive="press.move" @touchcancel="press.stop" @touchend="press.end">
     <span id="entry-selected" hidden>{{ t.selected }}</span>
     <template v-if="matches.length && grid">
       <div class="sort">
@@ -350,7 +445,11 @@ defineExpose({ focusRow, focusEntry, matches })
           v-for="(entry, index) in visible"
           :key="entry.name"
           data-row
-          :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name }"
+          :class="{ selected: selected.has(entry.name), 'opened marked': opened?.name === entry.name, 'drop-target': over === dropKey(entry) }"
+          :draggable="canDrag"
+          v-on="dropEvents(entry)"
+          @dragstart="startDrag($event, entry)"
+          @dragend="endDrag"
           @click="pick($event, entry)"
         >
           <button type="button" data-entry :tabindex="entry.name === tabStop ? 0 : -1" translate="no" :title="showName(entry.name)" :aria-describedby="descriptionOf(entry, index)" @click="clicked($event, entry)">
@@ -374,6 +473,19 @@ defineExpose({ focusRow, focusEntry, matches })
               :checked="selected.has(entry.name)"
             />
           </label>
+          <button
+            type="button"
+            class="icon-button dots"
+            tabindex="-1"
+            translate="no"
+            aria-haspopup="menu"
+            :aria-expanded="menu?.name === entry.name"
+            :title="t.actionsFor(entry.name)"
+            :aria-label="t.actionsFor(entry.name)"
+            @click="clickedDots"
+          >
+            <Ellipsis aria-hidden="true" />
+          </button>
           <span v-if="risks.get(entry.name)" :id="riskId(index)" class="visually-hidden"><RiskIcon :risk="risks.get(entry.name)!" /></span>
         </li>
       </ul>
@@ -401,6 +513,7 @@ defineExpose({ focusRow, focusEntry, matches })
               <component :is="descending ? ArrowDown : ArrowUp" v-if="column === key" aria-hidden="true" />
             </button>
           </th>
+          <th class="actions"><span class="visually-hidden">{{ t.more }}</span></th>
         </tr>
       </thead>
       <tbody>
@@ -408,7 +521,11 @@ defineExpose({ focusRow, focusEntry, matches })
           v-for="(entry, index) in visible"
           :key="entry.name"
           data-row
-          :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name }"
+          :class="{ selected: selected.has(entry.name), opened: opened?.name === entry.name, 'drop-target': over === dropKey(entry) }"
+          :draggable="canDrag"
+          v-on="dropEvents(entry)"
+          @dragstart="startDrag($event, entry)"
+          @dragend="endDrag"
           @click="pick($event, entry)"
         >
           <td class="check" :class="{ 'marked row': opened?.name === entry.name }">
@@ -444,6 +561,21 @@ defineExpose({ focusRow, focusEntry, matches })
             {{ entry.kind === 'file' && entry.modified ? formatDate(entry.modified) : '' }}
           </td>
           <td :id="detailsId(index)" class="size">{{ details(entry) }}</td>
+          <td class="actions">
+            <button
+              type="button"
+              class="icon-button dots"
+              tabindex="-1"
+              translate="no"
+              aria-haspopup="menu"
+              :aria-expanded="menu?.name === entry.name"
+              :title="t.actionsFor(entry.name)"
+              :aria-label="t.actionsFor(entry.name)"
+              @click="clickedDots"
+            >
+              <Ellipsis aria-hidden="true" />
+            </button>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -465,6 +597,16 @@ defineExpose({ focusRow, focusEntry, matches })
     <button v-if="matches.length > limit" type="button" class="button more" @click="limit += PAGE">
       {{ t.showMore(matches.length - limit) }}
     </button>
+
+    <EntryMenu
+      v-if="menu && menuItems.length"
+      v-bind="menu"
+      :count="menuItems.length"
+      :actions="menuActions"
+      :blocked="blocked"
+      @close="closeMenu"
+      @run="runFromMenu"
+    />
   </div>
 </template>
 
@@ -596,8 +738,8 @@ td.name .edited {
 }
 
 .size {
-  width: 6rem;
-  padding-inline-end: 1rem;
+  width: 5.5rem;
+  padding-inline-end: 0.5rem;
   text-align: end;
 }
 
@@ -606,11 +748,44 @@ td.modified,
 td.size {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  /* Two lines fit in a row, so it stays as high when the date is hidden. */
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 td.modified {
   padding-inline-start: 0.25rem;
+}
+
+.actions {
+  width: 2.75rem;
+  text-align: center;
+}
+
+.dots {
+  opacity: 0;
+}
+
+[data-row]:hover .dots,
+[data-row]:focus-within .dots,
+.dots[aria-expanded='true'] {
+  opacity: 1;
+}
+
+/* Nothing shows that a finger could be held there. */
+@media (any-pointer: coarse) {
+  .dots {
+    opacity: 1;
+  }
+}
+
+/* A long press opens the menu, and would otherwise also select text. */
+@media (pointer: coarse) {
+  [data-row] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 
 .sort {
@@ -670,7 +845,7 @@ td.modified {
   background: var(--selected);
 }
 
-.grid button {
+.grid [data-entry] {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -695,6 +870,12 @@ td.modified {
   width: 100%;
   font-size: 0.8125rem;
   color: var(--muted);
+}
+
+.grid .dots {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.25rem;
 }
 
 /* Larger than the box, because a tap just beside it would open the file. */
@@ -766,8 +947,15 @@ td.modified {
   }
 }
 
-@container (max-width: 42rem) {
+@container (max-width: 47rem) {
   td.name .sign :deep(.word) {
+    display: none;
+  }
+}
+
+/* Next to the button for the actions there is no room for both the date and a long name. */
+@container (max-width: 40rem) {
+  .modified {
     display: none;
   }
 }
@@ -777,9 +965,18 @@ td.modified {
   td.name .tight {
     min-width: 6.5rem;
   }
+}
 
-  .modified {
-    display: none;
+/* Small phones, where the name needs the room more. */
+@container (max-width: 26rem) {
+  .check,
+  .actions {
+    width: 2.25rem;
+  }
+
+  .size {
+    width: 4.5rem;
+    padding-inline-end: 0.25rem;
   }
 }
 
