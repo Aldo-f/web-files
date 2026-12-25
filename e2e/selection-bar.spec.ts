@@ -88,7 +88,7 @@ for (const width of [320, 390, 640, 1366]) {
       if (width < 1366) expect(hasMore, language).toBe(true)
       if (hasMore) await more.click()
       const buttons = bar(page).locator('button:visible:not([aria-expanded], .icon-button)')
-      await expect(buttons).toHaveCount(7)
+      await expect(buttons).toHaveCount(8)
       const covered = await Promise.all((await buttons.all()).map(isCovered))
       expect(covered, language).toEqual(covered.map(() => false))
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), language).toBe(true)
@@ -129,6 +129,32 @@ for (const { width, spacing } of [{ width: 360, spacing: '0' }, { width: 390, sp
         await expect(download).toHaveAccessibleName(new RegExp(text, 'i'))
         await expect(bar(page).locator('[aria-expanded]')).toBeVisible()
         expect(await isCovered(download), `${language} ${count}`).toBe(false)
+      }
+    }
+  })
+}
+
+// Pictures have the most actions, and the text can be wider than here.
+for (const spacing of ['0', '0.08em']) {
+  test(`Delete stays in the bar for a picture with ${spacing} between letters`, async ({ page }) => {
+    await page.evaluate((value) => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(`* { letter-spacing: ${value} !important }`)
+      document.adoptedStyleSheets = [sheet]
+    }, spacing)
+    await openFiles(page, testFile('a.txt', 'text'), testFile('b.png', 'picture'))
+    await checkbox(page, 'b.png').check()
+    const more = bar(page).locator('[aria-expanded]')
+    const names = { en: 'Delete', nl: 'Verwijderen', fr: 'Supprimer', de: 'Löschen' }
+    for (const [language, name] of Object.entries(names)) {
+      await page.getByRole('combobox').selectOption(language)
+      for (const width of [768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 720 })
+        await expect(more, `${language} ${width}`).toBeVisible()
+        const remove = bar(page).locator('[data-action]').filter({ hasText: name })
+        await expect(remove, `${language} ${width}`).toBeVisible()
+        expect(await isCovered(remove), `${language} ${width}`).toBe(false)
+        expect((await bar(page).boundingBox())!.height, `${language} ${width}`).toBeLessThan(56)
       }
     }
   })
@@ -179,7 +205,7 @@ test('covers no file, no focus and no message on a phone', async ({ page }) => {
   await page.locator('[data-row]').last().getByRole('checkbox').check()
   const message = (await page.locator('.toast').boundingBox())!
   expect(message.y + message.height).toBeLessThanOrEqual(await top(bar(page)))
-  expect(await isCovered(page.getByRole('button', { name: 'Undo' }))).toBe(false)
+  expect(await isCovered(page.locator('.toast').getByRole('button', { name: 'Undo' }))).toBe(false)
 })
 
 test('search stays during a selection, and results from subfolders have none', async ({ page }) => {
@@ -188,8 +214,8 @@ test('search stays during a selection, and results from subfolders have none', a
   await checkbox(page, 'a.txt').check()
   await page.getByRole('searchbox').fill('a')
   await expect(bar(page).getByText('1 selected')).toBeVisible()
-  await page.locator('.below input').check()
+  await page.getByRole('checkbox', { name: 'Also in subfolders and zips' }).check()
   await expect(bar(page).getByText('1 selected')).toBeHidden()
-  await page.locator('.below input').uncheck()
+  await page.getByRole('checkbox', { name: 'Also in subfolders and zips' }).uncheck()
   await expect(page.locator('[data-row].selected')).toHaveCount(0)
 })

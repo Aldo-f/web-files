@@ -67,7 +67,7 @@ for (const width of WIDTHS) {
     const heights = async () => [(await save.boundingBox())!.y, (await close.boundingBox())!.y]
     const before = await heights()
     await save.click()
-    await expect(page.getByText('Saved notes.txt.')).toBeVisible()
+    await expect(page.getByText('Saved notes.txt in the working copy.')).toBeVisible()
     expect(await heights()).toEqual(before)
     expect(await coveredIn(pane)).toEqual([])
     await failTenFiles(page)
@@ -83,7 +83,7 @@ for (const width of WIDTHS) {
     await pane.getByRole('button', { name: 'Page 1', exact: true }).click()
     await pane.getByRole('button', { name: 'Rotate right' }).click()
     await pane.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByText('Saved form.pdf.')).toBeVisible()
+    await expect(page.getByText('Saved form.pdf in the working copy.')).toBeVisible()
     await edit.click()
     await expect(pane.getByRole('button', { name: 'Rotate right' })).toBeVisible()
     expect(await coveredIn(pane)).toEqual([])
@@ -132,7 +132,7 @@ for (const viewport of SMALL_SCREENS) {
       await expect(row).toBeInViewport({ ratio: 0.98 })
 
       await page.getByRole('button', { name: 'form.pdf', exact: true }).click()
-      await pane.locator('.pdf-bar button').click()
+      await pane.locator('.pdf-bar button').first().click()
       await expect(pane.locator('footer')).toBeAttached()
       expect(await coveredIn(pane)).toEqual([])
       expect(await canScrollSideways(page)).toBe(false)
@@ -149,12 +149,12 @@ test('Save stays under the pointer on a small screen when a message appears', as
   await save.scrollIntoViewIfNeeded()
   const before = (await save.boundingBox())!
   await save.click()
-  await expect(page.getByText('Saved notes.txt.')).toBeInViewport()
+  await expect(page.getByText('Saved notes.txt in the working copy.')).toBeInViewport()
   expect(Math.abs((await save.boundingBox())!.y - before.y)).toBeLessThan(2)
   // Playwright may scroll before a click on an element, and a person doesn't.
   const dismiss = (await page.getByRole('button', { name: 'Dismiss' }).boundingBox())!
   await page.mouse.click(dismiss.x + dismiss.width / 2, dismiss.y + dismiss.height / 2)
-  await expect(page.getByText('Saved notes.txt.')).toBeHidden()
+  await expect(page.getByText('Saved notes.txt in the working copy.')).toBeHidden()
   expect(Math.abs((await save.boundingBox())!.y - before.y)).toBeLessThan(2)
 })
 

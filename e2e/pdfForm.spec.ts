@@ -58,7 +58,7 @@ test('fills in a form and downloads it', async ({ page }) => {
   await page.getByRole('listbox', { name: 'days' }).selectOption('Tuesday')
   await page.getByRole('textbox', { name: 'notes' }).fill('On its side')
   await saveButton(page).click()
-  await expect(page.getByText('Saved form.pdf.')).toBeVisible()
+  await expect(page.getByText('Saved form.pdf in the working copy.')).toBeVisible()
 
   const form = (await PDFDocument.load(await downloadOpened(page))).getForm()
   expect(form.getTextField('person.name').getText()).toBe('Jan Voorbeeld \u0141')
@@ -74,7 +74,7 @@ test('shows what was filled in on the page itself', async ({ page }) => {
   await openFiles(page, testFile('form.pdf', await (await makeForm()).save()))
   await page.getByRole('textbox', { name: 'Your name' }).fill('MMMMMMMM')
   await saveButton(page).click()
-  await expect(page.getByText('Saved form.pdf.')).toBeVisible()
+  await expect(page.getByText('Saved form.pdf in the working copy.')).toBeVisible()
   await page.getByRole('button', { name: 'Edit pages' }).click()
   const canvas = page.getByRole('button', { name: 'Page 1', exact: true }).locator('canvas')
   // The inside of the name field, away from its border.

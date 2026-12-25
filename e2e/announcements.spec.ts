@@ -58,7 +58,7 @@ test('tells what happened to the pages of a PDF, and what each page was', async 
 
 test('tells where a text is once the arrow keys stop', async ({ page }) => {
   await openPdf(page)
-  await press(page, 'Add text or signature')
+  await press(page, 'Text, signature: Add text or signature, or black out')
   await press(page, 'Add text')
   const { heard } = await listen(page)
   await page.getByRole('button', { name: 'Text: Text' }).focus()
@@ -98,8 +98,11 @@ test('tells the new place of a file to combine', async ({ page }) => {
   await expect(page.getByRole('status').filter({ hasText: '2 selected' })).toBeAttached()
   await chooseAction(page, 'Create PDF')
   const { heard } = await listen(page)
-  await press(page, 'Move a.png down')
+  await page.getByRole('dialog').getByRole('listitem').first().getByRole('button').click()
+  await press(page, 'Move later')
   await heard('a.png is now at place 2 of 2.')
+  await press(page, 'Rotate right')
+  await heard('a.png turned right.')
 })
 
 test('tells once what is selected, shown and opened', async ({ page }) => {
@@ -129,7 +132,7 @@ test('tells once what is selected, shown and opened', async ({ page }) => {
   await heard('notes.txt opened')
   await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('new')
   await press(page, 'Save')
-  await expect(page.getByText('Saved notes.txt.')).toBeVisible()
+  await expect(page.getByText('Saved notes.txt in the working copy.')).toBeVisible()
   await heard()
 })
 

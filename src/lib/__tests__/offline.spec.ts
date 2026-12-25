@@ -23,6 +23,9 @@ async function buildWorker() {
 it('gives a new version when only a file in public/ changes', { timeout: 120_000 }, async () => {
   const worker = await buildWorker()
   expect(worker).toContain('favicon.svg')
+  // The program for .heic photos is large, so it isn't stored at the first visit.
+  expect(worker).toMatch(/LATER = \["assets\/heic\.worker[^"]*\.js"\]/)
+  expect(/FILES = .*/.exec(worker)![0]).not.toContain('heic')
   expect(await buildWorker()).toBe(worker)
   writeFileSync(join(publicDir, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
   expect(await buildWorker()).not.toBe(worker)

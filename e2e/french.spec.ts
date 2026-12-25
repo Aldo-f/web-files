@@ -9,6 +9,6 @@ test('shows French units, counts and key names', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Supprimer', exact: true })).toHaveAttribute('title', 'Suppr')
   await page.getByRole('checkbox', { name: 'Sélectionner a.txt' }).uncheck()
   await page.getByRole('searchbox').fill('zz')
-  await page.getByRole('checkbox', { name: 'Également dans' }).check()
+  await page.getByRole('checkbox', { name: 'Également dans les sous-dossiers' }).check()
   await expect(page.getByText('0 résultat', { exact: true })).toBeVisible()
 })

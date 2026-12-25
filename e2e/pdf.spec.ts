@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { PDFDocument, PDFName } from 'pdf-lib'
-import { expect, openFiles, test, testFile } from './fixtures'
+import { chooseAction, expect, openFiles, test, testFile } from './fixtures'
 
 const makePdf = async (count: number) => {
   const document = await PDFDocument.create()
@@ -59,11 +59,14 @@ test('says which attached files come along when combining', async ({ page }) => 
     return document.save()
   }
   const combine = async (...names: string[]) => {
-    // The files of the previous time are still selected.
+    // The PDF of the previous time is selected.
+    const clear = page.getByRole('button', { name: 'Clear selection' })
+    if (await clear.isVisible()) await clear.click()
     for (const name of ['one.pdf', 'many.pdf', 'plain.pdf', 'plain2.pdf']) {
       await page.getByRole('checkbox', { name }).setChecked(names.includes(name))
     }
-    await page.getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
+    // Next to the PDF of the previous time there is no room for every action.
+    await chooseAction(page, 'Combine PDFs')
     await page.getByRole('dialog').getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
   }
   await openFiles(
@@ -74,13 +77,13 @@ test('says which attached files come along when combining', async ({ page }) => 
     testFile('plain2.pdf', await invoice(0)),
   )
   await combine('one.pdf', 'plain.pdf')
-  await expect(page.locator('.toast')).toHaveText(
+  await expect(page.locator('.toast.done p')).toHaveText(
     'Created Combined.pdf. It also contains files that were attached to the originals: data1.xml.',
   )
   await combine('many.pdf', 'plain.pdf')
   await expect(page.locator('.toast')).toContainText('It also contains 4 files that were attached to the originals.')
   await combine('plain.pdf', 'plain2.pdf')
-  await expect(page.locator('.toast')).toHaveText('Created Combined (3).pdf.')
+  await expect(page.locator('.toast.done p')).toHaveText('Created Combined (3).pdf.')
 })
 
 test('shows hidden details of a PDF, and removes them when saving', async ({ page }) => {
@@ -174,7 +177,7 @@ test('suggests a short name for many separate pages', async ({ page }) => {
   const odd = Array.from({ length: 30 }, (_, index) => index * 2 + 1).join(', ')
   await expect(await suggest(odd)).toHaveValue('long - 30 pages.pdf')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('.toast')).toHaveText('Created long - 30 pages.pdf.')
+  await expect(page.locator('.toast.done p')).toHaveText('Created long - 30 pages.pdf.')
 })
 
 test('only draws the pages that are in view', async ({ page }) => {
@@ -256,7 +259,7 @@ test('keeps a page that is listed twice when the other one is deleted', async ({
   await page.getByRole('button', { name: 'Page 4' }).click()
   await page.getByRole('button', { name: 'Delete pages' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved terms.pdf.')).toBeVisible()
+  await expect(page.getByText('Saved terms.pdf in the working copy.')).toBeVisible()
   expect((await PDFDocument.load(await downloadOpened(page))).getPageCount()).toBe(3)
 })
 
@@ -291,6 +294,115 @@ test('says that text on a page is not saved yet, with one way back', async ({ pa
   await expect(status).toBeVisible()
   await expect(page.locator('section .button.primary')).toHaveText(['Save'])
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved one.pdf.')).toBeVisible()
+  await expect(page.getByText('Saved one.pdf in the working copy.')).toBeVisible()
   await expect(status).toHaveCount(0)
+})
+
+test('puts a picture on an A4 page, or on one of its own size', async ({ page }) => {
+  const picture = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(1600, 800)
+    canvas.getContext('2d')!.fillRect(8, 8, 30, 20)
+    return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())]
+  })
+  await openFiles(page, testFile('photo.png', Buffer.from(picture)))
+  const create = async (size: string) => {
+    // Afterwards only the new PDF is selected.
+    for (const box of await page.getByRole('checkbox', { name: /^Select .*pdf/ }).all()) await box.uncheck()
+    await page.getByRole('checkbox', { name: 'photo.png' }).check()
+    await chooseAction(page, 'Create PDF')
+    const dialog = page.getByRole('dialog')
+    const choice = dialog.getByRole('combobox', { name: 'Page size for photos and pictures' })
+    await expect(choice).toHaveValue('a4')
+    await choice.selectOption(size)
+    await dialog.getByRole('textbox', { name: 'Name' }).fill(`${size.slice(0, 2)}.pdf`)
+    await dialog.getByRole('button', { name: 'Create PDF' }).click()
+    await page.getByRole('button', { name: `${size.slice(0, 2)}.pdf Not downloaded`, exact: true }).click()
+    const { width, height } = (await PDFDocument.load(await downloadOpened(page))).getPage(0).getSize()
+    return [Math.round(width), Math.round(height)]
+  }
+  expect(await create('A4')).toEqual([842, 595])
+  expect(await create('Same as the picture')).toEqual([1200, 600])
+})
+
+test('orders, turns and leaves out pictures without dragging', async ({ page }) => {
+  const pictures = await page.evaluate(async () => {
+    const files = []
+    for (const [name, width, day] of [['IMG_1.png', 1100, 3], ['IMG_2.png', 1200, 1], ['IMG_3.png', 1300, 2]] as const) {
+      const canvas = new OffscreenCanvas(width, 800)
+      canvas.getContext('2d')!.fillRect(8, 8, 30, 20)
+      files.push({ name, day, bytes: [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())] })
+    }
+    return files
+  })
+  await page.evaluate((files) => {
+    const dropped = new DataTransfer()
+    for (const { name, day, bytes } of files) {
+      dropped.items.add(new File([Uint8Array.from(bytes)], name, { lastModified: Date.UTC(2026, 0, day) }))
+    }
+    const input = document.querySelector<HTMLInputElement>('input[type=file]')!
+    input.files = dropped.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }, pictures)
+  await page.getByRole('checkbox', { name: 'Select all' }).check()
+  await chooseAction(page, 'Create PDF')
+  const dialog = page.getByRole('dialog')
+  const cards = dialog.getByRole('listitem')
+  await expect(cards).toHaveText([/IMG_1/, /IMG_2/, /IMG_3/])
+  await dialog.getByRole('button', { name: 'Changed' }).click()
+  await expect(cards).toHaveText([/IMG_2/, /IMG_3/, /IMG_1/])
+  await dialog.getByRole('button', { name: 'Reverse the order' }).click()
+  await expect(cards).toHaveText([/IMG_1/, /IMG_3/, /IMG_2/])
+
+  // The arrow keys go to another card, and with Alt they move it.
+  await cards.first().getByRole('button').focus()
+  await page.keyboard.press('Alt+ArrowRight')
+  await expect(cards).toHaveText([/IMG_3/, /IMG_1/, /IMG_2/])
+  await expect(cards.nth(1).getByRole('button')).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(cards.first().getByRole('button')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await dialog.getByRole('button', { name: 'Leave out' }).click()
+  await expect(cards).toHaveText([/IMG_1/, /IMG_2/])
+  await expect(cards.first().getByRole('button')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await dialog.getByRole('button', { name: 'Rotate right' }).click()
+
+  await dialog.getByRole('combobox').selectOption('Same as the picture')
+  await dialog.getByRole('button', { name: 'Create PDF' }).click()
+  // The new PDF opens by itself.
+  await expect(page.getByRole('heading', { name: 'Combined.pdf' })).toBeVisible()
+  const pages = (await PDFDocument.load(await downloadOpened(page))).getPages()
+  expect(pages.map((one) => [Math.round(one.getWidth()), one.getRotation().angle])).toEqual([[825, 90], [900, 0]])
+})
+
+test('only draws the pictures to combine that are in view', async ({ page }) => {
+  const picture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+  await openFiles(page, ...Array.from({ length: 100 }, (_, index) => testFile(`photo ${index + 1}.png`, picture)))
+  await page.getByRole('checkbox', { name: 'Select all' }).check()
+  await chooseAction(page, 'Create PDF')
+  const cards = page.getByRole('dialog').getByRole('listitem')
+  const drawn = () => cards.locator('canvas').evaluateAll((all) => all.filter((canvas) => canvas.checkVisibility()).length)
+  await expect(cards.first().locator('canvas')).toBeVisible()
+  expect(await drawn()).toBeLessThan(60)
+  await cards.last().scrollIntoViewIfNeeded()
+  // Firefox can take 5 seconds for this on a busy computer.
+  await expect(cards.last().locator('canvas')).toBeVisible({ timeout: 15_000 })
+})
+
+test('shows the button to make a PDF without scrolling on a low window', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openFiles(page, ...Array.from({ length: 100 }, (_, index) => testFile(`photo ${index + 1}.png`, '')))
+  await page.getByRole('checkbox', { name: 'Select all' }).check()
+  await chooseAction(page, 'Create PDF')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: 'Create PDF' })).toBeInViewport({ ratio: 1 })
+  // A number of three digits stays on one line.
+  const heights = await dialog.locator('.number').evaluateAll((all) =>
+    all.map((number) => {
+      const text = document.createRange()
+      text.selectNodeContents(number)
+      return text.getBoundingClientRect().height
+    }),
+  )
+  expect(heights[99]).toBe(heights[0])
 })

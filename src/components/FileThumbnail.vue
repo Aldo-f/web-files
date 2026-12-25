@@ -28,11 +28,13 @@ function joinQueue(action: () => Promise<void>) {
 </script>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { Entry } from '@/lib/folders'
+import { heicToJpeg, isHeic, showsHeicThumbnails } from '@/lib/heic'
 import { extensionOf } from '@/lib/names'
 import { previewType } from '@/lib/preview'
 import EntryIcon from './EntryIcon.vue'
+import TypeLabel from './TypeLabel.vue'
 
 const SIZE = 320
 const MAX_BYTES = 40 * 1024 * 1024
@@ -50,7 +52,9 @@ async function draw() {
   const { entry } = props
   if (entry.kind !== 'file') return
   const type = previewType(entry.name)
-  const bitmap = await createImageBitmap(new File([await entry.read()], '', { type: type?.mime }))
+  const file = await entry.read()
+  const shown = isHeic(entry.name) ? await heicToJpeg({ file, maxSide: SIZE }) : new File([file], '', { type: type?.mime })
+  const bitmap = await createImageBitmap(shown)
   const scale = Math.min(1, SIZE / Math.max(bitmap.width, bitmap.height))
   if (canvas.value) {
     canvas.value.width = Math.max(1, Math.round(bitmap.width * scale))
@@ -78,15 +82,20 @@ const observer = new IntersectionObserver(
   { rootMargin: '200px' },
 )
 
-onMounted(() => {
+function watchPicture() {
   const { entry, locked } = props
   const isPicture =
     !locked &&
     entry.kind === 'file' &&
     previewType(entry.name)?.kind === 'image' &&
     extensionOf(entry.name) !== 'svg' &&
+    (!isHeic(entry.name) || showsHeicThumbnails.value) &&
     (entry.size ?? 0) <= MAX_BYTES
   if (isPicture) observer.observe(box.value!)
+}
+onMounted(watchPicture)
+watch(showsHeicThumbnails, () => {
+  if (isHeic(props.entry.name)) watchPicture()
 })
 onBeforeUnmount(() => {
   observer.disconnect()
@@ -97,7 +106,10 @@ onBeforeUnmount(() => {
 <template>
   <span ref="box" class="thumbnail">
     <canvas v-show="ready" ref="canvas"></canvas>
-    <EntryIcon v-if="!ready" :entry="entry" />
+    <template v-if="!ready">
+      <EntryIcon :entry="entry" />
+      <TypeLabel class="type" :entry="entry" />
+    </template>
   </span>
 </template>
 
@@ -105,6 +117,7 @@ onBeforeUnmount(() => {
 .thumbnail {
   display: grid;
   place-items: center;
+  place-content: center;
   width: 100%;
   height: 7.5rem;
 }
@@ -114,6 +127,12 @@ canvas {
   max-height: 7.5rem;
   border-radius: 3px;
   background: var(--transparent);
+}
+
+/* More specific than the size in a list. */
+.thumbnail .type {
+  width: auto;
+  font-size: 0.8125rem;
 }
 
 svg {

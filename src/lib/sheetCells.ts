@@ -1,5 +1,6 @@
 export const MAX_ROWS = 500
 export const MAX_COLUMNS = 50
+const CELL_LIMIT = 2_000_000
 
 /** A whole tag of a row or cell. A quoted value can have a > in it, so look past those. */
 const CELL_TAG = /<(\/?)(?:\w+:)?(c|row)\b((?:[^<>"']|"[^"<]*"|'[^'<]*')*)>/g
@@ -97,4 +98,21 @@ export function trimSheet(xml: string): { xml: string; cut: boolean } {
   }
   kept.push(xml.slice(keptUntil))
   return { xml: kept.join(''), cut }
+}
+
+/**
+ * The Excel library makes room for every cell up to the last one. One cell in the far corner
+ * of a sheet would then take billions of cells.
+ */
+export function sheetIsTooLarge(xml: string): boolean {
+  let rows = 0
+  let columns = 0
+  for (const reference of Array.from(cellTags(xml), (tag) => tag.references).flat()) {
+    const place = parsePlace(reference)
+    // Excel never writes references in another way, so don't trust them.
+    if (!place) return true
+    columns = Math.max(columns, place.column)
+    rows = Math.max(rows, place.row)
+  }
+  return rows * Math.max(columns, 1) > CELL_LIMIT
 }

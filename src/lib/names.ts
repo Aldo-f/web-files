@@ -44,10 +44,38 @@ export function withEnding(name: string, ending: string): string {
 const ENDING_LIMIT = 40
 
 /** Everything after the number that a duplicate gets, so "a.tar.gz" stays an archive that opens. */
-function endingOf(name: string, isFolder: boolean): string {
+export function endingOf(name: string, isFolder: boolean): string {
   if (isFolder) return ''
-  const ending = /.(\.tar\.(gz|bz2|xz))$/i.exec(name)?.[1] ?? splitName(name).extension
+  const ending = /.(\.tar\.(gz|bz2|xz|zst))$/i.exec(name)?.[1] ?? splitName(name).extension
   return ending.length > ENDING_LIMIT ? '' : ending
+}
+
+/** Two ways to write the same type. */
+const SAME_TYPES: Record<string, string> = { '.jpeg': '.jpg', '.tiff': '.tif', '.html': '.htm' }
+
+function typeKey(ending: string) {
+  const key = ending.toLowerCase()
+  return SAME_TYPES[key] ?? key
+}
+
+export interface EndingChange {
+  from: string
+  /** Empty when the new name has no file type. */
+  to: string
+  /** The new name with the old file type. */
+  kept: string
+}
+
+/** What a new name does to the type of a file, or null when it stays the same. */
+export function endingChange(before: string, after: string): EndingChange | null {
+  const from = endingOf(before, false)
+  if (!/^\.\S+$/.test(from) || after.toLowerCase().endsWith(from.toLowerCase())) return null
+  const ending = endingOf(after, false)
+  // The end of "version 1.5" or "Mr. Smith" is not a file type.
+  const to = /^\.(?=.*\p{L})[^\s]+$/u.test(ending) ? ending : ''
+  if (typeKey(from) === typeKey(to)) return null
+  const base = (to ? after.slice(0, -to.length) : after).replace(/[. ]+$/, '')
+  return base ? { from, to, kept: base + from } : null
 }
 
 const ENDING = 12
@@ -64,6 +92,12 @@ export function cutEnding(name: string): { start: string; ending: string } {
 }
 
 export const extensionOf = (name: string) => splitName(name).extension.slice(1).toLowerCase()
+
+/** The type as people know it, such as "PDF". Empty for something long, or a number such as a year. */
+export function typeName(name: string): string {
+  const ending = extensionOf(name)
+  return /^(?=.*[a-z])[a-z\d]{1,8}$/.test(ending) ? ending.toUpperCase() : ''
+}
 
 /** Returns why a name cannot be used, or null when it is fine. */
 export function nameProblem(name: string): string | null {
@@ -167,6 +201,9 @@ export class NameSet {
   ) {
     this.names = new Set([...names].map(rules.key))
   }
+
+  /** The same for names that this folder sees as one. */
+  key = (name: string) => this.rules.key(name)
 
   has = (name: string) => this.names.has(this.rules.key(name))
 

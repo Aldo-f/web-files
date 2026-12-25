@@ -54,9 +54,11 @@ test('two tabs that move the same names to one folder keep every file', async ({
     await tab.getByRole('checkbox', { name: 'Select all' }).check()
     await tab.getByRole('button', { name: 'Move to' }).click()
     const dialog = tab.getByRole('dialog')
+    // It starts in the open folder.
+    await dialog.getByRole('button', { name: 'Folders', exact: true }).click()
     await dialog.getByRole('list').getByRole('button').first().click()
     await dialog.getByRole('button', { name: 'dst', exact: true }).click()
-    return dialog.getByRole('button', { name: 'Move here' })
+    return dialog.getByRole('button', { name: /^Move to/ })
   }
   const confirms = [await prepare(page, 'one'), await prepare(other, 'two')]
   await Promise.all(confirms.map((confirm) => confirm.click()))
@@ -133,9 +135,8 @@ test('a file that another program saves during a move stays, with its new conten
   await page.getByRole('checkbox', { name: 'Select doc.txt' }).check()
   await page.getByRole('button', { name: 'Move to' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('list').getByRole('button').first().click()
   await dialog.getByRole('button', { name: 'sub', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Move here' }).click()
+  await dialog.getByRole('button', { name: /^Move to/ }).click()
   await expect(page.getByText('Another program changed it in the meantime.')).toBeVisible()
 
   expect(await readFolder(page, 'sub')).toEqual(['other'])
@@ -258,7 +259,7 @@ test('a folder that is gone does not look empty, and comes back with Try again',
 
   await expect(page.getByRole('alert')).toContainText('Can’t find “USB”')
   await expect(page.getByText('This folder is empty')).toHaveCount(0)
-  await expect(page.getByText('These are the real files')).toHaveCount(0)
+  await expect(page.getByText('Changes are made right away.')).toHaveCount(0)
   await expect(page.getByRole('searchbox')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'New folder' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Choose the folder again' })).toBeVisible()
@@ -292,7 +293,7 @@ for (const reason of ['Stop', 'withdrawing access'] as const) {
     await openFiles(page, testFile('note.txt', 'old'))
     await page.getByRole('textbox', { name: 'Contents of note.txt' }).fill('edited')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByText('Saved note.txt.')).toBeVisible()
+    await expect(page.getByText('Saved note.txt in the working copy.')).toBeVisible()
     await page.evaluate(() => {
       FileSystemFileHandle.prototype.createWritable = async () =>
         new WritableStream({ write: () => new Promise(() => {}) }) as FileSystemWritableFileStream
@@ -302,9 +303,8 @@ for (const reason of ['Stop', 'withdrawing access'] as const) {
     await page.getByRole('checkbox', { name: 'Select big.bin' }).check()
     await page.getByRole('button', { name: 'Copy to' }).click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByRole('list').getByRole('button').first().click()
     await dialog.getByRole('button', { name: 'sub', exact: true }).click()
-    await dialog.getByRole('button', { name: 'Copy here' }).click()
+    await dialog.getByRole('button', { name: 'Copy to sub' }).click()
     const stop = page.getByRole('button', { name: 'Stop' })
     if (reason === 'Stop') {
       await stop.click()
@@ -335,9 +335,8 @@ test('offers to remove an incomplete file, but not while another tab writes it',
   await page.getByRole('checkbox', { name: 'Select big.bin' }).check()
   await page.getByRole('button', { name: 'Copy to' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('list').getByRole('button').first().click()
   await dialog.getByRole('button', { name: 'sub', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Copy here' }).click()
+  await dialog.getByRole('button', { name: 'Copy to sub' }).click()
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
 
   await other.getByRole('button', { name: 'Add folder' }).first().click()
@@ -388,7 +387,7 @@ test('renaming, deleting and undo keep the date of a file', async ({ page }) => 
 
   await page.getByRole('checkbox', { name: 'Select all' }).check()
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByText('Restored 2 items.')).toBeVisible()
   expect(await dates('photos', 'b.txt')).toEqual(before)
   expect(await readFolder(page, 'photos')).toEqual(['one'])

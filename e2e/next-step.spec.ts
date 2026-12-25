@@ -39,7 +39,7 @@ test('advises another program for a file that is too large, but not for a danger
   const program = new Uint8Array(31 * 1024 * 1024)
   program.set([0x4d, 0x5a, 0x90])
   await openFiles(page, testFile('large.xlsx', ' '.repeat(program.length)))
-  await expect(page.getByText('This file is too large to show here. Download it to open it in Word or Excel.')).toBeVisible()
+  await expect(page.getByText('This file is too large to show here. Download it to open it in another program.')).toBeVisible()
   // A test can't hand over both at once, because that is more than 50 MB.
   await openFiles(page, testFile('program.xlsx', program))
   await page.getByRole('button', { name: 'program.xlsx', exact: true }).click()

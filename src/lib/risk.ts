@@ -1,6 +1,7 @@
 import { MemoryFolder, type Entry, type FileEntry } from './folders'
 import { readHead } from './head'
 import { extensionOf, splitName } from './names'
+import { JPG_ENDINGS } from './preview'
 import { DIRECTION } from './showName'
 
 export type RiskReason =
@@ -40,7 +41,7 @@ const DISK_IMAGES = set('iso img vhd vhdx dmg')
 const LOADERS = set('one iqy slk')
 const MACROS = set('docm dotm xlsm xltm xlam xlsb pptm potm ppam ppsm')
 const HARMLESS_LOOKING =
-  /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|txt|csv|epub|eml|jpe?g|png|gif|webp|svg|heic|tiff?|bmp|mp[34]|m4a|wav|mov|avi|zip|rar|7z|html?)\s*$/i
+  /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|txt|csv|epub|eml|jpe?g|jpe|jfif|pjpeg|pjp|png|gif|webp|svg|hei[cf]|tiff?|bmp|mp[34]|m4[ab]|wav|aac|opus|oga|weba|mov|avi|mk[av]|zip|rar|7z|html?)\s*$/i
 
 /** Characters that show as nothing or as an empty space. */
 const BLANK = /[\s\p{Cf}\u115f\u1160\u2800\u3164\uffa0]/gu
@@ -55,6 +56,9 @@ const SIGNATURES: [Type, number[]][] = [
   ['jpg', [0xff, 0xd8, 0xff]],
   ['gif', [0x47, 0x49, 0x46, 0x38]],
   ['zip', [0x50, 0x4b, 0x03, 0x04]],
+  // An empty zip, and the first part of a split one.
+  ['zip', [0x50, 0x4b, 0x05, 0x06]],
+  ['zip', [0x50, 0x4b, 0x07, 0x08]],
   ['rar', [0x52, 0x61, 0x72, 0x21]],
   ['7z', [0x37, 0x7a, 0xbc, 0xaf]],
   ['gz', [0x1f, 0x8b]],
@@ -70,13 +74,14 @@ const TYPE_NAMES: Record<Type, string> = {
 /** What the contents may be for a given extension. Others are not checked. */
 const EXPECTED: Record<string, Type[]> = {
   pdf: ['pdf'],
-  png: ['png'], jpg: ['jpg'], jpeg: ['jpg'], gif: ['gif'], webp: [], bmp: [],
+  ...Object.fromEntries(JPG_ENDINGS.map((ending) => [ending, ['jpg'] as Type[]])),
+  png: ['png'], gif: ['gif'], webp: [], bmp: [], heic: [], heif: [],
   zip: ['zip'], rar: ['rar'], '7z': ['7z'], gz: ['gz'], tgz: ['gz'],
   // Office wraps documents with a password in the older container format.
   docx: ['zip', 'ole'], xlsx: ['zip', 'ole'], pptx: ['zip', 'ole'],
   // Many programs export web pages or rich text under these older names.
   doc: ['ole', 'rtf', 'zip', 'html'], xls: ['ole', 'zip', 'html'], ppt: ['ole', 'zip'],
-  mp3: [], mp4: [], mov: [], wav: [], txt: [], csv: [],
+  mp3: [], mp4: [], mov: [], wav: [], mkv: [], mka: [], m4b: [], aac: [], opus: [], oga: [], weba: [], txt: [], csv: [],
 }
 
 /** Windows programs that are not named .exe but have the same contents. */
@@ -108,7 +113,7 @@ export function nameRisk(name: string): Risk | null {
   return MACROS.has(extension) ? { level: 'caution', reason: 'macros' } : null
 }
 
-function detectType(head: Uint8Array): Type | null {
+export function detectType(head: Uint8Array): Type | null {
   const match = SIGNATURES.find(([, bytes]) => bytes.every((byte, index) => head[index] === byte))
   if (match) return match[0]
   const start = new TextDecoder().decode(head).trimStart().toLowerCase()

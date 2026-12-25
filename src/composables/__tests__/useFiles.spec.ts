@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDisk, goneFile } from '@/lib/__tests__/fakeDisk'
 import { filesIn } from '@/lib/edits'
 import { fileEntry, type FileEntry, type Folder, MemoryFolder } from '@/lib/folders'
+import { TRASH } from '@/lib/trash'
 import { OLD_ZIPS, oldZipFile } from '@/lib/__tests__/oldZips'
 
 const downloads = vi.hoisted(() => [] as File[])
@@ -101,6 +102,112 @@ async function makeZip(name: string, contents: Record<string, string>, options =
   for (const [path, content] of Object.entries(contents)) await writer.add(path, new TextReader(content))
   return fileEntry(new File([await writer.close()], name))
 }
+
+describe('system files of other computers', () => {
+  const MAC = { 'work/a.jpg': 'a', 'work/.DS_Store': 'x', '__MACOSX/work/._a.jpg': 'x' }
+  const pathsIn = async (folder: Folder) =>
+    (await filesIn(await folder.list())).map(({ file, path }) => [...path, file.name].join('/')).sort()
+
+  it('are left out when extracting, and shown in the archive', async () => {
+    await files.openUploads([await makeZip('mac.zip', MAC)])
+    await vi.waitFor(() => expect(files.systemFiles.value).toHaveLength(2))
+    const target = new MemoryFolder('target')
+    await files.extract(null, target, files.path.value[0]!)
+    expect(await pathsIn(target)).toEqual(['mac/work/a.jpg'])
+    expect(await target.descend(['mac']).names()).toEqual(['work'])
+    expect(files.notice.value?.text).toBe('Extracted to “mac”. Left out 2 system files.')
+  })
+
+  it('are left out of a new zip and a download, but not of a move', async () => {
+    disk.write('work/a.jpg', 'a')
+    disk.write('work/Thumbs.db', 'x')
+    disk.write('sub/b.txt', 'b')
+    await openDisk()
+    const zipping = files.createZip([entry('work')])
+    await answer('new.zip')
+    await zipping
+    expect(files.notice.value?.text).toBe('Created new.zip. Left out 1 system file.')
+    await files.downloadItems([entry('work')])
+    expect(files.notice.value?.text).toBe('Downloading work. Left out 1 system file.')
+    await files.open(entry('new.zip'))
+    expect(await pathsIn(files.here.value!)).toEqual(['work/a.jpg'])
+
+    await files.goUp(0)
+    const sub = entry('sub')
+    if (sub.kind !== 'directory') throw new Error('Not a folder')
+    await files.transfer('move', [entry('work')], await sub.open(), files.path.value[0]!)
+    expect(disk.contents()).toMatchObject({ 'sub/work/a.jpg': 'a', 'sub/work/Thumbs.db': 'x' })
+  })
+})
+
+describe('a zip in parts', () => {
+  const LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789'
+  /** Text that hardly gets smaller in a zip. */
+  const noise = (length: number) =>
+    Array.from({ length }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('')
+
+  async function zipInParts(items: string[], partSize: number) {
+    const zipping = files.createZip(items.map(entry))
+    const question = await vi.waitFor(() => dialogs.question.value ?? Promise.reject(new Error('No question')))
+    question.zip!.partSize = partSize
+    const sizes = await question.zip!.loadSizes()
+    question.answer('Photos')
+    await zipping
+    return sizes
+  }
+
+  it('gets numbered names, and a large file becomes pieces that can be joined', async () => {
+    const film = noise(9000)
+    for (const name of ['a.jpg', 'b.jpg', 'c.jpg']) disk.write(name, noise(4000))
+    disk.write('film.mp4', film)
+    await openDisk()
+    const sizes = await zipInParts(['a.jpg', 'b.jpg', 'c.jpg', 'film.mp4'], 4000)
+    expect(sizes).toContainEqual({ name: 'film.mp4', size: 9000 })
+    expect(files.notice.value?.text).toMatch(/^Created 3 zips\. Cut into pieces: film\.mp4\./)
+    expect(names()).toEqual(expect.arrayContaining(['Photos 1 of 3.zip', 'Photos 3 of 3.zip', 'film.mp4.001', 'film.mp4.003']))
+    expect(names()).not.toContain('Photos.zip')
+
+    await disk.root.removeEntry('film.mp4')
+    await files.refresh()
+    await files.joinPieces(entry('film.mp4.002'))
+    expect(files.notice.value?.text).toBe('Joined the pieces into film.mp4.')
+    expect(disk.contents()).toMatchObject({ 'film.mp4': film })
+  })
+
+  it('stays one zip when it fits', async () => {
+    disk.write('a.jpg', noise(1000))
+    await openDisk()
+    await zipInParts(['a.jpg'], 4000)
+    expect(files.notice.value?.text).toBe('Created Photos.zip.')
+  })
+
+  it('tells to join the pieces first when one of them is opened', async () => {
+    disk.write('movie.zip.001', 'PK')
+    disk.write('movie.part1.rar', 'Rar!')
+    await openDisk()
+    await files.open(entry('movie.zip.001'))
+    expect(files.notice.value?.text).toContain('This is a piece of a larger file. Select it, and choose “Join pieces” first.')
+    await files.open(entry('movie.part1.rar'))
+    expect(files.notice.value?.text).toContain('This is part 1 of a split archive.')
+  })
+
+  it('is not joined when a piece is missing or not complete', async () => {
+    disk.write('film.mp4.001', 'abc')
+    disk.write('film.mp4.003', 'a')
+    await openDisk()
+    await files.joinPieces(entry('film.mp4.001'))
+    expect(files.notice.value?.text).toBe('Not all pieces are here. Missing: film.mp4.002.')
+    disk.write('film.mp4.002', 'ab')
+    await files.refresh()
+    await files.joinPieces(entry('film.mp4.001'))
+    expect(names()).not.toContain('film.mp4')
+    disk.write('film.mp4.002', 'abc')
+    disk.write('film.mp4.003', 'abc')
+    await files.refresh()
+    await files.joinPieces(entry('film.mp4.001'))
+    expect(files.notice.value?.text).toMatch(/^Joined the pieces into film\.mp4\. The last piece is as large/)
+  })
+})
 
 describe('leaving out suspicious files', () => {
   const openRisky = async () =>
@@ -1027,6 +1134,23 @@ describe('a new zip of files in an archive', () => {
     expect(await readZip(downloads[0]!, 'pass')).toEqual(CONTENTS)
   })
 
+  it.each([
+    { change: { isProtected: false }, password: undefined, note: 'The zip has no password.' },
+    { change: { password: 'other' }, password: 'other', note: 'Windows File Explorer can’t open it. Use 7-Zip or this app.' },
+  ])('changes the password of a created zip to $password', async ({ change, password, note }) => {
+    await openZip('prot.zip', CONTENTS, 'pass')
+    const zipping = files.createZip([entry('a.txt')])
+    await answer('pass')
+    await vi.waitFor(() => expect(dialogs.question.value?.title).toBe('Create zip'))
+    expect(dialogs.question.value!.zip).toMatchObject({ isProtected: true, password: 'pass' })
+    Object.assign(dialogs.question.value!.zip!, change)
+    await answer('made.zip')
+    await zipping
+    expect(files.notice.value?.text).toBe(`Created made.zip. ${note}`)
+    await files.downloadItems([entry('made.zip')])
+    expect(await readZip(downloads[0]!, password)).toEqual({ 'a.txt': CONTENTS['a.txt'] })
+  })
+
   it('uses the password of the archive around a zip without one', async () => {
     const inner = await (await makeZip('inner.zip', CONTENTS)).read()
     const writer = new ZipWriter(new BlobWriter(), { password: 'pass' })
@@ -1792,6 +1916,153 @@ describe('a USB stick that is pulled out', () => {
   })
 })
 
+describe('Undo of more than the last action', () => {
+  const PLACES = {
+    'a folder': async () => {
+      for (const name of ['a.txt', 'b.txt', 'c.txt', 'Work/d.txt']) disk.write(name, name)
+      await openDisk()
+    },
+    'a working copy': async () => {
+      await files.openUploads(['a.txt', 'b.txt', 'c.txt'].map((name) => text(name, name)))
+      await files.here.value!.createFolder('Work')
+      await files.refresh()
+    },
+    'a zip': async () => {
+      const contents = Object.fromEntries(['a.txt', 'b.txt', 'c.txt', 'Work/d.txt'].map((name) => [name, name]))
+      await files.openUploads([await makeZip('box.zip', contents)])
+    },
+  }
+
+  /** Every path with its contents, without what was deleted. */
+  async function contents(folder = files.container.value!.folder, path = ''): Promise<string[]> {
+    const found: string[] = []
+    for (const item of await folder.list()) {
+      if (item.name === TRASH) continue
+      if (item.kind === 'file') found.push(`${path}${item.name}: ${await (await item.read()).text()}`)
+      else found.push(`${path}${item.name}/`, ...(await contents(await item.open(), `${path}${item.name}/`)))
+    }
+    return found.sort()
+  }
+
+  const isReady = () => vi.waitFor(() => expect([files.notice.value !== null, files.job.value, files.loading.value]).toEqual([true, null, false]))
+
+  async function undo() {
+    files.notice.value = null
+    expect(files.undoLast()).toBe(true)
+    await isReady()
+  }
+
+  async function rename(from: string, to: string) {
+    const renaming = files.rename(entry(from))
+    await answer(to)
+    await renaming
+  }
+
+  async function create(name: string) {
+    const creating = files.createFolder()
+    await answer(name)
+    await creating
+  }
+
+  async function moveToWork(...chosen: string[]) {
+    const work = entry('Work')
+    if (work.kind !== 'directory') throw new Error()
+    await files.transfer('move', chosen.map(entry), await work.open(), files.container.value!)
+  }
+
+  it.each(Object.entries(PLACES))('gives every earlier state back in %s', async (_, openPlace) => {
+    await openPlace()
+    const states = [await contents()]
+    const steps = [
+      () => files.remove([entry('a.txt')]),
+      () => rename('b.txt', 'new.txt'),
+      () => moveToWork('new.txt', 'c.txt'),
+      () => rename('Work', 'Done'),
+      () => files.open(entry('Done')).then(() => create('Empty')),
+      () => files.renameSeveral([{ entry: entry('new.txt'), name: 'c.txt' }, { entry: entry('c.txt'), name: 'new.txt' }]),
+    ]
+    for (const step of steps) {
+      await step()
+      states.push(await contents())
+    }
+    expect(new Set(states.map(String)).size).toBe(steps.length + 1)
+    for (const state of states.slice(0, -1).reverse()) {
+      await undo()
+      expect(files.notice.value).toMatchObject({ kind: 'done' })
+      expect(await contents()).toEqual(state)
+    }
+    expect(files.lastStep.value).toBeNull()
+  })
+
+  it('says what will be undone, and what was', async () => {
+    await PLACES['a working copy']()
+    await moveToWork('a.txt', 'b.txt')
+    expect(files.lastStep.value!.label()).toBe('Undo move of 2 items to Work')
+    await rename('c.txt', 'x.txt')
+    expect(files.lastStep.value!.label()).toBe('Undo rename of c.txt')
+    await undo()
+    expect(files.notice.value!.text).toBe('Undone: renamed c.txt.')
+    await undo()
+    expect(files.notice.value!.text).toBe('Undone: moved 2 items to Work.')
+  })
+
+  it('never replaces a file that took the old name', async () => {
+    await PLACES['a folder']()
+    await rename('a.txt', 'x.txt')
+    await files.addEntries([text('a.txt', 'newer')])
+    await undo()
+    expect(await contents()).toEqual(expect.arrayContaining(['a.txt: newer', 'a (2).txt: a.txt']))
+    await moveToWork('b.txt')
+    await files.addEntries([text('b.txt', 'newer')])
+    await undo()
+    expect(await contents()).toEqual(expect.arrayContaining(['b.txt: newer', 'b (2).txt: b.txt', 'Work/d.txt: Work/d.txt']))
+  })
+
+  it('says why something can’t be undone, and goes on with the action before it', async () => {
+    await PLACES['a folder']()
+    await rename('a.txt', 'x.txt')
+    await rename('b.txt', 'y.txt')
+    const deleting = files.remove([entry('y.txt')], true)
+    await answer()
+    await deleting
+    await undo()
+    expect(files.notice.value).toMatchObject({
+      kind: 'problem',
+      failures: [{ name: 'b.txt', reason: 'It no longer exists. Refresh the list.' }],
+    })
+    await undo()
+    expect(names()).toContain('a.txt')
+  })
+
+  it('keeps a new folder that has something in it', async () => {
+    await PLACES['a folder']()
+    await create('New')
+    disk.write('New/precious.txt', 'precious')
+    await undo()
+    expect(files.notice.value!.failures).toEqual([{ name: 'New', reason: 'The folder isn’t empty, so it stays.' }])
+    expect(await contents()).toContain('New/precious.txt: precious')
+  })
+
+  it('goes out of a folder that gets its old name back', async () => {
+    await PLACES['a working copy']()
+    await rename('Work', 'Done')
+    await files.open(entry('Done'))
+    expect(files.path.value).toHaveLength(2)
+    await undo()
+    expect(files.path.value).toHaveLength(1)
+    expect(names()).toContain('Work')
+  })
+
+  it('remembers the last 20 actions', async () => {
+    await files.openUploads([text('0.txt', 'x')])
+    files.closeFile()
+    for (let index = 0; index < 22; index++) await rename(`${index}.txt`, `${index + 1}.txt`)
+    for (let count = 0; count < 20; count++) await undo()
+    expect(files.lastStep.value).toBeNull()
+    expect(names()).toEqual(['2.txt'])
+  })
+})
+
 describe('Undo for something that is closed', () => {
   it('is gone with the working copy, after a question about the edits it could bring back', async () => {
     await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
@@ -1819,15 +2090,17 @@ describe('Undo for something that is closed', () => {
     await answer()
     await leaving
     expect(files.notice.value).toBeNull()
+    expect(files.lastStep.value).toBeNull()
   })
 
-  it('does nothing without a message', async () => {
+  it('also works with the keys when the message is gone', async () => {
     await files.openUploads([text('a.txt', 'a')])
-    expect(files.undoDelete()).toBe(false)
+    expect(files.undoLast()).toBe(false)
     await files.remove([entry('a.txt')])
     files.notice.value = null
-    expect(files.undoDelete()).toBe(false)
-    expect(files.entries.value).toEqual([])
+    expect(files.undoLast()).toBe(true)
+    await vi.waitFor(() => expect(names()).toEqual(['a.txt']))
+    expect(files.undoLast()).toBe(false)
   })
 
   it('still works from another folder', async () => {
@@ -2518,7 +2791,7 @@ describe('replacing an original', () => {
       },
     })
     await files.saveZip()
-    expect(files.notice.value?.failures?.[0]?.reason).toContain('The original on this PC may have been')
+    expect(files.notice.value?.failures?.[0]?.reason).toContain('The original may have been')
     expect(files.archiveChanged.value).toBe(true)
     await files.downloadItems([entry('in.txt')])
     expect(await downloads[0]!.text()).toBe('edited')
@@ -2693,5 +2966,40 @@ describe('an old error', () => {
     await files.open(entry('good.zip'))
     await files.open(entry('b.txt'))
     expect(files.notice.value).toBe(notice)
+  })
+})
+
+describe('copies of pictures without hidden details', () => {
+  const part = (marker: number, content: string) => String.fromCharCode(0xff, marker, 0, content.length + 2) + content
+  const start = String.fromCharCode(0xff, 0xd8)
+  const picture = part(0xda, 'x') + String.fromCharCode(9, 0xff, 0xd9)
+  const photo = (name: string, details = '') =>
+    fileEntry(new File([Uint8Array.from(start + details + picture, (letter) => letter.charCodeAt(0))], name, { lastModified: 5 }))
+  const latin = async (name: string) =>
+    Buffer.from(await (await (entry(name) as FileEntry).read()).arrayBuffer()).toString('latin1')
+  const names = () => files.entries.value.map(({ name }) => name)
+  const chosen = (...wanted: string[]) => files.copyWithoutDetails(wanted.map((name) => entry(name) as FileEntry))
+
+  it('puts them next to the originals, and tells about the others', async () => {
+    await files.openUploads([
+      photo('a.jpg', part(0xfe, 'SECRET')), photo('b.jpg', part(0xe1, 'SECRET')), photo('c.jpg'), text('d.jpg', 'no picture'),
+      photo('a (without details).jpg'),
+    ])
+    await chosen('a.jpg', 'b.jpg', 'c.jpg')
+    expect(names()).toEqual(expect.arrayContaining(['a (without details) (2).jpg', 'b (without details).jpg']))
+    expect(names()).toHaveLength(7)
+    expect(await latin('a (without details) (2).jpg')).toBe(start + picture)
+    expect(await latin('a.jpg')).toContain('SECRET')
+    expect(files.notice.value).toMatchObject({
+      kind: 'done', text: 'Saved 2 copies without hidden details. 1 other picture has no hidden details.',
+    })
+
+    await chosen('c.jpg')
+    expect(files.notice.value).toMatchObject({ kind: 'done', text: 'This picture has no hidden details.' })
+    expect(names()).toHaveLength(7)
+
+    await chosen('d.jpg', 'b.jpg')
+    expect(files.notice.value).toMatchObject({ kind: 'problem', failures: [{ name: 'd.jpg' }] })
+    expect(names()).toContain('b (without details) (2).jpg')
   })
 })

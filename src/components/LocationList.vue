@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, Scale, X } from '@lucide/vue'
+import { CodeXml, FileText, FolderInput, FolderPlus, HardDrive, Files, Languages, Pencil, Scale, X } from '@lucide/vue'
 import { nextTick, useTemplateRef } from 'vue'
+import { useDropPlaces, type DropPlace } from '@/composables/useEntryDrag'
 import { useFiles, type Location } from '@/composables/useFiles'
 import { currentLanguage, LANGUAGES, t } from '@/i18n'
 import { fileEntry } from '@/lib/folders'
 import AddressLink from './AddressLink.vue'
+import ClearEverything from './ClearEverything.vue'
 import FileName from './FileName'
 import FilePicker from './FilePicker.vue'
 
-const { locations, current, editedIn, supportsDisk, goTo, addDiskFolder, removeLocation, openUploads, openFolderCopy } =
+const { locations, current, editedIn, supportsDisk, goTo, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy } =
   useFiles()
 
 /** In full, because a kiosk shows it. */
@@ -18,6 +20,19 @@ async function add() {
   const location = await addDiskFolder()
   if (location) await goTo(location)
 }
+
+const { over, dropOn } = useDropPlaces()
+
+const placeOf = (location: Location): DropPlace => ({
+  key: `location ${location.id}`,
+  location,
+  level: { folder: location.folder },
+  folder: location.folder,
+  find: async () => location.folder,
+})
+
+/** Nothing is added to a working copy that way, as in the dialog for a destination. */
+const dropEvents = (location: Location) => (location.onDisk ? dropOn(() => placeOf(location)) : {})
 
 const sidebar = useTemplateRef('sidebar')
 
@@ -39,7 +54,7 @@ async function remove(location: Location) {
 
     <nav v-if="locations.length" :aria-label="t.locations">
       <ul>
-        <li v-for="location in locations" :key="location.id" :class="{ 'current marked row': location === current }">
+        <li v-for="location in locations" :key="location.id" :class="{ 'current marked row': location === current, 'drop-target': over === `location ${location.id}` }" v-on="dropEvents(location)">
           <button
             type="button"
             class="location"
@@ -49,8 +64,19 @@ async function remove(location: Location) {
             <component :is="location.onDisk ? HardDrive : Files" aria-hidden="true" />
             <span>
               <FileName :name="location.name" />
-              <small>{{ location.onDisk ? t.onThisPc : t.workingCopyState(editedIn(location).length) }}</small>
+              <small>{{ location.onDisk ? t.realFiles : t.workingCopyState(editedIn(location).length) }}</small>
             </span>
+          </button>
+          <button
+            v-if="location.onDisk"
+            type="button"
+            class="icon-button"
+            translate="no"
+            :aria-label="t.labelLocation(location.name)"
+            :title="t.labelInList"
+            @click="labelLocation(location)"
+          >
+            <Pencil aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -86,6 +112,7 @@ async function remove(location: Location) {
           </option>
         </select>
       </label>
+      <ClearEverything />
       <p>{{ t.privacy }}</p>
       <AddressLink address="https://github.com/KobeBrandt/web-files" :label="t.sourceCode">
         <CodeXml aria-hidden="true" />

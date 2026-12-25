@@ -85,7 +85,10 @@ const versions = async (page: Page) =>
   Object.entries(await stored(page)).flatMap(([version, files]) => (files ? [version] : []))
 
 async function visit(page: Page, address: string) {
-  await page.addInitScript(() => Object.assign(window, { showSaveFilePicker: undefined }))
+  await page.addInitScript(() => {
+    Object.assign(window, { showSaveFilePicker: undefined })
+    localStorage.setItem('web-files-backup', 'no')
+  })
   await page.goto(address)
 }
 
@@ -194,5 +197,5 @@ test('another copy on the same address keeps working offline', async ({ page, co
   }
   site.close()
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
 })

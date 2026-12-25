@@ -294,3 +294,105 @@ dialog::backdrop {
     visibility: hidden;
   }
 }
+
+/* Where dragged files land when they are dropped now. */
+.drop-target {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: -2px;
+  background: var(--selected) !important;
+}
+
+/* The picture under the pointer while files are dragged. */
+.drag-label {
+  position: fixed;
+  top: -10rem;
+  left: 0;
+  max-width: 20rem;
+  overflow: hidden;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The copy of the opened document, see lib/print.ts. */
+.print-page {
+  display: none;
+}
+
+@page wide {
+  size: landscape;
+}
+
+@media print {
+  :root {
+    color-scheme: only light;
+  }
+
+  .printing body > :not(.print-page) {
+    display: none !important;
+  }
+
+  .printing .print-page {
+    display: block;
+    color: #000;
+    font-size: 11pt;
+  }
+
+  .print-page.wide {
+    page: wide;
+    font-size: 8pt;
+  }
+
+  .print-page > * {
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 0 1rem !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .print-page > :is(img, canvas) {
+    /* Not as large as it was zoomed in on the screen. */
+    width: auto !important;
+    display: block !important;
+    max-width: 100% !important;
+    /* A little less than the page, or an empty one follows. */
+    max-height: 98vh !important;
+    margin: 0 auto !important;
+    background: none !important;
+    break-inside: avoid;
+  }
+
+  .print-page > pre {
+    font: 10pt/1.4 'Cascadia Mono', Consolas, ui-monospace, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .print-page > table {
+    width: 100% !important;
+    border: 1px solid #999;
+    border-width: 1px 0 0 1px;
+  }
+
+  .print-page > table :is(th, td) {
+    position: static !important;
+    max-width: none !important;
+    padding: 0.125rem 0.25rem !important;
+    background: none !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .print-page > table tbody th {
+    white-space: nowrap;
+  }
+
+  .print-page > table tr {
+    break-inside: avoid;
+  }
+}

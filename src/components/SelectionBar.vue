@@ -1,106 +1,96 @@
 <script setup lang="ts">
-import {
-  Archive, Check, ChevronUp, Copy, Download, Files, FolderInput, PackagePlus, Pencil, Trash2, Undo2, X,
-} from '@lucide/vue'
-import {
-  computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type FunctionalComponent,
-} from 'vue'
+import { Check, ChevronUp, X } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { entryActions, type EntryAction, type EntryDialogs } from '@/composables/useEntryActions'
 import { useFiles } from '@/composables/useFiles'
+import { useFolderSizes } from '@/composables/useFolderSizes'
 import { t } from '@/i18n'
-import { isArchive } from '@/lib/archives'
-import type { Entry, FileEntry } from '@/lib/folders'
-import { fitsInPdf, isPdf } from '@/lib/pdf'
+import { formatSize } from '@/lib/names'
+import { addSizes } from '@/lib/sizes'
 
-defineProps<{
+const props = defineProps<{
+  dialogs: EntryDialogs
   /** Whether there are files on screen to tick. */
   canTick: boolean
   /** Whether the browser refuses changes in this folder. */
   blocked?: boolean
 }>()
-const emit = defineEmits<{
-  extract: [zip: FileEntry]
-  combine: [items: FileEntry[], title: string]
-  copy: [items: Entry[]]
-  move: [items: Entry[]]
-  restore: [items: Entry[]]
-}>()
 
-const { selection, selected, inTrash, downloadItems, createZip, rename, remove } = useFiles()
+const { selection, selected } = useFiles()
+const { sizesHere, counting, count: countFolders } = useFolderSizes()
 
-const selectedZip = computed(() => {
-  const [entry, ...others] = selection.value
-  return entry?.kind === 'file' && !others.length && isArchive(entry) ? entry : null
-})
-/** What can become one PDF: several PDFs and images, or a single image. */
-const pdfSources = computed(() => {
-  const items = selection.value.filter((entry) => entry.kind === 'file' && fitsInPdf(entry.name)) as FileEntry[]
-  const isUseful = items.length > 1 || (items.length === 1 && !isPdf(items[0]!.name))
-  return isUseful && items.length === selection.value.length ? items : null
+const added = computed(() => addSizes(selection.value, sizesHere.value))
+/** Never a size that leaves something out without saying so. */
+const sizeText = computed(() => {
+  const { size, isComplete, uncounted } = added.value
+  if (uncounted === selection.value.length) return ''
+  const text = isComplete ? formatSize(size) : t.value.atLeast(formatSize(size))
+  return uncounted ? t.value.withoutFolders(text) : text
 })
 
-/** `changes` is for what changes this folder. */
-type Action = { icon: FunctionalComponent; label: string; short?: string; key?: string; isMain?: boolean; changes?: boolean; run: () => unknown }
-const actions = computed<Action[]>(() => {
-  const items = selection.value
-  const [first] = items
-  if (!first) return []
-  const zip = selectedZip.value
-  const sources = pdfSources.value
-  const pdfLabel = sources?.some(({ name }) => isPdf(name)) ? t.value.combinePdfs : t.value.createPdf
-  return [
-    ...(inTrash.value ? [{ icon: Undo2, label: t.value.restore, isMain: true, changes: true, run: () => emit('restore', items) }] : []),
-    ...(zip ? [{ icon: Archive, label: t.value.extract, run: () => emit('extract', zip) }] : []),
-    { icon: Download, label: items.length > 1 ? t.value.downloadAsZip : t.value.download, short: t.value.download, run: () => downloadItems(items) },
-    { icon: PackagePlus, label: t.value.createZip, changes: true, run: () => createZip(items) },
-    ...(sources ? [{ icon: Files, label: pdfLabel, changes: true, run: () => emit('combine', sources, pdfLabel) }] : []),
-    { icon: Copy, label: t.value.copyTo, run: () => emit('copy', items) },
-    { icon: FolderInput, label: t.value.moveTo, changes: true, run: () => emit('move', items) },
-    ...(items.length === 1 ? [{ icon: Pencil, label: t.value.rename, key: 'F2', changes: true, run: () => rename(first) }] : []),
-    { icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: t.value.deleteKey, changes: true, run: () => remove(items) },
-  ]
-})
+const canCount = computed(() => added.value.uncounted > 0 && !counting.value)
+
+const actions = computed(() => entryActions(selection.value, props.dialogs))
 
 // --- One row -------------------------------------------------------------
 
 const bar = useTemplateRef('bar')
 const row = useTemplateRef('row')
 const more = useTemplateRef('more')
-/** How many actions are in the row. The others are under "More", so the bar never gets higher. */
-const fitting = ref(Infinity)
+/** The actions in the row. The others are under "More", so the bar never gets higher. */
+const shown = ref<EntryAction['id'][] | null>(null)
 /** Without room for the first action, the bar shows only the number of files. */
 const isTight = ref(false)
 
-function countFitting() {
-  if (!row.value) return 0
-  row.value.classList.add('measuring')
-  const end = row.value.getBoundingClientRect().right
-  const gap = parseFloat(getComputedStyle(row.value).columnGap)
-  const ends = [...row.value.querySelectorAll('[data-action]')].map((button) => button.getBoundingClientRect().right)
-  const roomForMore = more.value!.getBoundingClientRect().width + gap
-  row.value.classList.remove('measuring')
-  const fits = (limit: number) => ends.filter((right) => right <= limit + 0.5).length
-  return fits(end) === ends.length ? ends.length : fits(end - roomForMore)
+const isShown = ({ id }: EntryAction) => !shown.value || shown.value.includes(id)
+
+function measureRow(element: HTMLElement) {
+  element.classList.add('measuring')
+  const widthOf = (item: Element) => item.getBoundingClientRect().width
+  const gap = parseFloat(getComputedStyle(element).columnGap)
+  const sizes = [...element.querySelectorAll('[data-action]')].map((button) => widthOf(button) + gap)
+  const size = { room: widthOf(element) + gap + 0.5, more: widthOf(more.value!) + gap, sizes }
+  element.classList.remove('measuring')
+  return size
+}
+
+/** The first action goes before Delete, and Delete before the others. */
+function findShown(element: HTMLElement) {
+  const { room, more: moreSize, sizes } = measureRow(element)
+  const all = actions.value.map(({ id }, index) => ({ id, size: sizes[index]! }))
+  if (all.reduce((total, { size }) => total + size, 0) <= room) return all.map(({ id }) => id)
+  const isDelete = ({ id }: { id: string }) => id === 'delete'
+  const [first, ...rest] = all
+  const found: EntryAction['id'][] = []
+  let left = room - moreSize
+  for (const action of [first!, ...rest.filter(isDelete), ...rest.filter((item) => !isDelete(item))]) {
+    if (action.size > left && isDelete(action)) continue
+    if (action.size > left) break
+    left -= action.size
+    found.push(action.id)
+  }
+  return found
 }
 
 function measure() {
   if (!row.value) return
   bar.value!.classList.remove('tight')
-  fitting.value = countFitting()
-  isTight.value = !fitting.value
+  shown.value = findShown(row.value)
+  isTight.value = !shown.value.length
   if (!isTight.value) return
   bar.value!.classList.add('tight')
-  fitting.value = countFitting()
+  shown.value = findShown(row.value)
 }
 
 const resized = new ResizeObserver(measure)
 onMounted(() => resized.observe(bar.value!))
 onBeforeUnmount(() => resized.disconnect())
-watch(actions, measure, { flush: 'post' })
+watch([actions, sizeText, canCount], measure, { flush: 'post' })
 
 // --- More ----------------------------------------------------------------
 
 const isOpen = ref(false)
-const others = computed(() => actions.value.slice(fitting.value))
+const others = computed(() => actions.value.filter((action) => !isShown(action)))
 watch(() => others.value.length, (count) => {
   if (!count) isOpen.value = false
 })
@@ -111,7 +101,7 @@ async function close() {
   more.value?.focus()
 }
 
-function run(action: Action) {
+function run(action: EntryAction) {
   // The button goes away, and a dialog gives focus back to what had it.
   more.value?.focus()
   isOpen.value = false
@@ -136,16 +126,22 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
   <div ref="bar" class="bar" :class="{ tight: isTight }" role="group" :aria-label="t.selectionActions">
     <template v-if="selection.length">
       <span class="count">
-        <span class="full">{{ t.selectedCount(selection.length) }}</span>
+        <span class="full">{{ t.selectedCount(selection.length) }}<span v-if="canCount || sizeText" class="visually-hidden">, </span>
+          <!-- As one line, so counting the folders never takes room from the actions. -->
+          <button v-if="canCount" type="button" class="total" :title="t.calculateHelp" @click="countFolders">
+            {{ sizeText || t.calculateFolders }}<span v-if="sizeText" class="visually-hidden">, {{ t.calculateFolders }}</span>
+          </button>
+          <span v-else-if="sizeText" class="total">{{ sizeText }}</span>
+        </span>
         <span class="number" aria-hidden="true"><Check />{{ selection.length }}</span>
       </span>
       <div ref="row" class="row">
         <button
-          v-for="(action, index) in actions"
+          v-for="action in actions"
           :key="action.label"
           type="button"
           class="button"
-          :class="{ extra: index >= fitting, primary: action.isMain }"
+          :class="{ extra: !isShown(action), primary: action.isMain }"
           data-action
           :title="action.key"
           :aria-label="action.label"
@@ -193,6 +189,37 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
   flex: none;
   align-items: center;
   font-variant-numeric: tabular-nums;
+}
+
+/* Under the count, so the actions keep their room. */
+.total {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+button.total {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Easier to press than one line of small text. */
+button.total::after {
+  position: absolute;
+  inset: -0.25rem -0.5rem -0.375rem;
+  content: '';
+}
+
+.tight button.total {
+  display: none;
 }
 
 .bar:not(.tight) .number {
@@ -272,6 +299,10 @@ li .button {
 }
 
 @media (max-width: 27rem) {
+  .total {
+    display: none;
+  }
+
   .bar,
   .row {
     gap: 0.25rem;

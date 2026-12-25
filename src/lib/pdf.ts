@@ -1,17 +1,20 @@
 import type {
-  PDFContext, PDFDocument, PDFFont, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
+  PDFContext, PDFDocument, PDFFont, PDFImage, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
 } from 'pdf-lib'
-import { imageTurn, isPng, withoutDetails } from './imageHead'
+import { HeicError, heicToJpeg, isHeic } from './heic'
+import { densityOf, imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
+import { JPG_ENDINGS } from './preview'
 import { drawAnswers } from './pdfAnswers'
 import { attachmentsIn, listAttachments } from './pdfAttachments'
 import { detailsOf, removeDetails, type PdfDetails } from './pdfDetails'
 import { namedIn, reachable, removeFields, removeStructure, type Removed } from './pdfCleanup'
 import { addLayers } from './pdfLayers'
 import { linkDirectly, moveLabels, removePlaces } from './pdfPlaces'
+import { pictureOfLine, type TextPicture } from './textPicture'
 import { keepOnlyPages } from './pdfPrivate'
 
-export type PdfProblem = 'password' | 'damaged' | 'browser' | 'unreadable' | 'characters' | 'image'
+export type PdfProblem = 'password' | 'damaged' | 'browser' | 'unreadable' | 'image' | 'unsure'
 
 export class PdfError extends Error {
   constructor(
@@ -62,6 +65,17 @@ export interface SignatureStamp extends StampPlace {
 
 export type Stamp = TextStamp | SignatureStamp
 
+/** Covers a part of a page that has to disappear. The size is a fraction of the page. */
+export interface BlackBox extends StampPlace {
+  kind: 'box'
+  width: number
+  height: number
+}
+
+/** Saving a stamp and a box are different things, so what saves stamps doesn't accept a box. */
+export type Placed = Stamp | BlackBox
+export const isBox = (placed: Placed): placed is BlackBox => placed.kind === 'box'
+
 /** Shared with the preview of a stamp, so the saved text ends up in the same place. */
 export const LINE_HEIGHT = 1.2
 /** Where letters stand in a line of Helvetica or Arial, from the top, in font sizes. */
@@ -70,17 +84,17 @@ const BASELINE = 0.9465
 const PDF_TYPE = 'application/pdf'
 /** Images are shown at 96 pixels per inch, and a PDF has 72 points per inch. */
 const POINTS_PER_PIXEL = 72 / 96
-const MAX_PAGE_SIDE = 14_400
+export const MAX_PAGE_SIDE = 14_400
 
-const PICTURES = new Set(['jpg', 'jpeg', 'png'])
+const PICTURES = new Set([...JPG_ENDINGS, 'png', 'heic', 'heif'])
 export const isPdf = (name: string) => extensionOf(name) === 'pdf'
 export const fitsInPdf = (name: string) => isPdf(name) || PICTURES.has(extensionOf(name))
 
 /** Loaded only when needed, because it is large. */
-const loadLibrary = () => import('pdf-lib')
+export const loadLibrary = () => import('pdf-lib')
 export type Library = Awaited<ReturnType<typeof loadLibrary>>
 
-const toFile = async (doc: PDFDocument, name: string) => {
+export const toFile = async (doc: PDFDocument, name: string) => {
   const bytes = (await doc.save({ updateFieldAppearances: false })) as Uint8Array<ArrayBuffer>
   return new File([bytes], name, { type: PDF_TYPE })
 }
@@ -137,7 +151,7 @@ function separatePages(lib: Library, { context, catalog }: PDFDocument) {
   visit(catalog.Pages(), root, [root])
 }
 
-async function openPdf(lib: Library, file: Blob): Promise<PDFDocument> {
+export async function openPdf(lib: Library, file: Blob): Promise<PDFDocument> {
   // Outside the try, because failing to read a file is another problem than a damaged one.
   const bytes = await file.arrayBuffer()
   let doc: PDFDocument
@@ -169,15 +183,17 @@ function assertReadable(lib: Library, objects: Iterable<PDFObject | undefined>) 
   }
 }
 
+/** Whether it has a digital signature. */
+export function isSigned(lib: Library, { context }: PDFDocument) {
+  const range = lib.PDFName.of('ByteRange')
+  return context.enumerateIndirectObjects().some(([, object]) => object instanceof lib.PDFDict && object.has(range))
+}
+
 /** Fails when the file can't be edited. Tells how many pages can be saved, whether it has a digital signature, and its hidden details. */
 export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: number; details: PdfDetails }> {
   const lib = await loadLibrary()
   const doc = await openPdf(lib, file)
-  const range = lib.PDFName.of('ByteRange')
-  const signed = doc.context
-    .enumerateIndirectObjects()
-    .some(([, object]) => object instanceof lib.PDFDict && object.has(range))
-  return { signed, count: doc.getPageCount(), details: detailsOf(lib, doc) }
+  return { signed: isSigned(lib, doc), count: doc.getPageCount(), details: detailsOf(lib, doc) }
 }
 
 // --- Combining -----------------------------------------------------------
@@ -186,7 +202,7 @@ export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: nu
  * Adds all pages of another document. Copying by reference, instead of with `copyPages`,
  * keeps links between the pages working.
  */
-function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
+export function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
   linkDirectly(lib, source)
   const copier = lib.PDFObjectCopier.for(source.context, target.context)
   for (const { ref } of source.getPages()) {
@@ -220,21 +236,54 @@ function copyForScreenReaders(lib: Library, target: PDFDocument, pdfs: Appended[
   }
 }
 
-async function appendImage(lib: Library, target: PDFDocument, file: Blob) {
+/** In points. */
+const A4 = { short: 595.28, long: 841.89 }
+
+/** The page for a picture that isn't a scan: A4, or as large as the picture is on a screen. */
+export type PageSize = 'a4' | 'image'
+
+/** The size of a picture in points, and of its page. */
+function measure(bytes: Uint8Array, image: { width: number; height: number }, pageSize: PageSize) {
+  const density = densityOf(bytes)
+  const [perPixel, perRow] = density ? [72 / density.across, 72 / density.down] : [POINTS_PER_PIXEL, POINTS_PER_PIXEL]
+  const real = { width: image.width * perPixel, height: image.height * perRow }
+  const isWide = real.width > real.height
+  const isA4 = !density && pageSize === 'a4'
+  const sheet = isA4 ? { width: isWide ? A4.long : A4.short, height: isWide ? A4.short : A4.long } : null
+  const most = sheet ?? { width: MAX_PAGE_SIDE, height: MAX_PAGE_SIDE }
+  const scale = Math.min(1, most.width / real.width, most.height / real.height)
+  const size = { width: real.width * scale, height: real.height * scale }
+  return { size, page: sheet ?? size }
+}
+
+/** A PDF says nothing about the colors of a picture, so it gets ordinary ones. */
+const fromHeic = (file: Blob) =>
+  heicToJpeg({ file, isPlain: true }).catch((error: unknown) => {
+    throw error instanceof HeicError ? new PdfError('image') : error
+  })
+
+export async function appendImage(lib: Library, target: PDFDocument, file: Blob, pageSize: PageSize, turn = 0) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   // The contents decide, because names are sometimes wrong.
   const image = await (isPng(bytes) ? target.embedPng(bytes) : target.embedJpg(withoutDetails(bytes))).catch(() => {
     throw new PdfError('image')
   })
-  const scale = Math.min(POINTS_PER_PIXEL, MAX_PAGE_SIDE / Math.max(image.width, image.height))
-  const { width, height } = image.scale(scale)
-  const page = target.addPage([width, height])
-  page.drawImage(image, { x: 0, y: 0, width, height })
-  page.setRotation(lib.degrees(imageTurn(bytes) * 90))
+  const { size, page: sheet } = measure(bytes, image, pageSize)
+  const page = target.addPage([sheet.width, sheet.height])
+  page.drawImage(image, { ...size, x: (sheet.width - size.width) / 2, y: (sheet.height - size.height) / 2 })
+  page.setRotation(lib.degrees(quarterTurns(imageTurn(bytes) + turn) * 90))
+}
+
+/** `turn` is in added quarter turns clockwise. */
+export interface Turned<T> {
+  item: T
+  turn: number
 }
 
 export interface PdfSource {
   name: string
+  /** Added quarter turns clockwise. Only for a picture. */
+  turn?: number
   read(signal?: AbortSignal): Promise<Blob>
 }
 
@@ -246,6 +295,8 @@ export interface MissingPages {
 }
 
 export interface CombineOptions {
+  /** For pictures that don't tell how large they are on paper. */
+  pageSize?: PageSize
   signal?: AbortSignal
   onProgress?(progress: { name: string; files: number }): void
   /** Decides whether to continue without the missing pages. */
@@ -254,7 +305,7 @@ export interface CombineOptions {
   onAttachments?(names: string[]): void
 }
 
-async function openComplete(lib: Library, file: Blob, name: string, { acceptsMissing }: CombineOptions) {
+export async function openComplete(lib: Library, file: Blob, name: string, { acceptsMissing }: CombineOptions) {
   const doc = await openPdf(lib, file)
   const readable = doc.getPageCount()
   const total = statedPageCount(lib, doc)
@@ -262,13 +313,13 @@ async function openComplete(lib: Library, file: Blob, name: string, { acceptsMis
   return doc
 }
 
-/** Puts PDFs and images after each other. Every image becomes a page of its own size. */
+/** Puts PDFs and images after each other. Every image becomes a page. */
 export async function combine(
   sources: PdfSource[],
   name: string,
   options: CombineOptions = {},
 ): Promise<File> {
-  const { signal, onProgress } = options
+  const { signal, onProgress, pageSize = 'a4' } = options
   const lib = await loadLibrary()
   const target = await lib.PDFDocument.create()
   target.setTitle(splitName(name).base)
@@ -282,7 +333,7 @@ export async function combine(
         const doc = await openComplete(lib, file, source.name, options)
         await drawAnswers(lib, doc)
         pdfs.push(appendPages(lib, target, doc))
-      } else await appendImage(lib, target, file)
+      } else await appendImage(lib, target, isHeic(source.name) ? await fromHeic(file) : file, pageSize, source.turn)
     } catch (error) {
       throw error instanceof PdfError ? new PdfError(error.problem, source.name) : error
     }
@@ -297,14 +348,14 @@ export async function combine(
 // --- Changing pages ------------------------------------------------------
 
 /** Removes everything that nothing refers to any more, so deleted pages are really gone. */
-function dropUnused(lib: Library, context: PDFContext, mustBeSure = true) {
+export function dropUnused(lib: Library, context: PDFContext, mustBeSure = true) {
   const used = reachable(lib, context, Object.values(context.trailerInfo))
   if (mustBeSure) assertReadable(lib, [...used].map((ref) => context.lookup(ref)))
   for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref)
 }
 
 /** Pages can inherit their size and fonts from a group, which they lose when they move. */
-function keepInherited(lib: Library, node: PDFPageLeaf) {
+export function keepInherited(lib: Library, node: PDFPageLeaf) {
   for (const entry of lib.PDFPageLeaf.InheritableEntries) {
     const key = lib.PDFName.of(entry)
     const value = node.getInheritableAttribute(key)
@@ -315,7 +366,7 @@ function keepInherited(lib: Library, node: PDFPageLeaf) {
 const notesOf = ({ node }: PDFPage) => node.Annots()?.asArray() ?? []
 
 /** Deletes the pages, and everything in the file that belongs to them, so nothing can lead to their contents. */
-function erasePages(lib: Library, doc: PDFDocument, all: PDFPage[], kept: Set<number>) {
+export function erasePages(lib: Library, doc: PDFDocument, all: PDFPage[], kept: Set<number>) {
   const pages = all.filter((_, index) => !kept.has(index))
   const staying = all.filter((_, index) => kept.has(index))
   const stayingNotes = new Set(staying.flatMap(notesOf))
@@ -387,7 +438,7 @@ const edgesOf = ({ x, y, width, height }: ReturnType<PDFPage['getCropBox']>) => 
 })
 
 /** The part of the page that is shown. A crop box can be larger than the page itself. */
-function shownBox(page: PDFPage) {
+export function shownBox(page: PDFPage) {
   const [crop, media] = [edgesOf(page.getCropBox()), edgesOf(page.getMediaBox())]
   const left = Math.max(crop.left, media.left)
   const bottom = Math.max(crop.bottom, media.bottom)
@@ -397,12 +448,12 @@ function shownBox(page: PDFPage) {
 }
 
 /** Large drawings can count in units of more than one point. */
-function unitOf(lib: Library, { node }: PDFPage) {
+export function unitOf(lib: Library, { node }: PDFPage) {
   const unit = node.lookup(lib.PDFName.of('UserUnit'))
   return unit instanceof lib.PDFNumber && unit.asNumber() > 0 ? unit.asNumber() : 1
 }
 
-function frameOf(page: PDFPage, turn: number): Frame {
+export function frameOf(page: PDFPage, turn: number): Frame {
   const { x, y, width, height } = shownBox(page)
   const turns = quarterTurns(page.getRotation().angle / 90 + turn)
   const places: Frame['place'][] = [
@@ -432,21 +483,44 @@ function canDraw(font: PDFFont, text: string) {
   }
 }
 
-/** Returns the characters that can't be put in a PDF with its built-in font. */
-export async function unsupportedCharacters(text: string): Promise<string[]> {
+/** Whether a line has letters that the built-in font of a PDF doesn't have. That line is saved as a picture. */
+export async function needsPicture(text: string): Promise<boolean> {
   const lib = await loadLibrary()
   const font = await (await lib.PDFDocument.create()).embedFont(lib.StandardFonts.Helvetica)
-  return [...new Set(linesOf(text).join(''))].filter((character) => !canDraw(font, character))
+  return linesOf(text).some((line) => !canDraw(font, line))
 }
 
-function drawText(lib: Library, page: PDFPage, stamp: TextStamp, font: PDFFont) {
+/** Gives the picture of a line. The same line on many pages is only in the file once. */
+function linePictures(doc: PDFDocument) {
+  const made = new Map<string, Promise<{ line: TextPicture; image: PDFImage } | null>>()
+  const make = async (text: string, size: number) => {
+    const line = pictureOfLine(text, size)
+    return line && { line, image: await doc.embedPng(line.image) }
+  }
+  return (text: string, size: number) => {
+    const key = `${size} ${text}`
+    if (!made.has(key)) made.set(key, make(text, size))
+    return made.get(key)!
+  }
+}
+
+async function drawText(lib: Library, page: PDFPage, stamp: TextStamp, font: PDFFont, pictureOf: ReturnType<typeof linePictures>) {
   const frame = frameOf(page, stamp.turn)
   const rotate = lib.degrees(frame.angle)
-  const size = stamp.size / unitOf(lib, page)
+  const unit = unitOf(lib, page)
+  const size = stamp.size / unit
   for (const [index, line] of linesOf(stamp.text).entries()) {
-    if (!canDraw(font, line)) throw new PdfError('characters')
+    const right = stamp.x * frame.width
     const down = stamp.y * frame.height + (index * LINE_HEIGHT + BASELINE) * size
-    page.drawText(line, { ...frame.place(stamp.x * frame.width, down), size, font, rotate })
+    if (canDraw(font, line)) {
+      page.drawText(line, { ...frame.place(right, down), size, font, rotate })
+      continue
+    }
+    const picture = await pictureOf(line, stamp.size)
+    if (!picture) continue
+    const { left, up, width, height } = picture.line
+    const corner = frame.place(right + left / unit, down + (height - up) / unit)
+    page.drawImage(picture.image, { ...corner, width: width / unit, height: height / unit, rotate })
   }
 }
 
@@ -463,9 +537,10 @@ async function drawStamps(lib: Library, doc: PDFDocument, stamps: Stamp[]) {
   if (!stamps.length) return
   const pages = doc.getPages()
   const font = await doc.embedFont(lib.StandardFonts.Helvetica)
+  const pictureOf = linePictures(doc)
   for (const stamp of stamps) {
     const page = pages[stamp.page]!
-    if (stamp.kind === 'text') drawText(lib, page, stamp, font)
+    if (stamp.kind === 'text') await drawText(lib, page, stamp, font, pictureOf)
     else await drawSignature(lib, page, stamp)
   }
 }

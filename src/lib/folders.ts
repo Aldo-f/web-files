@@ -9,6 +9,8 @@ export interface FileEntry {
   /** Null when the browser could not read the file's details. */
   size: number | null
   modified: Date | null
+  /** Only while the size and date aren't read yet: reads them into this entry. */
+  load?(): Promise<void>
   read(signal?: AbortSignal): Promise<File>
   /** Streams the contents without closing the target, so large files never fill memory. */
   writeTo(target: ByteSink, signal?: AbortSignal): Promise<void>
@@ -95,11 +97,16 @@ export class DiskGoneError extends Error {
   }
 }
 
+export interface ListOptions {
+  onlyNames?: boolean
+}
+
 export interface Folder {
   readonly name: string
   /** How many items `list` left out last time, because the browser can't read their names. */
   readonly unnamed?: number
-  list(): Promise<Entry[]>
+  /** With `onlyNames`, files on a disk have no size and date yet, because reading those takes long. */
+  list(options?: ListOptions): Promise<Entry[]>
   names(): Promise<string[]>
   /** Names that follow the rules of this folder. */
   nameSet(names?: Iterable<string>): NameSet
@@ -121,6 +128,11 @@ export interface Folder {
   removeSingle(name: string): Promise<void>
   /** True for the folder itself and for everything below it. */
   contains(other: Folder): Promise<boolean>
+}
+
+/** Reads the sizes and dates that these entries don't have yet. */
+export async function loadDetails(entries: Entry[]) {
+  await Promise.all(entries.map((entry) => (entry.kind === 'file' ? entry.load?.() : undefined)))
 }
 
 /** The browser gives a TypeError for a name, but also for things such as reading a file that is gone. */
@@ -277,6 +289,12 @@ async function writeCounted(entry: FileEntry, target: ByteSink, onBytes: (count:
   }
 }
 
+/** The same file, that tells how much of it is written. */
+export const countedFile = (entry: FileEntry, onBytes: (count: number) => void): FileEntry => ({
+  ...entry,
+  writeTo: (target, signal) => writeCounted(entry, target, onBytes, signal),
+})
+
 /** The lock for writing to a file with this name. */
 export const writing = (name: string) => `write ${name}`
 
@@ -326,8 +344,8 @@ export class DiskFolder implements Folder {
     this.name = handle.name
   }
 
-  async list(): Promise<Entry[]> {
-    const pending: Promise<Entry>[] = []
+  async list({ onlyNames = false }: ListOptions = {}): Promise<Entry[]> {
+    const entries: Entry[] = []
     let unnamed = 0
     for await (const child of this.children()) {
       // On Linux a name can have bytes that are not text. The browser gives "" and refuses every action.
@@ -335,14 +353,15 @@ export class DiskFolder implements Folder {
         unnamed++
         continue
       }
-      pending.push(
+      entries.push(
         child.kind === 'directory'
-          ? Promise.resolve(this.folderEntry(child as FileSystemDirectoryHandle))
+          ? this.folderEntry(child as FileSystemDirectoryHandle)
           : this.diskFileEntry(child as FileSystemFileHandle),
       )
     }
     this.unnamed = unnamed
-    return Promise.all(pending)
+    if (!onlyNames) await loadDetails(entries)
+    return entries
   }
 
   async names(): Promise<string[]> {
@@ -547,14 +566,20 @@ export class DiskFolder implements Folder {
     }
   }
 
-  private async diskFileEntry(handle: FileSystemFileHandle): Promise<FileEntry> {
-    const file = await handle.getFile().catch(() => null)
+  private diskFileEntry(handle: FileSystemFileHandle): FileEntry {
     const version = async () => versionOf(await handle.getFile())
-    return {
+    let loading: Promise<void> | undefined
+    const load = async () => {
+      const file = await handle.getFile().catch(() => null)
+      if (file) Object.assign(entry, { size: file.size, modified: new Date(file.lastModified) })
+      delete entry.load
+    }
+    const entry: FileEntry = {
       kind: 'file',
       name: handle.name,
-      size: file?.size ?? null,
-      modified: file ? new Date(file.lastModified) : null,
+      size: null,
+      modified: null,
+      load: () => (loading ??= load()),
       read: () => handle.getFile(),
       writeTo: async (target, signal) => {
         const contents = await handle.getFile()
@@ -576,6 +601,7 @@ export class DiskFolder implements Folder {
       version,
       added: new DiskFolder(this.root),
     }
+    return entry
   }
 }
 
@@ -588,6 +614,7 @@ export class MemoryFolder implements Folder {
   private readonly items = new Map<string, FileEntry | MemoryFolder>()
   /** Only kept while an archive is read. Any other change makes it out of date. */
   private claimed: NameSet | null = null
+  unnamed = 0
 
   /** Pass a function for a name that follows the language of the app. */
   constructor(private readonly label: string | (() => string)) {}

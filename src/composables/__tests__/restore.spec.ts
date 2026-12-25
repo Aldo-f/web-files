@@ -277,11 +277,11 @@ describe('the file that tells the place', () => {
     expect(tab.names()).toEqual(['a.txt'])
     expect(Object.keys(disk.contents())).toContain(`${TRASH}/${deletion}/${ORIGIN}`)
 
-    const { searchBelow } = await import('@/lib/search')
+    const { searchFiles } = await import('@/lib/search')
     const found: string[] = []
     const { signal } = new AbortController()
     await tab.goTo()
-    for await (const { entry } of searchBelow(tab.files.path.value, 'origin', signal)) found.push(entry.name)
+    for await (const { entry } of searchFiles(tab.files.path.value, 'origin', signal, { below: true })) found.push(entry.name)
     expect(found).toEqual([])
   })
 

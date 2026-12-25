@@ -2,6 +2,8 @@
 export interface SavedFolder {
   id: string
   handle: FileSystemDirectoryHandle
+  /** The name in the list, when that isn't the name of the folder. */
+  label?: string
 }
 
 const STORE = 'folders'
@@ -31,6 +33,16 @@ async function run<T>(
   } finally {
     database.close()
   }
+}
+
+/** Forgets the added folders and the settings. Other pages of this address keep theirs. */
+export async function clearStorage() {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('web-files')) localStorage.removeItem(key)
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('web-files')
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
 }
 
 export const loadFolders = () => run<SavedFolder[]>('readonly', (store) => store.getAll())

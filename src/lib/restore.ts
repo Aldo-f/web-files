@@ -1,7 +1,7 @@
 import { t } from '@/i18n'
 import { AccessLostError, DiskFolder, NameTakenError, type Entry, type Folder } from './folders'
 import { withLock } from './locks'
-import { explainError, moveEntries, StoppedError, type Failure, type JobOptions } from './operations'
+import { explainError, forParts, moveEntries, StoppedError, type Failure, type JobOptions } from './operations'
 import { ORIGIN, originOf, tidyTrash, type TrashPlace, usingDeletion } from './trash'
 
 /** The name that the app gives to the folder of a deletion, with a number for the second one in a second. */
@@ -42,10 +42,11 @@ export async function restoreItems(
 ): Promise<Failure[]> {
   const failures: Failure[] = []
   const groups = await groupsOf(items, place)
+  const each = forParts(options, groups.length)
   for (const [index, group] of groups.entries()) {
     try {
       options.signal?.throwIfAborted()
-      failures.push(...(await restoreGroup(group, place, options, target)))
+      failures.push(...(await restoreGroup(group, place, each, target)))
     } catch (error) {
       const isAborted = options.signal?.aborted
       const later = isAborted ? [] : notDone(groups.slice(index + 1), place)

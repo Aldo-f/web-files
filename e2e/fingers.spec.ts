@@ -79,7 +79,7 @@ test('a resting hand does not change a signature', async ({ page, browserName })
   await (await draw(0.6)).lift()
   const alone = await drawing()
 
-  await page.getByRole('button', { name: 'Clear' }).click()
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
   const before = await touch(pad, 0.9, 0.9)
   await (await draw(0.3)).lift()
   await (await draw(0.6)).lift()
@@ -87,7 +87,7 @@ test('a resting hand does not change a signature', async ({ page, browserName })
   await before.lift()
   expect(await drawing() === alone).toBe(true)
 
-  await page.getByRole('button', { name: 'Clear' }).click()
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
   const first = await draw(0.3)
   const during = await touch(pad, 0.9, 0.9)
   await during.move(0.8, 0.8)
@@ -143,6 +143,8 @@ test('a second finger does not move or resize text', async ({ page, browserName 
 })
 
 test('small text can be moved and resized, also at the edge of a page', async ({ page }) => {
+  // The whole page is in view, so nothing scrolls.
+  await page.setViewportSize({ width: 1280, height: 1200 })
   await openEditor(page)
   await page.getByRole('button', { name: 'Add text' }).click()
   const sheet = (await page.locator('.stage canvas').boundingBox())!

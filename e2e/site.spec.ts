@@ -6,7 +6,7 @@ import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } 
 import SevenZip from '7z-wasm'
 import { PDFDocument } from 'pdf-lib'
 import type { Locator, Page } from '@playwright/test'
-import { expect, makeTar, openFiles, test, testFile } from './fixtures'
+import { chooseAction, expect, makeTar, openFiles, test, testFile } from './fixtures'
 
 async function makeZip(files: Record<string, string>, options = {}): Promise<Uint8Array<ArrayBuffer>> {
   const writer = new ZipWriter(new BlobWriter(), options)
@@ -78,7 +78,7 @@ test('edits a text file and downloads the result', async ({ page }) => {
   await expect(editor).toHaveValue('old text')
   await editor.fill('new text')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved notes.txt.')).toBeVisible()
+  await expect(page.getByText('Saved notes.txt in the working copy.')).toBeVisible()
 
   const download = page.waitForEvent('download')
   await page.locator('section').getByRole('button', { name: 'Download', exact: true }).click()
@@ -211,7 +211,7 @@ test('warns before closing a tab with a new zip, but not after only viewing', as
   expect(await wouldAsk()).toBe(false)
 
   await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
-  await page.getByRole('button', { name: 'Create zip' }).click()
+  await chooseAction(page, 'Create zip')
   await page.getByRole('dialog').getByRole('button', { name: 'Create zip' }).click()
   await expect(page.getByText('Created a.zip.')).toBeVisible()
   expect(await wouldAsk()).toBe(true)
@@ -346,14 +346,14 @@ test('shows which files are not downloaded yet', async ({ page }) => {
 })
 
 test('gives safe advice for a dangerous file', async ({ page }) => {
-  await openFiles(page, testFile('invoice.pdf.exe', 'x'))
+  await openFiles(page, testFile('invoice.pdf.exe', '\0\0\0\0'))
   const pane = page.locator('section', { hasText: 'Dangerous.' })
   await expect(pane).toContainText('Looking at it here is safe, but don’t open it on your PC. It’s best to delete it.')
   await expect(pane).toContainText('Delete the original too')
   await expect(pane).toContainText('There is no preview for this kind of file.')
   await expect(pane).not.toContainText('You can still')
 
-  await openFiles(page, testFile('model.blend', 'x'))
+  await openFiles(page, testFile('model.blend', '\0\0\0\0'))
   await expect(page.getByText('There is no preview for this kind of file. You can still download, copy or move it.')).toBeVisible()
 })
 
@@ -425,7 +425,7 @@ test.describe('coming back with the Back button', () => {
     const say = (type: string) =>
       page.evaluate((name) => void window.dispatchEvent(new PageTransitionEvent(name, { persisted: true })), type)
     await say('pagehide')
-    await expect(page.getByRole('button', { name: 'Open files' })).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeHidden()
     await page.clock.fastForward(time)
     await say('pageshow')
   }
@@ -446,7 +446,7 @@ test.describe('coming back with the Back button', () => {
 
   test('shows the start screen after a longer time', async ({ page }) => {
     await goAwayFor(page, '01:30')
-    await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
     await expect(page.getByText('doc.txt')).toHaveCount(0)
   })
 
@@ -461,7 +461,7 @@ test.describe('coming back with the Back button', () => {
 
     await goAwayFor(page, '01:30')
     await dialog.getByRole('button', { name: 'Close everything' }).click()
-    await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
     await expect(page.getByText('doc.txt')).toHaveCount(0)
   })
 })
@@ -540,7 +540,7 @@ test('opens no other page in a full screen window', async ({ page }) => {
     })
   })
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open files', exact: true })).toBeVisible()
   await expect(page.locator('a[href]')).toHaveCount(0)
   await expect(page.getByText('https://github.com/KobeBrandt/web-files')).toBeVisible()
   await page.getByRole('button', { name: 'Copy address Source code on GitHub' }).click()
@@ -573,7 +573,7 @@ test('shows a password when asked, and helps after a wrong one', async ({ page }
   const writer = new ZipWriter(new BlobWriter(), { password: 'Code 1', encryptionStrength: 3 })
   await writer.add('secret.txt', new TextReader('payslip'))
   await openFiles(page, testFile('locked.zip', new Uint8Array(await (await writer.close()).arrayBuffer())))
-  const file = page.getByRole('button', { name: 'secret.txt' })
+  const file = page.locator('[data-entry]').filter({ hasText: 'secret.txt' })
   await file.click()
   const field = page.getByRole('dialog').getByRole('textbox', { name: 'Password' })
   const show = page.getByRole('button', { name: 'Show password' })
@@ -628,7 +628,7 @@ test('hides a password without a field that the browser saves', async ({ page })
   await writer.add('secret.txt', new TextReader('payslip'))
   const zip = new Uint8Array(await (await writer.close()).arrayBuffer())
   await openFiles(page, testFile('locked.zip', zip))
-  await page.getByRole('button', { name: 'secret.txt' }).click()
+  await page.locator('[data-entry]').filter({ hasText: 'secret.txt' }).click()
   const field = page.getByRole('dialog').getByRole('textbox', { name: 'Password' })
   await expect(field).toHaveCSS('-webkit-text-security', 'disc')
   await expect(field).toHaveAttribute('spellcheck', 'false')
@@ -679,7 +679,7 @@ test('shows thumbnails after a zip is unlocked', async ({ page }) => {
   await expect(pictures).toHaveCount(2)
   await expect(pictures.first()).toBeHidden()
 
-  await page.getByRole('button', { name: 'one.png' }).click()
+  await page.locator('[data-entry]').filter({ hasText: 'one.png' }).click()
   const password = page.getByRole('textbox', { name: 'Password' })
   await password.fill('pass')
   await password.press('Enter')
@@ -919,6 +919,7 @@ test('double-click opens one folder as the destination', async ({ page }) => {
   await page.getByRole('button', { name: 'Copy to' }).click()
   const dialog = page.getByRole('dialog')
   const folder = (name: string) => dialog.locator('ul').getByRole('button', { name, exact: true })
+  await dialog.getByRole('button', { name: 'Folders' }).click()
   await doubleClick(page, folder('box.zip'), folder('Folder'))
   await expect(dialog.locator('nav button')).toHaveText(['Folders', 'box.zip'])
   await doubleClick(page, folder('Folder'), folder('Sub'))

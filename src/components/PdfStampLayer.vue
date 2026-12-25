@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, shallowRef, useTemplateRef } from 'vue'
 import { followDrag, type Drag } from '@/lib/drag'
+import { edgeScroll } from '@/lib/edgeScroll'
 import { handlePlace, handleSide, TARGET, type HandleSide } from '@/lib/handlePlace'
-import { LINE_HEIGHT, quarterTurns, TEXT_SIZES, type Stamp } from '@/lib/pdf'
+import { LINE_HEIGHT, quarterTurns, TEXT_SIZES, type BlackBox, type Placed } from '@/lib/pdf'
 
 const MIN_WIDTH = 0.03
+const MIN_BOX = 0.01
 const STEP = 0.01
 /** Keeps a bit of everything on the page, so it can always be moved back. */
 const EDGE = 0.98
 
 /** `size` is the shown page in points. `editable` lets the stamp be moved and resized. */
-const props = defineProps<{ stamp: Stamp; turn: number; size: { width: number; height: number }; editable?: boolean; active?: boolean; label?: string }>()
-const emit = defineEmits<{ change: [stamp: Stamp]; activate: []; remove: [] }>()
+const props = defineProps<{ stamp: Placed; turn: number; size: { width: number; height: number }; editable?: boolean; active?: boolean; label?: string }>()
+const emit = defineEmits<{ change: [stamp: Placed]; activate: []; remove: [] }>()
 const layer = useTemplateRef('layer')
 const item = useTemplateRef('item')
 
@@ -28,6 +30,7 @@ const layerStyle = computed(() => ({
 const itemStyle = computed(() => {
   const { stamp } = props
   const place = { left: `${stamp.x * 100}%`, top: `${stamp.y * 100}%` }
+  if (stamp.kind === 'box') return { ...place, width: `${stamp.width * 100}%`, height: `${stamp.height * 100}%` }
   if (stamp.kind === 'signature') return { ...place, width: `${stamp.width * 100}%`, aspectRatio: 1 / stamp.ratio }
   return { ...place, fontSize: `${(stamp.size / frameWidth.value) * 100}cqw`, lineHeight: LINE_HEIGHT }
 })
@@ -35,11 +38,27 @@ const itemStyle = computed(() => {
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
 
 function moveTo(x: number, y: number) {
+  const { stamp } = props
+  if (stamp.kind === 'box') return emit('change', { ...stamp, x: clamp(x, 0, 1 - stamp.width), y: clamp(y, 0, 1 - stamp.height) })
   emit('change', { ...props.stamp, x: clamp(x, 0, EDGE), y: clamp(y, 0, EDGE) })
 }
 
+/** Moves the corner with the handle. The other corner stays where it is. */
+function resizeBox(box: BlackBox, right: number, down: number, side: Pick<HandleSide, 'right' | 'below'> = { right: true, below: true }) {
+  const fit = (start: number, length: number, change: number, isEnd: boolean) => {
+    const end = start + length
+    if (isEnd) return { start, length: clamp(length + change, MIN_BOX, 1 - start) }
+    const next = clamp(start + change, 0, end - MIN_BOX)
+    return { start: next, length: end - next }
+  }
+  const across = fit(box.x, box.width, right, side.right)
+  const along = fit(box.y, box.height, down, side.below)
+  emit('change', { ...box, x: across.start, y: along.start, width: across.length, height: along.length })
+}
+
 /** Makes the stamp larger or smaller. The side with the handle moves, and the other side stays. */
-function resize(original: Stamp, factor: number, side?: HandleSide) {
+function resize(original: Placed, factor: number, side?: HandleSide) {
+  if (original.kind === 'box') return resizeBox(original, original.width * (factor - 1), original.height * (factor - 1))
   const before = resizing.value?.size ?? itemSize
   const place = (real: number) => ({
     x: side?.right === false ? clamp(original.x + (before.width * (1 - real)) / layerSize.width, 0, EDGE) : original.x,
@@ -88,13 +107,25 @@ onMounted(() => {
 onBeforeUnmount(() => observer.disconnect())
 
 /** Follows the pointer. Distances are measured along the stamp, also when it is turned. */
-function follow(event: PointerEvent, move: (right: number, down: number) => void): Drag {
+function follow(event: PointerEvent, move: (right: number, down: number) => void): Required<Drag> {
   const angle = (-turned.value * Math.PI) / 2
-  const track = ({ clientX, clientY }: PointerEvent) => {
-    const [x, y] = [clientX - event.clientX, clientY - event.clientY]
+  const view = layer.value!.closest('.stage')
+  const from = { left: view?.scrollLeft ?? 0, top: view?.scrollTop ?? 0 }
+  let last = event
+  const track = () => {
+    const x = last.clientX - event.clientX + (view?.scrollLeft ?? 0) - from.left
+    const y = last.clientY - event.clientY + (view?.scrollTop ?? 0) - from.top
     move(x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle))
   }
-  return { move: track }
+  const scroller = edgeScroll(view, track)
+  return {
+    move(moved) {
+      last = moved
+      track()
+      scroller.move(moved)
+    },
+    end: scroller.stop,
+  }
 }
 
 function startMove(event: PointerEvent) {
@@ -110,8 +141,17 @@ function startResize(event: PointerEvent) {
   const { width } = start.size
   const outward = start.side.right ? 1 : -1
   resizing.value = start
-  const { move } = follow(event, (right) => resize(original, Math.max(0, (width + right * outward) / width), start.side))
-  return { move, end: () => (resizing.value = null) }
+  const { offsetWidth, offsetHeight } = layer.value!
+  const { move, end } = follow(event, (right, down) => original.kind === 'box'
+    ? resizeBox(original, right / offsetWidth, down / offsetHeight, start.side)
+    : resize(original, Math.max(0, (width + right * outward) / width), start.side))
+  return {
+    move,
+    end() {
+      end()
+      resizing.value = null
+    },
+  }
 }
 
 const ARROWS: Record<string, [number, number]> = {
@@ -123,10 +163,13 @@ const ARROWS: Record<string, [number, number]> = {
 
 function press(event: KeyboardEvent) {
   const arrow = ARROWS[event.key]
-  if (arrow) moveTo(props.stamp.x + arrow[0], props.stamp.y + arrow[1])
+  if (arrow && event.shiftKey && props.stamp.kind === 'box') resizeBox(props.stamp, ...arrow)
+  else if (arrow) moveTo(props.stamp.x + arrow[0], props.stamp.y + arrow[1])
   else if (event.key === 'Delete') emit('remove')
   else return
   event.preventDefault()
+  // The page can be larger than what is in view.
+  if (arrow) nextTick(() => item.value?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
 }
 
 /** Puts the middle of the stamp at a place on the screen. */
@@ -144,11 +187,11 @@ defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor), mov
 </script>
 
 <template>
-  <div ref="layer" class="layer" translate="no" :style="layerStyle">
+  <div ref="layer" class="layer" :class="{ top: stamp.kind === 'box' }" translate="no" :style="layerStyle">
     <div
       ref="item"
       class="stamp"
-      :class="{ editable, active }"
+      :class="{ editable, active, box: stamp.kind === 'box' }"
       :style="itemStyle"
       :role="editable ? 'button' : undefined"
       :tabindex="editable ? 0 : undefined"
@@ -159,7 +202,7 @@ defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor), mov
       @keydown="editable && press($event)"
     >
       <template v-if="stamp.kind === 'text'">{{ stamp.text || '\u00a0' }}</template>
-      <img v-else :src="stamp.image" alt="" draggable="false" />
+      <img v-else-if="stamp.kind === 'signature'" :src="stamp.image" alt="" draggable="false" />
       <span v-if="editable && active" class="handle" :style="handleStyle" @pointerdown.stop.prevent="followDrag($event, () => startResize($event))"></span>
     </div>
   </div>
@@ -193,6 +236,22 @@ defineExpose({ item, scale: (factor: number) => resize(props.stamp, factor), mov
 
 .active {
   outline: 2px solid #14624f;
+}
+
+/* A box also covers added text and signatures. */
+.top {
+  z-index: 1;
+}
+
+.box {
+  background: #000;
+}
+
+/* While editing, what is under the box can still be seen. */
+.box.editable {
+  background: rgb(0 0 0 / 70%);
+  outline-color: #fff;
+  box-shadow: 0 0 0 2px #14624f;
 }
 
 /* Small text can be grabbed around it too. */

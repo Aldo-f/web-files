@@ -7,6 +7,18 @@ export interface CheckOptions {
   onProgress?(part: number): void
 }
 
+/** Changed by the dialog, and read after the answer. */
+export interface ZipChoices {
+  isProtected: boolean
+  password: string
+  /** With this password the zip still opens in Windows File Explorer, because it keeps its older encryption. */
+  explorerPassword: string | null
+  /** The most bytes in one zip, null without a limit, and 0 while that isn't known yet. */
+  partSize: number | null
+  /** To warn about the files that are larger than one zip may be. */
+  loadSizes(): Promise<{ name: string; size: number }[]>
+}
+
 export interface Question {
   title: string
   body?: string
@@ -26,9 +38,13 @@ export interface Question {
     type?: 'text' | 'password'
     /** Returns what is wrong with the value, or null when it is fine. */
     check?(value: string, options?: CheckOptions): string | null | Promise<string | null>
+    /** Something to know about a value that is fine, with another value to use instead. */
+    note?(value: string): { text: string; label: string; value: string } | null
     /** Shown when the check takes a while. */
     checking?: string
   }
+  /** Shows the options for a new zip. Has to be reactive. */
+  zip?: ZipChoices
 }
 
 interface OpenQuestion extends Question {

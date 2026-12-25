@@ -6,6 +6,8 @@ const PREFIX = `web-files:${new URL(scope).pathname}#`
 const OLD_NAME = /^web-files-\w+$/
 const CACHE = `${PREFIX}__VERSION__`
 const FILES = ['__FILES__']
+/** Large, so these are only stored once someone needs them. */
+const LATER = ['__LATER__']
 const PATIENCE = 3000
 /** Files are the same for everyone, whatever headers the server says they depend on. */
 const ANY = { ignoreVary: true }
@@ -20,11 +22,31 @@ async function store() {
   try {
     // Skip the browser's own cache, so old files never end up in a new version.
     await cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))
+    await keepLater(cache)
   } catch (error) {
     // An empty cache would count as the previous version, and push out the one in use.
     if (isNew) await caches.delete(CACHE)
     throw error
   }
+}
+
+/** What an earlier version already stored stays available, because its name says that it is the same. */
+async function keepLater(cache) {
+  for (const file of LATER) {
+    const stored = await caches.match(file, ANY)
+    if (stored) await cache.put(file, stored)
+  }
+}
+
+/** Gets a file, and stores it when it is one of the large ones. */
+async function load(request) {
+  const response = await fetch(request)
+  if (response.ok && LATER.some((file) => new URL(file, scope).href === request.url)) {
+    const copy = response.clone()
+    // Without room to store it, it still works with a connection.
+    await caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {})
+  }
+  return response
 }
 
 self.addEventListener('activate', (event) => {
@@ -64,6 +86,6 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     request.mode === 'navigate'
       ? page(request)
-      : caches.match(request, ANY).then((stored) => stored ?? fetch(request)),
+      : caches.match(request, ANY).then((stored) => stored ?? load(request)),
   )
 })

@@ -3,6 +3,7 @@ import {
   BadNameError,
   AccessLostError,
   ChangedError,
+  countedFile,
   DiskGoneError,
   DiskFolder,
   isNotEmpty,
@@ -22,6 +23,7 @@ import {
 import { exactRules, extensionOf, isGitName, NameSet, shortName } from './names'
 import { isMissingPart } from './parts'
 import { PdfError } from './pdf'
+import { Counter, FileMeter, type Total } from './totals'
 
 export interface Progress {
   name: string
@@ -40,11 +42,19 @@ export interface Failure {
 export interface JobOptions {
   signal?: AbortSignal
   onProgress?(progress: Progress): void
+  /** Called once it is known how much there is to do. The work has started by then. */
+  onTotal?(total: Total): void
+  /** Called with the number of bytes that were done since the last time. */
+  onBytes?(count: number): void
   /** Called for each item with a complete copy, also when its original could not be removed. */
   onDone?(placed: Placed): void
   /** Called with the path of each item that got another name, because its own was taken or not allowed. */
   onNewName?(path: string): void
 }
+
+/** For a job in several parts. Each only knows its own total, so together they show none. */
+export const forParts = (options: JobOptions, count: number): JobOptions =>
+  count > 1 ? { ...options, onTotal: undefined } : options
 
 /** An item in its new place, where it can have another name. */
 export interface Placed {
@@ -209,7 +219,10 @@ const slowToMove = new Set(
 /** "partly" means that the copy is complete, but not every original could be removed. */
 type Outcome = 'done' | 'partly' | 'failed'
 
-class Job {
+/** Bytes. A smaller file is written at once, so only its end is told. */
+const LARGE = 1024 * 1024
+
+export class Job {
   files = 0
   readonly failures: Failure[] = []
   /** For the item that is being copied, in the order in which it was made. */
@@ -225,7 +238,10 @@ class Job {
   /** The old place of a file that may have been moved. */
   private unclear?: Place
 
-  constructor(private readonly options: JobOptions) {}
+  constructor(
+    private readonly options: JobOptions,
+    private readonly counter?: Counter,
+  ) {}
 
   report(name: string, reason: string) {
     const known = this.failures.find((failure) => failure.name === name)
@@ -348,13 +364,21 @@ class Job {
       if (entry.kind === 'file') {
         const version = await entry.version?.()
         let origin: Place | undefined
-        await place(
-          async (free) => {
-            origin = await this.moveFile(entry.name, from, target, free)
-            if (!origin) await target.createFile(free, entry, this.options.signal)
-          },
-          () => origin ?? this.unclear,
-        )
+        const meter = new FileMeter(entry.size ?? 0, this.options.onBytes)
+        const isLarge = target instanceof DiskFolder && (entry.size ?? 0) > LARGE
+        const contents = isLarge && this.options.onBytes ? countedFile(entry, (count) => meter.add(count)) : entry
+        try {
+          await place(
+            async (free) => {
+              origin = await this.moveFile(entry.name, from, target, free)
+              meter.restart()
+              if (!origin) await target.createFile(free, contents, this.options.signal)
+            },
+            () => origin ?? this.unclear,
+          )
+        } finally {
+          meter.finish()
+        }
         this.files++
         if (origin) return { name: entry.name, path, isMoved: true }
         const original = version === undefined ? undefined : { file: entry, version }
@@ -362,6 +386,7 @@ class Job {
       }
       const source = await entry.open()
       const entries = await source.list()
+      if (this.isMove) this.counter?.know(entry, entries)
       // A move notices them when it removes the original.
       if (source.unnamed && !this.isMove) this.failures.push({ name: path, reason: t.value.unnamedItems(source.unnamed), item: this.item })
       let folder!: Folder
@@ -519,9 +544,11 @@ export async function moveEntries(
   source: Folder,
   target: Folder,
   options: JobOptions = {},
+  /** The name that is wanted in the target. */
+  nameOf?: (entry: Entry) => string,
 ): Promise<Failure[]> {
   if ((await source.contains(target)) && (await target.contains(source))) return []
-  return transfer(entries, target, options, source)
+  return transfer(entries, target, options, source, nameOf)
 }
 
 /**
@@ -536,8 +563,11 @@ async function transfer(
   target: Folder,
   options: JobOptions,
   source?: Folder,
+  nameOf = ({ name }: Entry) => name,
 ): Promise<Failure[]> {
-  const job = new Job(options)
+  const counter = new Counter()
+  const job = new Job(options, counter)
+  if (options.onTotal) void counter.count(entries).then((total) => total && options.onTotal?.(total))
   let started = 0
   try {
     const taken = namesIn(target, source, await target.names())
@@ -547,7 +577,7 @@ async function transfer(
         job.failures.push({ name: entry.name, reason: t.value.insideItself })
         continue
       }
-      if (source) await job.move(entry, source, target, entry.name, taken)
+      if (source) await job.move(entry, source, target, nameOf(entry), taken)
       else await job.copy(entry, target, entry.name, taken)
     }
     return job.failures
@@ -557,6 +587,8 @@ async function transfer(
     if (!loss) throw error
     job.skip(entries.slice(started))
     throw started ? error : job.stopped(loss)
+  } finally {
+    counter.stop()
   }
 }
 
@@ -599,9 +631,10 @@ export async function renameEntry(
 export async function deleteEntries(
   entries: Entry[],
   folder: Pick<Folder, 'remove'>,
-  { signal, onProgress }: JobOptions = {},
+  { signal, onProgress, onTotal }: JobOptions = {},
 ): Promise<Failure[]> {
   const failures: Failure[] = []
+  onTotal?.({ files: entries.length, bytes: null })
   for (const [files, entry] of entries.entries()) {
     signal?.throwIfAborted()
     onProgress?.({ name: entry.name, files })

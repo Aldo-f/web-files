@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { Eye, EyeOff } from '@lucide/vue'
+import { TriangleAlert } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
 import { locale, t } from '@/i18n'
 import { splitName } from '@/lib/names'
 import FileName from './FileName'
+import PasswordField from './PasswordField.vue'
+import ZipOptions from './ZipOptions.vue'
 
 const { question } = useDialogs()
 const dialog = useTemplateRef('dialog')
-const field = useTemplateRef('field')
+const textField = useTemplateRef('textField')
+const passwordField = useTemplateRef('passwordField')
+const field = computed(() => passwordField.value?.input ?? textField.value)
 const value = ref('')
 const problem = ref<string | null>(null)
 const checking = ref(false)
@@ -27,19 +31,28 @@ const description = computed(() => {
 })
 
 const isPassword = computed(() => question.value?.input?.type === 'password')
-/**
- * Browsers offer to save what is typed in a password field as the login of this site. The next
- * person on a shared PC could read it. So use a normal field that shows dots, when that works.
- */
-const canMask = CSS.supports('-webkit-text-security', 'disc')
 const isShown = ref(false)
-const isHidden = computed(() => isPassword.value && !isShown.value)
 const hasCapsLock = ref(false)
 const hint = computed(() => [problem.value, hasCapsLock.value && t.value.capsLock].filter(Boolean).join(' '))
 
-function noticeCapsLock(event: KeyboardEvent) {
-  // A browser that fills in the field sends a key without this function.
-  hasCapsLock.value = isPassword.value && !!event.getModifierState?.('CapsLock')
+const note = computed(() => question.value?.input?.note?.(value.value) ?? null)
+/** Only after a pause in typing, because otherwise a screen reader reads every letter of it. */
+const readNote = ref('')
+const READ_AFTER = 600
+watch(note, (now, _, onCleanup) => {
+  if (!now) return (readNote.value = '')
+  const timer = setTimeout(() => (readNote.value = now.text), READ_AFTER)
+  onCleanup(() => clearTimeout(timer))
+})
+
+async function useNote() {
+  if (!note.value) return
+  value.value = note.value.value
+  problem.value = null
+  await nextTick()
+  const end = splitName(value.value).base.length
+  textField.value?.focus()
+  textField.value?.setSelectionRange(end, end)
 }
 
 watch(question, async (asked) => {
@@ -58,6 +71,12 @@ watch(question, async (asked) => {
   if (!dialog.value?.open) dialog.value?.showModal()
   // Select the name without its extension, like a file manager does.
   field.value?.setSelectionRange(0, splitName(value.value).base.length)
+})
+
+/** The box for a password is ticked without one, or there is no size for the parts. */
+const isIncomplete = computed(() => {
+  const zip = question.value?.zip
+  return !!zip && ((zip.isProtected && !zip.password) || zip.partSize === 0)
 })
 
 async function submit() {
@@ -106,40 +125,34 @@ async function submit() {
       </ul>
       <div v-if="question.input" class="input">
         <label for="question-field">{{ question.input.label }}</label>
-        <div class="typing">
-          <input
-            id="question-field"
-            ref="field"
-            v-model="value"
-            class="field"
-            :class="{ password: isPassword, masked: isHidden }"
-            :type="isHidden && !canMask ? 'password' : 'text'"
-            autocomplete="off"
-            autocapitalize="none"
-            autocorrect="off"
-            autofocus
-            spellcheck="false"
-            writingsuggestions="false"
-            :aria-invalid="!!problem"
-            aria-describedby="question-problem"
-            @input="problem = null"
-            @keydown="noticeCapsLock"
-            @keyup="noticeCapsLock"
-          />
-          <!-- Pressing it leaves the cursor in the field. -->
-          <button
-            v-if="isPassword"
-            type="button"
-            class="icon-button"
-            :title="t.showPassword"
-            :aria-label="t.showPassword"
-            :aria-pressed="isShown"
-            @mousedown.prevent
-            @click="isShown = !isShown"
-          >
-            <component :is="isShown ? EyeOff : Eye" aria-hidden="true" />
-          </button>
-        </div>
+        <PasswordField
+          v-if="isPassword"
+          id="question-field"
+          ref="passwordField"
+          v-model="value"
+          v-model:shown="isShown"
+          v-model:caps-lock="hasCapsLock"
+          describedby="question-problem"
+          :invalid="!!problem"
+          @update:model-value="problem = null"
+        />
+        <input
+          v-else
+          id="question-field"
+          ref="textField"
+          v-model="value"
+          class="field"
+          type="text"
+          autocomplete="off"
+          autocapitalize="none"
+          autocorrect="off"
+          autofocus
+          spellcheck="false"
+          writingsuggestions="false"
+          :aria-invalid="!!problem"
+          aria-describedby="question-problem"
+          @input="problem = null"
+        />
         <p class="checking" role="status">
           <template v-if="showsChecking">
             {{ question.input.checking }}
@@ -149,7 +162,14 @@ async function submit() {
           </template>
         </p>
         <p v-show="!showsChecking" id="question-problem" class="problem" role="alert">{{ hint }}</p>
+        <div v-if="note" class="note">
+          <TriangleAlert aria-hidden="true" />
+          <p translate="no">{{ note.text }}</p>
+          <button type="button" class="button" translate="no" @click="useNote">{{ note.label }}</button>
+        </div>
+        <p v-if="question.input.note" class="visually-hidden" role="status" translate="no">{{ readNote }}</p>
       </div>
+      <ZipOptions v-if="question.zip" v-model="question.zip" />
       <div class="dialog-actions">
         <button type="button" class="button" @click="question.answer(null)">
           {{ question.cancel ?? t.cancel }}
@@ -166,7 +186,7 @@ async function submit() {
         <button
           class="button"
           :class="question.danger ? 'danger' : 'primary'"
-          :disabled="checking"
+          :disabled="checking || isIncomplete"
           :autofocus="question.prefersConfirm || question.alternative?.danger"
         >
           {{ question.confirm }}
@@ -195,24 +215,6 @@ async function submit() {
   color: var(--muted);
 }
 
-.typing {
-  position: relative;
-}
-
-.typing .icon-button {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-}
-
-.password {
-  padding-inline-end: 2.5rem;
-}
-
-.masked {
-  -webkit-text-security: disc;
-}
-
 .input {
   margin-top: 1rem;
 }
@@ -232,6 +234,25 @@ label {
   min-height: 1.45em;
   margin-top: 0.25rem;
   color: var(--muted);
+}
+
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.note svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--caution);
+}
+
+.note p {
+  flex: 1 1 12rem;
 }
 
 .problem {

@@ -1,15 +1,19 @@
 // @vitest-environment node
 import { inflateSync } from 'node:zlib'
 import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString, type PDFPage } from 'pdf-lib'
-import { describe, expect, it } from 'vitest'
-import { imageTurn, withoutDetails } from '../imageHead'
+import { describe, expect, it, vi } from 'vitest'
+import { densityOf, imageTurn, withoutDetails } from '../imageHead'
 import {
   changePages, checkPdf, combine, extractPages, fitsInPdf, formatPages, moveItems, parsePages,
-  unsupportedCharacters, type MissingPages, type PageChoice, type Stamp,
+  needsPicture, type MissingPages, type PageChoice, type Stamp,
 } from '../pdf'
 
 const PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+// Node has no canvas. This picture starts 1 point left of the line, and goes from 8 points above it to 2 below it.
+vi.mock('../textPicture', () => ({
+  pictureOfLine: (text: string) => (text.trim() ? { image: `data:image/png;base64,${PNG}`, left: -1, up: 8, width: 20, height: 10 } : null),
+}))
 const bytesOf = (base64: string) => Uint8Array.from(Buffer.from(base64, 'base64'))
 const asFile = (bytes: Uint8Array, name = 'test.pdf') => new File([bytes as Uint8Array<ArrayBuffer>], name)
 const source = (file: File) => ({ name: file.name, read: async () => file })
@@ -125,7 +129,7 @@ describe('combining', () => {
   it('gives every image its own page', async () => {
     const image = asFile(bytesOf(PNG), 'photo.png')
     const result = await combine([source(image), source(await makePdf(1))], 'all.pdf')
-    expect(await widths(result)).toEqual([0.75, 101])
+    expect(await widths(result)).toEqual([595.28, 101])
   })
 
   it('keeps links between pages working', async () => {
@@ -170,7 +174,7 @@ describe('combining', () => {
   })
 
   it('accepts only PDF, JPG and PNG', () => {
-    expect(['a.PDF', 'b.jpg', 'c.jpeg', 'd.png'].every(fitsInPdf)).toBe(true)
+    expect(['a.PDF', 'b.jpg', 'c.jpeg', 'd.png', 'e.jfif'].every(fitsInPdf)).toBe(true)
     expect(['a.webp', 'b.docx', 'pdf'].some(fitsInPdf)).toBe(false)
   })
 })
@@ -330,10 +334,38 @@ describe('text and signatures', () => {
     for (const turn of [0, 1]) expect(await shownText(change, turn)).toEqual(await shownText(() => {}, turn))
   })
 
-  it('refuses characters the font does not have', async () => {
-    expect(await unsupportedCharacters('Caf\u00e9 \u20ac\t5\n\u4f60\u{1f600}')).toEqual(['\u4f60', '\u{1f600}'])
-    const stamp = { ...text, text: '\u4f60' }
-    await expect(changePages(await makePdf(1), 'a.pdf', keep(0), [stamp])).rejects.toMatchObject({ problem: 'characters' })
+  it('makes a picture only of lines with letters the font does not have', async () => {
+    expect(await needsPicture('Caf\u00e9 \u20ac\t5\nline')).toBe(false)
+    expect(await needsPicture('Caf\u00e9\n\u4f60')).toBe(true)
+    const stamp: Stamp = { ...text, text: 'Caf\u00e9\n\u4f60\nline' }
+    const result = await drawings(await changePages(await makePdf(1), 'a.pdf', keep(0), [stamp]))
+    expect(result).toContain(hex('Caf\u00e9'))
+    expect(result).toContain(hex('line'))
+    expect(result.match(/\/Image\S* Do/g)).toHaveLength(1)
+  })
+
+  it('has the picture of a line that is on every page only once', async () => {
+    const stamps = [0, 1, 2].map((page): Stamp => ({ ...text, page, text: '\u4f60' }))
+    const pictures = async (count: number) => {
+      const doc = await load(await changePages(await makePdf(3), 'a.pdf', keep(0, 1, 2), stamps.slice(0, count)))
+      return doc.context.enumerateIndirectObjects().filter(([, object]) => object instanceof PDFRawStream && String(object.dict).includes('/Image')).length
+    }
+    expect(await pictures(1)).toBeGreaterThan(0)
+    expect(await pictures(3)).toBe(await pictures(1))
+  })
+
+  it.each([0, 1, 2, 3])('puts a picture of a line at the place of the text after %i quarter turns', async (turn) => {
+    const placeOf = async (letter: string, find: RegExp) => {
+      const stamp: Stamp = { ...place, turn, kind: 'text', text: letter, size: 10 }
+      const result = await drawings(await changePages(await makePdf(1), 'a.pdf', [{ index: 0, turn }], [stamp]))
+      return find.exec(result)!.slice(1).map(Number)
+    }
+    const [x, y] = await placeOf('X', /(\S+) (\S+) Tm\s*<58> Tj/)
+    const [left, bottom, cos, sin] = await placeOf('\u4f60', /1 0 0 1 (\S+) (\S+) cm\s+(\S+) (\S+) \S+ \S+ 0 0 cm[^Q]*\/Image\S* Do/)
+    // The corner is 1 point to the left and 2 points down, seen along the text.
+    expect(left).toBeCloseTo(x! - cos! + 2 * sin!, 3)
+    expect(bottom).toBeCloseTo(y! - sin! - 2 * cos!, 3)
+    expect([cos, sin].map((value) => Math.round(value!) + 0)).toEqual([[1, 0], [0, 1], [-1, 0], [0, -1]][turn])
   })
 })
 
@@ -350,6 +382,80 @@ describe('choosing pages', () => {
     expect(moveItems([...'abcde'], moving, 0).join('')).toBe('bdace')
     expect(moveItems([...'abcde'], moving, 5).join('')).toBe('acebd')
     expect(moveItems([...'abcde'], moving, 3).join('')).toBe('acbde')
+  })
+})
+
+describe('the page of a picture', () => {
+  const short = (...values: number[]) => values.flatMap((value) => [value >> 8, value & 255])
+  const long = (value: number) => [...short(value >>> 16), ...short(value & 0xffff)]
+  const part = (marker: number, contents: number[]) => [0xff, marker, ...short(contents.length + 2), ...contents]
+  const jfif = (unit: number, across: number, down = across) => part(0xe0, [0x4a, 0x46, 0x49, 0x46, 0, 1, 1, unit, ...short(across, down), 0, 0])
+  const field = (tag: number, kind: number, value: number[]) => [...short(tag, kind), ...long(1), ...value]
+  /** Orientation, and the density with its unit. */
+  const exif = (turned: number, density: number, unit = 2) => part(0xe1, [
+    0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, ...long(8), ...short(4),
+    ...field(0x0112, 3, [...short(turned), 0, 0]), ...field(0x011a, 5, long(62)), ...field(0x011b, 5, long(62)),
+    ...field(0x0128, 3, [...short(unit), 0, 0]), ...long(0), ...long(density), ...long(1),
+  ])
+  const jpg = (width: number, height: number, ...details: number[][]) =>
+    Uint8Array.from([0xff, 0xd8, ...details.flat(), ...part(0xc0, [8, ...short(height, width), 3, 1, 17, 0, 2, 17, 0, 3, 17, 0]), 0xff, 0xd9])
+  const png = (density?: number) => {
+    const chunk = (kind: string, contents: number[]) => [...long(contents.length), ...Buffer.from(kind), ...contents, 0, 0, 0, 0]
+    const size = density ? chunk('pHYs', [...long(density), ...long(density), 1]) : []
+    return Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, ...chunk('IHDR', Array(13).fill(0)), ...size, ...chunk('IDAT', [])])
+  }
+
+  async function pageOf(bytes: Uint8Array, pageSize?: 'a4' | 'image') {
+    const file = await combine([source(asFile(bytes, 'photo.jpg'))], 'a.pdf', { pageSize })
+    const doc = await load(file)
+    const page = doc.getPage(0)
+    const steps = [...(await drawings(file)).matchAll(/([\d.]+) 0 0 ([\d.]+) 0 0 cm/g)]
+    // The other steps only move the picture.
+    const [, across, down] = steps.find(([, scale]) => scale !== '1')!
+    const scale = [across, down].map((value) => Math.round(Number(value)))
+    const { width, height } = page.getSize()
+    return { page: [width, height].map(Math.round), image: scale, turn: page.getRotation().angle }
+  }
+
+  it('is A4 for an A4 scan of 300 dots per inch', async () => {
+    const scans = [jpg(2480, 3508, jfif(1, 300)), jpg(2480, 3508, jfif(2, 118)), jpg(2480, 3508, exif(1, 300)), jpg(2480, 3508, jfif(0, 1), exif(1, 300))]
+    for (const scan of scans) {
+      const { page } = await pageOf(scan)
+      expect(page[0]).toBeCloseTo(595, -1)
+      expect(page[1]).toBeCloseTo(842, -1)
+    }
+    expect((await pageOf(jpg(4961, 3508, jfif(1, 300)))).page).toEqual([1191, 842])
+  })
+
+  it('is A4 for a photo without a size, lying or standing like the photo', async () => {
+    expect(await pageOf(jpg(3000, 4000))).toEqual({ page: [595, 842], image: [595, 794], turn: 0 })
+    expect(await pageOf(jpg(12000, 9000, jfif(1, 72)))).toEqual({ page: [842, 595], image: [794, 595], turn: 0 })
+    // Not stretched.
+    expect(await pageOf(jpg(400, 400))).toEqual({ page: [595, 842], image: [300, 300], turn: 0 })
+  })
+
+  it('can be as large as the picture', async () => {
+    expect(await pageOf(jpg(1200, 800), 'image')).toEqual({ page: [900, 600], image: [900, 600], turn: 0 })
+    expect((await pageOf(jpg(2480, 3508, jfif(1, 300)), 'image')).page).toEqual([595, 842])
+  })
+
+  it('still turns photos upright', async () => {
+    expect(await pageOf(jpg(4000, 3000, exif(6, 72)))).toEqual({ page: [842, 595], image: [794, 595], turn: 90 })
+  })
+
+  it('adds a chosen turn to the turn of the photo', async () => {
+    const sources = [1, 3].map((turn) => ({ ...source(asFile(jpg(4000, 3000, exif(6, 72)), 'photo.jpg')), turn }))
+    const doc = await load(await combine(sources, 'a.pdf'))
+    expect(doc.getPages().map((page) => page.getRotation().angle)).toEqual([180, 0])
+  })
+
+  it('uses the size in a PNG, and ignores a damaged or unlikely one', () => {
+    expect(densityOf(png(11811))!.across).toBeCloseTo(300)
+    expect(densityOf(png(3780))).toBeNull()
+    expect(densityOf(png())).toBeNull()
+    expect(densityOf(jpg(10, 10, exif(1, 300)).slice(0, 60))).toBeNull()
+    expect(densityOf(jpg(10, 10, jfif(1, 300, 0)))).toBeNull()
+    expect(densityOf(new Uint8Array())).toBeNull()
   })
 })
 
