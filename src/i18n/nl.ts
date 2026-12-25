@@ -135,9 +135,19 @@ export const nl: Messages = {
   previewFailed: 'De browser kan dit bestand niet tonen. Misschien is het beschadigd, of is het een ander soort bestand dan de naam zegt. Download het om een ander programma te proberen.',
   viewOnly: {
     large: (limit) => `Dit bestand is groot. Alleen de eerste ${limit} wordt getoond.`,
-    encoding: 'Dit tekstbestand is opgeslagen in een oudere indeling (geen UTF-8). Je kunt het bekijken, maar niet bewerken.',
+    encoding: 'Dit tekstbestand is opgeslagen in een oudere indeling (geen UTF-8). Zet het om naar UTF-8 om het te bewerken.',
+    binary: 'Dit is geen tekstbestand. Je kunt het alleen bekijken.',
     blocked: 'Deze browser staat geen wijzigingen toe in deze map. Je kunt het bestand alleen bekijken.',
   },
+
+  // Any file as text
+  showAsText: 'Als tekst tonen',
+  showBytes: 'Bytes tonen',
+  characterSet: 'Tekenset',
+  editAsUtf8: 'Bewerken als UTF-8',
+  utf8Title: (name) => `${name} bewerken als UTF-8?`,
+  utf8Text: (encoding) =>
+    `Als je het opslaat, verandert de tekenset van ${encoding} naar UTF-8. De meeste programma’s kunnen dat lezen, maar een oud programma kan accenten en andere speciale letters verkeerd tonen.`,
 
   // Duplicate files
   findDuplicates: 'Dubbele bestanden zoeken',

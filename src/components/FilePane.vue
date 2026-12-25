@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Download, TextCursorInput, Save, Printer, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { useDialogs } from '@/composables/useDialogs'
 import { useFiles } from '@/composables/useFiles'
 import { locale, t } from '@/i18n'
 import { isAnimated } from '@/lib/animated'
@@ -8,6 +9,7 @@ import type { FileEntry } from '@/lib/folders'
 import { HEIC_LIMIT, HeicError, heicToJpeg, isHeic } from '@/lib/heic'
 import { fitsInMemory, holdFile } from '@/lib/hold'
 import { giveFocus } from '@/lib/focus'
+import { readHead } from '@/lib/head'
 import { attachmentFolder, readMail, showMail, type Mail, type MailHtml } from '@/lib/mail'
 import { formatSize, splitName } from '@/lib/names'
 import { OFFICE_LIMIT, OfficeLockedError, OfficeTooLargeError, readDocument, readSheets, type Sheet, type WordPreview } from '@/lib/office'
@@ -16,10 +18,11 @@ import { explainError } from '@/lib/operations'
 import { isMissingPart } from '@/lib/parts'
 import { hasPdfViewer } from '@/lib/pdfViewer'
 import { showForPrint } from '@/lib/print'
-import { isTable, previewType, previewUrl, readText, SVG_LIMIT, type TextContent } from '@/lib/preview'
+import { asUtf8, BYTES_LIMIT, isTable, looksLikeText, previewType, previewUrl, readText, showBytes, SNIFF_LENGTH, SVG_LIMIT, type TextContent } from '@/lib/preview'
 import { riskOf, type Risk } from '@/lib/risk'
 import { showName } from '@/lib/showName'
 import ChecksumBox from './ChecksumBox.vue'
+import CharacterSet from './CharacterSet.vue'
 import FileName from './FileName'
 import { part } from './part'
 import PdfPane from './PdfPane.vue'
@@ -42,6 +45,7 @@ type Preview =
   | { kind: 'video' | 'audio'; url: string; mime: string; lacksSound: boolean }
   | { kind: 'pdf'; url: string; file: File }
   | { kind: 'text'; content: TextContent; file: File; isTable: boolean }
+  | { kind: 'bytes'; text: string; isCut: boolean }
   | { kind: 'document'; word: WordPreview }
   | { kind: 'sheet'; sheets: Sheet[] }
   | { kind: 'mail'; mail: Mail; shown: MailHtml | null; attachments: FileEntry[] }
@@ -49,7 +53,13 @@ type Preview =
 defineProps<{ blocked?: boolean }>()
 const { opened, here, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems, saveJpg, inTrash } = useFiles()
 
+const { ask } = useDialogs()
+
 const preview = shallowRef<Preview | null>(null)
+/** Whether a file without a preview can still be shown as text or bytes. */
+const canShowAnyway = ref(false)
+/** Goes up when the text is read in another way, because an editor keeps the text it started with. */
+const reading = ref(0)
 const risk = shallowRef<Risk | null>(null)
 /** A function, so the message follows the language. */
 const message = shallowRef<(() => string) | null>(null)
@@ -67,6 +77,7 @@ function clear() {
   if (preview.value && 'url' in preview.value) URL.revokeObjectURL(preview.value.url)
   preview.value = null
   hasOnlySound.value = false
+  canShowAnyway.value = false
 }
 
 /** Without the advice to open a dangerous file in another program. */
@@ -77,8 +88,8 @@ const tooLarge = (advice: string) =>
 function obstacle(entry: FileEntry): (() => string) | null {
   const type = previewType(entry.name)
   const size = entry.size ?? 0
-  if (!type) return () => t.value.noPreview + (isDangerous() ? '' : ` ${t.value.canStillDownload}`)
   if (archive.value && size > MEMORY_LIMIT) return () => (isDangerous() ? t.value.cantShow('').trim() : t.value.tooLargeInZip)
+  if (!type) return null
   if (type.mime === 'image/svg+xml' && size > SVG_LIMIT) return () => tooLarge(t.value.pictureLarge)
   if (type.mime === 'image/heic' && size > HEIC_LIMIT) return () => tooLarge(t.value.pictureLarge)
   if ((type.kind === 'document' || type.kind === 'sheet') && size > OFFICE_LIMIT) {
@@ -87,15 +98,21 @@ function obstacle(entry: FileEntry): (() => string) | null {
   return null
 }
 
-async function read(entry: FileEntry): Promise<Preview> {
-  const { kind, mime } = previewType(entry.name)!
+async function readContent(file: File, characterSet?: string): Promise<TextContent> {
+  const content = await readText(file, characterSet)
+  const canChange = !content.viewOnly || content.viewOnly === 'encoding'
+  return canChange && (await isBlocked(here.value)) ? { ...content, viewOnly: 'blocked' } : content
+}
+
+/** Returns null when the contents don't look like anything that can be shown. */
+async function read(entry: FileEntry): Promise<Preview | null> {
+  const type = previewType(entry.name)
+  // Only the start, because a file in a zip has to be unpacked.
+  if (!type && !looksLikeText(await readHead(entry, SNIFF_LENGTH))) return null
+  const { kind, mime } = type ?? { kind: 'text', mime: 'text/plain' }
   const file = await entry.read()
   showsContents(entry, file)
-  if (kind === 'text') {
-    const content = await readText(file)
-    if (await isBlocked(here.value)) content.viewOnly ??= 'blocked'
-    return { kind, content, file, isTable: isTable(entry.name) }
-  }
+  if (kind === 'text') return { kind, content: await readContent(file), file, isTable: isTable(entry.name) }
   if (mime === 'image/heic') {
     const jpeg = new File([await heicToJpeg({ file })], entry.name, { type: 'image/jpeg' })
     return { kind: 'image', mime, url: await previewUrl(jpeg), file: jpeg, isAnimated: false }
@@ -137,11 +154,12 @@ async function load(entry: FileEntry) {
   try {
     const result = await read(entry)
     if (current !== request) {
-      if ('url' in result) URL.revokeObjectURL(result.url)
+      if (result && 'url' in result) URL.revokeObjectURL(result.url)
       return
     }
     preview.value = result
-    message.value = null
+    canShowAnyway.value = !result
+    message.value = result ? null : () => t.value.noPreview + (isDangerous() ? '' : ` ${t.value.canStillDownload}`)
   } catch (error) {
     if (current !== request) return
     if (error instanceof OfficeTooLargeError) {
@@ -162,6 +180,55 @@ async function load(entry: FileEntry) {
       return isBroken ? brokenMessage() : t.value.cantShow(explainError(error))
     }
   }
+}
+
+/** Only after a click, because most of these files are a wall of odd characters. */
+async function showAnyway(kind: 'text' | 'bytes') {
+  const entry = opened.value
+  if (!entry) return
+  const current = request
+  try {
+    let result: Preview
+    if (kind === 'text') {
+      const file = await entry.read()
+      if (current !== request) return
+      showsContents(entry, file)
+      result = { kind, content: await readContent(file), file, isTable: false }
+    } else {
+      result = { kind, text: showBytes(await readHead(entry, BYTES_LIMIT)), isCut: (entry.size ?? 0) > BYTES_LIMIT }
+    }
+    if (current !== request) return
+    preview.value = result
+    message.value = null
+    giveFocus(() => title.value)
+  } catch (error) {
+    if (current === request) message.value = () => t.value.cantShow(explainError(error))
+  }
+}
+
+async function readAs(characterSet: string) {
+  const [current, shown] = [request, preview.value]
+  if (shown?.kind !== 'text') return
+  const content = await readContent(shown.file, characterSet)
+  if (current !== request) return
+  preview.value = { ...shown, content }
+  reading.value++
+}
+
+async function editAsUtf8() {
+  const [current, shown] = [request, preview.value]
+  if (shown?.kind !== 'text' || !opened.value) return
+  const answer = await ask({
+    title: t.value.utf8Title(showName(opened.value.name)),
+    body: t.value.utf8Text(shown.content.encoding),
+    confirm: t.value.editAsUtf8,
+  })
+  if (answer === null || current !== request) return
+  preview.value = { ...shown, content: asUtf8(shown.content) }
+  reading.value++
+  // Saving is already useful now, without typing anything.
+  editorChanged.value = true
+  giveFocus(() => title.value)
 }
 
 watch(
@@ -272,8 +339,20 @@ defineExpose({ focusTitle: () => title.value?.focus() })
 
       <p v-if="openedIsOutdated" class="risk" role="status">{{ t.fileOutdated }}</p>
 
-      <p v-if="message" class="message" role="status">{{ message() }}</p>
+      <template v-if="message">
+        <p class="message" role="status">{{ message() }}</p>
+        <div v-if="canShowAnyway" class="anyway">
+          <button type="button" class="button" @click="showAnyway('text')">{{ t.showAsText }}</button>
+          <button type="button" class="button" @click="showAnyway('bytes')">{{ t.showBytes }}</button>
+        </div>
+      </template>
       <template v-else-if="preview">
+        <CharacterSet
+          v-if="preview.kind === 'text' && !preview.content.isUtf8"
+          :content="preview.content"
+          @choose="readAs"
+          @convert="editAsUtf8"
+        />
         <ImageEditor
           v-if="preview.kind === 'image'"
           ref="editor"
@@ -318,7 +397,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         <CsvEditor
           v-else-if="preview.kind === 'text' && preview.isTable"
           ref="editor"
-          :key="request"
+          :key="`${request}-${reading}`"
           :name="opened.name"
           :file="preview.file"
           :content="preview.content"
@@ -330,7 +409,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         <TextEditor
           v-else-if="preview.kind === 'text'"
           ref="editor"
-          :key="request"
+          :key="`${request}-${reading}`"
           :name="opened.name"
           :content="preview.content"
           :changed="editorChanged"
@@ -338,6 +417,10 @@ defineExpose({ focusTitle: () => title.value?.focus() })
           @change="editorChanged = true"
           @save="save"
         />
+        <template v-else-if="preview.kind === 'bytes'">
+          <p v-if="preview.isCut" class="note">{{ t.viewOnly.large(formatSize(BYTES_LIMIT)) }}</p>
+          <pre class="bytes" tabindex="0" translate="no" :aria-label="t.contentsOf(opened.name)">{{ preview.text }}</pre>
+        </template>
         <OfficePreview v-else-if="preview.kind === 'document'" :word="preview.word" />
         <OfficePreview v-else-if="preview.kind === 'sheet'" :key="request" :sheets="preview.sheets" />
         <MailPreview
@@ -454,6 +537,23 @@ audio {
   flex: 1;
   padding: 0 1rem 0.75rem;
   color: var(--muted);
+}
+
+.anyway {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0 1rem 0.75rem;
+}
+
+.bytes {
+  flex: 1 0 auto;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+  font: 0.8125rem/1.5 'Cascadia Mono', Consolas, ui-monospace, monospace;
 }
 
 /* The app shows a message between the name and the contents. */

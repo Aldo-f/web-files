@@ -134,9 +134,19 @@ export const de: Messages = {
   previewFailed: 'Der Browser kann diese Datei nicht anzeigen. Möglicherweise ist sie beschädigt oder eine andere Art von Datei, als ihr Name angibt. Laden Sie sie herunter, um ein anderes Programm zu versuchen.',
   viewOnly: {
     large: (limit) => `Da diese Datei groß ist, werden nur die ersten ${limit} angezeigt.`,
-    encoding: 'Diese Textdatei ist in einem älteren Format gespeichert (nicht UTF-8). Sie können sie ansehen, aber nicht bearbeiten.',
+    encoding: 'Diese Textdatei ist in einem älteren Format gespeichert (nicht UTF-8). Wandeln Sie sie in UTF-8 um, um sie zu bearbeiten.',
+    binary: 'Das ist keine Textdatei. Sie können sie nur ansehen.',
     blocked: 'Dieser Browser erlaubt keine Änderungen in diesem Ordner, daher kann die Datei nur angezeigt werden.',
   },
+
+  // Any file as text
+  showAsText: 'Als Text anzeigen',
+  showBytes: 'Bytes anzeigen',
+  characterSet: 'Zeichensatz',
+  editAsUtf8: 'Als UTF-8 bearbeiten',
+  utf8Title: (name) => `${name} als UTF-8 bearbeiten?`,
+  utf8Text: (encoding) =>
+    `Beim Speichern ändert sich der Zeichensatz von ${encoding} zu UTF-8. Die meisten Programme können das lesen, aber ein altes Programm zeigt Umlaute und andere Sonderzeichen vielleicht falsch an.`,
 
   // Duplicate files
   findDuplicates: 'Doppelte Dateien suchen',

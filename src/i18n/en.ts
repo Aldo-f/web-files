@@ -134,9 +134,19 @@ export const en = {
   previewFailed: 'The browser can’t show this file. It may be damaged, or not be the kind of file its name says. Download it to try another program.',
   viewOnly: {
     large: (limit: string) => `This file is large, so only the first ${limit} is shown.`,
-    encoding: 'This text file is saved in an older format (not UTF-8), so you can view it but not edit it.',
+    encoding: 'This text file is saved in an older format (not UTF-8). Change it to UTF-8 to edit it.',
+    binary: 'This isn’t a text file, so you can only view it.',
     blocked: 'This browser doesn’t allow changes in this folder, so the file can only be viewed.',
   },
+
+  // Any file as text
+  showAsText: 'Show as text',
+  showBytes: 'Show bytes',
+  characterSet: 'Character set',
+  editAsUtf8: 'Edit as UTF-8',
+  utf8Title: (name: string) => `Edit ${name} as UTF-8?`,
+  utf8Text: (encoding: string) =>
+    `When you save it, the character set changes from ${encoding} to UTF-8. Most programs can read that, but an old program may show accents and other special letters wrongly.`,
 
   // Duplicate files
   findDuplicates: 'Find duplicates',
