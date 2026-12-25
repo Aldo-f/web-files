@@ -139,6 +139,21 @@ export const de: Messages = {
     blocked: 'Dieser Browser erlaubt keine Änderungen in diesem Ordner, daher kann die Datei nur angezeigt werden.',
   },
 
+  // Folder sizes
+  folderSizes: 'Ordnergrößen',
+  countingSizes: 'Ordnergrößen werden berechnet',
+  sizeSoFar: (size) => `≥ ${size}`,
+  sizesTotal: (files, size) => `${files} ${files === '1' ? 'Datei' : 'Dateien'}, ${size}.`,
+  sizesStopped: 'Gestoppt, daher sind manche Ordner unvollständig (≥).',
+  sizesOutdated: 'Seitdem hat sich vielleicht etwas geändert.',
+  sizesSkipped: (count) => (count === 1 ? '1 Datei oder Ordner konnte nicht gelesen werden.' : `${count} Dateien oder Ordner konnten nicht gelesen werden.`),
+  sizesDeleted: (size, folder) => `„${folder}“ belegt davon ${size}.`,
+  countAgain: 'Neu berechnen',
+  largestFiles: 'Größte Dateien',
+  noLargestFiles: 'Es gibt noch keine Dateien zum Anzeigen.',
+  closeSizes: 'Ordnergrößen schließen',
+  deleteNamed: (name) => `${name} löschen`,
+
   // Any file as text
   showAsText: 'Als Text anzeigen',
   showBytes: 'Bytes anzeigen',
