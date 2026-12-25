@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeDisk, goneFile } from '@/lib/__tests__/fakeDisk'
 import { filesIn } from '@/lib/edits'
 import { fileEntry, type FileEntry, type Folder, MemoryFolder } from '@/lib/folders'
+import { TRASH } from '@/lib/trash'
 import { OLD_ZIPS, oldZipFile } from '@/lib/__tests__/oldZips'
 
 const downloads = vi.hoisted(() => [] as File[])
@@ -1905,6 +1906,153 @@ describe('a USB stick that is pulled out', () => {
   })
 })
 
+describe('Undo of more than the last action', () => {
+  const PLACES = {
+    'a folder': async () => {
+      for (const name of ['a.txt', 'b.txt', 'c.txt', 'Work/d.txt']) disk.write(name, name)
+      await openDisk()
+    },
+    'a working copy': async () => {
+      await files.openUploads(['a.txt', 'b.txt', 'c.txt'].map((name) => text(name, name)))
+      await files.here.value!.createFolder('Work')
+      await files.refresh()
+    },
+    'a zip': async () => {
+      const contents = Object.fromEntries(['a.txt', 'b.txt', 'c.txt', 'Work/d.txt'].map((name) => [name, name]))
+      await files.openUploads([await makeZip('box.zip', contents)])
+    },
+  }
+
+  /** Every path with its contents, without what was deleted. */
+  async function contents(folder = files.container.value!.folder, path = ''): Promise<string[]> {
+    const found: string[] = []
+    for (const item of await folder.list()) {
+      if (item.name === TRASH) continue
+      if (item.kind === 'file') found.push(`${path}${item.name}: ${await (await item.read()).text()}`)
+      else found.push(`${path}${item.name}/`, ...(await contents(await item.open(), `${path}${item.name}/`)))
+    }
+    return found.sort()
+  }
+
+  const isReady = () => vi.waitFor(() => expect([files.notice.value !== null, files.job.value, files.loading.value]).toEqual([true, null, false]))
+
+  async function undo() {
+    files.notice.value = null
+    expect(files.undoLast()).toBe(true)
+    await isReady()
+  }
+
+  async function rename(from: string, to: string) {
+    const renaming = files.rename(entry(from))
+    await answer(to)
+    await renaming
+  }
+
+  async function create(name: string) {
+    const creating = files.createFolder()
+    await answer(name)
+    await creating
+  }
+
+  async function moveToWork(...chosen: string[]) {
+    const work = entry('Work')
+    if (work.kind !== 'directory') throw new Error()
+    await files.transfer('move', chosen.map(entry), await work.open(), files.container.value!)
+  }
+
+  it.each(Object.entries(PLACES))('gives every earlier state back in %s', async (_, openPlace) => {
+    await openPlace()
+    const states = [await contents()]
+    const steps = [
+      () => files.remove([entry('a.txt')]),
+      () => rename('b.txt', 'new.txt'),
+      () => moveToWork('new.txt', 'c.txt'),
+      () => rename('Work', 'Done'),
+      () => files.open(entry('Done')).then(() => create('Empty')),
+      () => files.renameSeveral([{ entry: entry('new.txt'), name: 'c.txt' }, { entry: entry('c.txt'), name: 'new.txt' }]),
+    ]
+    for (const step of steps) {
+      await step()
+      states.push(await contents())
+    }
+    expect(new Set(states.map(String)).size).toBe(steps.length + 1)
+    for (const state of states.slice(0, -1).reverse()) {
+      await undo()
+      expect(files.notice.value).toMatchObject({ kind: 'done' })
+      expect(await contents()).toEqual(state)
+    }
+    expect(files.lastStep.value).toBeNull()
+  })
+
+  it('says what will be undone, and what was', async () => {
+    await PLACES['a working copy']()
+    await moveToWork('a.txt', 'b.txt')
+    expect(files.lastStep.value!.label()).toBe('Undo move of 2 items to Work')
+    await rename('c.txt', 'x.txt')
+    expect(files.lastStep.value!.label()).toBe('Undo rename of c.txt')
+    await undo()
+    expect(files.notice.value!.text).toBe('Undone: renamed c.txt.')
+    await undo()
+    expect(files.notice.value!.text).toBe('Undone: moved 2 items to Work.')
+  })
+
+  it('never replaces a file that took the old name', async () => {
+    await PLACES['a folder']()
+    await rename('a.txt', 'x.txt')
+    await files.addEntries([text('a.txt', 'newer')])
+    await undo()
+    expect(await contents()).toEqual(expect.arrayContaining(['a.txt: newer', 'a (2).txt: a.txt']))
+    await moveToWork('b.txt')
+    await files.addEntries([text('b.txt', 'newer')])
+    await undo()
+    expect(await contents()).toEqual(expect.arrayContaining(['b.txt: newer', 'b (2).txt: b.txt', 'Work/d.txt: Work/d.txt']))
+  })
+
+  it('says why something can’t be undone, and goes on with the action before it', async () => {
+    await PLACES['a folder']()
+    await rename('a.txt', 'x.txt')
+    await rename('b.txt', 'y.txt')
+    const deleting = files.remove([entry('y.txt')], true)
+    await answer()
+    await deleting
+    await undo()
+    expect(files.notice.value).toMatchObject({
+      kind: 'problem',
+      failures: [{ name: 'b.txt', reason: 'It no longer exists. Refresh the list.' }],
+    })
+    await undo()
+    expect(names()).toContain('a.txt')
+  })
+
+  it('keeps a new folder that has something in it', async () => {
+    await PLACES['a folder']()
+    await create('New')
+    disk.write('New/precious.txt', 'precious')
+    await undo()
+    expect(files.notice.value!.failures).toEqual([{ name: 'New', reason: 'The folder isn’t empty, so it stays.' }])
+    expect(await contents()).toContain('New/precious.txt: precious')
+  })
+
+  it('goes out of a folder that gets its old name back', async () => {
+    await PLACES['a working copy']()
+    await rename('Work', 'Done')
+    await files.open(entry('Done'))
+    expect(files.path.value).toHaveLength(2)
+    await undo()
+    expect(files.path.value).toHaveLength(1)
+    expect(names()).toContain('Work')
+  })
+
+  it('remembers the last 20 actions', async () => {
+    await files.openUploads([text('0.txt', 'x')])
+    files.closeFile()
+    for (let index = 0; index < 22; index++) await rename(`${index}.txt`, `${index + 1}.txt`)
+    for (let count = 0; count < 20; count++) await undo()
+    expect(files.lastStep.value).toBeNull()
+    expect(names()).toEqual(['2.txt'])
+  })
+})
+
 describe('Undo for something that is closed', () => {
   it('is gone with the working copy, after a question about the edits it could bring back', async () => {
     await files.openUploads([text('a.txt', 'a'), text('b.txt', 'b')])
@@ -1932,15 +2080,17 @@ describe('Undo for something that is closed', () => {
     await answer()
     await leaving
     expect(files.notice.value).toBeNull()
+    expect(files.lastStep.value).toBeNull()
   })
 
-  it('does nothing without a message', async () => {
+  it('also works with the keys when the message is gone', async () => {
     await files.openUploads([text('a.txt', 'a')])
-    expect(files.undoDelete()).toBe(false)
+    expect(files.undoLast()).toBe(false)
     await files.remove([entry('a.txt')])
     files.notice.value = null
-    expect(files.undoDelete()).toBe(false)
-    expect(files.entries.value).toEqual([])
+    expect(files.undoLast()).toBe(true)
+    await vi.waitFor(() => expect(names()).toEqual(['a.txt']))
+    expect(files.undoLast()).toBe(false)
   })
 
   it('still works from another folder', async () => {
