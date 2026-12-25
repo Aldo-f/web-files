@@ -189,6 +189,7 @@ Needs Node.js 22 from 22.22.2, 24 from 24.15, or 26 and newer.
 npm install
 npm run dev        # start the development server
 npm run test:unit  # run the tests
+npm run lint       # look for common mistakes in the code
 npm run build      # check types and build the site into dist/
 ```
 
