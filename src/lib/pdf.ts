@@ -197,7 +197,7 @@ export async function checkPdf(file: Blob): Promise<{ signed: boolean; count: nu
  * Adds all pages of another document. Copying by reference, instead of with `copyPages`,
  * keeps links between the pages working.
  */
-function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
+export function appendPages(lib: Library, target: PDFDocument, source: PDFDocument) {
   linkDirectly(lib, source)
   const copier = lib.PDFObjectCopier.for(source.context, target.context)
   for (const { ref } of source.getPages()) {
@@ -251,7 +251,7 @@ function measure(bytes: Uint8Array, image: { width: number; height: number }, pa
   return { size, page: sheet ?? size }
 }
 
-async function appendImage(lib: Library, target: PDFDocument, file: Blob, pageSize: PageSize) {
+export async function appendImage(lib: Library, target: PDFDocument, file: Blob, pageSize: PageSize, turn = 0) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   // The contents decide, because names are sometimes wrong.
   const image = await (isPng(bytes) ? target.embedPng(bytes) : target.embedJpg(withoutDetails(bytes))).catch(() => {
@@ -260,11 +260,19 @@ async function appendImage(lib: Library, target: PDFDocument, file: Blob, pageSi
   const { size, page: sheet } = measure(bytes, image, pageSize)
   const page = target.addPage([sheet.width, sheet.height])
   page.drawImage(image, { ...size, x: (sheet.width - size.width) / 2, y: (sheet.height - size.height) / 2 })
-  page.setRotation(lib.degrees(imageTurn(bytes) * 90))
+  page.setRotation(lib.degrees(quarterTurns(imageTurn(bytes) + turn) * 90))
+}
+
+/** `turn` is in added quarter turns clockwise. */
+export interface Turned<T> {
+  item: T
+  turn: number
 }
 
 export interface PdfSource {
   name: string
+  /** Added quarter turns clockwise. Only for a picture. */
+  turn?: number
   read(signal?: AbortSignal): Promise<Blob>
 }
 
@@ -286,7 +294,7 @@ export interface CombineOptions {
   onAttachments?(names: string[]): void
 }
 
-async function openComplete(lib: Library, file: Blob, name: string, { acceptsMissing }: CombineOptions) {
+export async function openComplete(lib: Library, file: Blob, name: string, { acceptsMissing }: CombineOptions) {
   const doc = await openPdf(lib, file)
   const readable = doc.getPageCount()
   const total = statedPageCount(lib, doc)
@@ -314,7 +322,7 @@ export async function combine(
         const doc = await openComplete(lib, file, source.name, options)
         await drawAnswers(lib, doc)
         pdfs.push(appendPages(lib, target, doc))
-      } else await appendImage(lib, target, file, pageSize)
+      } else await appendImage(lib, target, file, pageSize, source.turn)
     } catch (error) {
       throw error instanceof PdfError ? new PdfError(error.problem, source.name) : error
     }
@@ -429,12 +437,12 @@ export function shownBox(page: PDFPage) {
 }
 
 /** Large drawings can count in units of more than one point. */
-function unitOf(lib: Library, { node }: PDFPage) {
+export function unitOf(lib: Library, { node }: PDFPage) {
   const unit = node.lookup(lib.PDFName.of('UserUnit'))
   return unit instanceof lib.PDFNumber && unit.asNumber() > 0 ? unit.asNumber() : 1
 }
 
-function frameOf(page: PDFPage, turn: number): Frame {
+export function frameOf(page: PDFPage, turn: number): Frame {
   const { x, y, width, height } = shownBox(page)
   const turns = quarterTurns(page.getRotation().angle / 90 + turn)
   const places: Frame['place'][] = [
