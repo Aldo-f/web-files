@@ -239,6 +239,18 @@ export const fr: Messages = {
   withoutPassword: 'Sans le mot de passe, toute personne qui a le ZIP peut ouvrir les fichiers.',
   keepPassword: 'Garder le mot de passe',
   saveWithoutPassword: 'Enregistrer sans mot de passe',
+  protect: 'Protéger',
+  pdfNotOwner: 'Ce mot de passe ouvre seulement le PDF. Pour le modifier, saisissez le mot de passe de son auteur.',
+  pdfRestricted: 'Tout le monde peut ouvrir ce PDF, mais son auteur n’autorise pas les modifications sans mot de passe.',
+  pdfWithoutPassword: 'Sans le mot de passe, toute personne qui a le PDF peut l’ouvrir.',
+  pdfWithoutLimits: 'Sans le mot de passe, tout le monde peut modifier le PDF.',
+  pdfHasPassword: 'Le fichier a un mot de passe.',
+  pdfNoPassword: 'Le fichier n’a pas de mot de passe.',
+  pdfPasswordHelp: 'Vous obtenez une copie qui s’ouvre seulement avec ce mot de passe. Il ne peut pas être récupéré, notez-le donc.',
+  picturesWithoutPassword: 'Enregistrer les images sans mot de passe ?',
+  picturesWithoutPasswordBody: 'Le PDF a un mot de passe, mais les images ne peuvent pas en avoir. Toute personne qui a les images peut les voir.',
+  protectedName: 'protégé',
+  withoutPasswordName: 'sans mot de passe',
   preparingDownload: 'Préparation du téléchargement',
   losesDot: (name) =>
     `Le navigateur enregistre ce fichier sous le nom « ${name} ». Remettez le point, ou téléchargez-le dans un fichier ZIP.`,
@@ -812,7 +824,7 @@ export const fr: Messages = {
   backupLarge: (name) =>
     `Il n’y a pas de sauvegarde de ${name}, car sa taille dépasse 200 Mo.`,
   backupSecret: (name, others) =>
-    `Il n’y a pas de sauvegarde de ${name}${others ? ` et de ${others} ${others === 1 ? 'autre fichier' : 'autres fichiers'}` : ''}, car le contenu vient d’une archive avec mot de passe et une sauvegarde ne serait pas protégée ainsi. Si l’onglet ou le PC s’arrête avant le téléchargement, vos modifications sont perdues.`,
+    `Il n’y a pas de sauvegarde de ${name}${others ? ` et de ${others} ${others === 1 ? 'autre fichier' : 'autres fichiers'}` : ''}, car le contenu vient d’un fichier avec mot de passe et une sauvegarde ne serait pas protégée ainsi. Si l’onglet ou le PC s’arrête avant le téléchargement, vos modifications sont perdues.`,
   backupFailed: (name) =>
     `Il n’y a pas de sauvegarde de ${name}, car le navigateur n’a pas pu la créer.`,
   bringBackTitle: (count) => (count === 1 ? 'Récupérer 1 fichier modifié ?' : `Récupérer ${count} fichiers modifiés ?`),

@@ -239,6 +239,18 @@ export const en = {
   withoutPassword: 'Without the password, anyone who has the zip can open the files.',
   keepPassword: 'Keep password',
   saveWithoutPassword: 'Save without password',
+  protect: 'Protect',
+  pdfNotOwner: 'This password only opens the PDF. To change it, type the password of its author.',
+  pdfRestricted: 'Anyone can open this PDF, but its author doesn’t allow changes without a password.',
+  pdfWithoutPassword: 'Without the password, anyone who has the PDF can open it.',
+  pdfWithoutLimits: 'Without the password, anyone can change the PDF.',
+  pdfHasPassword: 'It has a password.',
+  pdfNoPassword: 'It has no password.',
+  pdfPasswordHelp: 'You get a copy that only opens with this password. The password can’t be recovered, so write it down.',
+  picturesWithoutPassword: 'Save pictures without a password?',
+  picturesWithoutPasswordBody: 'The PDF has a password, but pictures can’t have one. Anyone who has the pictures can see them.',
+  protectedName: 'protected',
+  withoutPasswordName: 'without password',
   preparingDownload: 'Preparing download',
   losesDot: (name: string) =>
     `The browser saves this as “${name}”. Put the dot back, or download it as a zip.`,
@@ -812,7 +824,7 @@ export const en = {
   backupLarge: (name: string) =>
     `There is no backup of ${name}, because it is larger than 200 MB.`,
   backupSecret: (name: string, others: number) =>
-    `There is no backup of ${name}${others ? ` and ${others} other ${others === 1 ? 'file' : 'files'}` : ''}, because the contents come from an archive with a password, and a backup wouldn’t be protected like that. If the tab or the PC stops before you download, your changes are lost.`,
+    `There is no backup of ${name}${others ? ` and ${others} other ${others === 1 ? 'file' : 'files'}` : ''}, because the contents come from a file with a password, and a backup wouldn’t be protected like that. If the tab or the PC stops before you download, your changes are lost.`,
   backupFailed: (name: string) =>
     `There is no backup of ${name}, because the browser couldn’t make one.`,
   bringBackTitle: (count: number) => (count === 1 ? 'Bring back 1 edited file?' : `Bring back ${count} edited files?`),

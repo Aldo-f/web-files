@@ -239,6 +239,18 @@ export const de: Messages = {
   withoutPassword: 'Ohne das Passwort kann jeder, der die ZIP-Datei hat, die Dateien öffnen.',
   keepPassword: 'Passwort behalten',
   saveWithoutPassword: 'Ohne Passwort speichern',
+  protect: 'Schützen',
+  pdfNotOwner: 'Dieses Passwort öffnet die PDF-Datei nur. Um sie zu ändern, geben Sie das Passwort des Erstellers ein.',
+  pdfRestricted: 'Jeder kann diese PDF-Datei öffnen, aber der Ersteller erlaubt ohne Passwort keine Änderungen.',
+  pdfWithoutPassword: 'Ohne das Passwort kann jeder, der die PDF-Datei hat, sie öffnen.',
+  pdfWithoutLimits: 'Ohne das Passwort kann jeder die PDF-Datei ändern.',
+  pdfHasPassword: 'Die Datei hat ein Passwort.',
+  pdfNoPassword: 'Die Datei hat kein Passwort.',
+  pdfPasswordHelp: 'Sie erhalten eine Kopie, die sich nur mit diesem Passwort öffnen lässt. Das Passwort kann nicht wiederhergestellt werden, notieren Sie es also.',
+  picturesWithoutPassword: 'Bilder ohne Passwort speichern?',
+  picturesWithoutPasswordBody: 'Die PDF-Datei hat ein Passwort, aber Bilder können keins haben. Jeder, der die Bilder hat, kann sie sehen.',
+  protectedName: 'geschützt',
+  withoutPasswordName: 'ohne Passwort',
   preparingDownload: 'Download wird vorbereitet',
   losesDot: (name) =>
     `Der Browser speichert dies als „${name}“. Setzen Sie den Punkt wieder davor, oder laden Sie es als ZIP-Datei herunter.`,
@@ -812,7 +824,7 @@ export const de: Messages = {
   backupLarge: (name) =>
     `Es gibt keine Sicherung von ${name}, weil die Größe 200 MB überschreitet.`,
   backupSecret: (name, others) =>
-    `Es gibt keine Sicherung von ${name}${others ? ` und ${others} ${others === 1 ? 'weiteren Datei' : 'weiteren Dateien'}` : ''}, weil der Inhalt aus einem Archiv mit Passwort stammt und eine Sicherung nicht so geschützt wäre. Wenn der Tab oder der PC vor dem Herunterladen ausfällt, gehen Ihre Änderungen verloren.`,
+    `Es gibt keine Sicherung von ${name}${others ? ` und ${others} ${others === 1 ? 'weiteren Datei' : 'weiteren Dateien'}` : ''}, weil der Inhalt aus einer Datei mit Passwort stammt und eine Sicherung nicht so geschützt wäre. Wenn der Tab oder der PC vor dem Herunterladen ausfällt, gehen Ihre Änderungen verloren.`,
   backupFailed: (name) =>
     `Es gibt keine Sicherung von ${name}, weil der Browser sie nicht erstellen konnte.`,
   bringBackTitle: (count) => (count === 1 ? '1 bearbeitete Datei zurückholen?' : `${count} bearbeitete Dateien zurückholen?`),

@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { ArrowLeft, ClipboardList, FileDown, FileStack, Signature } from '@lucide/vue'
+import { ArrowLeft, ClipboardList, FileDown, FileStack, Lock, LockOpen, Signature } from '@lucide/vue'
 import { computed, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { useFiles } from '@/composables/useFiles'
+import { askNewPassword, choosePdfPassword, isProtected, unlocked, unlockedToRemove, withoutPassword } from '@/composables/usePdfPassword'
+import { mayBreakSignature } from '@/composables/useSignatureQuestion'
 import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
+import { splitName, withEnding } from '@/lib/names'
+import { explainError } from '@/lib/operations'
+import { checkPdf } from '@/lib/pdf'
 import type { FormInfo } from '@/lib/pdfForm'
 import { hasPdfViewer } from '@/lib/pdfViewer'
 import { showName } from '@/lib/showName'
@@ -16,7 +21,7 @@ const PdfSmaller = part(() => import('./PdfSmaller.vue'))
 
 const props = defineProps<{ url: string; file: File; saving: boolean }>()
 defineEmits<{ change: [changed: boolean]; save: [] }>()
-const { mayCloseEditor, editorChanged } = useFiles()
+const { mayCloseEditor, editorChanged, savePdfCopy } = useFiles()
 
 const mode = ref<'view' | 'pages' | 'form'>('view')
 const isStamping = ref(false)
@@ -28,10 +33,64 @@ const viewer = useTemplateRef('viewer')
 const hasViewer = hasPdfViewer()
 const help = computed(() => (hasViewer ? t.value.viewerHelp : t.value.noViewerHelp))
 
-onMounted(async () => {
+/** The file itself, or a copy without its password after someone typed that. */
+const working = shallowRef(props.file)
+const isLocked = ref(false)
+/** A function, so the message follows the language. */
+const problem = shallowRef<(() => string) | null>(null)
+const isBusy = ref(false)
+
+/** Returns false when the file can't be changed, or when someone cancelled. */
+async function unlock() {
+  problem.value = null
+  if (working.value !== props.file) return true
+  try {
+    const copy = await unlocked(props.file)
+    if (!copy) return false
+    working.value = copy
+    if (copy !== props.file) form.value = await findFields(copy)
+    return true
+  } catch (error) {
+    problem.value = () => explainError(error)
+    return false
+  }
+}
+
+/** Saves a copy, so nobody loses the original with a password that they forget. */
+async function changePassword() {
+  if (isBusy.value) return
+  isBusy.value = true
+  try {
+    // It starts from the saved file, without what was changed.
+    if (editorChanged.value) await show('view')
+    if (editorChanged.value) return
+    problem.value = null
+    const copy = isLocked.value ? await unlockedToRemove(props.file, working.value) : props.file
+    if (!copy) return
+    if ((await checkPdf(copy)).signed && !(await mayBreakSignature())) return
+    const protect = isLocked.value ? withoutPassword : await askNewPassword()
+    if (!protect) return
+    const [ending, title] = isLocked.value
+      ? [t.value.withoutPasswordName, t.value.saveWithoutPassword]
+      : [t.value.protectedName, t.value.protectWithPassword]
+    const suggestion = withEnding(splitName(props.file.name).base, ` - ${ending}.pdf`)
+    await savePdfCopy(suggestion, async (name) => new File([copy], name, { type: copy.type }), protect, title)
+  } catch (error) {
+    problem.value = () => explainError(error)
+  } finally {
+    isBusy.value = false
+  }
+}
+
+async function findFields(file: File) {
   const { findForm } = await import('@/lib/pdfForm')
   // Without an answer the viewer of the browser can still show it.
-  form.value = await findForm(props.file).catch(() => null)
+  return findForm(file).catch(() => null)
+}
+
+onMounted(async () => {
+  isProtected(props.file).then((found) => (isLocked.value = found), () => {})
+  form.value = await findFields(props.file)
   // Someone who is already busy in the viewer stays there.
   const isUsed = document.activeElement === viewer.value
   if (form.value?.kind === 'fields' && mode.value === 'view' && !isUsed) mode.value = 'form'
@@ -42,6 +101,7 @@ const signs = ref(false)
 
 async function show(next: typeof mode.value, toSign = false) {
   if (!(await mayCloseEditor())) return
+  if (next !== 'view' && !(await unlock())) return
   mode.value = next
   signs.value = toSign
   // The file stays open, but what was changed is gone.
@@ -53,7 +113,7 @@ async function show(next: typeof mode.value, toSign = false) {
 async function makeSmaller() {
   // It starts from the saved file, without the answers that were typed.
   if (editorChanged.value) await show('view')
-  if (!editorChanged.value) isMakingSmaller.value = true
+  if (!editorChanged.value && (await unlock())) isMakingSmaller.value = true
 }
 
 /** The browser prints a PDF from its own viewer. */
@@ -69,7 +129,13 @@ function print() {
   }
 }
 
-defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null, canPrint, print })
+async function makeFile() {
+  const made = (await editor.value?.makeFile()) ?? null
+  const protect = made && (await choosePdfPassword(working.value))
+  return protect ? protect(made) : null
+}
+
+defineExpose({ makeFile, canPrint, print })
 </script>
 
 <template>
@@ -91,12 +157,16 @@ defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null, canPrint,
     <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving" @click="makeSmaller">
       <FileDown aria-hidden="true" />{{ t.makeSmaller }}
     </button>
+    <button v-if="mode !== 'pages'" type="button" class="button" :disabled="saving || isBusy" @click="changePassword">
+      <component :is="isLocked ? LockOpen : Lock" aria-hidden="true" />{{ isLocked ? t.saveWithoutPassword : t.protectWithPassword }}
+    </button>
   </div>
-  <PdfSmaller v-if="isMakingSmaller" :file="file" @close="isMakingSmaller = false" />
+  <p v-if="problem" class="help problem" role="alert">{{ problem() }}</p>
+  <PdfSmaller v-if="isMakingSmaller" :file="working" @close="isMakingSmaller = false" />
   <PdfEditor
     v-if="mode === 'pages'"
     ref="editor"
-    :file="file"
+    :file="working"
     :signs="signs"
     :saving="saving"
     :inert="saving"
@@ -107,7 +177,7 @@ defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null, canPrint,
   <PdfForm
     v-else-if="mode === 'form'"
     ref="editor"
-    :file="file"
+    :file="working"
     :signed="form!.signed"
     :saving="saving"
     :inert="saving"
@@ -138,6 +208,10 @@ defineExpose({ makeFile: async () => editor.value?.makeFile() ?? null, canPrint,
 .help {
   padding: 0 1rem 0.75rem;
   color: var(--muted);
+}
+
+.problem {
+  color: var(--danger);
 }
 
 iframe {

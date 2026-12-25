@@ -40,7 +40,8 @@ import { isSame, NoPictureError, removePictureDetails } from '@/lib/pictureDetai
 import { renameEntries, type NewName } from '@/lib/renameSeveral'
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
-import { combine, PdfError, type MissingPages, type PageSize, type Turned } from '@/lib/pdf'
+import { choosePdfPassword, inheritLock, lostPassword, passwordOutcome, unlocked as unlockedPdf, type Protect } from './usePdfPassword'
+import { combine, isPdf, PdfError, type MissingPages, type PageSize, type Turned } from '@/lib/pdf'
 import type { SavedPicture } from '@/lib/pdfPictures'
 import { findRisks, leaveOut, type RiskReport } from '@/lib/risk'
 import type { Level, SearchResult } from '@/lib/search'
@@ -1881,9 +1882,12 @@ async function addMade(
   const secret = isSecretFrom(sources)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
-  await runJob(label, () => `${t.value.created(name)} ${more()}`.trim(), async (options) => {
+  let password = ''
+  await runJob(label, () => [t.value.created(name), password, more()].filter(Boolean).join(' '), async (options) => {
     try {
-      const made = { ...fileEntry(await make(name, options)), secret }
+      const contents = await make(name, options)
+      password = passwordOutcome(contents)
+      const made = { ...fileEntry(contents), secret: secret || lostPassword(contents) }
       const file = inWorkingCopy ? asEdited(made) : made
       const taken = folder.nameSet(await folder.names())
       madeName = name = await makeNew(name, taken, (free) => folder.createFile(free, file, options.signal))
@@ -1924,10 +1928,27 @@ async function combinePdfs(files: Turned<FileEntry>[], name: string, pageSize: P
   const made = await addPdf(
     name,
     items,
-    (fullName, options) => {
+    async (fullName, options) => {
       closeDiscarded(items)
-      const sources = files.map(({ item, turn }) => ({ name: item.name, turn, read: (signal?: AbortSignal) => item.read(signal) }))
-      return combine(sources, fullName, { ...options, pageSize, acceptsMissing, onAttachments })
+      let locked: File | null = null
+      const read = async (item: FileEntry, signal?: AbortSignal) => {
+        const file = await item.read(signal)
+        if (!isPdf(item.name)) return file
+        const typed = new File([file], item.name)
+        const copy = await unlockedPdf(typed)
+        if (!copy) throw new PdfError('password')
+        if (copy !== typed) locked ??= copy
+        return copy
+      }
+      const sources = files.map(({ item, turn }) => ({ name: item.name, turn, read: (signal?: AbortSignal) => read(item, signal) }))
+      const combined = await combine(sources, fullName, { ...options, pageSize, acceptsMissing, onAttachments })
+      if (locked) inheritLock(combined, locked)
+      const protect = await choosePdfPassword(combined)
+      if (!protect) {
+        running.value?.cancel()
+        throw new DOMException('Cancelled', 'AbortError')
+      }
+      return protect(combined)
     },
     () => attachedText(attached),
   )
@@ -1939,7 +1960,13 @@ async function combinePdfs(files: Turned<FileEntry>[], name: string, pageSize: P
 }
 
 /** Asks for a name, and saves a PDF made from the open file next to it. Returns whether it was saved. */
-async function savePdfCopy(suggestion: string, make: (name: string) => Promise<File>, title = t.value.extractPages): Promise<boolean> {
+async function savePdfCopy(
+  suggestion: string,
+  make: (name: string) => Promise<File>,
+  /** Gives the new file a password, or not. */
+  protect: Protect = async (file) => file,
+  title = t.value.extractPages,
+): Promise<boolean> {
   const folder = here.value
   const from = opened.value
   if (!folder || (await explainsBlocked(folder))) return false
@@ -1955,7 +1982,7 @@ async function savePdfCopy(suggestion: string, make: (name: string) => Promise<F
       check: (value) => newPdfProblem(value, taken),
     },
   })
-  return name !== null && (await addPdf(name, from ? [from] : [], make)) !== null
+  return name !== null && (await addPdf(name, from ? [from] : [], async (free) => protect(await make(free)))) !== null
 }
 
 /** Saves pictures of pages next to the open file, or in a new folder when there are more. */
@@ -2137,18 +2164,20 @@ async function saveFile(contents: File | (() => Promise<File | null>)) {
   const level = container.value
   const secret = isSecretHere.value || entry?.secret
   const inWorkingCopy = isWorkingCopy()
+  let password = ''
   if (!folder || !entry || !name || !(await canChange(folder))) return false
   try {
     const file = contents instanceof File ? contents : await contents()
     // Making the file can take a while, and its changes may be discarded by now.
     const isDiscarded = !(contents instanceof File) && (opened.value !== entry || !editorChanged.value)
     if (!file || isDiscarded) return false
+    password = passwordOutcome(file)
     if (folder instanceof DiskFolder) {
       const savedName = await saveOnDisk(folder, entry, file)
       if (savedName === null) return false
       name = savedName
     } else {
-      const made = { ...fileEntry(file), secret }
+      const made = { ...fileEntry(file), secret: secret || lostPassword(file) }
       await folder.put(name, inWorkingCopy ? asEdited(made) : made)
     }
   } catch (error) {
@@ -2158,7 +2187,7 @@ async function saveFile(contents: File | (() => Promise<File | null>)) {
   if (opened.value === entry) editorChanged.value = false
   markChanged(level)
   await findUndownloaded()
-  notice.value = { kind: 'done', text: t.value.saved(name) }
+  notice.value = { kind: 'done', text: [t.value.saved(name), password].filter(Boolean).join(' ') }
   await refresh()
   // Point at the saved version, so a download or copy doesn't use the old contents.
   // Something else may be open by now.
