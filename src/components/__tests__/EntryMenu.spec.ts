@@ -4,7 +4,7 @@ import { entryActions } from '@/composables/useEntryActions'
 import { fileEntry } from '@/lib/folders'
 import EntryMenu from '../EntryMenu.vue'
 
-const dialogs = { extract: vi.fn(), combine: vi.fn(), convert: vi.fn(), copy: vi.fn(), move: vi.fn(), restore: vi.fn(), rename: vi.fn() }
+const dialogs = { extract: vi.fn(), combine: vi.fn(), convert: vi.fn(), compare: vi.fn(), copy: vi.fn(), move: vi.fn(), restore: vi.fn(), rename: vi.fn() }
 
 describe('the menu of a file', () => {
   it.each([

@@ -41,6 +41,8 @@ import { renameEntries, type NewName } from '@/lib/renameSeveral'
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
 import { choosePdfPassword, inheritLock, lostPassword, passwordOutcome, unlocked as unlockedPdf, type Protect } from './usePdfPassword'
+import { formatChecksumList } from '@/lib/checksumList'
+import { copyMissing, listChecksums, type ComparedFile } from '@/lib/compare'
 import { combine, isPdf, PdfError, type MissingPages, type PageSize, type Turned } from '@/lib/pdf'
 import type { SavedPicture } from '@/lib/pdfPictures'
 import { findRisks, leaveOut, type RiskReport } from '@/lib/risk'
@@ -1580,6 +1582,58 @@ async function transfer(
   }
 }
 
+// --- Comparing -----------------------------------------------------------
+
+/** One side of a comparison. Without a `level` nothing can be copied to it. */
+export interface Side {
+  name: string
+  folder: Folder
+  level: Level | null
+  archive: ZipArchive | null
+}
+
+/** Opens a folder or archive of the open folder, and asks for a password when it needs one. Null when cancelled. */
+async function openSide(entry: Entry, level: Level | null = container.value): Promise<Side | null> {
+  const { name } = entry
+  if (entry.kind === 'directory') return { name, folder: await entry.open(), level, archive: archive.value }
+  // What is copied into a zip that isn't open would never be saved.
+  const zip = await readArchive(entry, { label: t.value.opening(entry.name) })
+  return zip && (await unlocked(zip)) ? { name, folder: zip.root, level: null, archive: zip } : null
+}
+
+/** Copies what is missing on the other side, to the same subfolders. */
+async function copyMissingFiles(missing: ComparedFile[], from: Side, to: Side) {
+  const { folder: target, level } = to
+  if (!level) return
+  let files = missing
+  let leftOut = 0
+  if (from.archive && target instanceof DiskFolder) {
+    // Each in its own folder, because names in different folders can be the same.
+    const checked = await withoutRisks(files.flatMap(({ entry }) => entry ?? []), t.value.copyEverything)
+    if (!checked) return
+    const safe = new Set<Entry>(checked.items)
+    files = files.filter(({ entry }) => entry && safe.has(entry))
+    leftOut = checked.leftOut
+  }
+  const items = files.flatMap(({ entry }) => entry ?? [])
+  if (!items.length || !(await canChange(target))) return
+  if (from.archive?.isBehindPassword) await markSecret(items)
+  const mark = from.archive || from.folder instanceof DiskFolder ? 'edited' : 'moved'
+  await runJob(t.value.copying, withLeftOut(withNewNames(t.value.copied(count(items), to.name)), leftOut), (options) => {
+    markChanged(level)
+    return track(target, level, mark, () => copyMissing(files, target, options))
+  })
+}
+
+/** Saves the checksums of these items next to them. */
+const saveChecksumList = (items: Entry[]) => {
+  const base = items.length === 1 ? items[0]!.name : (here.value?.name ?? '')
+  return addMade(`${base}.sha256`, t.value.makingChecksumList, [], async (name, { signal, onProgress }) => {
+    const list = await listChecksums(items, 'SHA-256', { signal, onProgress })
+    return new File([formatChecksumList(list)], name, { type: 'text/plain' })
+  })
+}
+
 const SHOWN_NAMES = 8
 
 /**
@@ -2403,5 +2457,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,
-  createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  openSide, copyMissingFiles, saveChecksumList, createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })
