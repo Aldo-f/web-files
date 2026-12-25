@@ -32,6 +32,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 - **Preview** images, video, audio, PDF and text.
 - **Office files:** a simple, view-only preview of Word, Excel and PowerPoint files (`.docx`, `.xlsx`, `.pptx`) and OpenDocument files (`.odt`, `.ods`, `.odp`). Slides show their text and pictures, without the layout.
+- **Emails** saved as `.eml` or `.msg`: read the message and open or extract the attachments. Pictures from the internet are never loaded.
 - **CSV files** (`.csv`, `.tsv`) as a table or as text.
 - **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
 - **Images:** rotate, crop and resize JPG, PNG and WebP. Saving makes a new picture: the date taken, the location and other photo details are removed, an animated image keeps only one frame, and JPG and WebP lose a little quality.

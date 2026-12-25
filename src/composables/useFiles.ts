@@ -737,6 +737,15 @@ async function openResult({ entry, levels }: SearchResult) {
   if (found) await open(found)
 }
 
+/** Goes inside the open email, where its attachments work as the files in an archive. */
+async function openAttachment(name?: string) {
+  const mail = opened.value
+  if (!mail) return
+  await openZip(mail, false)
+  const attachment = archive.value?.name === mail.name && entries.value.find((entry) => entry.name === name)
+  if (attachment) await open(attachment)
+}
+
 async function closeFile() {
   if (await mayCloseEditor()) opened.value = null
 }
@@ -1973,7 +1982,7 @@ async function sendItems(
 export const useFiles = () => ({
   locations, current, path, entries, listProblem, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
-  offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, closeFile, mayCloseEditor,
+  offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, addDropped, rename, remove, undoDelete, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, savePictures, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

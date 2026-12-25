@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  File as FileIcon, FileArchive, FileImage, FileMusic, FileSpreadsheet, FileText, FileVideo, Folder,
+  File as FileIcon, FileArchive, FileImage, FileMusic, FileSpreadsheet, FileText, FileVideo, Folder, Mail,
 } from '@lucide/vue'
 import { computed } from 'vue'
 import { isArchive } from '@/lib/archives'
@@ -9,7 +9,7 @@ import { previewType } from '@/lib/preview'
 
 const ICONS = {
   image: FileImage, video: FileVideo, audio: FileMusic, pdf: FileText, text: FileText,
-  document: FileText, sheet: FileSpreadsheet,
+  document: FileText, sheet: FileSpreadsheet, mail: Mail,
 }
 
 const props = defineProps<{ entry: Entry }>()
