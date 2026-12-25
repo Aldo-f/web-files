@@ -367,7 +367,8 @@ describe('an archive with another name than its contents', () => {
     const zip = await openAs('a.epub', epub)
     await zip.root.createFolder('new')
     const saved = await (await zip.toFile()).read()
-    expect((await saved.text()).slice(30, 38)).toBe('mimetype')
+    // Not as one text: some times of saving are two bytes that read as one character.
+    expect(await saved.slice(30, 38).text()).toBe('mimetype')
   })
 })
 
