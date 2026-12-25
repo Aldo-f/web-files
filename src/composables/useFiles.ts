@@ -22,10 +22,12 @@ import {
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
 import { endingChange, extensionOf, formatSize, nameProblem, NameSet, safeName, splitName, withEnding as withNameEnding, withEnding } from '@/lib/names'
+import { JobProgress, NO_PROGRESS, type JobState } from '@/lib/jobProgress'
 import {
   copyEntries,
   deleteEntries,
   explainError,
+  forParts,
   isDiskFull,
   leftBehind,
   makeNew,
@@ -35,7 +37,6 @@ import {
   type Failure,
   type JobOptions,
   type Placed,
-  type Progress,
 } from '@/lib/operations'
 import { isSame, NoPictureError, removePictureDetails } from '@/lib/pictureDetails'
 import { renameEntries, type NewName } from '@/lib/renameSeveral'
@@ -126,6 +127,8 @@ interface Offer {
   /** Added to that text. */
   note?(): string | undefined
   undoes?: Step
+  /** Something on this PC is changed, also when a working copy is open. */
+  onDisk?: boolean
 }
 
 const UPLOADS = 'uploads'
@@ -147,8 +150,12 @@ const arrived = shallowRef<string[]>([])
 const opened = shallowRef<FileEntry | null>(null)
 interface Job {
   label: string
-  progress: Progress
+  progress: JobState
   cancel(): void
+  /** Most jobs are done sooner than a message can be read. */
+  isShown: boolean
+  /** The files are on a drive, which has to stay connected. */
+  onDisk: boolean
 }
 
 /** The job that changes something. The others wait for it. */
@@ -740,7 +747,7 @@ async function open(entry: Entry, asArchive = isArchive(entry)) {
 }
 
 /** Milliseconds. Most archives open faster, and then a message would only flash. */
-const READING_SHOWN_AFTER = 400
+const SHOWN_AFTER = 400
 
 class StoppedByPersonError extends Error {}
 
@@ -757,8 +764,8 @@ async function whileReading<T>(
   const { signal } = controller
   const cancel = () => controller.abort(new StoppedByPersonError())
   unwanted?.addEventListener('abort', () => controller.abort(unwanted.reason))
-  const shown = { label, progress: { name: '', files: 0 }, cancel }
-  const timer = setTimeout(() => (readings.value = [...readings.value, shown]), READING_SHOWN_AFTER)
+  const shown = { label, progress: NO_PROGRESS, cancel, isShown: true, onDisk: false }
+  const timer = setTimeout(() => (readings.value = [...readings.value, shown]), SHOWN_AFTER)
   // Not every step can be stopped, but waiting for it can.
   const stopped = new Promise<never>((_, reject) => {
     signal.addEventListener('abort', () => reject(signal.reason))
@@ -1209,6 +1216,10 @@ const joined = (earlier: Notice, later: Notice | null): Notice => ({
   failures: [...(earlier.failures ?? []), ...(later?.failures ?? [])],
 })
 
+/** Milliseconds, so the full bar can be seen. */
+const FULL_SHOWN = 100
+const pause = (time: number) => new Promise((resolve) => setTimeout(resolve, time))
+
 async function startJob(
   label: string,
   /** A function when the name is only known afterwards, and null when something else tells the result. */
@@ -1222,15 +1233,24 @@ async function startJob(
   const placed: Placed[] = []
   const newNames: string[] = []
   const withNote = (text: string) => [text, namesNote(newNames), offer.note?.()].filter(Boolean).join(' ')
-  running.value = { label, progress: { name: '', files: 0 }, cancel }
+  const onDisk = !!(offer.onDisk || current.value?.onDisk)
+  const started: Job = { label, progress: NO_PROGRESS, cancel, isShown: false, onDisk }
+  running.value = started
+  const update = (changes: Partial<Job>) => (running.value = { ...(running.value ?? started), ...changes })
+  const progress = new JobProgress((state) => update({ progress: state }))
+  const timer = setTimeout(() => update({ isShown: true }), SHOWN_AFTER)
   notice.value = null
   try {
     const failures = await action({
       signal: controller.signal,
-      onProgress: (progress) => (running.value = { label, progress, cancel }),
+      onProgress: (now) => progress.report(now),
+      onTotal: (total) => progress.setTotal(total),
+      onBytes: (count) => progress.addBytes(count),
       onDone: (item) => placed.push(item),
       onNewName: (path) => newNames.push(path),
     })
+    progress.finish(!failures.length)
+    if (running.value.isShown) await pause(FULL_SHOWN)
     if (failures.length) {
       const text = withNote(offer.problem?.() ?? t.value.someFailed)
       const [action, otherAction] = [offer.failed?.(failures), offer.undo?.()]
@@ -1248,6 +1268,8 @@ async function startJob(
     const action = isMissingPart(error) ? reloadAction() : offered
     notice.value = { kind: 'problem', text, failures, action, otherAction: offer.undo?.() }
   } finally {
+    clearTimeout(timer)
+    progress.stop()
     await findUndownloaded()
     running.value = null
     if (offer.undo?.()) notice.value = { ...notice.value!, undoes: offer.undoes }
@@ -1710,9 +1732,10 @@ async function removeCopies(copies: FoundCopy[]) {
     markChanged(level)
     const failures: Failure[] = []
     // One after the other, because every deletion makes its own folder in the deleted files.
+    const each = forParts(options, parts.length)
     for (const { from, entries, trash } of parts) {
       options.signal?.throwIfAborted()
-      failures.push(...(await trash.take(entries, from, options)))
+      failures.push(...(await trash.take(entries, from, each)))
     }
     return failures
   }
@@ -1863,7 +1886,7 @@ async function transfer(
   if (isMove) {
     const spots = [await spotOf(source, container.value), await spotOf(target, level)] as const
     const moved: Placed[] = []
-    const offer: Offer = { done: () => showStep(spots[1], () => moved.map(({ to }) => to)) }
+    const offer: Offer = { onDisk: target instanceof DiskFolder, done: () => showStep(spots[1], () => moved.map(({ to }) => to)) }
     await runJob(t.value.moving, withLeftOut(withNewNames(t.value.moved(count(items), target.name)), leftOut), (options) => {
       markChanged(level)
       const onDone = (item: Placed) => {
@@ -1941,7 +1964,7 @@ async function copyMissingFiles(missing: ComparedFile[], from: Side, to: Side) {
   await runJob(t.value.copying, withLeftOut(withNewNames(t.value.copied(count(items), to.name)), leftOut), (options) => {
     markChanged(level)
     return track(target, level, mark, () => copyMissing(files, target, options))
-  })
+  }, { onDisk: target instanceof DiskFolder })
 }
 
 /** Saves the checksums of these items next to them. */
@@ -2051,6 +2074,7 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   const isHere = isOpenSpot(spot)
   let made = folderName
   const offer: Offer = {
+    onDisk: target instanceof DiskFolder,
     done: () => showStep({ ...spot, names: [...spot.names, made] }),
     made: () => (isHere ? [made] : []),
   }
@@ -2113,11 +2137,11 @@ async function createZip(items: Entry[]) {
   const skipped: Failure[] = []
   let leftOut: string[] = []
   let made = ''
-  const action = async ({ signal, onProgress }: JobOptions) => {
+  const action = async ({ signal, onProgress, onTotal, onBytes }: JobOptions) => {
     onProgress?.({ name, files: 0 })
     const found = await withoutSystemFiles(items, signal)
     leftOut = found.leftOut
-    const zip = { ...zipFile(name, found.items, { source: protection, onUnnamed: skipUnnamed(skipped), onProgress }), secret: isSecret }
+    const zip = { ...zipFile(name, found.items, { source: protection, onUnnamed: skipUnnamed(skipped), onProgress, onTotal, onBytes }), secret: isSecret }
     const whole = choices.partSize ? await zip.read(signal) : null
     const make = async () => {
       if (whole && choices.partSize && whole.size > choices.partSize) {
@@ -2397,8 +2421,9 @@ async function newPictures(
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
   const made: string[] = []
-  await runJob(label, () => done(made), async ({ signal, onProgress }) => {
+  await runJob(label, () => done(made), async ({ signal, onProgress, onTotal }) => {
     const failures: Failure[] = []
+    onTotal?.({ files: items.length, bytes: null })
     const taken = folder.nameSet(await folder.names())
     for (const [index, item] of items.entries()) {
       signal?.throwIfAborted()
@@ -2463,8 +2488,9 @@ async function savePictures(name: string, count: number, make: (signal?: AbortSi
   const from: TrackedFile | null = opened.value
   const secret = isSecretHere.value || from?.secret
   let made = name
-  await runJob(t.value.savingPictures, () => t.value.picturesSaved(count, made), async ({ signal, onProgress }) => {
+  await runJob(t.value.savingPictures, () => t.value.picturesSaved(count, made), async ({ signal, onProgress, onTotal }) => {
     const failures: Failure[] = []
+    onTotal?.({ files: count, bytes: null })
     const taken = folder.nameSet(await folder.names())
     let target = folder
     let files = 0
@@ -2644,12 +2670,12 @@ async function saveZip() {
   const note = newZipNote ?? undefined
 
   const done = isUpload ? null : () => withNote(t.value.saved(name), note)
-  await runJob(t.value.savingZip, done, async ({ signal, onProgress }) => {
+  await runJob(t.value.savingZip, done, async ({ signal, onProgress, onTotal, onBytes }) => {
     // The save dialog shows the name, so it has to be known before that.
     if (isUpload && !zip.isZip) name = parent.nameSet(await parent.names()).claim(name)
     const wasSecret = zip.isBehindPassword || (await hasSecret(await zip.root.list()))
     const secret = !source?.hasPassword && wasSecret
-    const zipped = await zip.toFile(name, { source, onProgress })
+    const zipped = await zip.toFile(name, { source, onProgress, onTotal, onBytes })
     let contents: File | null = null
     try {
       if (!current.value?.onDisk) contents = await zipped.read(signal)
@@ -2762,12 +2788,12 @@ async function sendItems(
   const onSkip = sending === 'rest' ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
   let isSent = false
 
-  const send = async ({ signal, onProgress }: JobOptions) => {
+  const send = async ({ signal, onProgress, onTotal, onBytes }: JobOptions) => {
     const found = only ? null : await withoutSystemFiles(items, signal)
     if (found) note = [baseNote, systemNote(found.leftOut)].filter(Boolean).join(' ')
     const [name, contents] = only
       ? [only.name, await readable(only, only.name, signal)]
-      : [zipName, await zipFile(zipName, found?.items ?? items, { source, onSkip, onUnnamed: skipUnnamed(skipped), onProgress }).read(signal)]
+      : [zipName, await zipFile(zipName, found?.items ?? items, { source, onSkip, onUnnamed: skipUnnamed(skipped), onProgress, onTotal, onBytes }).read(signal)]
     const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
     const included = (await filesIn(items)).filter((found) => !isSkipped(found))
     if (skipped.length && !included.length) return skipped

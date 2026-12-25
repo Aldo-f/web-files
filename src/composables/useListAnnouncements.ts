@@ -1,5 +1,6 @@
 import { type Ref, watch } from 'vue'
 import { t } from '@/i18n'
+import { progressText } from '@/lib/progressText'
 import type { Entry } from '@/lib/folders'
 import { useAnnouncement } from './useAnnouncement'
 import { useFiles } from './useFiles'
@@ -45,8 +46,8 @@ export function useListAnnouncements(search: Ref<string>, matches: () => Entry[]
     if (!label) return
     start = setTimeout(() => announce(label), JOB_STARTS_AFTER)
     repeat = setInterval(() => {
-      const files = job.value?.progress.files
-      announce(files ? `${label} ${t.value.filesDone(files)}` : label)
+      const done = job.value && progressText(job.value.progress)
+      announce(done ? `${label} ${done}` : label)
     }, JOB_REPEATS_AFTER)
   })
 

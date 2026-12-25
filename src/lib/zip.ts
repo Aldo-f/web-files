@@ -25,9 +25,10 @@ import {
   type FileEntry,
 } from './folders'
 import { safeName } from './names'
-import type { Progress } from './operations'
+import type { JobOptions, Progress } from './operations'
 import { passwordForms } from './passwords'
 import type { FailedItem } from './sevenZip'
+import { Counter, FileMeter } from './totals'
 
 // The browser already decompresses off the main thread, and the content security
 // policy of this app blocks workers.
@@ -354,10 +355,10 @@ export class ZipArchive {
    * The zip with all edits, and with the password of `source` if that has one. What was not edited is
    * copied as it is, with its date, permissions and comment, so a damaged file doesn't get in the way.
    */
-  async toFile(name = this.name, { source = this, onProgress }: SaveOptions = {}): Promise<FileEntry> {
+  async toFile(name = this.name, { source = this, ...reports }: SaveOptions = {}): Promise<FileEntry> {
     const { files, folders, comment, bytes } = this
     const originals = { files, folders, comment, bytes }
-    return zipFile(name, await this.root.list(), { source, onProgress, originals })
+    return zipFile(name, await this.root.list(), { ...reports, source, originals })
   }
 
   /** An empty file has nothing that shows a wrong password. */
@@ -401,10 +402,11 @@ interface Originals {
   bytes?: ZipBytes
 }
 
-interface SaveOptions {
+type Reports = Pick<JobOptions, 'onProgress' | 'onTotal' | 'onBytes'>
+
+interface SaveOptions extends Reports {
   /** The archive whose password the zip gets, if it has one. */
   source?: ZipArchive | null
-  onProgress?: (progress: Progress) => void
 }
 
 interface ZipOptions extends SaveOptions {
@@ -421,11 +423,14 @@ export function zipFile(name: string, entries: Entry[], options: ZipOptions = {}
   const encryption = source?.encryption.value
   const build = async (target: ByteSink | BlobWriter, signal?: AbortSignal) => {
     const writer = new ZipWriter(target, { ...encryption, preventClose: true, signal })
+    const counter = new Counter()
+    if (options.onTotal) void counter.count(entries).then((total) => total && options.onTotal?.(total))
     try {
       // When this fails, reading a file fails too, and that says which one.
       await originals?.bytes?.preload().catch(() => {})
       await addAll({ ...options, encryption, writer, signal, done: 0, tell: reports(options.onProgress) }, entries, '')
     } finally {
+      counter.stop()
       originals?.bytes?.release()
     }
     return writer.close(originals?.comment)
@@ -471,19 +476,28 @@ async function addAll(build: Build, entries: Entry[], path: string) {
       await addAll(build, inside, `${path}${entry.name}/`)
     } else {
       await build.tell({ name: path + entry.name, files: build.done++ })
+      const meter = new FileMeter(entry.size ?? 0, build.onBytes)
       const original = originals?.files.get(entry.read)
-      if (original && (await copyOriginal(build, original, path + entry.name))) continue
+      if (original && (await copyOriginal(build, original, path + entry.name, meter))) {
+        meter.finish()
+        continue
+      }
       const file = await readable(entry, path + entry.name, signal).catch((error: unknown) => {
         if (!onSkip || !(error instanceof SourceError)) throw error
         onSkip(error)
       })
-      if (file) await addFile(writer, file, path + entry.name, signal)
+      if (file) await addFile(writer, file, path + entry.name, meter, signal)
+      meter.finish()
     }
   }
 }
 
 /** Bytes. The browser can put a Blob on disk, but making one takes longer. */
 const SMALL = 1024 * 1024
+
+/** Reading and writing a file from the zip are each half of the work. */
+const follow = (meter: FileMeter, from: number) => async (done: number, total: number) =>
+  meter.at(from + (total ? done / total : 1) / 2)
 
 /**
  * Copies a file from the zip without unpacking it. Returns false when it has to be packed again,
@@ -493,6 +507,7 @@ async function copyOriginal(
   { writer, encryption, signal }: Build,
   entry: ZipFileEntry,
   path: string,
+  meter: FileMeter,
 ): Promise<boolean> {
   const isProtectedAlike = entry.encrypted && encryption?.zipCrypto === entry.zipCrypto
   if (entry.encrypted && !isProtectedAlike) return false
@@ -504,13 +519,13 @@ async function copyOriginal(
     const options = { passThrough, signal } as const
     data = isSmall
       ? new Uint8ArrayReader(await readEntry<Uint8Array>(entry, new Uint8ArrayWriter(), options))
-      : new BlobReader(await readEntry<Blob>(entry, new BlobWriter(), options))
+      : new BlobReader(await readEntry<Blob>(entry, new BlobWriter(), { ...options, onprogress: follow(meter, 0) }))
   } catch {
     signal?.throwIfAborted()
     return false
   }
   try {
-    await writer.add(path, data, { entry, passThrough })
+    await writer.add(path, data, { entry, passThrough, onprogress: follow(meter, 0.5) })
   } catch (error) {
     signal?.throwIfAborted()
     throw new SourceError(path, error)
@@ -531,9 +546,12 @@ export async function readable(entry: FileEntry, path = entry.name, signal?: Abo
   }
 }
 
-async function addFile(writer: ZipWriter<unknown>, file: File, path: string, signal?: AbortSignal) {
+async function addFile(writer: ZipWriter<unknown>, file: File, path: string, meter: FileMeter, signal?: AbortSignal) {
   try {
-    await writer.add(path, new BlobReader(file), { lastModDate: new Date(file.lastModified) })
+    await writer.add(path, new BlobReader(file), {
+      lastModDate: new Date(file.lastModified),
+      onprogress: async (done, total) => meter.at(done / total),
+    })
   } catch (error) {
     signal?.throwIfAborted()
     const problem = await sourceProblem(file, error)

@@ -140,6 +140,13 @@ export const en = {
     blocked: 'This browser doesn’t allow changes in this folder, so the file can only be viewed.',
   },
 
+  // How far a job is
+  doneOf: (done: string, total: string) => `${done} of ${total}`,
+  secondsLeft: 'Less than a minute left',
+  minutesLeft: (minutes: number) => `About ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left`,
+  hoursLeft: (hours: number) => `About ${hours} ${hours === 1 ? 'hour' : 'hours'} left`,
+  keepConnected: 'Keep the drive connected until this is done.',
+
   // Types and sizes in the list
   type: 'Type',
   atLeast: (size: string) => `at least ${size}`,

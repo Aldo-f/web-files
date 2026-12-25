@@ -289,6 +289,12 @@ async function writeCounted(entry: FileEntry, target: ByteSink, onBytes: (count:
   }
 }
 
+/** The same file, that tells how much of it is written. */
+export const countedFile = (entry: FileEntry, onBytes: (count: number) => void): FileEntry => ({
+  ...entry,
+  writeTo: (target, signal) => writeCounted(entry, target, onBytes, signal),
+})
+
 /** The lock for writing to a file with this name. */
 export const writing = (name: string) => `write ${name}`
 
