@@ -21,6 +21,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run lint
       - run: npm run test:unit -- --run --coverage
       - run: npm run build
       - run: npx playwright install --with-deps chromium firefox
