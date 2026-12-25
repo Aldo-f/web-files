@@ -50,6 +50,7 @@ import {
 } from '@/lib/trash'
 import { spotOf, undoCreate, undoDelete, undoMove, undoRename, type Spot, type Undo } from '@/lib/undo'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
+import { withoutSystemFiles } from '@/lib/systemFiles'
 import { readable, ZipArchive, zipFile } from '@/lib/zip'
 import { type CheckOptions, useDialogs, type ZipChoices } from './useDialogs'
 
@@ -155,6 +156,8 @@ const changedZips = shallowRef<ReadonlySet<ZipArchive>>(new Set())
 /** Suspicious files in the opened archive. */
 const NO_RISKS: RiskReport = { findings: [], checkedOnly: null }
 const archiveRisks = shallowRef(NO_RISKS)
+/** The paths of system files in the opened archive, which extracting leaves out. */
+const systemFiles = shallowRef<string[]>([])
 /** Files in the open folder that were never written completely. */
 const incomplete = shallowRef<Leftover[]>([])
 /** How many items in the open folder have a name that the browser can't read. */
@@ -531,8 +534,13 @@ watch(
   async ([zip, locked], [zipBefore], onCleanup) => {
     let stopped = false
     onCleanup(() => (stopped = true))
-    if (zip !== zipBefore) archiveRisks.value = NO_RISKS
+    if (zip !== zipBefore) {
+      archiveRisks.value = NO_RISKS
+      systemFiles.value = []
+    }
     if (!zip) return
+    const { leftOut } = await withoutSystemFiles(await zip.root.list())
+    if (!stopped) systemFiles.value = leftOut
     const report = await findRisks(await zip.root.list(), !locked).catch(() => NO_RISKS)
     if (!stopped) archiveRisks.value = report
   },
@@ -1570,6 +1578,8 @@ async function withoutRisks(items: Entry[], everything: string, isMove = false) 
   return isEverything ? { items, leftOut: 0 } : { items: safe, leftOut: findings.length }
 }
 
+const systemNote = (paths: string[]) => (paths.length ? t.value.systemFilesLeftOut(paths.length) : '')
+
 /** Adds to the message about a job that some files were left out. */
 const withLeftOut =
   (done: (placed: Placed[], newNames: string[]) => string, count: number) => (placed: Placed[], newNames: string[]) =>
@@ -1618,16 +1628,17 @@ async function extract(entry: FileEntry | null, target: Folder, level: Level) {
   const checked = await withoutRisks(await zip.root.list(), t.value.extractEverything)
   if (!checked || !(await canChange(target))) return
   let { root } = zip
-  if (checked.leftOut) {
+  const { items, leftOut } = await withoutSystemFiles(checked.items)
+  if (checked.leftOut || leftOut.length) {
     root = new MemoryFolder('')
-    await copyEntries(checked.items, root)
+    await copyEntries(items, root)
   }
   // Without ".zip", a name can end in a space, or be one that Windows keeps for itself.
   const folderName = zip.baseName.trim() ? safeName(zip.baseName) : t.value.extractedFolder
   const extracted = ([folder]: Placed[], names: string[]) => {
     const name = folder?.to ?? folderName
     // The new name of the folder itself is in the text already.
-    return [t.value.extracted(name), namesNote(names.filter((path) => path !== name))].filter(Boolean).join(' ')
+    return [t.value.extracted(name), namesNote(names.filter((path) => path !== name)), systemNote(leftOut)].filter(Boolean).join(' ')
   }
   await runJob(t.value.extracting, withLeftOut(extracted, checked.leftOut), async (options) => {
     markChanged(level)
@@ -1678,15 +1689,18 @@ async function createZip(items: Entry[]) {
   const level = container.value
   const { protection, note } = protectionFor(choices, source)
   const skipped: Failure[] = []
+  let leftOut: string[] = []
   const action = async ({ signal, onProgress }: JobOptions) => {
     onProgress?.({ name, files: 0 })
-    const zip = zipFile(name, items, { source: protection, onUnnamed: skipUnnamed(skipped), onProgress })
+    const found = await withoutSystemFiles(items, signal)
+    leftOut = found.leftOut
+    const zip = zipFile(name, found.items, { source: protection, onUnnamed: skipUnnamed(skipped), onProgress })
     const make = () => makeNew(name, taken, (free) => putZip(folder, free, zip, signal, 'createFile'))
     name = await track(folder, level, 'edited', make)
     markChanged(level)
     return skipped
   }
-  const created = () => withNote(t.value.created(name), note)
+  const created = () => withNote(withNote(t.value.created(name), note), systemNote(leftOut))
   const problem = () => (skipped.length ? created() : undefined)
   await runJob(t.value.creatingZip, created, action, { problem })
 }
@@ -2095,15 +2109,18 @@ async function sendItems(
   const [first] = items
   const only = items.length === 1 && first?.kind === 'file' && sending !== 'zip' ? first : null
   const zipName = `${downloadedName(baseName) || t.value.downloadName}.zip`
-  const note = [only ? '' : passwordNote(source), leftOut ? t.value.leftOut(leftOut) : ''].filter(Boolean).join(' ')
+  const baseNote = [only ? '' : passwordNote(source), leftOut ? t.value.leftOut(leftOut) : ''].filter(Boolean).join(' ')
+  let note = baseNote
   const skipped: Failure[] = []
   const onSkip = sending === 'rest' ? (error: SourceError) => skipped.push(...leftBehind(error)!) : undefined
   let isSent = false
 
   const send = async ({ signal, onProgress }: JobOptions) => {
+    const found = only ? null : await withoutSystemFiles(items, signal)
+    if (found) note = [baseNote, systemNote(found.leftOut)].filter(Boolean).join(' ')
     const [name, contents] = only
       ? [only.name, await readable(only, only.name, signal)]
-      : [zipName, await zipFile(zipName, items, { source, onSkip, onUnnamed: skipUnnamed(skipped), onProgress }).read(signal)]
+      : [zipName, await zipFile(zipName, found?.items ?? items, { source, onSkip, onUnnamed: skipUnnamed(skipped), onProgress }).read(signal)]
     const isSkipped = ({ file, path }: FoundFile) => skipped.some((item) => item.name === [...path, file.name].join('/'))
     const included = (await filesIn(items)).filter((found) => !isSkipped(found))
     if (skipped.length && !included.length) return skipped
@@ -2129,7 +2146,7 @@ async function sendItems(
 
 export const useFiles = () => ({
   locations, current, path, entries, listProblem, loading, selected, opened, openedIsOutdated, showsContents, job, notice, editorChanged,
-  here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
+  here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy,
   createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
