@@ -138,6 +138,18 @@ export const fr: Messages = {
     blocked: 'Ce navigateur n’autorise pas de modifications dans ce dossier, le fichier ne peut donc être que consulté.',
   },
 
+  // Duplicate files
+  findDuplicates: 'Trouver les doublons',
+  searchingDuplicates: 'Recherche de fichiers au contenu identique',
+  noDuplicates: 'Aucun fichier au contenu identique ici.',
+  duplicatesFound: (files, size) => `${files} ${files === 1 ? 'copie en trop occupe' : 'copies en trop occupent'} ${size}.`,
+  duplicatesHelp: 'Ces fichiers ont exactement le même contenu. Tout est coché, sauf la copie la plus ancienne.',
+  duplicatesOnlyShown: 'Ce sont des copies des fichiers de votre PC, donc les supprimer ici ne libère pas d’espace.',
+  duplicatesSkipped: (count) => (count === 1 ? '1 fichier ou dossier n’a pas pu être lu.' : `${count} fichiers ou dossiers n’ont pas pu être lus.`),
+  oneCopyStays: 'Une copie de chaque fichier est conservée.',
+  deleteCopies: (count, size) => `Supprimer ${count === 1 ? '1 fichier' : `${count} fichiers`} (${size})`,
+  sameContents: (count, size) => `${count} fichiers identiques de ${size}`,
+
   // Comparing folders
   compare: 'Comparer',
   compareTitle: (name) => `Comparer ${name}`,

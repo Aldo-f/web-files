@@ -41,6 +41,7 @@ import { renameEntries, type NewName } from '@/lib/renameSeveral'
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
 import { choosePdfPassword, inheritLock, lostPassword, passwordOutcome, unlocked as unlockedPdf, type Protect } from './usePdfPassword'
+import type { FoundCopy } from '@/lib/duplicates'
 import { formatChecksumList } from '@/lib/checksumList'
 import { copyMissing, listChecksums, type ComparedFile } from '@/lib/compare'
 import { combine, isPdf, PdfError, type MissingPages, type PageSize, type Turned } from '@/lib/pdf'
@@ -53,7 +54,7 @@ import {
   deletableIn, DiskTrash, emptyTrash, isTrashName, MemoryTrash, tidyTrash, TRASH, trashPlaceOf, withoutOrigin,
   type TrashPlace,
 } from '@/lib/trash'
-import { spotOf, undoCreate, undoDelete, undoMove, undoRename, type Spot, type Undo } from '@/lib/undo'
+import { spotOf, undoCreate, undoDelete, undoTogether, undoMove, undoRename, type Spot, type Undo } from '@/lib/undo'
 import { forgetFolder, loadFolders, saveFolder } from '@/lib/storage'
 import { withoutSystemFiles } from '@/lib/systemFiles'
 import { readable, ZipArchive, zipFile } from '@/lib/zip'
@@ -1414,6 +1415,63 @@ async function remove(
   remember(step)
 }
 
+/** Deleting from copies of files on this PC would free no space. */
+const canRemoveCopies = computed(() => !!archive.value || !!current.value?.onDisk)
+
+/** Deletes files from several folders below the open one, with one step to undo. */
+async function removeCopies(copies: FoundCopy[]) {
+  const [folder, level] = [here.value, container.value]
+  if (!folder || !copies.length || !canRemoveCopies.value || (await explainsBlocked(folder))) return
+  const items = copies.map(({ entry }) => entry)
+  const answer = await ask({
+    title: t.value.deleteTitle(count(items)),
+    body: t.value.oneCopyStays,
+    list: copies.slice(0, SHOWN_NAMES).map(({ path }) => ({ name: path, text: '' })),
+    more: copies.length - SHOWN_NAMES,
+    confirm: t.value.delete,
+    danger: true,
+  })
+  if (answer === null || !(await canChange(folder))) return
+  const inHere = copies.filter((copy) => copy.folder === folder).map(({ entry }) => entry)
+  if (!(await mayUse(inHere))) return
+  if (isOpenIn(inHere)) opened.value = null
+
+  const onDisk = folder instanceof DiskFolder
+  const byFolder = new Map<Folder, Entry[]>()
+  for (const { folder: from, entry } of copies) byFolder.set(from, [...(byFolder.get(from) ?? []), entry])
+  const parts = await Promise.all(
+    [...byFolder].map(async ([from, entries]) => {
+      const trash = onDisk ? new DiskTrash(folder.root) : new MemoryTrash()
+      return { from, entries, trash, undo: undoDelete(await spotOf(from, level), trash) }
+    }),
+  )
+  const step: Step = {
+    label: () => t.value.undoDelete(count(items)),
+    undo: undoTogether(parts.map(({ undo }) => undo) as [Undo, ...Undo[]]),
+    places: [placeOf(level)],
+    edits: onDisk ? [] : await editsIn(items),
+    doing: () => t.value.restoring,
+    done: () => withNewNames(t.value.restored(count(items))),
+    note: () => (onDisk && step.undo.left() ? t.value.restInTrash(TRASH) : undefined),
+  }
+  const run = async (options: JobOptions) => {
+    markChanged(level)
+    const failures: Failure[] = []
+    // One after the other, because every deletion makes its own folder in the deleted files.
+    for (const { from, entries, trash } of parts) {
+      options.signal?.throwIfAborted()
+      failures.push(...(await trash.take(entries, from, options)))
+    }
+    return failures
+  }
+  await runJob(t.value.deleting, onDisk ? t.value.movedToTrash(count(items), TRASH) : t.value.deleted(count(items)), run, {
+    undoes: step,
+    undo: () => (step.undo.left() ? { label: t.value.undo, run: () => undoStep(step) } : undefined),
+    note: step.note,
+  })
+  remember(step)
+}
+
 async function removeForGood(
   items: Entry[],
   folder: Folder,
@@ -2457,5 +2515,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,
-  openSide, copyMissingFiles, saveChecksumList, createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  canRemoveCopies, removeCopies, openSide, copyMissingFiles, saveChecksumList, createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

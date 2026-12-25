@@ -138,6 +138,18 @@ export const de: Messages = {
     blocked: 'Dieser Browser erlaubt keine Änderungen in diesem Ordner, daher kann die Datei nur angezeigt werden.',
   },
 
+  // Duplicate files
+  findDuplicates: 'Doppelte Dateien suchen',
+  searchingDuplicates: 'Dateien mit gleichem Inhalt werden gesucht',
+  noDuplicates: 'Hier gibt es keine Dateien mit gleichem Inhalt.',
+  duplicatesFound: (files, size) => `${files} überzählige ${files === 1 ? 'Kopie belegt' : 'Kopien belegen'} ${size}.`,
+  duplicatesHelp: 'Diese Dateien haben genau den gleichen Inhalt. Alle außer der ältesten Kopie sind angehakt.',
+  duplicatesOnlyShown: 'Das sind Kopien der Dateien auf Ihrem PC. Sie hier zu löschen, schafft also keinen Platz.',
+  duplicatesSkipped: (count) => (count === 1 ? '1 Datei oder Ordner konnte nicht gelesen werden.' : `${count} Dateien oder Ordner konnten nicht gelesen werden.`),
+  oneCopyStays: 'Von jeder Datei bleibt eine Kopie erhalten.',
+  deleteCopies: (count, size) => `${count === 1 ? '1 Datei' : `${count} Dateien`} löschen (${size})`,
+  sameContents: (count, size) => `${count} gleiche Dateien mit je ${size}`,
+
   // Comparing folders
   compare: 'Vergleichen',
   compareTitle: (name) => `${name} vergleichen`,

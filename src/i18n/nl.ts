@@ -139,6 +139,18 @@ export const nl: Messages = {
     blocked: 'Deze browser staat geen wijzigingen toe in deze map. Je kunt het bestand alleen bekijken.',
   },
 
+  // Duplicate files
+  findDuplicates: 'Dubbele bestanden zoeken',
+  searchingDuplicates: 'Bestanden met dezelfde inhoud zoeken',
+  noDuplicates: 'Geen bestanden met dezelfde inhoud gevonden.',
+  duplicatesFound: (files, size) => `${files} extra ${files === 1 ? 'kopie neemt' : 'kopieën nemen'} ${size} in.`,
+  duplicatesHelp: 'Deze bestanden hebben precies dezelfde inhoud. Alles behalve de oudste kopie is aangevinkt.',
+  duplicatesOnlyShown: 'Dit zijn kopieën van de bestanden op je pc, dus hier verwijderen maakt geen ruimte vrij.',
+  duplicatesSkipped: (count) => (count === 1 ? '1 bestand of map kon niet worden gelezen.' : `${count} bestanden of mappen konden niet worden gelezen.`),
+  oneCopyStays: 'Van elk bestand blijft één kopie staan.',
+  deleteCopies: (count, size) => `${count === 1 ? '1 bestand' : `${count} bestanden`} verwijderen (${size})`,
+  sameContents: (count, size) => `${count} gelijke bestanden van ${size}`,
+
   // Comparing folders
   compare: 'Vergelijken',
   compareTitle: (name) => `${name} vergelijken`,
