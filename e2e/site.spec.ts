@@ -6,7 +6,7 @@ import { BlobReader, BlobWriter, TextReader, TextWriter, ZipReader, ZipWriter } 
 import SevenZip from '7z-wasm'
 import { PDFDocument } from 'pdf-lib'
 import type { Locator, Page } from '@playwright/test'
-import { expect, makeTar, openFiles, test, testFile } from './fixtures'
+import { chooseAction, expect, makeTar, openFiles, test, testFile } from './fixtures'
 
 async function makeZip(files: Record<string, string>, options = {}): Promise<Uint8Array<ArrayBuffer>> {
   const writer = new ZipWriter(new BlobWriter(), options)
@@ -211,7 +211,7 @@ test('warns before closing a tab with a new zip, but not after only viewing', as
   expect(await wouldAsk()).toBe(false)
 
   await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
-  await page.getByRole('button', { name: 'Create zip' }).click()
+  await chooseAction(page, 'Create zip')
   await page.getByRole('dialog').getByRole('button', { name: 'Create zip' }).click()
   await expect(page.getByText('Created a.zip.')).toBeVisible()
   expect(await wouldAsk()).toBe(true)
