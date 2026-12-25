@@ -134,9 +134,19 @@ export const fr: Messages = {
   previewFailed: 'Le navigateur ne peut pas afficher ce fichier. Il est peut-être endommagé, ou d’un autre type que son nom l’indique. Téléchargez-le pour essayer un autre programme.',
   viewOnly: {
     large: (limit) => `Ce fichier est volumineux, seuls les premiers ${limit} sont affichés.`,
-    encoding: 'Ce fichier texte est enregistré dans un ancien format (pas en UTF-8). Vous pouvez le consulter, mais pas le modifier.',
+    encoding: 'Ce fichier texte est enregistré dans un ancien format (pas en UTF-8). Convertissez-le en UTF-8 pour le modifier.',
+    binary: 'Ce n’est pas un fichier texte, vous pouvez donc seulement le consulter.',
     blocked: 'Ce navigateur n’autorise pas de modifications dans ce dossier, le fichier ne peut donc être que consulté.',
   },
+
+  // Any file as text
+  showAsText: 'Afficher comme texte',
+  showBytes: 'Afficher les octets',
+  characterSet: 'Jeu de caractères',
+  editAsUtf8: 'Modifier en UTF-8',
+  utf8Title: (name) => `Modifier ${name} en UTF-8 ?`,
+  utf8Text: (encoding) =>
+    `À l’enregistrement, le jeu de caractères passe de ${encoding} à UTF-8. La plupart des programmes savent le lire, mais un ancien programme peut mal afficher les accents et d’autres lettres spéciales.`,
 
   // Duplicate files
   findDuplicates: 'Trouver les doublons',
