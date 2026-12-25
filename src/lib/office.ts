@@ -21,11 +21,20 @@ export const OFFICE_LIMIT = 30 * 1024 * 1024
 
 export class OfficeTooLargeError extends Error {}
 
+/** The file has a password, or is an old Office file with the ending of a new one. */
+export class OfficeLockedError extends Error {}
+
+const COMPOUND_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
+
+/** The older container format of Office, which is also used around a file with a password. */
+export const isCompoundFile = (bytes: Uint8Array) => COMPOUND_SIGNATURE.every((byte, index) => bytes[index] === byte)
+
 const UNPACKED_LIMIT = 150 * 1024 * 1024
 const CELL_LIMIT = 2_000_000
 
 /** A small file can unpack to an enormous one, which would crash the page. */
 export async function openPackage(file: File): Promise<MemoryFolder> {
+  if (isCompoundFile(new Uint8Array(await file.slice(0, 8).arrayBuffer()))) throw new OfficeLockedError()
   const { root } = await ZipArchive.open(file)
   const sizeOf = async (folder: Folder): Promise<number> => {
     let total = 0
