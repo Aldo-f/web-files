@@ -28,6 +28,8 @@ const sizeText = computed(() => {
   return uncounted ? t.value.withoutFolders(text) : text
 })
 
+const canCount = computed(() => added.value.uncounted > 0 && !counting.value)
+
 const actions = computed(() => entryActions(selection.value, props.dialogs))
 
 // --- One row -------------------------------------------------------------
@@ -39,8 +41,6 @@ const more = useTemplateRef('more')
 const shown = ref<EntryAction['id'][] | null>(null)
 /** Without room for the first action, the bar shows only the number of files. */
 const isTight = ref(false)
-/** The actions need the room more than the button that counts folders. */
-const isCrowded = ref(false)
 
 const isShown = ({ id }: EntryAction) => !shown.value || shown.value.includes(id)
 
@@ -74,11 +74,7 @@ function findShown(element: HTMLElement) {
 
 function measure() {
   if (!row.value) return
-  bar.value!.classList.remove('tight', 'crowded')
-  shown.value = findShown(row.value)
-  isCrowded.value = shown.value.length < actions.value.length
-  if (!isCrowded.value) return void (isTight.value = false)
-  bar.value!.classList.add('crowded')
+  bar.value!.classList.remove('tight')
   shown.value = findShown(row.value)
   isTight.value = !shown.value.length
   if (!isTight.value) return
@@ -89,7 +85,7 @@ function measure() {
 const resized = new ResizeObserver(measure)
 onMounted(() => resized.observe(bar.value!))
 onBeforeUnmount(() => resized.disconnect())
-watch([actions, sizeText, () => added.value.uncounted, counting], measure, { flush: 'post' })
+watch([actions, sizeText, canCount], measure, { flush: 'post' })
 
 // --- More ----------------------------------------------------------------
 
@@ -127,13 +123,18 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
 </script>
 
 <template>
-  <div ref="bar" class="bar" :class="{ tight: isTight, crowded: isCrowded }" role="group" :aria-label="t.selectionActions">
+  <div ref="bar" class="bar" :class="{ tight: isTight }" role="group" :aria-label="t.selectionActions">
     <template v-if="selection.length">
       <span class="count">
-        <span class="full">{{ t.selectedCount(selection.length) }}<span v-if="sizeText" class="total"><span class="comma">, </span>{{ sizeText }}</span></span>
+        <span class="full">{{ t.selectedCount(selection.length) }}<span v-if="canCount || sizeText" class="visually-hidden">, </span>
+          <!-- As one line, so counting the folders never takes room from the actions. -->
+          <button v-if="canCount" type="button" class="total" :title="t.calculateHelp" @click="countFolders">
+            {{ sizeText || t.calculateFolders }}<span v-if="sizeText" class="visually-hidden">, {{ t.calculateFolders }}</span>
+          </button>
+          <span v-else-if="sizeText" class="total">{{ sizeText }}</span>
+        </span>
         <span class="number" aria-hidden="true"><Check />{{ selection.length }}</span>
       </span>
-      <button v-if="added.uncounted && !counting" type="button" class="button calculate" :title="t.calculateHelp" @click="countFolders">{{ t.calculateFolders }}</button>
       <div ref="row" class="row">
         <button
           v-for="action in actions"
@@ -198,16 +199,26 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
   line-height: 1.2;
 }
 
-.comma {
+button.total {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Easier to press than one line of small text. */
+button.total::after {
   position: absolute;
-  opacity: 0;
+  inset: -0.25rem -0.5rem -0.375rem;
+  content: '';
 }
 
-.calculate {
-  flex: none;
-}
-
-.crowded .calculate {
+.tight button.total {
   display: none;
 }
 
@@ -278,10 +289,6 @@ li .button {
 
 /* Room for the first action next to "More", in every language. */
 @media (max-width: 48rem) {
-  .calculate {
-    display: none;
-  }
-
   .row .long {
     display: none;
   }
