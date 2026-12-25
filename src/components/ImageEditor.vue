@@ -3,6 +3,7 @@ import { Crop, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { t } from '@/i18n'
+import { type Area, type Grip, keepInside as keepAreaInside, limit, moveArea, type Point, shapeInside, stretchArea } from '@/lib/crop'
 import { followDrag, type Drag } from '@/lib/drag'
 import { giveFocus } from '@/lib/focus'
 import { copyDetails, turnPhoto } from '@/lib/photoDetails'
@@ -16,6 +17,20 @@ const QUALITY = 0.92
 const canWrite = (mime: string) =>
   mime !== 'image/webp' || document.createElement('canvas').toDataURL(mime).startsWith(`data:${mime}`)
 const MAX_SIDE = 16_384
+/** Width of a handle of the crop frame on screen, large enough for a finger. */
+const HANDLE = 28
+
+const SHAPES = ['free', 'original', 'square', '3:4', '4:3', '16:9', 'passport'] as const
+type Shape = (typeof SHAPES)[number]
+const RATIOS: Record<Exclude<Shape, 'free' | 'original'>, number> = {
+  square: 1,
+  '3:4': 3 / 4,
+  '4:3': 4 / 3,
+  '16:9': 16 / 9,
+  passport: 35 / 45,
+}
+const SIDES = [-1, 0, 1] as const
+const GRIPS: Grip[] = SIDES.flatMap((y) => SIDES.map((x) => ({ x, y }))).filter(({ x, y }) => x !== 0 || y !== 0)
 
 const props = defineProps<{ name: string; url: string; file: File; mime: string; animated?: boolean; changed: boolean; saving: boolean }>()
 const emit = defineEmits<{ change: [changed: boolean]; save: []; failed: [] }>()
@@ -43,8 +58,11 @@ const tool = ref<'crop' | 'resize' | null>(null)
 type Typed = number | ''
 const size = reactive<Record<'width' | 'height', Typed>>({ width: 0, height: 0 })
 const area = reactive<Record<'left' | 'top' | 'width' | 'height', Typed>>({ left: 0, top: 0, width: 0, height: 0 })
-/** Where the picture is on screen, so the crop frame can be drawn over it. */
-const shown = reactive({ left: 0, top: 0, scale: 1 })
+const shape = ref<Shape>('free')
+/** The last frame that was dragged or typed. A shape is made from this one, so trying a few doesn't make it smaller. */
+let chosen: Area = { left: 0, top: 0, width: 1, height: 1 }
+/** Where the picture is on screen, so the crop frame can be drawn over it, and the room around it. */
+const shown = reactive({ left: 0, top: 0, scale: 1, width: 0, height: 0 })
 
 const picture = () => (edited.value ? canvas.value! : image.value!)
 const naturalSize = () =>
@@ -95,6 +113,8 @@ function measure() {
   shown.left = inner.left - outer.left
   shown.top = inner.top - outer.top
   shown.scale = inner.width / naturalSize().width || 1
+  shown.width = outer.width
+  shown.height = outer.height
 }
 
 function ready() {
@@ -106,7 +126,9 @@ function open(next: 'crop' | 'resize') {
   tool.value = tool.value === next ? null : next
   const { width, height } = naturalSize()
   Object.assign(size, { width, height })
-  Object.assign(area, { left: 0, top: 0, width, height })
+  shape.value = 'free'
+  chosen = { left: 0, top: 0, width, height }
+  Object.assign(area, chosen)
   measure()
 }
 
@@ -124,22 +146,28 @@ function applySize() {
   change(width, height, t.value.imageResized(width, height), (context) => context.drawImage(source, 0, 0, width, height))
 }
 
-const clamp = (value: Typed, low: number, high: number) =>
-  Math.round(Math.min(Math.max(value || 0, low), high))
-
-function keepInside() {
+/** Null when every shape is fine. */
+function ratio() {
+  if (shape.value === 'free') return null
   const { width, height } = naturalSize()
-  const left = clamp(area.left, 0, width - 1)
-  const top = clamp(area.top, 0, height - 1)
-  const inside = {
-    left,
-    top,
-    width: clamp(area.width, 1, width - left),
-    height: clamp(area.height, 1, height - top),
-  }
-  Object.assign(area, inside)
-  return inside
+  return shape.value === 'original' ? width / height : RATIOS[shape.value]
 }
+
+/** An empty number field counts as 0. */
+const typedArea = (): Area => ({
+  left: Number(area.left),
+  top: Number(area.top),
+  width: Number(area.width),
+  height: Number(area.height),
+})
+
+function keepInside(typed?: keyof Area) {
+  chosen = keepAreaInside(typedArea(), naturalSize(), ratio(), typed)
+  Object.assign(area, chosen)
+  return chosen
+}
+
+const applyShape = () => Object.assign(area, shapeInside(chosen, ratio()))
 
 function applyCrop() {
   const { left, top, width, height } = keepInside()
@@ -149,22 +177,89 @@ function applyCrop() {
   )
 }
 
+const isWhole = computed(() => {
+  const { width, height } = naturalSize()
+  return area.width === width && area.height === height
+})
+
+/** Drags a handle, moves the frame from inside, or starts a new frame. */
 function drag(event: PointerEvent): Drag {
   const bounds = stage.value!.getBoundingClientRect()
-  const natural = naturalSize()
-  const point = ({ clientX, clientY }: PointerEvent) => ({
-    x: clamp((clientX - bounds.left - shown.left) / shown.scale, 0, natural.width),
-    y: clamp((clientY - bounds.top - shown.top) / shown.scale, 0, natural.height),
+  const picture = naturalSize()
+  const point = ({ clientX, clientY }: PointerEvent): Point => ({
+    x: (clientX - bounds.left - shown.left) / shown.scale,
+    y: (clientY - bounds.top - shown.top) / shown.scale,
   })
-  const start = point(event)
-  const move = (moved: PointerEvent) => {
-    const end = point(moved)
-    area.left = Math.min(start.x, end.x)
-    area.top = Math.min(start.y, end.y)
-    area.width = Math.abs(start.x - end.x)
-    area.height = Math.abs(start.y - end.y)
+  const inside = ({ x, y }: Point): Point => ({ x: limit(x, 0, picture.width), y: limit(y, 0, picture.height) })
+  const from = point(event)
+  const { grip: index, move: moves } = (event.target as HTMLElement).dataset
+  const end = () => void keepInside()
+  if (moves !== undefined) {
+    const start = keepInside()
+    const move = (moved: PointerEvent) => {
+      const { x, y } = point(moved)
+      Object.assign(area, moveArea(start, { x: x - from.x, y: y - from.y }, picture))
+    }
+    return { move, end }
   }
-  return { move, end: keepInside }
+  let grip: Grip = { x: 1, y: 1 }
+  let start: Area = { left: Math.round(inside(from).x), top: Math.round(inside(from).y), width: 0, height: 0 }
+  /** From the pointer to the side itself, so the frame doesn't jump when it is taken next to it. */
+  let offset: Point = { x: 0, y: 0 }
+  if (index !== undefined) {
+    grip = GRIPS[Number(index)]!
+    start = keepInside()
+    offset = {
+      x: start.left + (grip.x === 1 ? start.width : 0) - from.x,
+      y: start.top + (grip.y === 1 ? start.height : 0) - from.y,
+    }
+  }
+  const move = (moved: PointerEvent) => {
+    const { x, y } = point(moved)
+    Object.assign(area, stretchArea(start, grip, inside({ x: x + offset.x, y: y + offset.y }), picture, ratio()))
+  }
+  return { move, end }
+}
+
+/** Where the handles are in one direction. Around a small frame they stay apart, and at the edge they stay whole. */
+function handlePlaces(start: number, length: number, total: number) {
+  const middle = start + length / 2
+  const half = Math.max(length / 2, HANDLE)
+  const first = limit(middle - half, HANDLE / 2, total - HANDLE * 2.5)
+  const last = limit(middle + half, first + HANDLE * 2, total - HANDLE / 2)
+  return [first, (first + last) / 2, last] as const
+}
+
+const frame = computed(() => ({
+  left: shown.left + Number(area.left) * shown.scale,
+  top: shown.top + Number(area.top) * shown.scale,
+  width: Number(area.width) * shown.scale,
+  height: Number(area.height) * shown.scale,
+}))
+const handles = computed(() => ({
+  x: handlePlaces(frame.value.left, frame.value.width, shown.width),
+  y: handlePlaces(frame.value.top, frame.value.height, shown.height),
+}))
+const inPixels = ({ left, top, width, height }: Area) =>
+  ({ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` })
+
+/** The part between the handles, where the frame can be moved. A small frame has to be moved from around it. */
+const movable = computed(() => {
+  const { left, top, width, height } = frame.value
+  const { x, y } = handles.value
+  const [from, to] = [Math.min(left, x[0]), Math.min(top, y[0])]
+  return { left: from, top: to, width: Math.max(left + width, x[2]) - from, height: Math.max(top + height, y[2]) - to }
+})
+const handleArea = ({ x, y }: Grip): Area => ({
+  left: handles.value.x[x + 1]! - HANDLE / 2,
+  top: handles.value.y[y + 1]! - HANDLE / 2,
+  width: HANDLE,
+  height: HANDLE,
+})
+const cursorOf = ({ x, y }: Grip) => {
+  if (x === 0) return 'ns-resize'
+  if (y === 0) return 'ew-resize'
+  return x === y ? 'nwse-resize' : 'nesw-resize'
 }
 
 function startOver() {
@@ -226,13 +321,14 @@ onBeforeUnmount(() => observer.disconnect())
       <img v-show="!edited" ref="image" translate="no" :src="url" :alt="showName(name)" @load="ready" @error="emit('failed')" />
       <canvas v-show="edited" ref="canvas" translate="no" role="img" :aria-label="showName(name)"></canvas>
       <div v-if="tool === 'crop'" class="crop" @pointerdown.prevent="followDrag($event, () => drag($event))">
+        <div class="frame" :style="inPixels(frame)"></div>
+        <div v-if="!isWhole" class="movable" data-move :style="inPixels(movable)"></div>
         <div
-          :style="{
-            left: `${shown.left + Number(area.left) * shown.scale}px`,
-            top: `${shown.top + Number(area.top) * shown.scale}px`,
-            width: `${Number(area.width) * shown.scale}px`,
-            height: `${Number(area.height) * shown.scale}px`,
-          }"
+          v-for="(grip, index) in GRIPS"
+          :key="index"
+          class="handle"
+          :data-grip="index"
+          :style="{ ...inPixels(handleArea(grip)), cursor: cursorOf(grip) }"
         ></div>
       </div>
     </div>
@@ -241,9 +337,15 @@ onBeforeUnmount(() => observer.disconnect())
     <template v-else-if="EDITABLE.has(mime)">
       <form v-if="tool === 'crop'" class="numbers" @submit.prevent="applyCrop">
         <p>{{ t.cropHelp }}</p>
+        <label class="shape">
+          {{ t.shape }}
+          <select v-model="shape" class="field" @change="applyShape">
+            <option v-for="name in SHAPES" :key="name" :value="name">{{ t.shapeName(name) }}</option>
+          </select>
+        </label>
         <label v-for="side in ['left', 'top', 'width', 'height'] as const" :key="side">
           {{ t[side] }}
-          <input v-model.number="area[side]" class="field" type="number" min="0" @change="keepInside" />
+          <input v-model.number="area[side]" class="field" type="number" min="0" @change="keepInside(side)" />
         </label>
         <button class="button">{{ t.apply }}</button>
       </form>
@@ -319,8 +421,29 @@ canvas {
 
 .crop div {
   position: absolute;
+}
+
+.frame {
   outline: 2px solid #fff;
   box-shadow: 0 0 0 200rem rgb(0 0 0 / 0.5);
+}
+
+.movable {
+  cursor: move;
+}
+
+.handle {
+  display: grid;
+  place-items: center;
+}
+
+/* Only the middle of a handle shows. The rest is there to make it easy to hit. */
+.handle::before {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1px solid #000;
+  background: #fff;
+  content: '';
 }
 
 .numbers {
@@ -338,6 +461,10 @@ canvas {
 
 .numbers label {
   flex: 1 1 4.5rem;
+}
+
+.numbers .shape {
+  flex-basis: 100%;
 }
 
 .note {
