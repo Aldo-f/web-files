@@ -143,11 +143,22 @@ function isDetail(bytes: Uint8Array, offset: number) {
   return marker === 0xfe || (marker > 0xe0 && marker <= 0xef && marker !== 0xee)
 }
 
+/** The length of the JFIF part without the small copy of the picture that it can hold. */
+const JFIF_LENGTH = 18
+
+function withoutSmallCopy(part: Uint8Array): Uint8Array {
+  if (part[1] !== 0xe0 || part.length <= JFIF_LENGTH) return part
+  const short = part.slice(0, JFIF_LENGTH)
+  short.set([0, JFIF_LENGTH - 2], 2)
+  short.set([0, 0], JFIF_LENGTH - 2)
+  return short
+}
+
 /**
  * Copies a JPG without details such as the location, and without what phones put after the
  * picture. The picture is not compressed again. The orientation is lost too, so read it first.
  */
-export function withoutDetails(bytes: Uint8Array): Uint8Array {
+export function withoutDetails(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   const kept = [bytes.subarray(0, 2)]
   let offset = 2
   while (offset + 1 < bytes.length) {
@@ -159,7 +170,7 @@ export function withoutDetails(bytes: Uint8Array): Uint8Array {
     const length = 2 + ((bytes[offset + 2] ?? 0) << 8) + (bytes[offset + 3] ?? 0)
     let end = Math.min(offset + Math.max(length, 4), bytes.length)
     if (bytes[offset + 1] === START_OF_SCAN) while (end < bytes.length && !isMarker(bytes, end)) end++
-    if (!isDetail(bytes, offset)) kept.push(bytes.subarray(offset, end))
+    if (!isDetail(bytes, offset)) kept.push(withoutSmallCopy(bytes.subarray(offset, end)))
     offset = end
   }
   kept.push(Uint8Array.of(0xff, END_OF_PICTURE))

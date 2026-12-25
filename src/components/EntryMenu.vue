@@ -18,7 +18,7 @@ const emit = defineEmits<{ close: [isBack: boolean]; run: [action: EntryAction] 
 
 const SECTIONS: EntryAction['id'][][] = [
   ['open', 'restore', 'extract', 'download', 'pdf'],
-  ['copy', 'move', 'rename', 'zip'],
+  ['copy', 'move', 'rename', 'details', 'zip'],
   ['delete'],
 ]
 const sections = computed(() =>

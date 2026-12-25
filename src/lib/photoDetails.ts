@@ -65,7 +65,7 @@ function fieldsOf(details: DataView, start: number): number[] {
 }
 
 /** Puts the details in a JPG, in the place of the old ones. */
-function withDetails(jpg: Uint8Array, details: Uint8Array): Uint8Array<ArrayBuffer> {
+export function withDetails(jpg: Uint8Array, details: Uint8Array): Uint8Array<ArrayBuffer> {
   const length = 2 + EXIF_NAME.length + details.length
   if (length > MAX_PART) throw new Error('Too many details')
   const view = viewOf(jpg)
@@ -83,7 +83,7 @@ function withDetails(jpg: Uint8Array, details: Uint8Array): Uint8Array<ArrayBuff
 }
 
 /** Details with only an orientation. */
-const newDetails = (orientation: number) =>
+export const newDetails = (orientation: number) =>
   new Uint8Array([0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0])
 
 /** Adds an orientation to details without one. The list gets longer, so it moves to the end. */

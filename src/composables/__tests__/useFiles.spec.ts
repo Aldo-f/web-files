@@ -2899,3 +2899,38 @@ describe('an old error', () => {
     expect(files.notice.value).toBe(notice)
   })
 })
+
+describe('copies of pictures without hidden details', () => {
+  const part = (marker: number, content: string) => String.fromCharCode(0xff, marker, 0, content.length + 2) + content
+  const start = String.fromCharCode(0xff, 0xd8)
+  const picture = part(0xda, 'x') + String.fromCharCode(9, 0xff, 0xd9)
+  const photo = (name: string, details = '') =>
+    fileEntry(new File([Uint8Array.from(start + details + picture, (letter) => letter.charCodeAt(0))], name, { lastModified: 5 }))
+  const latin = async (name: string) =>
+    Buffer.from(await (await (entry(name) as FileEntry).read()).arrayBuffer()).toString('latin1')
+  const names = () => files.entries.value.map(({ name }) => name)
+  const chosen = (...wanted: string[]) => files.copyWithoutDetails(wanted.map((name) => entry(name) as FileEntry))
+
+  it('puts them next to the originals, and tells about the others', async () => {
+    await files.openUploads([
+      photo('a.jpg', part(0xfe, 'SECRET')), photo('b.jpg', part(0xe1, 'SECRET')), photo('c.jpg'), text('d.jpg', 'no picture'),
+      photo('a (without details).jpg'),
+    ])
+    await chosen('a.jpg', 'b.jpg', 'c.jpg')
+    expect(names()).toEqual(expect.arrayContaining(['a (without details) (2).jpg', 'b (without details).jpg']))
+    expect(names()).toHaveLength(7)
+    expect(await latin('a (without details) (2).jpg')).toBe(start + picture)
+    expect(await latin('a.jpg')).toContain('SECRET')
+    expect(files.notice.value).toMatchObject({
+      kind: 'done', text: 'Saved 2 copies without hidden details. 1 other picture has no hidden details.',
+    })
+
+    await chosen('c.jpg')
+    expect(files.notice.value).toMatchObject({ kind: 'done', text: 'This picture has no hidden details.' })
+    expect(names()).toHaveLength(7)
+
+    await chosen('d.jpg', 'b.jpg')
+    expect(files.notice.value).toMatchObject({ kind: 'problem', failures: [{ name: 'd.jpg' }] })
+    expect(names()).toContain('b (without details) (2).jpg')
+  })
+})

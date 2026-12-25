@@ -35,6 +35,7 @@ import {
   type Placed,
   type Progress,
 } from '@/lib/operations'
+import { isSame, NoPictureError, removePictureDetails } from '@/lib/pictureDetails'
 import { renameEntries, type NewName } from '@/lib/renameSeveral'
 import { isMissingPart } from '@/lib/parts'
 import { passwordForms } from '@/lib/passwords'
@@ -1815,6 +1816,58 @@ async function savePdfCopy(suggestion: string, make: (name: string) => Promise<F
 }
 
 /** Saves pictures of pages next to the open file, or in a new folder when there are more. */
+async function newPictures(
+  items: FileEntry[],
+  label: string,
+  done: (made: string[]) => string,
+  nameFor: (name: string) => string,
+  change: (file: File, name: string) => Promise<File | null>,
+) {
+  const folder = here.value
+  if (!folder || (await explainsBlocked(folder)) || !(await mayUse(items)) || !(await unlocked(archive.value))) return
+  if (!(await canChange(folder))) return
+  closeDiscarded(items)
+  const level = container.value
+  const inWorkingCopy = isWorkingCopy()
+  const made: string[] = []
+  await runJob(label, () => done(made), async ({ signal, onProgress }) => {
+    const failures: Failure[] = []
+    const taken = folder.nameSet(await folder.names())
+    for (const [index, item] of items.entries()) {
+      signal?.throwIfAborted()
+      onProgress?.({ name: item.name, files: index })
+      let file: File | null
+      try {
+        file = await change(await item.read(signal), nameFor(item.name))
+      } catch (error) {
+        signal?.throwIfAborted()
+        failures.push({ name: item.name, reason: error instanceof NoPictureError ? t.value.notAPicture : explainError(error) })
+        continue
+      }
+      if (!file) continue
+      const entry = inWorkingCopy ? asEdited(fileEntry(file)) : fileEntry(file)
+      made.push(await makeNew(file.name, taken, (free) => folder.createFile(free, entry, signal)))
+      markChanged(level)
+    }
+    return failures
+  })
+}
+
+/** Puts a copy without hidden details next to each picture that has them. */
+const copyWithoutDetails = (items: FileEntry[]) =>
+  newPictures(
+    items,
+    t.value.removingDetails,
+    (made) => t.value.detailsRemoved(made.length, made[0] ?? '', items.length - made.length),
+    (name) => t.value.withoutDetails(name.replace(/\.[^.]*$/, ''), /\.[^.]*$/.exec(name)?.[0] ?? ''),
+    async (file, name) => {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const clean = removePictureDetails(bytes)
+      if (isSame(clean, bytes)) return null
+      return new File([clean], name, { type: file.type, lastModified: file.lastModified })
+    },
+  )
+
 async function savePictures(name: string, count: number, make: (signal?: AbortSignal) => AsyncGenerator<SavedPicture>) {
   const folder = here.value
   if (!folder || (await explainsBlocked(folder)) || !(await canChange(folder))) return
@@ -2142,5 +2195,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy,
-  createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, savePictures, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, combinePdfs, newPdfProblem, savePdfCopy, savePictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

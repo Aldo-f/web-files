@@ -504,6 +504,22 @@ export const nl: Messages = {
   webpNotWritable:
     'Deze browser kan geen WebP-afbeeldingen opslaan. Daarom kun je deze hier niet aanpassen. In Chrome, Edge en Firefox op een computer werkt het wel.',
   animatedImage: 'Deze afbeelding is geanimeerd. Je kunt ze hier niet aanpassen, want dan blijft alleen het eerste beeld over.',
+  pictureLocation: (place) => (place ? `Bevat een locatie: ${place}.` : 'Bevat een locatie.'),
+  pictureTaken: (date) => `Gemaakt op ${date}.`,
+  pictureCamera: (camera) => `Camera: ${camera}.`,
+  pictureOther: 'Bevat verborgen gegevens, zoals een opmerking of het programma waarmee de afbeelding gemaakt is.',
+  removeDetails: 'Verborgen gegevens verwijderen',
+  detailsLeaving: 'De verborgen gegevens zijn weg zodra je opslaat.',
+  copyWithoutDetails: (count) => (count === 1 ? 'Kopie zonder verborgen gegevens' : 'Kopieën zonder verborgen gegevens'),
+  withoutDetails: (name, ending) => `${name} (zonder gegevens)${ending}`,
+  removingDetails: 'Bezig met verborgen gegevens verwijderen',
+  detailsRemoved: (count, name, others) => {
+    if (!count) return others === 1 ? 'Deze afbeelding heeft geen verborgen gegevens.' : 'Deze afbeeldingen hebben geen verborgen gegevens.'
+    const made = count === 1 ? `${name} is opgeslagen.` : `${count} kopieën zonder verborgen gegevens opgeslagen.`
+    if (!others) return `${made} In de originelen staan ze nog.`
+    return `${made} ${others === 1 ? '1 andere afbeelding heeft' : `${others} andere afbeeldingen hebben`} geen verborgen gegevens.`
+  },
+  notAPicture: 'Dit is geen JPG-, PNG- of WebP-afbeelding, of ze is beschadigd.',
 
   // Editing PDFs
   combinePdfs: 'Pdf’s samenvoegen',
