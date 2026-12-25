@@ -780,4 +780,34 @@ export const de: Messages = {
   checksumTooLarge:
     'Diese Datei ist zu groß für die Prüfung, weil ein dafür nötiger Teil (WebAssembly) in diesem Browser ausgeschaltet ist. Dateien bis 500 MB funktionieren.',
   checksumUnknown: 'Dies ist keine vollständige MD5-, SHA-1-, SHA-256-, SHA-384- oder SHA-512-Prüfsumme.',
+
+  // Backups
+  clearEverything: 'Alles löschen',
+  clearTitle: 'Alles in diesem Browser löschen?',
+  clearBody:
+    'Alles wird geschlossen. Sicherungen, die Liste der hinzugefügten Ordner und Ihre Einstellungen werden entfernt. Dateien in Ihren Ordnern und Downloads bleiben erhalten.',
+  clearBodyUnsaved:
+    'Alles wird geschlossen. Sicherungen, die Liste der hinzugefügten Ordner und Ihre Einstellungen werden entfernt. Diese Änderungen wurden nicht heruntergeladen und gehen verloren:',
+  cleared: 'Alles wurde gelöscht. Der Browser kann sich die Berechtigung für einen Ordner noch merken.',
+  cantClear: (reason) =>
+    `Es konnte nicht alles gelöscht werden. ${reason}`,
+  browserPermissions: 'Berechtigungen entfernen',
+  backupTitle: 'Ist das Ihr eigener PC?',
+  backupBody: (days) =>
+    `Dieser Browser kann eine Sicherung der Dateien behalten, die Sie hier ändern, falls der Tab oder der PC ausfällt. Sie wird entfernt, wenn Sie die Datei herunterladen, oder nach ${days} Tagen. Jeder, der diesen Browser verwendet, kann sie öffnen. Mit „Alles löschen“ können Sie neu wählen.`,
+  backupYes: 'Ja, Sicherung in diesem Browser behalten',
+  backupNo: 'Nein, gemeinsam genutzter PC',
+  backupFull: (name) =>
+    `Es gibt keine Sicherung von ${name}, weil der Browser keinen Platz mehr hat.`,
+  backupLarge: (name) =>
+    `Es gibt keine Sicherung von ${name}, weil die Größe 200 MB überschreitet.`,
+  backupSecret: (name, others) =>
+    `Es gibt keine Sicherung von ${name}${others ? ` und ${others} ${others === 1 ? 'weiteren Datei' : 'weiteren Dateien'}` : ''}, weil der Inhalt aus einem Archiv mit Passwort stammt und eine Sicherung nicht so geschützt wäre. Wenn der Tab oder der PC vor dem Herunterladen ausfällt, gehen Ihre Änderungen verloren.`,
+  backupFailed: (name) =>
+    `Es gibt keine Sicherung von ${name}, weil der Browser sie nicht erstellen konnte.`,
+  bringBackTitle: (count) => (count === 1 ? '1 bearbeitete Datei zurückholen?' : `${count} bearbeitete Dateien zurückholen?`),
+  bringBackBody: (days) =>
+    `Die App wurde beendet, bevor sie heruntergeladen wurden. Sicherungen werden nach ${days} Tagen entfernt.`,
+  bringBack: 'Zurückholen',
+  notNow: 'Nicht jetzt',
 }

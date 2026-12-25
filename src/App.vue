@@ -21,6 +21,7 @@ import SelectionBar from '@/components/SelectionBar.vue'
 import StartScreen from '@/components/StartScreen.vue'
 import SystemFiles from '@/components/SystemFiles.vue'
 import { useBackButton } from '@/composables/useBackButton'
+import { useBackup } from '@/composables/useBackup'
 import type { EntryDialogs } from '@/composables/useEntryActions'
 import { useDialogs } from '@/composables/useDialogs'
 import { useDropPlaces, type DropPlace } from '@/composables/useEntryDrag'
@@ -336,8 +337,11 @@ async function askToContinue() {
   return answer === null
 }
 
-function closeEverything() {
+const backup = useBackup()
+
+async function closeEverything() {
   isClosing = true
+  await backup.forgetAll()
   location.reload()
 }
 
@@ -346,6 +350,7 @@ onBeforeUnmount(coverWhileAway(hasWork, askToContinue, closeEverything))
 onBeforeUnmount(onMissingPart(files.offerReload))
 onMounted(() => {
   files.restoreLocations()
+  backup.start()
   // On the window, because dialogs are outside the app element.
   window.addEventListener('dragover', dragOver)
   window.addEventListener('dragleave', dragLeave)

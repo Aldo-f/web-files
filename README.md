@@ -130,9 +130,28 @@ The site itself never sends your files, their names or what you type to a server
 
 Let Edge save downloads in a folder that sites may open, then add that folder in Web Files. Use the [DownloadDirectory](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/downloaddirectory) policy, for example with `C:\KioskDownloads`.
 
+### Backups and Clear everything
+
+Edited copies only exist in the tab until you download them. At the first save, the app asks whether it is your own PC.
+
+- **Yes:** the browser keeps a backup of each edited copy, and of each changed zip up to 200 MB, in its private storage on this PC. After a crash or a reload, the app offers to bring them back. A backup goes away when you download the file or close it, and otherwise when you open the app after 7 days. Passwords are never kept.
+- **No:** nothing of a file is kept in the browser.
+
+What comes from an archive with a password is never kept without one. A changed zip with a password is kept with that password on it, although the names in it can be seen, as in every zip. There is no backup of:
+
+- a file that you extract, copy or move out of an archive with a password, also after you rename or edit it
+- a zip or PDF without a password, or a picture of a page, that is made with such a file, and a zip without a password that was inside such an archive
+- a changed archive that hides the names of its files, because a zip can't do that
+
+The app tells you when it leaves something out. Those changes are lost when the tab or the PC stops, so download them soon. The app can't recognize such a file after you put it on this PC and open it again from there, or text that you copy into another file.
+
+**Clear everything**, under the choice of language, closes all files and removes the backups of every tab, the list of added folders and the settings. After that, the app asks again. Tabs that are still open keep what is on their screen, so close those too. The offline copy of the site itself stays, and has nothing of yours in it.
+
+The browser remembers by itself which folders a site may open or change. Only you can take that away: click the icon in front of the address, and remove the permission for files there.
+
 ### Browser policies and shared PCs
 
-**On a shared PC, use a private window, or let the browser clear site data when it closes.** Otherwise the next person sees the names of the added folders and the chosen language. The browser asks again before it opens a folder, unless someone chose "Allow on every visit".
+**On a shared PC, use a private window, or let the browser clear site data when it closes.** Otherwise the next person sees the names of the added folders and the chosen language. Without a private window, use **Clear everything** when you are done. The browser asks again before it opens a folder, unless someone chose "Allow on every visit".
 
 | Policy or mode | What it does to Web Files |
 |---|---|
