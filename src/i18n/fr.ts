@@ -525,6 +525,22 @@ export const fr: Messages = {
   webpNotWritable:
     'Ce navigateur ne peut pas enregistrer d’images WebP, vous ne pouvez donc pas modifier celle-ci ici. Cela fonctionne dans Chrome, Edge et Firefox sur un ordinateur.',
   animatedImage: 'Cette image est animée. Vous ne pouvez pas la modifier ici, car seule sa première image serait conservée.',
+  pictureLocation: (place) => (place ? `Contient un lieu : ${place}.` : 'Contient un lieu.'),
+  pictureTaken: (date) => `Prise le ${date}.`,
+  pictureCamera: (camera) => `Appareil : ${camera}.`,
+  pictureOther: 'Contient des informations cachées, comme un commentaire ou le programme utilisé.',
+  removeDetails: 'Supprimer les informations cachées',
+  detailsLeaving: 'Les informations cachées disparaîtront à l’enregistrement.',
+  copyWithoutDetails: (count) => (count === 1 ? 'Copie sans informations cachées' : 'Copies sans informations cachées'),
+  withoutDetails: (name, ending) => `${name} (sans informations)${ending}`,
+  removingDetails: 'Suppression des informations cachées',
+  detailsRemoved: (count, name, others) => {
+    if (!count) return others === 1 ? 'Cette image ne contient pas d’informations cachées.' : 'Ces images ne contiennent pas d’informations cachées.'
+    const made = count === 1 ? `${name} a été enregistré.` : `${count} copies sans informations cachées ont été enregistrées.`
+    if (!others) return `${made} Les originaux les contiennent encore.`
+    return `${made} ${others === 1 ? '1 autre image ne contient' : `${others} autres images ne contiennent`} pas d’informations cachées.`
+  },
+  notAPicture: 'Ce n’est pas une image JPG, PNG ou WebP, ou elle est endommagée.',
 
   // Editing PDFs
   combinePdfs: 'Fusionner les PDF',

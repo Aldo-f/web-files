@@ -525,6 +525,22 @@ export const de: Messages = {
   webpNotWritable:
     'Dieser Browser kann keine WebP-Bilder speichern. Deshalb können Sie dieses hier nicht ändern. In Chrome, Edge und Firefox auf einem Computer funktioniert es.',
   animatedImage: 'Dieses Bild ist animiert. Sie können es hier nicht ändern, weil nur das erste Einzelbild erhalten bliebe.',
+  pictureLocation: (place) => (place ? `Enthält einen Ort: ${place}.` : 'Enthält einen Ort.'),
+  pictureTaken: (date) => `Aufgenommen am ${date}.`,
+  pictureCamera: (camera) => `Kamera: ${camera}.`,
+  pictureOther: 'Enthält versteckte Angaben, zum Beispiel einen Kommentar oder das verwendete Programm.',
+  removeDetails: 'Versteckte Angaben entfernen',
+  detailsLeaving: 'Die versteckten Angaben sind nach dem Speichern weg.',
+  copyWithoutDetails: (count) => (count === 1 ? 'Kopie ohne versteckte Angaben' : 'Kopien ohne versteckte Angaben'),
+  withoutDetails: (name, ending) => `${name} (ohne Angaben)${ending}`,
+  removingDetails: 'Versteckte Angaben werden entfernt',
+  detailsRemoved: (count, name, others) => {
+    if (!count) return others === 1 ? 'Dieses Bild hat keine versteckten Angaben.' : 'Diese Bilder haben keine versteckten Angaben.'
+    const made = count === 1 ? `${name} wurde gespeichert.` : `${count} Kopien ohne versteckte Angaben gespeichert.`
+    if (!others) return `${made} In den Originalen stehen sie noch.`
+    return `${made} ${others === 1 ? '1 anderes Bild hat' : `${others} andere Bilder haben`} keine versteckten Angaben.`
+  },
+  notAPicture: 'Das ist kein JPG-, PNG- oder WebP-Bild, oder es ist beschädigt.',
 
   // Editing PDFs
   combinePdfs: 'PDFs zusammenführen',

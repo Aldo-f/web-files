@@ -35,7 +35,7 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Emails** saved as `.eml` or `.msg`: read the message and open or extract the attachments. Pictures from the internet are never loaded.
 - **CSV files** (`.csv`, `.tsv`) as a table or as text.
 - **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
-- **Images:** rotate, crop and resize JPG, PNG and WebP. Crop to a free shape or a fixed one, such as a square or a passport photo of 35 × 45. Saving makes a new picture: the date taken, the location and other photo details are removed, an animated image keeps only one frame, and JPG and WebP lose a little quality.
+- **Images:** rotate, crop and resize JPG, PNG and WebP. Crop to a free shape or a fixed one, such as a square or a passport photo of 35 × 45. Turning a JPG keeps its quality; other changes make a new picture, and JPG and WebP then lose a little. A changed JPG keeps its date, camera and location, a changed PNG or WebP doesn't. You see it when a picture contains a location or other hidden details, and can remove them from one or more pictures without losing quality.
 
 ### Edit PDFs
 

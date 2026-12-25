@@ -29,6 +29,9 @@ const TextEditor = part(() => import('./TextEditor.vue'))
 /** Files inside a zip are unpacked into memory to show them. */
 const MEMORY_LIMIT = 300 * 1024 * 1024
 
+/** Pictures that can be saved without their hidden details, straight from the file. */
+const HELD_PICTURES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+
 type Preview =
   | { kind: 'image'; url: string; file: File; mime: string; isAnimated: boolean }
   | { kind: 'video' | 'audio'; url: string; mime: string }
@@ -95,7 +98,7 @@ async function read(entry: FileEntry): Promise<Preview> {
   }
   // Changed pages and photos are saved from this file, also when its original was changed or replaced meanwhile.
   const canChange = entry.version || !location.value?.onDisk
-  const isHeld = (kind === 'pdf' || mime === 'image/jpeg') && canChange && fitsInMemory(file.size)
+  const isHeld = (kind === 'pdf' || HELD_PICTURES.has(mime)) && canChange && fitsInMemory(file.size)
   const typed = new File([isHeld ? await holdFile(file) : file], entry.name, { type: mime })
   const url = await previewUrl(typed)
   if (kind === 'pdf') return { kind, url, file: typed }
