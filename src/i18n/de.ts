@@ -600,6 +600,10 @@ export const de: Messages = {
   // Editing PDFs
   combinePdfs: 'PDFs zusammenführen',
   createPdf: 'PDF erstellen',
+  saveAsJpg: 'Als JPG speichern',
+  savingJpg: 'Wird als JPG gespeichert',
+  photoNote: 'Websites und andere Programme akzeptieren diese Art von Foto oft nicht. Das JPG enthält weder Aufnahmedatum noch Ort. Das Foto selbst bleibt unverändert.',
+  photoSlow: 'Das Anzeigen dieses Fotos dauert hier zu lange. Laden Sie es herunter, um es in einem anderen Programm zu öffnen.',
   creatingPdf: 'PDF wird erstellt',
   combineHelp: 'Die Dateien werden in dieser Reihenfolge aneinandergefügt. Die Originale bleiben erhalten.',
   combineTools: 'Wählen Sie eine Datei aus, um sie zu drehen, zu verschieben oder wegzulassen. Sie können sie auch ziehen oder mit Alt und den Pfeiltasten verschieben.',

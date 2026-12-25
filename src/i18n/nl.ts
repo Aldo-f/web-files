@@ -600,6 +600,10 @@ export const nl: Messages = {
   // Editing PDFs
   combinePdfs: 'Pdf’s samenvoegen',
   createPdf: 'Pdf maken',
+  saveAsJpg: 'Opslaan als JPG',
+  savingJpg: 'Bezig met opslaan als JPG',
+  photoNote: 'Websites en andere programma’s accepteren dit soort foto vaak niet. In de JPG staan de opnamedatum en de locatie niet. De foto zelf verandert niet.',
+  photoSlow: 'Het duurt te lang om deze foto hier te tonen. Download het bestand om het in een ander programma te openen.',
   creatingPdf: 'Bezig met pdf maken',
   combineHelp: 'De bestanden komen in deze volgorde achter elkaar. De originelen blijven.',
   combineTools: 'Selecteer een bestand om het te draaien, te verplaatsen of weg te laten. Je kunt het ook slepen, of verplaatsen met Alt en de pijltjestoetsen.',

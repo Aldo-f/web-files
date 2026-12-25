@@ -20,7 +20,7 @@ import {
   versionOf,
 } from '@/lib/folders'
 import { fitsInMemory, hold, holdFile, markHeld } from '@/lib/hold'
-import { formatSize, nameProblem, NameSet, safeName, withEnding as withNameEnding, splitName, withEnding } from '@/lib/names'
+import { formatSize, nameProblem, NameSet, safeName, splitName, withEnding as withNameEnding, withEnding } from '@/lib/names'
 import {
   copyEntries,
   deleteEntries,
@@ -1857,27 +1857,36 @@ const newPdfProblem = (name: string, taken: NameSet) =>
 /** More attached files than this are counted instead of named. */
 const MAX_NAMED = 3
 
+type MakeFile = (name: string, options: JobOptions) => Promise<File>
+
 /** Puts a new PDF in the open folder. Returns its name, or null when that didn't work. */
-async function addPdf(
-  typed: string,
+const addPdf = (typed: string, sources: TrackedFile[], make: MakeFile, more?: () => string) =>
+  addMade(withPdfEnding(typed), t.value.creatingPdf, sources, make, more)
+
+/** Puts a JPG next to the photo that it is made of. */
+const saveJpg = (photo: FileEntry, jpeg: Blob) =>
+  addMade(`${splitName(photo.name).base}.jpg`, t.value.savingJpg, [photo], async (name) => new File([jpeg], name))
+
+async function addMade(
+  name: string,
+  label: string,
   sources: TrackedFile[],
-  make: (name: string, options: JobOptions) => Promise<File>,
+  make: MakeFile,
   /** What else to say afterwards. */
   more = () => '',
 ) {
   const folder = here.value
   if (!folder || !(await canChange(folder))) return null
   let madeName: string | null = null
-  let name = withPdfEnding(typed)
   const secret = isSecretFrom(sources)
   const level = container.value
   const inWorkingCopy = isWorkingCopy()
-  await runJob(t.value.creatingPdf, () => `${t.value.created(name)} ${more()}`.trim(), async (options) => {
+  await runJob(label, () => `${t.value.created(name)} ${more()}`.trim(), async (options) => {
     try {
       const made = { ...fileEntry(await make(name, options)), secret }
-      const pdf = inWorkingCopy ? asEdited(made) : made
+      const file = inWorkingCopy ? asEdited(made) : made
       const taken = folder.nameSet(await folder.names())
-      madeName = name = await makeNew(name, taken, (free) => folder.createFile(free, pdf, options.signal))
+      madeName = name = await makeNew(name, taken, (free) => folder.createFile(free, file, options.signal))
     } catch (error) {
       if (error instanceof PdfError && error.file) return [{ name: error.file, reason: explainError(error) }]
       throw error
@@ -2365,5 +2374,5 @@ export const useFiles = () => ({
   here, archive, archiveChanged, container, outerContainer, selection, unsaved, supportsDisk, inTrash, atTrashTop, archiveRisks, systemFiles, incomplete, unnamed, downloadsToCheck, downloadNotes, editedIn, editedHere,
   offerReload, refresh, retry, allowAccess, chooseAgain, goTo, goToStart, goUp, open, openResult, openRisk, openAttachment, closeFile, mayCloseEditor,
   restoreLocations, addDiskFolder, labelLocation, removeLocation, openUploads, openFolderCopy, bringBack, closeAll, undownloaded, changedZips,
-  createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
+  createFolder, addEntries, addDropped, rename, renameSeveral, remove, lastStep, undoLast, restore, emptyOpenTrash, removeIncomplete, transfer, extract, createZip, joinPieces, combinePdfs, newPdfProblem, savePdfCopy, saveJpg, savePictures, convertPictures, copyWithoutDetails, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, saveZip, downloadItems, downloadEdited, confirmDownloads, denyDownloads,
 })

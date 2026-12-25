@@ -675,6 +675,12 @@ describe('what comes from an archive with a password', () => {
     await expectNothing(tab, /no backup of a\.jpg,/)
   })
 
+  it('is not kept in a JPG that is made from a photo', async () => {
+    const tab = await openCopies({ 'a.txt': SECRET })
+    await tab.files.saveJpg(find(tab, 'a.txt'), new Blob([SECRET]))
+    await expectNothing(tab, /no backup of a\.jpg,/)
+  })
+
   it('does not lead to the question about the PC when there is nothing else to keep', async () => {
     localStorage.clear()
     const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
