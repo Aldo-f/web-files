@@ -500,6 +500,7 @@ export const en = {
   attachment: (number: number) => `Attachment ${number}`,
   slidesNote: 'Simple view: only the text and pictures of each slide, without the layout and speaker notes.',
   officeLarge: 'Download it to open it in another program.',
+  officeLocked: 'This file has a password, or is an old Office file, so it can’t be shown here.',
   fileLarge: 'This file is too large to show here.',
   pictureLarge: 'Download it to open it in another program.',
   sheetCut: (rows: number, columns: number) => `Only the first ${rows} rows and ${columns} columns are shown.`,
