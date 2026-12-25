@@ -7,7 +7,7 @@ import FileList from '../FileList.vue'
 
 const files = useFiles()
 const { question } = useDialogs()
-const dialogs = { extract: vi.fn(), combine: vi.fn(), copy: vi.fn(), move: vi.fn(), restore: vi.fn(), rename: vi.fn(([entry]: Entry[]) => files.rename(entry!)) }
+const dialogs = { extract: vi.fn(), convert: vi.fn(), combine: vi.fn(), copy: vi.fn(), move: vi.fn(), restore: vi.fn(), rename: vi.fn(([entry]: Entry[]) => files.rename(entry!)) }
 let wrapper: ReturnType<typeof mount>
 
 /** Safari on a Mac gives focus to the list, and not to the button that is clicked. */

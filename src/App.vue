@@ -6,6 +6,7 @@ import {
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import ArchiveRisks from '@/components/ArchiveRisks.vue'
 import BulkRenameDialog from '@/components/BulkRenameDialog.vue'
+import ConvertDialog from '@/components/ConvertDialog.vue'
 import CombineDialog from '@/components/CombineDialog.vue'
 import DestinationDialog from '@/components/DestinationDialog.vue'
 import FileList from '@/components/FileList.vue'
@@ -98,6 +99,7 @@ const TITLES = { copy: 'copyTo', move: 'moveTo', restore: 'restoreTo', extract: 
 
 const combining = shallowRef<{ items: FileEntry[]; title: string } | null>(null)
 const renaming = shallowRef<Entry[] | null>(null)
+const converting = shallowRef<FileEntry[] | null>(null)
 /** The zip sits directly in "Opened files", so saving also downloads the result. */
 const zipIsUpload = computed(
   () => !current.value?.onDisk && path.value.filter((level) => level.archive).length === 1,
@@ -155,6 +157,7 @@ function rename(items: Entry[]) {
 
 const dialogs: EntryDialogs = {
   extract: (zip) => (destination.value = { action: 'extract', zip }),
+  convert: (items) => (converting.value = items),
   combine: (items, title) => (combining.value = { items, title }),
   copy: (items) => (destination.value = { action: 'copy', items }),
   move: (items) => (destination.value = { action: 'move', items }),
@@ -563,6 +566,7 @@ onBeforeUnmount(() => {
     @combine="files.combinePdfs"
     @close="combining = null"
   />
+  <ConvertDialog v-if="converting" :items="converting" @close="converting = null" />
   <BulkRenameDialog v-if="renaming" :items="renaming" @rename="files.renameSeveral" @close="renaming = null" />
   <QuestionDialog />
 </template>

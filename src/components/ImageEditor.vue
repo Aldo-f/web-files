@@ -3,6 +3,7 @@ import { Crop, MapPin, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { t } from '@/i18n'
+import { canWrite } from '@/lib/convert'
 import { type Area, type Grip, keepInside as keepAreaInside, limit, moveArea, type Point, shapeInside, stretchArea } from '@/lib/crop'
 import { followDrag, type Drag } from '@/lib/drag'
 import { giveFocus } from '@/lib/focus'
@@ -15,9 +16,6 @@ import UnsavedText from './UnsavedText.vue'
 /** Formats the browser can write. GIF and vector images would lose what makes them special. */
 const EDITABLE = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const QUALITY = 0.92
-/** Safari can show WebP, but gives a PNG when it has to write one. */
-const canWrite = (mime: string) =>
-  mime !== 'image/webp' || document.createElement('canvas').toDataURL(mime).startsWith(`data:${mime}`)
 const MAX_SIDE = 16_384
 /** Width of a handle of the crop frame on screen, large enough for a finger. */
 const HANDLE = 28

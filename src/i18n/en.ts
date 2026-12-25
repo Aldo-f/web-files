@@ -519,6 +519,35 @@ export const en = {
   },
   notAPicture: 'This is not a JPG, PNG or WebP picture, or it is damaged.',
 
+  // Converting and shrinking images
+  convertPictures: 'Convert or shrink',
+  picturesTogether: (count: number, size: string) => `${count} pictures, ${size} together.`,
+  format: 'Format',
+  longestSide: 'Longest side in pixels',
+  asItIs: 'As it is',
+  fileSize: 'File size',
+  byQuality: 'By quality',
+  quality: 'Quality',
+  qualities: { high: 'High', normal: 'Normal', low: 'Low' },
+  atMost: 'At most',
+  megabytes: 'At most, in MB',
+  sizeBecomes: (before: string, after: string) => `Before ${before}, after ${after}.`,
+  pixels: (width: number, height: number) => `${width} by ${height} pixels.`,
+  calculatingSize: 'Calculating the new size…',
+  convertHelp: 'You get new files without the date, camera and location. The originals stay.',
+  becomesWhite: 'Transparent parts become white in a JPG.',
+  makeCopies: (count: number): string => (count === 1 ? 'Make a copy' : `Make ${count} copies`),
+  convertedName: (name: string) => `${name} (smaller)`,
+  convertingPictures: 'Converting pictures',
+  picturesConverted: (count: number, name: string, before: string, after: string) =>
+    `${count === 1 ? `Saved ${name}.` : `Saved ${count} pictures.`} Before ${before}, after ${after}.`,
+  convertProblems: {
+    damaged: 'The browser can’t read this picture. It may be damaged.',
+    large: 'This picture is too large to convert here. Choose a smaller longest side.',
+    animated: 'This picture is animated. It was left out, because only its first frame would be kept.',
+    impossible: 'This picture can’t be made that small. Allow a larger file, or choose another format.',
+  },
+
   // Editing PDFs
   combinePdfs: 'Combine PDFs',
   createPdf: 'Create PDF',

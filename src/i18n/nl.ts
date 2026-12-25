@@ -521,6 +521,35 @@ export const nl: Messages = {
   },
   notAPicture: 'Dit is geen JPG-, PNG- of WebP-afbeelding, of ze is beschadigd.',
 
+  // Converting and shrinking images
+  convertPictures: 'Omzetten of verkleinen',
+  picturesTogether: (count, size) => `${count} afbeeldingen, samen ${size}.`,
+  format: 'Formaat',
+  longestSide: 'Langste zijde in pixels',
+  asItIs: 'Zoals ze is',
+  fileSize: 'Bestandsgrootte',
+  byQuality: 'Volgens kwaliteit',
+  quality: 'Kwaliteit',
+  qualities: { high: 'Hoog', normal: 'Normaal', low: 'Laag' },
+  atMost: 'Hoogstens',
+  megabytes: 'Hoogstens, in MB',
+  sizeBecomes: (before, after) => `Voor ${before}, na ${after}.`,
+  pixels: (width, height) => `${width} bij ${height} pixels.`,
+  calculatingSize: 'Nieuwe grootte berekenen…',
+  convertHelp: 'Je krijgt nieuwe bestanden zonder de datum, camera en locatie. De originelen blijven staan.',
+  becomesWhite: 'Doorzichtige delen worden wit in een JPG.',
+  makeCopies: (count) => (count === 1 ? 'Kopie maken' : `${count} kopieën maken`),
+  convertedName: (name) => `${name} (kleiner)`,
+  convertingPictures: 'Bezig met afbeeldingen omzetten',
+  picturesConverted: (count, name, before, after) =>
+    `${count === 1 ? `${name} is opgeslagen.` : `${count} afbeeldingen opgeslagen.`} Voor ${before}, na ${after}.`,
+  convertProblems: {
+    damaged: 'De browser kan deze afbeelding niet lezen. Misschien is ze beschadigd.',
+    large: 'Deze afbeelding is te groot om hier om te zetten. Kies een kleinere langste zijde.',
+    animated: 'Deze afbeelding beweegt. Ze is overgeslagen, omdat alleen het eerste beeld zou overblijven.',
+    impossible: 'Deze afbeelding kan niet zo klein worden. Sta een groter bestand toe of kies een ander formaat.',
+  },
+
   // Editing PDFs
   combinePdfs: 'Pdf’s samenvoegen',
   createPdf: 'Pdf maken',

@@ -197,6 +197,13 @@ export function isSame(one: Uint8Array, other: Uint8Array) {
   return true
 }
 
+/** The format by its contents, because a name can be wrong. */
+export function pictureTypeOf(bytes: Uint8Array) {
+  if (isJpg(bytes)) return 'image/jpeg'
+  if (isPng(bytes)) return 'image/png'
+  return isWebp(bytes) ? 'image/webp' : null
+}
+
 /** What can be removed from a picture, or null when there is nothing, or when it is another kind of file. */
 export function readPictureDetails(bytes: Uint8Array): PictureDetails | null {
   let clean: Uint8Array
