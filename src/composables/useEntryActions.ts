@@ -1,7 +1,8 @@
-import { Archive, Copy, Download, Files, FolderInput, Merge, ImageDown, PackagePlus, TextCursorInput, ShieldCheck, Trash2, Undo2 } from '@lucide/vue'
+import { Archive, Copy, GitCompareArrows, Download, Files, FolderInput, Merge, ImageDown, PackagePlus, TextCursorInput, ShieldCheck, Trash2, Undo2 } from '@lucide/vue'
 import type { FunctionalComponent } from 'vue'
 import { t } from '@/i18n'
 import { hasArchiveInside, isArchive } from '@/lib/archives'
+import { isChecksumList } from '@/lib/checksumList'
 import { canConvert } from '@/lib/convert'
 import type { Entry, FileEntry } from '@/lib/folders'
 import { fitsInPdf, isPdf } from '@/lib/pdf'
@@ -11,7 +12,7 @@ import { useFiles } from './useFiles'
 
 /** `changes` is for what changes this folder. */
 export interface EntryAction {
-  id: 'open' | 'restore' | 'join' | 'openArchive' | 'extract' | 'download' | 'zip' | 'pdf' | 'convert' | 'details' | 'copy' | 'move' | 'rename' | 'delete'
+  id: 'open' | 'restore' | 'join' | 'openArchive' | 'extract' | 'download' | 'zip' | 'pdf' | 'compare' | 'convert' | 'details' | 'copy' | 'move' | 'rename' | 'delete'
   icon: FunctionalComponent
   label: string
   short?: string
@@ -26,6 +27,8 @@ export interface EntryDialogs {
   extract(zip: FileEntry): void
   combine(items: FileEntry[], title: string): void
   convert(items: FileEntry[]): void
+  /** Compares two items, or one with something that is still to be chosen. */
+  compare(items: Entry[]): void
   copy(items: Entry[]): void
   move(items: Entry[]): void
   restore(items: Entry[]): void
@@ -41,6 +44,11 @@ function areAllPieces(items: Entry[]) {
   const bases = new Set(items.map(({ kind, name }) => (kind === 'file' ? pieceInName(name)?.base : undefined)))
   return bases.size === 1 && !bases.has(undefined)
 }
+
+/** One or two folders or archives, or a list of checksums. */
+const canCompare = (items: Entry[]) =>
+  items.length < 3 &&
+  (items.every((entry) => entry.kind === 'directory' || isArchive(entry)) || (items.length === 1 && isChecksumList(items[0]!.name)))
 
 /** What can become one PDF: several PDFs and images, or a single image. */
 function pdfSourcesIn(items: Entry[]) {
@@ -77,6 +85,7 @@ export function entryActions(items: Entry[], dialogs: EntryDialogs): EntryAction
     { id: 'rename', icon: TextCursorInput, label: t.value.rename, key: 'F2', changes: true, run: () => dialogs.rename(items) },
     { id: 'delete', icon: Trash2, label: inTrash.value ? t.value.deleteForGood : t.value.delete, key: t.value.deleteKey, changes: true, run: () => remove(items) },
     // After the others, so these stay in the bar when there is little room.
+    !inTrash.value && !isInPieces && canCompare(items) && { id: 'compare', icon: GitCompareArrows, label: t.value.compare, run: () => dialogs.compare(items) },
     !!convertible && { id: 'convert', icon: ImageDown, label: t.value.convertPictures, changes: true, run: () => dialogs.convert(convertible) },
     !!pictures && { id: 'details', icon: ShieldCheck, label: t.value.copyWithoutDetails(items.length), changes: true, run: () => copyWithoutDetails(pictures) },
   ]

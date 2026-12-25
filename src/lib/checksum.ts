@@ -13,6 +13,9 @@ const BY_LENGTH: Record<number, Algorithm> = {
   128: 'SHA-512',
 }
 
+/** Null when this many digits is no known checksum. */
+export const algorithmOf = (digits: string): Algorithm | null => BY_LENGTH[digits.length] ?? null
+
 const BYTES = [64, 48, 32, 20, 16]
 const HEX = BYTES.map((count) => `[0-9a-f]{${count * 2}}`).join('|')
 /** Pairs with one colon or space between them, as openssl and older versions of certutil print. */

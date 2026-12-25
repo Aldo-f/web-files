@@ -88,7 +88,7 @@ for (const width of [320, 390, 640, 1366]) {
       if (width < 1366) expect(hasMore, language).toBe(true)
       if (hasMore) await more.click()
       const buttons = bar(page).locator('button:visible:not([aria-expanded], .icon-button)')
-      await expect(buttons).toHaveCount(7)
+      await expect(buttons).toHaveCount(8)
       const covered = await Promise.all((await buttons.all()).map(isCovered))
       expect(covered, language).toEqual(covered.map(() => false))
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), language).toBe(true)
