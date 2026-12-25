@@ -132,7 +132,7 @@ for (const viewport of SMALL_SCREENS) {
       await expect(row).toBeInViewport({ ratio: 0.98 })
 
       await page.getByRole('button', { name: 'form.pdf', exact: true }).click()
-      await pane.locator('.pdf-bar button').click()
+      await pane.locator('.pdf-bar button').first().click()
       await expect(pane.locator('footer')).toBeAttached()
       expect(await coveredIn(pane)).toEqual([])
       expect(await canScrollSideways(page)).toBe(false)
