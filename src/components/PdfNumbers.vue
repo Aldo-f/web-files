@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, useTemplateRef, watch } from 'vue'
 import { t } from '@/i18n'
-import { unsupportedCharacters } from '@/lib/pdf'
+import { needsPicture } from '@/lib/pdf'
 import type { Numbering, NumberPlace } from '@/lib/pdfAdd'
 
 /** The pages above show the result right away. */
@@ -14,7 +14,8 @@ const PLACES: Record<NumberPlace, 'numbersBottom' | 'numbersBottomRight' | 'numb
   bottomRight: 'numbersBottomRight',
   topRight: 'numbersTopRight',
 }
-const wrong = ref('')
+/** The text can't be saved as real text. */
+const isPicture = ref(false)
 const field = useTemplateRef('field')
 
 const change = (part: Partial<Numbering>) => (numbering.value = { ...numbering.value!, ...part })
@@ -33,8 +34,8 @@ onMounted(() => {
 watch(() => numbering.value?.text ?? '', async (text, _, onCleanup) => {
   let stopped = false
   onCleanup(() => (stopped = true))
-  const found = text ? await unsupportedCharacters(text) : []
-  if (!stopped) wrong.value = found.join(' ')
+  const found = text !== '' && (await needsPicture(text))
+  if (!stopped) isPicture.value = found
 }, { immediate: true })
 </script>
 
@@ -62,7 +63,7 @@ watch(() => numbering.value?.text ?? '', async (text, _, onCleanup) => {
       {{ t.numbersText }}
       <input class="field" autocomplete="off" maxlength="80" :value="numbering.text" @input="change({ text: ($event.target as HTMLInputElement).value })" />
     </label>
-    <p v-if="wrong" class="problem" role="alert">{{ t.unsupportedCharacters(wrong) }}</p>
+    <p v-if="isPicture" role="status">{{ t.textAsPicture }}</p>
     <p>{{ t.numbersHelp }}</p>
     <button type="button" class="button" @click="numbering = null; emit('close')">{{ t.numbersRemove }}</button>
   </div>
@@ -89,9 +90,5 @@ label {
 p {
   flex: 1 1 100%;
   color: var(--muted);
-}
-
-.problem {
-  color: var(--danger);
 }
 </style>

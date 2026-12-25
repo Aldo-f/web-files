@@ -5,7 +5,7 @@ import { useAnnouncement } from '@/composables/useAnnouncement'
 import { locale, t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
 import { followDrag } from '@/lib/drag'
-import { isBox, quarterTurns, TEXT_SIZES, unsupportedCharacters, type BlackBox, type Placed } from '@/lib/pdf'
+import { isBox, quarterTurns, TEXT_SIZES, needsPicture, type BlackBox, type Placed } from '@/lib/pdf'
 import { shownArea } from '@/lib/pdfBlackOut'
 import type { PdfPages } from '@/lib/pdfPages'
 import PdfPage from './PdfPage.vue'
@@ -28,7 +28,8 @@ const activeId = ref<number | null>(null)
 const signing = ref(false)
 /** Dragging over the page then makes a box. */
 const boxing = ref(false)
-const wrong = ref('')
+/** Some of the text can't be saved as real text. */
+const isPicture = ref(false)
 const field = useTemplateRef('field')
 const layers = useTemplateRef('layers')
 const textButton = useTemplateRef('textButton')
@@ -212,8 +213,8 @@ watch(
   async (text, _, onCleanup) => {
     let stopped = false
     onCleanup(() => (stopped = true))
-    const found = text ? await unsupportedCharacters(text) : []
-    if (!stopped) wrong.value = found.join(' ')
+    const found = text !== '' && (await needsPicture(text))
+    if (!stopped) isPicture.value = found
   },
 )
 </script>
@@ -249,7 +250,7 @@ watch(
             <input class="field" type="number" :min="TEXT_SIZES.min" :max="TEXT_SIZES.max" step="0.5" :value="active.size" @change="setSize" />
           </label>
         </div>
-        <p v-if="wrong && active.kind === 'text'" class="problem" role="alert">{{ t.unsupportedCharacters(wrong) }}</p>
+        <p v-if="isPicture && active.kind === 'text'" role="status">{{ t.textAsPicture }}</p>
         <div class="row">
           <p>{{ active.kind === 'box' ? t.boxHelp : t.stampHelp }}</p>
           <button type="button" class="icon-button" :title="t.smaller" :aria-label="t.smaller" @click="scale(1 / GROW)">
@@ -347,10 +348,6 @@ textarea {
 .row p {
   flex: 1 1 12rem;
   color: var(--muted);
-}
-
-.problem {
-  color: var(--danger);
 }
 
 .stage {
