@@ -57,6 +57,8 @@ function drag(event: PointerEvent): Drag {
   inset: 0;
   width: 100%;
   height: 100%;
+  /* The picture has to show through, and not the pattern behind transparent pictures. */
+  background: none;
   cursor: crosshair;
   touch-action: none;
 }

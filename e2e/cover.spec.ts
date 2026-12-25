@@ -125,6 +125,9 @@ test('adds text and an arrow that show on light and dark', async ({ page }) => {
 
   await tool(page, 'Add arrow').click()
   await drag(page, [100, 300], [500, 300])
+  // The picture shows through while the arrow isn't applied yet.
+  await expect(page.locator('.marks')).toHaveCSS('background-image', 'none')
+  await expect(page.locator('.marks')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await page.screenshot({ path: test.info().outputPath('arrow.png') })
   await save(page).click()
   await expect(page.getByText('Saved letter.png.')).toBeVisible()
