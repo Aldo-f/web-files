@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest'
 import { DiskFolder, loadDetails, type FileEntry } from '../folders'
-import { searchBelow } from '../search'
+import { searchFiles } from '../search'
 import { FakeDisk } from './fakeDisk'
 
 async function diskWithFiles() {
@@ -31,7 +31,7 @@ it('searches names without reading files', async () => {
   const { root, getFile } = await diskWithFiles()
   const found: string[] = []
   const levels = [{ folder: new DiskFolder(root) }]
-  for await (const { entry } of searchBelow(levels, 'a', new AbortController().signal)) found.push(entry.name)
+  for await (const { entry } of searchFiles(levels, 'a', new AbortController().signal, { below: true })) found.push(entry.name)
   expect(found).toEqual(['a.txt'])
   expect(getFile).not.toHaveBeenCalled()
   getFile.mockRestore()
