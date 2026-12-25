@@ -913,7 +913,7 @@ td.modified {
   }
 }
 
-@container (max-width: 42rem) {
+@container (max-width: 47rem) {
   td.name .sign :deep(.word) {
     display: none;
   }
