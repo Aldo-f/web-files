@@ -120,7 +120,7 @@ test('keeps focus after moving, copying, extracting and clearing the selection',
   await dialog.getByRole('button', { name: 'Extract to Opened files' }).press('Enter')
   await expect(page.getByText('Extracted to “b”.')).toBeVisible()
   // A folder can't be extracted, so that button is gone.
-  await expect(row(page, 'b')).toBeFocused()
+  await expect(page.locator('[data-entry][title=b]')).toBeFocused()
 
   await row(page, 'b.zip').press('Enter')
   await expect(row(page, 'b.txt')).toBeFocused()

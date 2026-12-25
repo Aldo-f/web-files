@@ -32,7 +32,7 @@ test('a new zip is selected and in view, and one click downloads it', async ({ p
   await expect(message(page)).toContainText('Created zzz.zip.')
   await expect(select(page, 'zzz.zip')).toBeChecked()
   await expect(select(page, 'file 0.txt')).not.toBeChecked()
-  await expect(page.getByRole('button', { name: 'zzz.zip', exact: true })).toBeInViewport()
+  await expect(page.locator('[data-entry][title="zzz.zip"]')).toBeInViewport()
   const { violations } = await new AxeBuilder({ page }).analyze()
   expect(violations.map(({ id }) => id)).toEqual([])
 
@@ -83,7 +83,7 @@ test('"Show folder" selects what was moved', async ({ page }) => {
   await choose(page, 'Move to')
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Work' }).click()
-  await dialog.getByRole('button', { name: 'Old' }).click()
+  await dialog.getByRole('button', { name: 'Old', exact: true }).click()
   await dialog.getByRole('button', { name: 'Move to Old' }).click()
   await expect(message(page)).toContainText('Moved a.txt to “Old”.')
   await message(page).getByRole('button', { name: 'Show folder' }).click()

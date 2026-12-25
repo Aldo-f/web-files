@@ -59,7 +59,9 @@ test('says which attached files come along when combining', async ({ page }) => 
     return document.save()
   }
   const combine = async (...names: string[]) => {
-    // The files of the previous time are still selected.
+    // The PDF of the previous time is selected.
+    const clear = page.getByRole('button', { name: 'Clear selection' })
+    if (await clear.isVisible()) await clear.click()
     for (const name of ['one.pdf', 'many.pdf', 'plain.pdf', 'plain2.pdf']) {
       await page.getByRole('checkbox', { name }).setChecked(names.includes(name))
     }
@@ -75,13 +77,13 @@ test('says which attached files come along when combining', async ({ page }) => 
     testFile('plain2.pdf', await invoice(0)),
   )
   await combine('one.pdf', 'plain.pdf')
-  await expect(page.locator('.toast p')).toHaveText(
+  await expect(page.locator('.toast.done p')).toHaveText(
     'Created Combined.pdf. It also contains files that were attached to the originals: data1.xml.',
   )
   await combine('many.pdf', 'plain.pdf')
   await expect(page.locator('.toast')).toContainText('It also contains 4 files that were attached to the originals.')
   await combine('plain.pdf', 'plain2.pdf')
-  await expect(page.locator('.toast p')).toHaveText('Created Combined (3).pdf.')
+  await expect(page.locator('.toast.done p')).toHaveText('Created Combined (3).pdf.')
 })
 
 test('shows hidden details of a PDF, and removes them when saving', async ({ page }) => {
@@ -175,7 +177,7 @@ test('suggests a short name for many separate pages', async ({ page }) => {
   const odd = Array.from({ length: 30 }, (_, index) => index * 2 + 1).join(', ')
   await expect(await suggest(odd)).toHaveValue('long - 30 pages.pdf')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('.toast p')).toHaveText('Created long - 30 pages.pdf.')
+  await expect(page.locator('.toast.done p')).toHaveText('Created long - 30 pages.pdf.')
 })
 
 test('only draws the pages that are in view', async ({ page }) => {
