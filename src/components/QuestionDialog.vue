@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { Eye, EyeOff } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
 import { locale, t } from '@/i18n'
 import { splitName } from '@/lib/names'
 import FileName from './FileName'
+import PasswordField from './PasswordField.vue'
+import ZipOptions from './ZipOptions.vue'
 
 const { question } = useDialogs()
 const dialog = useTemplateRef('dialog')
-const field = useTemplateRef('field')
+const textField = useTemplateRef('textField')
+const passwordField = useTemplateRef('passwordField')
+const field = computed(() => passwordField.value?.input ?? textField.value)
 const value = ref('')
 const problem = ref<string | null>(null)
 const checking = ref(false)
@@ -27,20 +30,9 @@ const description = computed(() => {
 })
 
 const isPassword = computed(() => question.value?.input?.type === 'password')
-/**
- * Browsers offer to save what is typed in a password field as the login of this site. The next
- * person on a shared PC could read it. So use a normal field that shows dots, when that works.
- */
-const canMask = CSS.supports('-webkit-text-security', 'disc')
 const isShown = ref(false)
-const isHidden = computed(() => isPassword.value && !isShown.value)
 const hasCapsLock = ref(false)
 const hint = computed(() => [problem.value, hasCapsLock.value && t.value.capsLock].filter(Boolean).join(' '))
-
-function noticeCapsLock(event: KeyboardEvent) {
-  // A browser that fills in the field sends a key without this function.
-  hasCapsLock.value = isPassword.value && !!event.getModifierState?.('CapsLock')
-}
 
 watch(question, async (asked) => {
   check.abort()
@@ -59,6 +51,9 @@ watch(question, async (asked) => {
   // Select the name without its extension, like a file manager does.
   field.value?.setSelectionRange(0, splitName(value.value).base.length)
 })
+
+/** The zip would get no password while the box for it is ticked. */
+const lacksPassword = computed(() => !!question.value?.zip?.isProtected && !question.value.zip.password)
 
 async function submit() {
   const asked = question.value
@@ -106,40 +101,34 @@ async function submit() {
       </ul>
       <div v-if="question.input" class="input">
         <label for="question-field">{{ question.input.label }}</label>
-        <div class="typing">
-          <input
-            id="question-field"
-            ref="field"
-            v-model="value"
-            class="field"
-            :class="{ password: isPassword, masked: isHidden }"
-            :type="isHidden && !canMask ? 'password' : 'text'"
-            autocomplete="off"
-            autocapitalize="none"
-            autocorrect="off"
-            autofocus
-            spellcheck="false"
-            writingsuggestions="false"
-            :aria-invalid="!!problem"
-            aria-describedby="question-problem"
-            @input="problem = null"
-            @keydown="noticeCapsLock"
-            @keyup="noticeCapsLock"
-          />
-          <!-- Pressing it leaves the cursor in the field. -->
-          <button
-            v-if="isPassword"
-            type="button"
-            class="icon-button"
-            :title="t.showPassword"
-            :aria-label="t.showPassword"
-            :aria-pressed="isShown"
-            @mousedown.prevent
-            @click="isShown = !isShown"
-          >
-            <component :is="isShown ? EyeOff : Eye" aria-hidden="true" />
-          </button>
-        </div>
+        <PasswordField
+          v-if="isPassword"
+          id="question-field"
+          ref="passwordField"
+          v-model="value"
+          v-model:shown="isShown"
+          v-model:caps-lock="hasCapsLock"
+          describedby="question-problem"
+          :invalid="!!problem"
+          @update:model-value="problem = null"
+        />
+        <input
+          v-else
+          id="question-field"
+          ref="textField"
+          v-model="value"
+          class="field"
+          type="text"
+          autocomplete="off"
+          autocapitalize="none"
+          autocorrect="off"
+          autofocus
+          spellcheck="false"
+          writingsuggestions="false"
+          :aria-invalid="!!problem"
+          aria-describedby="question-problem"
+          @input="problem = null"
+        />
         <p class="checking" role="status">
           <template v-if="showsChecking">
             {{ question.input.checking }}
@@ -150,6 +139,7 @@ async function submit() {
         </p>
         <p v-show="!showsChecking" id="question-problem" class="problem" role="alert">{{ hint }}</p>
       </div>
+      <ZipOptions v-if="question.zip" v-model="question.zip" />
       <div class="dialog-actions">
         <button type="button" class="button" @click="question.answer(null)">
           {{ question.cancel ?? t.cancel }}
@@ -166,7 +156,7 @@ async function submit() {
         <button
           class="button"
           :class="question.danger ? 'danger' : 'primary'"
-          :disabled="checking"
+          :disabled="checking || lacksPassword"
           :autofocus="question.prefersConfirm || question.alternative?.danger"
         >
           {{ question.confirm }}
@@ -193,24 +183,6 @@ async function submit() {
 .body {
   margin-top: 0.5rem;
   color: var(--muted);
-}
-
-.typing {
-  position: relative;
-}
-
-.typing .icon-button {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-}
-
-.password {
-  padding-inline-end: 2.5rem;
-}
-
-.masked {
-  -webkit-text-security: disc;
 }
 
 .input {

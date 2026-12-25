@@ -365,7 +365,7 @@ onBeforeUnmount(() => {
 
             <div v-if="archive" class="zip">
               <Archive aria-hidden="true" />
-              <span>{{ isBlocked ? t.zipBlocked : archiveChanged ? t.zipChanged : archive.isZip ? t.insideZip : t.insideArchive }}</span>
+              <span>{{ isBlocked ? t.zipBlocked : archiveChanged ? t.zipChanged : archive.isZip ? t.insideZip : t.insideArchive }}{{ archive.isZip && archive.isProtected ? ` ${t.passwordKept}` : '' }}</span>
               <button type="button" class="button" @click="destination = { action: 'extract', zip: null }">
                 <Archive aria-hidden="true" />{{ t.extractAll }}
               </button>
@@ -524,6 +524,7 @@ onBeforeUnmount(() => {
     v-if="combining"
     :items="combining.items"
     :title="combining.title"
+    :locked="!!archive?.locked"
     @combine="files.combinePdfs"
     @close="combining = null"
   />

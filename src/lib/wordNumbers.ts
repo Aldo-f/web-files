@@ -44,7 +44,7 @@ function roman(value: number): string {
   return result
 }
 
-const FORMATS: Record<string, (value: number) => string> = {
+export const NUMBER_FORMATS: Record<string, (value: number) => string> = {
   decimal: String,
   decimalZero: (value) => String(value).padStart(2, '0'),
   lowerLetter: letters,
@@ -168,7 +168,7 @@ class Lists {
     let isKnown = true
     const text = level.text.replace(/%([1-9])/g, (_, digit) => {
       const shown = list.levels.get(Number(digit) - 1)
-      const format = level.plain ? String : FORMATS[shown?.format ?? '']
+      const format = level.plain ? String : NUMBER_FORMATS[shown?.format ?? '']
       if (!shown || !format) isKnown = false
       return shown && format ? format(counts[Number(digit) - 1] ?? shown.start) : ''
     })

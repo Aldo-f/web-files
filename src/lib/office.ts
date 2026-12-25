@@ -1,6 +1,7 @@
 import { t } from '@/i18n'
 import { fileEntry, type FileEntry, type Folder, type MemoryFolder } from './folders'
 import { builtInFormat, formatNumber } from './numberFormats'
+import { extensionOf } from './names'
 import { cellTags, parsePlace, trimSheet } from './sheetCells'
 import { addListNumbers, attribute, child, find } from './wordNumbers'
 import { showAllText } from './wordParts'
@@ -24,7 +25,7 @@ const UNPACKED_LIMIT = 150 * 1024 * 1024
 const CELL_LIMIT = 2_000_000
 
 /** A small file can unpack to an enormous one, which would crash the page. */
-async function openPackage(file: File): Promise<MemoryFolder> {
+export async function openPackage(file: File): Promise<MemoryFolder> {
   const { root } = await ZipArchive.open(file)
   const sizeOf = async (folder: Folder): Promise<number> => {
     let total = 0
@@ -60,7 +61,7 @@ const CHECKBOX = /<input type="checkbox"( checked="checked")? \/>/g
 /** Form fields are removed from the preview, so a checkbox becomes a character. */
 const showCheckboxes = (html: string) => html.replace(CHECKBOX, (_, checked) => (checked ? '☒' : '☐'))
 
-async function findFile(root: MemoryFolder, path: string): Promise<{ folder: MemoryFolder; file: FileEntry } | undefined> {
+export async function findFile(root: MemoryFolder, path: string): Promise<{ folder: MemoryFolder; file: FileEntry } | undefined> {
   const folders = path.split('/').filter(Boolean)
   const name = folders.pop()
   const folder = root.descend(folders)
@@ -91,7 +92,13 @@ class Part {
   }
 }
 
-interface Link {
+export async function readXml(root: MemoryFolder, path: string): Promise<Document> {
+  const part = await Part.read(root, path)
+  if (!part) throw new Error(`Can't read ${path}`)
+  return part.xml
+}
+
+export interface Link {
   id: string
   /** What the part is for, such as "styles". */
   kind: string
@@ -99,7 +106,7 @@ interface Link {
 }
 
 /** The parts that a part uses. Their names are up to the program that made the file. */
-async function linksOf(root: MemoryFolder, path: string): Promise<Link[]> {
+export async function linksOf(root: MemoryFolder, path: string): Promise<Link[]> {
   const split = path.lastIndexOf('/') + 1
   const folder = path.slice(0, split)
   const links = await Part.read(root, `${folder}_rels/${path.slice(split)}.rels`)
@@ -113,13 +120,14 @@ async function linksOf(root: MemoryFolder, path: string): Promise<Link[]> {
   })
 }
 
-const pathOfMain = async (root: MemoryFolder) =>
+export const pathOfMain = async (root: MemoryFolder) =>
   (await linksOf(root, '')).find(({ kind }) => kind === 'officeDocument')?.path
 
 export interface WordPreview {
   html: string
   /** Something in the document is not in the preview, or only as a mark. */
   isIncomplete: boolean
+  hasSlides?: boolean
 }
 
 /** Changes what the converter would leave out or show in a wrong way. */
@@ -161,27 +169,43 @@ const NESTED_LISTS = [2, 3, 4, 5].flatMap((level) => {
   return [`p:ordered-list(${level}) => ${outer}ol > li:fresh`, `p:unordered-list(${level}) => ${outer}ul > li:fresh`]
 })
 
-/** Turns a Word document into safe HTML: no scripts, styles, forms or links. */
-export async function readDocument(file: File): Promise<WordPreview> {
+/** Turns a document or presentation into safe HTML: no scripts, styles, forms or links. */
+export async function readDocument(file: File, name = file.name): Promise<WordPreview> {
+  const extension = extensionOf(name)
+  if (!['pptx', 'odt', 'odp'].includes(extension)) return readWord(file)
+  const root = await openPackage(file)
+  const { PreviewHtml } = await import('./previewHtml')
+  const html = new PreviewHtml(root)
+  const contents =
+    extension === 'pptx'
+      ? await (await import('./slides')).presentationHtml(root, html)
+      : await (await import('./openDocument')).openDocumentHtml(root, html)
+  return { html: await cleanHtml(contents), isIncomplete: html.isIncomplete, hasSlides: extension !== 'odt' }
+}
+
+async function readWord(file: File): Promise<WordPreview> {
   const { prepared, isIncomplete } = await prepareDocument(file)
-  const [{ default: mammoth }, { default: purify }] = await Promise.all([
-    import('mammoth'),
-    import('dompurify'),
-  ])
+  const { default: mammoth } = await import('mammoth')
   const { value } = await mammoth.convertToHtml(
     { arrayBuffer: await prepared.arrayBuffer() },
     { styleMap: [...HEADINGS, ...NESTED_LISTS] },
   )
-  const html = purify.sanitize(showCheckboxes(value), {
+  return { html: await cleanHtml(showCheckboxes(value)), isIncomplete }
+}
+
+/** `extraTags` are for what isn't a document of Office. */
+export async function cleanHtml(html: string, extraTags: string[] = []): Promise<string> {
+  const { default: purify } = await import('dompurify')
+  return purify.sanitize(html, {
     ALLOWED_TAGS:
       'p h1 h2 h3 h4 h5 h6 strong em b i u s sub sup br ul ol li table thead tbody tr th td img blockquote pre'.split(' '),
+    ADD_TAGS: extraTags,
     ALLOWED_ATTR: ['src', 'alt', 'colspan', 'rowspan'],
     // Otherwise their numbers have to look like the addresses below.
     ADD_URI_SAFE_ATTR: ['colspan', 'rowspan'],
     // Only pictures that are part of the document.
     ALLOWED_URI_REGEXP: /^data:image\/(png|jpe?g|gif|webp|bmp);base64,/i,
   })
-  return { html, isIncomplete }
 }
 
 interface SheetInfo {
@@ -274,8 +298,13 @@ async function showFormats(root: MemoryFolder, path: string, rows: string[][], f
   for (const shown of rows) while (shown.length < width) shown.push('')
 }
 
-/** Reads the values of an Excel file. Formulas show their last result. */
-export async function readSheets(file: File, locale: string): Promise<Sheet[]> {
+/** Reads the values of a spreadsheet. Formulas show their last result. */
+export async function readSheets(file: File, locale: string, name = file.name): Promise<Sheet[]> {
+  if (extensionOf(name) === 'ods') {
+    const root = await openPackage(file)
+    const { PreviewHtml } = await import('./previewHtml')
+    return (await import('./openDocument')).openDocumentSheets(root, new PreviewHtml(root))
+  }
   const { root, prepared, sheets } = await prepareSheets(file)
   // The library fails on a file where no sheet has cells.
   if (sheets.length && sheets.every(({ isChart }) => isChart)) {
