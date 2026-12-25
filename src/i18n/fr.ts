@@ -323,6 +323,8 @@ export const fr: Messages = {
   extractedFolder: 'Extrait',
   savingZip: 'Enregistrement du ZIP',
   saved: (name) => `Enregistré : ${name}.`,
+  savedInCopy: (name) => `Enregistré dans la copie de travail : ${name}.`,
+  showFolder: 'Afficher le dossier',
   samePassword: (archive) => `Le ZIP a le même mot de passe que ${archive}.`,
   noPassword: 'Le ZIP n’a pas de mot de passe.',
   protectWithPassword: 'Protéger avec un mot de passe',

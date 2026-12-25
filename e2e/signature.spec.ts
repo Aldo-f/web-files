@@ -58,7 +58,7 @@ test('places a typed name with only the keyboard, and again in another file unti
   const typed = await page.locator('.stamp img').getAttribute('src')
   await page.getByRole('button', { name: 'Back to all pages' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved one.pdf.')).toBeVisible()
+  await expect(page.getByText('Saved one.pdf in the working copy.')).toBeVisible()
 
   await openPad(page, 'two.pdf')
   await page.getByRole('button', { name: 'Use again' }).press('Enter')

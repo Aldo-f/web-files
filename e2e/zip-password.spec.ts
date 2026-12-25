@@ -33,10 +33,8 @@ test('a new zip gets a password, in 7-Zip and in this app', async ({ page }) => 
   await password.press('Enter')
   await expect(page.getByText('Created a.zip. Windows File Explorer can’t open it.')).toBeVisible()
 
-  await page.getByRole('checkbox', { name: 'Select a.txt' }).uncheck()
-  await page.getByRole('checkbox', { name: 'Select a.zip' }).check()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  await page.locator('.toast').getByRole('button', { name: 'Download' }).click()
   const zip = await readFile(await (await download).path())
   expect(await testWith7Zip(zip, 'Code 1')).toBe(0)
   expect(await testWith7Zip(zip, 'wrong')).not.toBe(0)

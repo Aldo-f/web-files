@@ -37,7 +37,7 @@ async function addFile(page: Page, name: string, contents: Buffer) {
 
 async function saveAndRead(page: Page) {
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved letter.pdf.')).toBeVisible()
+  await expect(page.getByText('Saved letter.pdf in the working copy.')).toBeVisible()
   const download = page.waitForEvent('download')
   await page.locator('section').getByRole('button', { name: 'Download', exact: true }).click()
   return textsOf(await readFile(await (await download).path()))

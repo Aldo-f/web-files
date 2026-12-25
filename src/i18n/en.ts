@@ -323,6 +323,8 @@ export const en = {
   extractedFolder: 'Extracted',
   savingZip: 'Saving zip',
   saved: (name: string) => `Saved ${name}.`,
+  savedInCopy: (name: string) => `Saved ${name} in the working copy.`,
+  showFolder: 'Show folder',
   samePassword: (archive: string) => `The zip has the same password as ${archive}.`,
   noPassword: 'The zip has no password.',
   protectWithPassword: 'Protect with a password',

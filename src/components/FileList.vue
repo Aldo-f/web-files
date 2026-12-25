@@ -30,7 +30,7 @@ const COLUMNS = [
 
 const props = defineProps<{ search: string; grid: boolean; dialogs: EntryDialogs; blocked?: boolean }>()
 const emit = defineEmits<{ searchBelow: [] }>()
-const { editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, remove } =
+const { editedHere, selected, selection, opened, loading, here, path, current, container, editorChanged, archive, open, goUp, remove, arrived } =
   useFiles()
 const { sizesHere } = useFolderSizes()
 const locked = computed(() => !!archive.value?.locked)
@@ -360,6 +360,16 @@ watch(path, (levels, before) => {
   place.value = null
   lastClicked = null
 })
+// The button that was used can disappear, and then the focus goes to the new item.
+watch(arrived, ([first]) => (place.value = first ?? place.value), { flush: 'sync' })
+// Doesn't take the focus, because someone can already be doing something else.
+watch(arrived, async (names) => {
+  const index = matches.value.findIndex(({ name }) => names.includes(name))
+  if (index < 0) return
+  limit.value = Math.max(limit.value, Math.ceil((index + 1) / PAGE) * PAGE)
+  await nextTick()
+  nameButtons()[index]?.closest('[data-row]')?.scrollIntoView({ block: 'nearest' })
+}, { flush: 'post' })
 watch([path, loading], async () => {
   if (loading.value || cameFrom === null) return
   const index = matches.value.findIndex(({ name }) => name === cameFrom)

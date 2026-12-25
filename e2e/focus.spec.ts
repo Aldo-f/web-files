@@ -106,7 +106,8 @@ test('keeps focus after moving, copying, extracting and clearing the selection',
   await expect(page.getByText('Created b.zip.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Create zip' })).toBeFocused()
   await page.getByRole('button', { name: 'Clear selection' }).press('Enter')
-  await expect(row(page, 'b.txt')).toBeFocused()
+  // The new zip was selected.
+  await expect(row(page, 'b.zip')).toBeFocused()
 
   await send('Move to', 'Move to Folder')
   await expect(page.getByText('Moved b.txt to “Folder”.')).toBeVisible()
@@ -118,7 +119,8 @@ test('keeps focus after moving, copying, extracting and clearing the selection',
   await dialog.getByRole('button', { name: 'Opened files' }).first().press('Enter')
   await dialog.getByRole('button', { name: 'Extract to Opened files' }).press('Enter')
   await expect(page.getByText('Extracted to “b”.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Extract' })).toBeFocused()
+  // A folder can't be extracted, so that button is gone.
+  await expect(page.locator('[data-entry][title=b]')).toBeFocused()
 
   await row(page, 'b.zip').press('Enter')
   await expect(row(page, 'b.txt')).toBeFocused()
@@ -135,7 +137,7 @@ test('keeps focus after saving a text file', async ({ page }) => {
   await openFiles(page, ...files('a.txt'))
   await page.getByRole('textbox', { name: 'Contents of a.txt' }).fill('new')
   await page.getByRole('button', { name: 'Save', exact: true }).press('Enter')
-  await expect(page.getByText('Saved a.txt.')).toBeVisible()
+  await expect(page.getByText('Saved a.txt in the working copy.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Find and replace' })).toBeFocused()
 })
 
@@ -177,7 +179,7 @@ test('keeps focus in the PDF editor', async ({ page }) => {
   await page.getByRole('button', { name: 'Back to all pages' }).press('Enter')
   await expect(add).toBeFocused()
   await page.getByRole('button', { name: 'Save', exact: true }).press('Enter')
-  await expect(page.getByText('Saved form.pdf.')).toBeVisible()
+  await expect(page.getByText('Saved form.pdf in the working copy.')).toBeVisible()
   await expect(page.getByRole('heading', { name: /^form\.pdf/ })).toBeFocused()
 })
 
@@ -195,7 +197,7 @@ test('keeps focus in the image editor', async ({ page }) => {
     await expect(page.getByRole('button', { name: tool })).toBeFocused()
   }
   await page.getByRole('button', { name: 'Save', exact: true }).press('Enter')
-  await expect(page.getByText('Saved photo.png.')).toBeVisible()
+  await expect(page.getByText('Saved photo.png in the working copy.')).toBeVisible()
   await expect(page.getByRole('heading', { name: /^photo\.png/ })).toBeFocused()
 })
 

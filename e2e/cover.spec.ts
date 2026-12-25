@@ -99,7 +99,7 @@ test('leaves nothing of a covered part in the saved file', async ({ page }) => {
     await page.getByRole('spinbutton', { name: 'Height', exact: true }).fill('160')
     // Saving applies what is on screen.
     await save(page).click()
-    await expect(page.getByText(`Saved ${name}.`)).toBeVisible()
+    await expect(page.getByText(`Saved ${name} in the working copy.`)).toBeVisible()
     // A JPG mixes the colors a little at the edge.
     const inner: Area = type === 'image/png' ? [0, 0, 200, 160] : [0, 0, 176, 144]
     expect((await colorsIn(page, '.stage img', inner)).most).toBeLessThanOrEqual(type === 'image/png' ? 0 : 2)
@@ -130,7 +130,7 @@ test('adds text and an arrow that show on light and dark', async ({ page }) => {
   await expect(page.locator('.marks')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await page.screenshot({ path: test.info().outputPath('arrow.png') })
   await save(page).click()
-  await expect(page.getByText('Saved letter.png.')).toBeVisible()
+  await expect(page.getByText('Saved letter.png in the working copy.')).toBeVisible()
 
   // Red on both halves, and a white edge on the black one.
   for (const area of [[200, 60, 95, 90], [110, 280, 180, 40]] as Area[]) {

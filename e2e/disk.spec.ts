@@ -293,7 +293,7 @@ for (const reason of ['Stop', 'withdrawing access'] as const) {
     await openFiles(page, testFile('note.txt', 'old'))
     await page.getByRole('textbox', { name: 'Contents of note.txt' }).fill('edited')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByText('Saved note.txt.')).toBeVisible()
+    await expect(page.getByText('Saved note.txt in the working copy.')).toBeVisible()
     await page.evaluate(() => {
       FileSystemFileHandle.prototype.createWritable = async () =>
         new WritableStream({ write: () => new Promise(() => {}) }) as FileSystemWritableFileStream
