@@ -417,6 +417,38 @@ describe('what comes from an archive with a password', () => {
     await vi.waitFor(() => expect(contents()).toEqual([]))
   })
 
+  it('may be kept in a new zip with a password, but not after it comes out of that again', async () => {
+    const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
+    await openLocked(tab, 'box.zip', 'a.txt')
+    await copyOut(tab, 'copy', 'a.txt')
+    const creating = tab.files.createZip([find(tab, 'a.txt')])
+    Object.assign((await tab.asked()).zip!, { isProtected: true, password: PASSWORD })
+    await tab.answer('new.zip')
+    await creating
+    await vi.waitFor(() => expect(contents()).toHaveLength(2))
+    expect(JSON.stringify(disk.contents())).toContain('new.zip')
+    expect(JSON.stringify(disk.contents())).not.toMatch(/secret text|hunter2/)
+
+    const [top] = tab.files.path.value
+    await unlock(tab, () => tab.files.extract(find(tab, 'new.zip'), top!.folder, top!))
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/^Extracted.* no backup of a\.txt,/))
+    expect(contents()).toHaveLength(2)
+  })
+
+  it('is not kept in a new zip in the archive when that gets no password', async () => {
+    const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
+    await openLocked(tab, 'box.zip', 'a.txt')
+    const creating = tab.files.createZip([find(tab, 'a.txt')])
+    Object.assign((await tab.asked()).zip!, { isProtected: false })
+    await tab.answer('new.zip')
+    await creating
+    await tab.files.open(find(tab, 'new.zip'))
+    await tab.edit('a.txt', `${SECRET} 2`)
+    await vi.waitFor(() => expect(tab.files.notice.value?.text).toMatch(/no backup of new\.zip,/))
+    // The archive around it may be kept, with its password.
+    expect(JSON.stringify(disk.contents())).not.toMatch(/secret text|hunter2|new\.zip/)
+  })
+
   it('is not kept in a PDF that is made from it', async () => {
     const tab = await openWith({ 'a.txt': SECRET }, PASSWORD)
     await openLocked(tab, 'box.zip', 'a.txt')

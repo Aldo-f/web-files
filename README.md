@@ -24,14 +24,15 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 
 ### Zips and other archives
 
-- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password. A new zip or a download with several files from a protected archive gets the same password.
+- **Zips** open like folders. Add, rename, move, delete and edit what's inside, then save or extract. Password-protected zips work and keep their password, and a new zip can get one (AES-256). A new zip or a download with several files from a protected archive gets the same password.
 - **Create a zip** from any selection.
 - **Other archives:** `.7z`, `.rar`, `.tar`, `.gz`, `.bz2` and `.xz`, including `.tar.gz`. Edits are saved as a new zip. If the archive had a password, you choose whether the zip gets it too. Windows File Explorer can't open a zip with that password, but 7-Zip and this app can. Unlike some `.7z` and `.rar` files, a zip can't hide the names of its files. The limit is 500 MB of unpacked files.
 
 ### View and edit
 
 - **Preview** images, video, audio, PDF and text.
-- **Word and Excel:** a simple, view-only preview of `.docx` and `.xlsx` files.
+- **Office files:** a simple, view-only preview of Word, Excel and PowerPoint files (`.docx`, `.xlsx`, `.pptx`) and OpenDocument files (`.odt`, `.ods`, `.odp`). Slides show their text and pictures, without the layout.
+- **CSV files** (`.csv`, `.tsv`) as a table or as text.
 - **Text:** edit files saved as UTF-8, up to 512 KB, with find and replace.
 - **Images:** rotate, crop and resize JPG, PNG and WebP. Saving makes a new picture: the date taken, the location and other photo details are removed, an animated image keeps only one frame, and JPG and WebP lose a little quality.
 

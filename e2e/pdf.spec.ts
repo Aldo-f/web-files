@@ -63,7 +63,8 @@ test('says which attached files come along when combining', async ({ page }) => 
     for (const name of ['one.pdf', 'many.pdf', 'plain.pdf', 'plain2.pdf']) {
       await page.getByRole('checkbox', { name }).setChecked(names.includes(name))
     }
-    await page.getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
+    // Next to the PDF of the previous time there is no room for every action.
+    await chooseAction(page, 'Combine PDFs')
     await page.getByRole('dialog').getByRole('button', { name: /^(Combine PDFs|Create PDF)$/ }).click()
   }
   await openFiles(
@@ -317,4 +318,68 @@ test('puts a picture on an A4 page, or on one of its own size', async ({ page })
   }
   expect(await create('A4')).toEqual([842, 595])
   expect(await create('Same as the picture')).toEqual([1200, 600])
+})
+
+test('orders, turns and leaves out pictures without dragging', async ({ page }) => {
+  const pictures = await page.evaluate(async () => {
+    const files = []
+    for (const [name, width, day] of [['IMG_1.png', 1100, 3], ['IMG_2.png', 1200, 1], ['IMG_3.png', 1300, 2]] as const) {
+      const canvas = new OffscreenCanvas(width, 800)
+      canvas.getContext('2d')!.fillRect(8, 8, 30, 20)
+      files.push({ name, day, bytes: [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())] })
+    }
+    return files
+  })
+  await page.evaluate((files) => {
+    const dropped = new DataTransfer()
+    for (const { name, day, bytes } of files) {
+      dropped.items.add(new File([Uint8Array.from(bytes)], name, { lastModified: Date.UTC(2026, 0, day) }))
+    }
+    const input = document.querySelector<HTMLInputElement>('input[type=file]')!
+    input.files = dropped.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }, pictures)
+  await page.getByRole('checkbox', { name: 'Select all' }).check()
+  await chooseAction(page, 'Create PDF')
+  const dialog = page.getByRole('dialog')
+  const cards = dialog.getByRole('listitem')
+  await expect(cards).toHaveText([/IMG_1/, /IMG_2/, /IMG_3/])
+  await dialog.getByRole('button', { name: 'Changed' }).click()
+  await expect(cards).toHaveText([/IMG_2/, /IMG_3/, /IMG_1/])
+  await dialog.getByRole('button', { name: 'Reverse the order' }).click()
+  await expect(cards).toHaveText([/IMG_1/, /IMG_3/, /IMG_2/])
+
+  // The arrow keys go to another card, and with Alt they move it.
+  await cards.first().getByRole('button').focus()
+  await page.keyboard.press('Alt+ArrowRight')
+  await expect(cards).toHaveText([/IMG_3/, /IMG_1/, /IMG_2/])
+  await expect(cards.nth(1).getByRole('button')).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(cards.first().getByRole('button')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await dialog.getByRole('button', { name: 'Leave out' }).click()
+  await expect(cards).toHaveText([/IMG_1/, /IMG_2/])
+  await expect(cards.first().getByRole('button')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await dialog.getByRole('button', { name: 'Rotate right' }).click()
+
+  await dialog.getByRole('combobox').selectOption('Same as the picture')
+  await dialog.getByRole('button', { name: 'Create PDF' }).click()
+  // The new PDF opens by itself.
+  await expect(page.getByRole('heading', { name: 'Combined.pdf' })).toBeVisible()
+  const pages = (await PDFDocument.load(await downloadOpened(page))).getPages()
+  expect(pages.map((one) => [Math.round(one.getWidth()), one.getRotation().angle])).toEqual([[825, 90], [900, 0]])
+})
+
+test('only draws the pictures to combine that are in view', async ({ page }) => {
+  const picture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+  await openFiles(page, ...Array.from({ length: 100 }, (_, index) => testFile(`photo ${index + 1}.png`, picture)))
+  await page.getByRole('checkbox', { name: 'Select all' }).check()
+  await chooseAction(page, 'Create PDF')
+  const cards = page.getByRole('dialog').getByRole('listitem')
+  const drawn = () => cards.locator('canvas').evaluateAll((all) => all.filter((canvas) => canvas.checkVisibility()).length)
+  await expect(cards.first().locator('canvas')).toBeVisible()
+  expect(await drawn()).toBeLessThan(60)
+  await cards.last().scrollIntoViewIfNeeded()
+  await expect(cards.last().locator('canvas')).toBeVisible()
 })
