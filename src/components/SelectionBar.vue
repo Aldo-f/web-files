@@ -3,7 +3,10 @@ import { Check, ChevronUp, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { entryActions, type EntryAction, type EntryDialogs } from '@/composables/useEntryActions'
 import { useFiles } from '@/composables/useFiles'
+import { useFolderSizes } from '@/composables/useFolderSizes'
 import { t } from '@/i18n'
+import { formatSize } from '@/lib/names'
+import { addSizes } from '@/lib/sizes'
 
 const props = defineProps<{
   dialogs: EntryDialogs
@@ -14,6 +17,16 @@ const props = defineProps<{
 }>()
 
 const { selection, selected } = useFiles()
+const { sizesHere, counting, count: countFolders } = useFolderSizes()
+
+const added = computed(() => addSizes(selection.value, sizesHere.value))
+/** Never a size that leaves something out without saying so. */
+const sizeText = computed(() => {
+  const { size, isComplete, uncounted } = added.value
+  if (uncounted === selection.value.length) return ''
+  const text = isComplete ? formatSize(size) : t.value.atLeast(formatSize(size))
+  return uncounted ? t.value.withoutFolders(text) : text
+})
 
 const actions = computed(() => entryActions(selection.value, props.dialogs))
 
@@ -111,9 +124,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
   <div ref="bar" class="bar" :class="{ tight: isTight }" role="group" :aria-label="t.selectionActions">
     <template v-if="selection.length">
       <span class="count">
-        <span class="full">{{ t.selectedCount(selection.length) }}</span>
+        <span class="full">{{ t.selectedCount(selection.length) }}<span v-if="sizeText" class="total">, {{ sizeText }}</span></span>
         <span class="number" aria-hidden="true"><Check />{{ selection.length }}</span>
       </span>
+      <button v-if="added.uncounted && !counting" type="button" class="button calculate" :title="t.calculateHelp" @click="countFolders">{{ t.calculateFolders }}</button>
       <div ref="row" class="row">
         <button
           v-for="action in actions"
@@ -237,6 +251,10 @@ li .button {
 
 /* Room for the first action next to "More", in every language. */
 @media (max-width: 48rem) {
+  .calculate {
+    display: none;
+  }
+
   .row .long {
     display: none;
   }
@@ -247,6 +265,10 @@ li .button {
 }
 
 @media (max-width: 27rem) {
+  .total {
+    display: none;
+  }
+
   .bar,
   .row {
     gap: 0.25rem;

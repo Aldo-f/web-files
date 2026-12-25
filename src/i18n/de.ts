@@ -140,6 +140,15 @@ export const de: Messages = {
     blocked: 'Dieser Browser erlaubt keine Änderungen in diesem Ordner, daher kann die Datei nur angezeigt werden.',
   },
 
+  // Types and sizes in the list
+  type: 'Typ',
+  atLeast: (size) => `mindestens ${size}`,
+  withoutFolders: (size) => `${size} ohne Ordner`,
+  calculateFolders: 'Berechnen',
+  calculateHelp: 'Auch zählen, was in den Ordnern ist',
+  filesWithSize: (count, size) => `${count} ${count === 1 ? 'Datei' : 'Dateien'}${size && ` (${size})`}`,
+  folderCount: (count) => `${count} Ordner`,
+
   // Large view and zoom
   largeView: 'Große Ansicht',
   showList: 'Liste anzeigen',

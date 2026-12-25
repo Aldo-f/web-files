@@ -140,6 +140,15 @@ export const en = {
     blocked: 'This browser doesn’t allow changes in this folder, so the file can only be viewed.',
   },
 
+  // Types and sizes in the list
+  type: 'Type',
+  atLeast: (size: string) => `at least ${size}`,
+  withoutFolders: (size: string) => `${size} without folders`,
+  calculateFolders: 'Calculate',
+  calculateHelp: 'Count what is in the folders too',
+  filesWithSize: (count: number, size: string) => `${count} ${count === 1 ? 'file' : 'files'}${size && ` (${size})`}`,
+  folderCount: (count: number) => `${count} ${count === 1 ? 'folder' : 'folders'}`,
+
   // Large view and zoom
   largeView: 'Large view',
   showList: 'Show list',

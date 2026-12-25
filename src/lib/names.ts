@@ -93,6 +93,12 @@ export function cutEnding(name: string): { start: string; ending: string } {
 
 export const extensionOf = (name: string) => splitName(name).extension.slice(1).toLowerCase()
 
+/** The type as people know it, such as "PDF". Empty for something long, or a number such as a year. */
+export function typeName(name: string): string {
+  const ending = extensionOf(name)
+  return /^(?=.*[a-z])[a-z\d]{1,8}$/.test(ending) ? ending.toUpperCase() : ''
+}
+
 /** Returns why a name cannot be used, or null when it is fine. */
 export function nameProblem(name: string): string | null {
   if (!name.trim()) return t.value.nameMissing

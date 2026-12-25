@@ -96,5 +96,5 @@ test('keeps what is known after Stop, marked as incomplete', async ({ page, brow
   // A disk has its own order, so either folder can be the first.
   const rows = page.locator('[data-row]').filter({ hasText: /aa|bb/ })
   await expect(rows.filter({ hasText: '≥ 5 B' })).toHaveCount(1)
-  await expect(rows.filter({ hasText: 'Folder' })).toHaveCount(1)
+  await expect(rows.filter({ has: page.locator('td.size', { hasText: 'Folder' }) })).toHaveCount(1)
 })

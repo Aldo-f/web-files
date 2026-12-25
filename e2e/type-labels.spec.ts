@@ -12,6 +12,8 @@ for (const view of ['List', 'Thumbnails']) {
     await page.goto('./')
     await openFiles(page, ...[...NAMES, ...NO_LABEL].map((name) => testFile(name, 'x')))
     await page.getByRole('button', { name: view, exact: true }).click()
+    // In a wide list, the type has a column.
+    await page.setViewportSize({ width: 820, height: 720 })
     for (const [index, name] of NAMES.entries()) {
       await expect(labelOf(page, name)).toHaveText(LABELS[index]!)
       await expect(labelOf(page, name)).toBeVisible()

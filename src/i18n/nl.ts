@@ -141,6 +141,15 @@ export const nl: Messages = {
     blocked: 'Deze browser staat geen wijzigingen toe in deze map. Je kunt het bestand alleen bekijken.',
   },
 
+  // Types and sizes in the list
+  type: 'Type',
+  atLeast: (size) => `minstens ${size}`,
+  withoutFolders: (size) => `${size} zonder mappen`,
+  calculateFolders: 'Berekenen',
+  calculateHelp: 'Ook tellen wat er in de mappen zit',
+  filesWithSize: (count, size) => `${count} ${count === 1 ? 'bestand' : 'bestanden'}${size && ` (${size})`}`,
+  folderCount: (count) => `${count} ${count === 1 ? 'map' : 'mappen'}`,
+
   // Large view and zoom
   largeView: 'Grote weergave',
   showList: 'Lijst tonen',

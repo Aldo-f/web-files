@@ -1,34 +1,62 @@
 import { computed, ref } from 'vue'
 import { isArchive } from '@/lib/archives'
 import type { Entry, FileEntry } from '@/lib/folders'
-import { searchable } from '@/lib/names'
+import { searchable, typeName } from '@/lib/names'
 import { useFiles } from './useFiles'
 import { useFolderSizes } from './useFolderSizes'
 
-export type Column = 'name' | 'modified' | 'size'
+const COLUMNS = ['name', 'type', 'modified', 'size'] as const
+export type Column = (typeof COLUMNS)[number]
 
 const { entries, loadingDetails, opened } = useFiles()
 const { sizesHere, counting } = useFolderSizes()
 
 /** What the names in the list have to contain. */
 const search = ref('')
-// Newest first, because checking recent downloads is the main job.
-const column = ref<Column>('modified')
-const descending = ref(true)
+const ORDER_KEY = 'web-files-order'
+const { column, descending } = readOrder()
+
+function readOrder() {
+  let [column, direction]: (string | undefined)[] = []
+  try {
+    ;[column, direction] = localStorage.getItem(ORDER_KEY)?.split(' ') ?? []
+  } catch {
+    // Private windows may block storage.
+  }
+  const known = COLUMNS.find((name) => name === column)
+  // Newest first, because checking recent downloads is the main job.
+  return { column: ref<Column>(known ?? 'modified'), descending: ref(known ? direction === 'descending' : true) }
+}
+
+/** Sorts by this column, or turns the order around. */
+function sortBy(key: Column) {
+  if (column.value === key) descending.value = !descending.value
+  else {
+    column.value = key
+    descending.value = key === 'modified' || key === 'size'
+  }
+  try {
+    localStorage.setItem(ORDER_KEY, `${key} ${descending.value ? 'descending' : 'ascending'}`)
+  } catch {
+    // The order then only stays until the page closes.
+  }
+}
 
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
 
 function sortValue(entry: Entry): number {
   // By name until everything is known, because otherwise files would keep changing places.
-  if (column.value === 'name' || loadingDetails.value) return 0
+  if (column.value === 'name' || column.value === 'type' || loadingDetails.value) return 0
   if (entry.kind === 'file') return Number(entry[column.value] ?? 0)
   // Not while counting, because then folders would keep changing places.
   return column.value === 'size' && !counting.value ? (sizesHere.value.get(entry.name)?.size ?? 0) : 0
 }
 
+const typeOf = (entry: Entry) => (entry.kind === 'file' ? typeName(entry.name) : '')
+
 function compare(a: Entry, b: Entry): number {
   if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1
-  const order = sortValue(a) - sortValue(b)
+  const order = column.value === 'type' ? byName(typeOf(a), typeOf(b)) : sortValue(a) - sortValue(b)
   if (order) return descending.value ? -order : order
   return column.value === 'name' && descending.value ? byName(b.name, a.name) : byName(a.name, b.name)
 }
@@ -47,4 +75,4 @@ const neighbors = computed<{ previous: FileEntry | null; next: FileEntry | null 
   return { previous: files[index - 1] ?? null, next: files[index + 1] ?? null }
 })
 
-export const useListOrder = () => ({ search, column, descending, matches, neighbors })
+export const useListOrder = () => ({ search, column, descending, sortBy, matches, neighbors })
