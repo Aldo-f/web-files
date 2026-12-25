@@ -1,3 +1,4 @@
+import { utimesSync, writeFileSync } from 'node:fs'
 import { type Page } from '@playwright/test'
 import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js'
 import { expect, openFiles, test, testFile } from './fixtures'
@@ -56,6 +57,53 @@ test('the list stays in place after all suspicious files are shown', async ({ pa
   await row.click()
   await expect(page.locator('.editor textarea')).toBeVisible()
   expect((await row.boundingBox())!.y).toBeCloseTo(before, 0)
+})
+
+test('a row stays as high with a date on one line, on two lines and without a date', async ({ page }, testInfo) => {
+  // Not the time of the test, because "10:12 AM" is longer than "9:12 AM".
+  const paths = [[10, 12], [12, 58]].map(([hour, minute]) => {
+    const path = testInfo.outputPath(`${hour}.txt`)
+    writeFileSync(path, 'text')
+    const time = new Date(2026, 11, 28, hour, minute)
+    utimesSync(path, time, time)
+    return path
+  })
+  await page.setViewportSize(SIZES[0]!)
+  await page.goto('./')
+  await page.locator('input[type=file]').first().setInputFiles(paths)
+  await expect(page.locator('[data-row]')).toHaveCount(2)
+
+  // Fonts differ, so the space between the letters decides how many lines there are.
+  const DATES = {
+    'one line': { letterSpacing: '-2px' },
+    'two lines': { letterSpacing: '4px' },
+    'no date': { display: 'none' },
+  }
+  const measure = (style: Record<string, string>) =>
+    page.locator('[data-row]').evaluateAll((rows, style) =>
+      rows.map((row) => {
+        const cell = row.querySelector<HTMLElement>('td.modified')!
+        Object.assign(cell.style, { letterSpacing: '', display: '' }, style)
+        const range = document.createRange()
+        range.selectNodeContents(cell)
+        const isCut = [cell, row.querySelector('td.size')!].some(
+          (part) => part.scrollWidth > part.clientWidth || part.scrollHeight > part.clientHeight,
+        )
+        const lines = new Set([...range.getClientRects()].filter(({ width }) => width).map(({ top }) => Math.round(top)))
+        return { height: row.getBoundingClientRect().height, lines: lines.size, isCut }
+      }), style)
+
+  for (const language of LANGUAGES) {
+    await page.getByRole('combobox').selectOption(language)
+    const normal = (await measure(DATES['no date'])).map(({ height }) => height)
+    // As people see it, on however many lines this font needs.
+    const shown = (await measure({})).map(({ height, isCut }) => ({ height, isCut }))
+    expect(shown, language).toEqual(normal.map((height) => ({ height, isCut: false })))
+    for (const [name, lines] of [['one line', 1], ['two lines', 2]] as const) {
+      const expected = normal.map((height) => ({ height, lines, isCut: false }))
+      expect(await measure(DATES[name]), `${language} ${name}`).toEqual(expected)
+    }
+  }
 })
 
 for (const [place, open] of Object.entries(PLACES)) {
