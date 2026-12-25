@@ -181,6 +181,16 @@ describe('a zip in parts', () => {
     expect(files.notice.value?.text).toBe('Created Photos.zip.')
   })
 
+  it('tells to join the pieces first when one of them is opened', async () => {
+    disk.write('movie.zip.001', 'PK')
+    disk.write('movie.part1.rar', 'Rar!')
+    await openDisk()
+    await files.open(entry('movie.zip.001'))
+    expect(files.notice.value?.text).toContain('This is a piece of a larger file. Select it, and choose “Join pieces” first.')
+    await files.open(entry('movie.part1.rar'))
+    expect(files.notice.value?.text).toContain('This is part 1 of a split archive.')
+  })
+
   it('is not joined when a piece is missing or not complete', async () => {
     disk.write('film.mp4.001', 'abc')
     disk.write('film.mp4.003', 'a')
