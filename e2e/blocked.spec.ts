@@ -43,7 +43,9 @@ test('turns off what changes a blocked folder, and says why', async ({ page }) =
   for (const name of ['Add files', 'New folder']) await expect(button(page, name)).toBeDisabled()
 
   await tick(page, 'b.png')
-  for (const name of ['Create zip', 'Create PDF', 'Move to', 'Rename', 'Delete']) await expect(button(page, name)).toBeDisabled()
+  await expect(button(page, 'Delete')).toBeDisabled()
+  await button(page, 'More').click()
+  for (const name of ['Create zip', 'Create PDF', 'Move to', 'Rename']) await expect(button(page, name)).toBeDisabled()
   for (const name of ['Download', 'Copy to']) await expect(button(page, name)).toBeEnabled()
 
   await button(page, 'Copy to').click()
@@ -62,7 +64,7 @@ test('turns off the same actions under More', async ({ page }) => {
   await tick(page, 'b.png')
   await button(page, 'More').click()
   const more = page.locator('#more-actions')
-  await expect(more.getByRole('button', { name: 'Delete' })).toBeDisabled()
+  await expect(more.getByRole('button', { name: 'Rename' })).toBeDisabled()
   await expect(more.getByRole('button', { name: 'Copy to' })).toBeEnabled()
 })
 

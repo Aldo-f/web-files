@@ -523,6 +523,22 @@ export const en = {
   imageFailed: 'This picture is too large to change in the browser. Make it smaller first, or use another program.',
   webpNotWritable: 'This browser can’t save WebP images, so you can’t change this one here. It works in Chrome, Edge and Firefox on a computer.',
   animatedImage: 'This image is animated. You can’t change it here, because only its first frame would be kept.',
+  pictureLocation: (place: string | null) => (place ? `Contains a location: ${place}.` : 'Contains a location.'),
+  pictureTaken: (date: string) => `Taken on ${date}.`,
+  pictureCamera: (camera: string) => `Camera: ${camera}.`,
+  pictureOther: 'Contains hidden details, such as a comment or the program it was made with.',
+  removeDetails: 'Remove hidden details',
+  detailsLeaving: 'The hidden details are gone after you save.',
+  copyWithoutDetails: (count: number): string => (count === 1 ? 'Copy without hidden details' : 'Copies without hidden details'),
+  withoutDetails: (name: string, ending: string) => `${name} (without details)${ending}`,
+  removingDetails: 'Removing hidden details',
+  detailsRemoved: (count: number, name: string, others: number) => {
+    if (!count) return others === 1 ? 'This picture has no hidden details.' : 'These pictures have no hidden details.'
+    const made = count === 1 ? `Saved ${name}.` : `Saved ${count} copies without hidden details.`
+    if (!others) return `${made} The originals still have them.`
+    return `${made} ${others === 1 ? '1 other picture has' : `${others} other pictures have`} no hidden details.`
+  },
+  notAPicture: 'This is not a JPG, PNG or WebP picture, or it is damaged.',
 
   // Editing PDFs
   combinePdfs: 'Combine PDFs',

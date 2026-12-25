@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { Crop, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
+import { Crop, MapPin, RotateCcw, RotateCw, Save, Scaling, Undo2 } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { t } from '@/i18n'
 import { type Area, type Grip, keepInside as keepAreaInside, limit, moveArea, type Point, shapeInside, stretchArea } from '@/lib/crop'
 import { followDrag, type Drag } from '@/lib/drag'
 import { giveFocus } from '@/lib/focus'
 import { copyDetails, turnPhoto } from '@/lib/photoDetails'
+import { formatDate } from '@/lib/names'
+import { type PictureDetails, readPictureDetails, removePictureDetails } from '@/lib/pictureDetails'
 import { showName } from '@/lib/showName'
 import UnsavedText from './UnsavedText.vue'
 
@@ -53,6 +55,10 @@ const edited = ref(false)
 const problem = ref(false)
 /** Quarter turns to the right, or null when the photo is changed in another way too. */
 let turns: number | null = 0
+/** What the picture tells about where, when and with what it was made. */
+const details = shallowRef<PictureDetails | null>(null)
+/** Whether the details are left out when the picture is saved. */
+const isCleared = ref(false)
 const tool = ref<'crop' | 'resize' | null>(null)
 /** An empty number field gives an empty text, which counts as 0. */
 type Typed = number | ''
@@ -264,6 +270,7 @@ const cursorOf = ({ x, y }: Grip) => {
 
 function startOver() {
   edited.value = false
+  isCleared.value = false
   turns = 0
   problem.value = false
   tool.value = null
@@ -283,6 +290,25 @@ const isPossible = computed(() => tool.value !== 'resize' || (Number(size.width)
 /** Null when another program changed or moved the file. The picture on screen can still be saved. */
 const readOriginal = () => props.file.arrayBuffer().then((bytes) => new Uint8Array(bytes), () => null)
 
+readOriginal().then((bytes) => (details.value = bytes && readPictureDetails(bytes)))
+
+const detailTexts = computed(() => {
+  const { hasLocation, location, taken, camera } = details.value!
+  const place = location && [location.latitude, location.longitude].map((degrees) => degrees.toFixed(5)).join(', ')
+  const texts = [hasLocation && t.value.pictureLocation(place), taken && t.value.pictureTaken(formatDate(taken)), camera && t.value.pictureCamera(camera)]
+  const known = texts.filter((text) => !!text)
+  return known.length ? known.join(' ') : t.value.pictureOther
+})
+
+const saveButton = useTemplateRef('saveButton')
+
+function clearDetails() {
+  isCleared.value = true
+  problem.value = false
+  giveFocus(() => saveButton.value)
+  emit('change', true)
+}
+
 async function makeFile(): Promise<File | null> {
   // What is on screen has to be what is saved.
   if (isPending.value) {
@@ -294,13 +320,19 @@ async function makeFile(): Promise<File | null> {
       return null
     }
   }
-  const original = props.mime === 'image/jpeg' ? await readOriginal() : null
-  const turned = original && turns !== null && turnPhoto(original, turns)
+  const isJpg = props.mime === 'image/jpeg'
+  const read = isJpg || isCleared.value ? await readOriginal() : null
+  const original = read && isCleared.value ? removePictureDetails(read) : read
+  if (!edited.value) {
+    problem.value = !original
+    return original && new File([original], props.name, { type: props.mime })
+  }
+  const turned = isJpg && original && turns !== null && turnPhoto(original, turns)
   if (turned) return new File([turned], props.name, { type: props.mime })
   const blob = await new Promise<Blob | null>((resolve) => canvas.value!.toBlob(resolve, props.mime, QUALITY))
   // The browser falls back to PNG for formats it can't write.
   if (blob?.type === props.mime) {
-    const contents = original ? copyDetails(original, new Uint8Array(await blob.arrayBuffer())) : blob
+    const contents = isJpg && original && !isCleared.value ? copyDetails(original, new Uint8Array(await blob.arrayBuffer())) : blob
     return new File([contents], props.name, { type: props.mime })
   }
   problem.value = true
@@ -333,8 +365,14 @@ onBeforeUnmount(() => observer.disconnect())
       </div>
     </div>
 
+    <div v-if="details" class="details" :class="{ location: details.hasLocation && !isCleared }">
+      <MapPin v-if="details.hasLocation && !isCleared" aria-hidden="true" />
+      <p role="status">{{ isCleared ? t.detailsLeaving : detailTexts }}</p>
+      <button v-if="!isCleared" type="button" class="button" @click="clearDetails">{{ t.removeDetails }}</button>
+    </div>
+
     <p v-if="obstacle" class="note">{{ obstacle }}</p>
-    <template v-else-if="EDITABLE.has(mime)">
+    <template v-if="EDITABLE.has(mime) && (!obstacle || isCleared)">
       <form v-if="tool === 'crop'" class="numbers" @submit.prevent="applyCrop">
         <p>{{ t.cropHelp }}</p>
         <label class="shape">
@@ -359,24 +397,26 @@ onBeforeUnmount(() => observer.disconnect())
       <p v-if="problem" class="problem" role="alert">{{ t.imageFailed }}</p>
 
       <footer>
-        <button type="button" class="icon-button" :title="t.rotateLeft" :aria-label="t.rotateLeft" :disabled="!isLoaded" @click="rotate(-1)">
-          <RotateCcw aria-hidden="true" />
-        </button>
-        <button type="button" class="icon-button" :title="t.rotateRight" :aria-label="t.rotateRight" :disabled="!isLoaded" @click="rotate(1)">
-          <RotateCw aria-hidden="true" />
-        </button>
-        <button ref="cropButton" type="button" class="icon-button" :title="t.crop" :aria-label="t.crop" :aria-pressed="tool === 'crop'" :disabled="!isLoaded" @click="open('crop')">
-          <Crop aria-hidden="true" />
-        </button>
-        <button ref="resizeButton" type="button" class="icon-button" :title="t.resize" :aria-label="t.resize" :aria-pressed="tool === 'resize'" :disabled="!isLoaded" @click="open('resize')">
-          <Scaling aria-hidden="true" />
-        </button>
-        <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!edited" @click="startOver">
+        <template v-if="!obstacle">
+          <button type="button" class="icon-button" :title="t.rotateLeft" :aria-label="t.rotateLeft" :disabled="!isLoaded" @click="rotate(-1)">
+            <RotateCcw aria-hidden="true" />
+          </button>
+          <button type="button" class="icon-button" :title="t.rotateRight" :aria-label="t.rotateRight" :disabled="!isLoaded" @click="rotate(1)">
+            <RotateCw aria-hidden="true" />
+          </button>
+          <button ref="cropButton" type="button" class="icon-button" :title="t.crop" :aria-label="t.crop" :aria-pressed="tool === 'crop'" :disabled="!isLoaded" @click="open('crop')">
+            <Crop aria-hidden="true" />
+          </button>
+          <button ref="resizeButton" type="button" class="icon-button" :title="t.resize" :aria-label="t.resize" :aria-pressed="tool === 'resize'" :disabled="!isLoaded" @click="open('resize')">
+            <Scaling aria-hidden="true" />
+          </button>
+        </template>
+        <button type="button" class="icon-button" :title="t.startOver" :aria-label="t.startOver" :disabled="!edited && !isCleared" @click="startOver">
           <Undo2 aria-hidden="true" />
         </button>
         <span class="saving">
           <UnsavedText :shown="changed || isPending" />
-          <button type="button" class="button primary" :disabled="!(changed || isPending) || !isPossible || saving" @click="emit('save')">
+          <button ref="saveButton" type="button" class="button primary" :disabled="!(changed || isPending) || !isPossible || saving" @click="emit('save')">
             <Save aria-hidden="true" />{{ saving ? t.saving : t.save }}
           </button>
         </span>
@@ -465,6 +505,29 @@ canvas {
 
 .numbers .shape {
   flex-basis: 100%;
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem 0.75rem;
+}
+
+.details p {
+  flex: 1 1 12rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.details.location p {
+  color: var(--text);
+}
+
+.details svg {
+  flex: none;
+  width: 1.125rem;
 }
 
 .note {

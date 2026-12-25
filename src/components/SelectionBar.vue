@@ -22,31 +22,49 @@ const actions = computed(() => entryActions(selection.value, props.dialogs))
 const bar = useTemplateRef('bar')
 const row = useTemplateRef('row')
 const more = useTemplateRef('more')
-/** How many actions are in the row. The others are under "More", so the bar never gets higher. */
-const fitting = ref(Infinity)
+/** The actions in the row. The others are under "More", so the bar never gets higher. */
+const shown = ref<EntryAction['id'][] | null>(null)
 /** Without room for the first action, the bar shows only the number of files. */
 const isTight = ref(false)
 
-function countFitting() {
-  if (!row.value) return 0
-  row.value.classList.add('measuring')
-  const end = row.value.getBoundingClientRect().right
-  const gap = parseFloat(getComputedStyle(row.value).columnGap)
-  const ends = [...row.value.querySelectorAll('[data-action]')].map((button) => button.getBoundingClientRect().right)
-  const roomForMore = more.value!.getBoundingClientRect().width + gap
-  row.value.classList.remove('measuring')
-  const fits = (limit: number) => ends.filter((right) => right <= limit + 0.5).length
-  return fits(end) === ends.length ? ends.length : fits(end - roomForMore)
+const isShown = ({ id }: EntryAction) => !shown.value || shown.value.includes(id)
+
+function measureRow(element: HTMLElement) {
+  element.classList.add('measuring')
+  const widthOf = (item: Element) => item.getBoundingClientRect().width
+  const gap = parseFloat(getComputedStyle(element).columnGap)
+  const sizes = [...element.querySelectorAll('[data-action]')].map((button) => widthOf(button) + gap)
+  const size = { room: widthOf(element) + gap + 0.5, more: widthOf(more.value!) + gap, sizes }
+  element.classList.remove('measuring')
+  return size
+}
+
+/** The first action goes before Delete, and Delete before the others. */
+function findShown(element: HTMLElement) {
+  const { room, more: moreSize, sizes } = measureRow(element)
+  const all = actions.value.map(({ id }, index) => ({ id, size: sizes[index]! }))
+  if (all.reduce((total, { size }) => total + size, 0) <= room) return all.map(({ id }) => id)
+  const isDelete = ({ id }: { id: string }) => id === 'delete'
+  const [first, ...rest] = all
+  const found: EntryAction['id'][] = []
+  let left = room - moreSize
+  for (const action of [first!, ...rest.filter(isDelete), ...rest.filter((item) => !isDelete(item))]) {
+    if (action.size > left && isDelete(action)) continue
+    if (action.size > left) break
+    left -= action.size
+    found.push(action.id)
+  }
+  return found
 }
 
 function measure() {
   if (!row.value) return
   bar.value!.classList.remove('tight')
-  fitting.value = countFitting()
-  isTight.value = !fitting.value
+  shown.value = findShown(row.value)
+  isTight.value = !shown.value.length
   if (!isTight.value) return
   bar.value!.classList.add('tight')
-  fitting.value = countFitting()
+  shown.value = findShown(row.value)
 }
 
 const resized = new ResizeObserver(measure)
@@ -57,7 +75,7 @@ watch(actions, measure, { flush: 'post' })
 // --- More ----------------------------------------------------------------
 
 const isOpen = ref(false)
-const others = computed(() => actions.value.slice(fitting.value))
+const others = computed(() => actions.value.filter((action) => !isShown(action)))
 watch(() => others.value.length, (count) => {
   if (!count) isOpen.value = false
 })
@@ -98,11 +116,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed))
       </span>
       <div ref="row" class="row">
         <button
-          v-for="(action, index) in actions"
+          v-for="action in actions"
           :key="action.label"
           type="button"
           class="button"
-          :class="{ extra: index >= fitting, primary: action.isMain }"
+          :class="{ extra: !isShown(action), primary: action.isMain }"
           data-action
           :title="action.key"
           :aria-label="action.label"
