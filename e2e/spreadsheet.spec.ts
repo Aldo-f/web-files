@@ -56,7 +56,8 @@ test('a large spreadsheet is read apart from the page, and closing the file stop
   await expect(page.getByRole('table', { name: 'Budget' })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'large.xlsx', exact: true }).click()
-  await expect(page.getByRole('cell', { name: '500-20', exact: true })).toBeAttached()
+  // Reading it takes seconds on a busy PC, and this isn't about how fast it is.
+  await expect(page.getByRole('cell', { name: '500-20', exact: true })).toBeAttached({ timeout: 20_000 })
   await expect(page.getByText(/^Only the first 500 rows/)).toBeVisible()
   await expect.poll(() => page.workers().length).toBe(0)
 })
