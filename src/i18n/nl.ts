@@ -240,6 +240,18 @@ export const nl: Messages = {
   withoutPassword: 'Zonder het wachtwoord kan iedereen die de zip heeft de bestanden openen.',
   keepPassword: 'Wachtwoord behouden',
   saveWithoutPassword: 'Opslaan zonder wachtwoord',
+  protect: 'Beveiligen',
+  pdfNotOwner: 'Dit wachtwoord opent de pdf alleen. Vul het wachtwoord van de maker in om de pdf te wijzigen.',
+  pdfRestricted: 'Iedereen kan deze pdf openen, maar de maker staat zonder wachtwoord geen wijzigingen toe.',
+  pdfWithoutPassword: 'Zonder het wachtwoord kan iedereen die de pdf heeft hem openen.',
+  pdfWithoutLimits: 'Zonder het wachtwoord kan iedereen de pdf wijzigen.',
+  pdfHasPassword: 'Het bestand heeft een wachtwoord.',
+  pdfNoPassword: 'Het bestand heeft geen wachtwoord.',
+  pdfPasswordHelp: 'Je krijgt een kopie die alleen met dit wachtwoord opent. Het wachtwoord kan niet worden hersteld, dus schrijf het op.',
+  picturesWithoutPassword: 'Afbeeldingen zonder wachtwoord opslaan?',
+  picturesWithoutPasswordBody: 'De pdf heeft een wachtwoord, maar afbeeldingen kunnen er geen hebben. Iedereen die de afbeeldingen heeft, kan ze bekijken.',
+  protectedName: 'beveiligd',
+  withoutPasswordName: 'zonder wachtwoord',
   preparingDownload: 'Bezig met download voorbereiden',
   losesDot: (name) =>
     `De browser slaat dit op als ‘${name}’. Zet de punt terug, of download het als zip.`,
@@ -813,7 +825,7 @@ export const nl: Messages = {
   backupLarge: (name) =>
     `Er is geen back-up van ${name}, omdat het groter is dan 200 MB.`,
   backupSecret: (name, others) =>
-    `Er is geen back-up van ${name}${others ? ` en ${others} ${others === 1 ? 'ander bestand' : 'andere bestanden'}` : ''}, omdat de inhoud uit een archief met een wachtwoord komt en een back-up niet zo beschermd zou zijn. Als het tabblad of de pc stopt voordat je downloadt, ben je je wijzigingen kwijt.`,
+    `Er is geen back-up van ${name}${others ? ` en ${others} ${others === 1 ? 'ander bestand' : 'andere bestanden'}` : ''}, omdat de inhoud uit een bestand met een wachtwoord komt en een back-up niet zo beschermd zou zijn. Als het tabblad of de pc stopt voordat je downloadt, ben je je wijzigingen kwijt.`,
   backupFailed: (name) =>
     `Er is geen back-up van ${name}, omdat het de browser niet lukte.`,
   bringBackTitle: (count) => (count === 1 ? '1 bewerkt bestand terughalen?' : `${count} bewerkte bestanden terughalen?`),

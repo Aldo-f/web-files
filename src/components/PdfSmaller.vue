@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useFiles } from '@/composables/useFiles'
+import { choosePdfPassword } from '@/composables/usePdfPassword'
 import { mayBreakSignature } from '@/composables/useSignatureQuestion'
 import { locale, t } from '@/i18n'
 import { formatSize, splitName, withEnding } from '@/lib/names'
@@ -52,9 +53,11 @@ async function start() {
 async function save() {
   const { file, signed } = result.value!
   if (signed && !(await mayBreakSignature())) return
+  const protect = await choosePdfPassword(props.file)
+  if (!protect) return
   const suggestion = withEnding(splitName(props.file.name).base, ` - ${t.value.smallerName}.pdf`)
   saving.value = true
-  const isSaved = await savePdfCopy(suggestion, async (name) => new File([file], name, { type: file.type }), t.value.saveAsNewPdf)
+  const isSaved = await savePdfCopy(suggestion, async (name) => new File([file], name, { type: file.type }), protect, t.value.saveAsNewPdf)
   saving.value = false
   if (isSaved) dialog.value?.close()
 }

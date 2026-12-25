@@ -5,6 +5,7 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useAnnouncement } from '@/composables/useAnnouncement'
 import { useFiles } from '@/composables/useFiles'
+import { choosePdfPassword, inheritLock, maySaveAsPictures, unlocked } from '@/composables/usePdfPassword'
 import { mayBreakSignature } from '@/composables/useSignatureQuestion'
 import { t } from '@/i18n'
 import { giveFocus } from '@/lib/focus'
@@ -270,19 +271,23 @@ async function add(addition: Addition) {
   problem.value = null
   isWorking.value = true
   try {
-    const next = await addToEnd(base.value, props.file.name, addition)
+    // Only a PDF has the word that this looks for.
+    const added = addition instanceof File ? await unlocked(addition) : addition
+    if (!added || !active) return
+    const next = await addToEnd(base.value, props.file.name, added)
+    if (added instanceof File) inheritLock(props.file, added)
     const opened = await openPages(next)
     if (!active) return opened.close()
     const from = pdf.value!.count
-    const added = Array.from({ length: opened.count - from }, (_, index) => ({ index: from + index, turn: 0 }))
-    choices.value = choices.value.toSpliced(addPosition.value, 0, ...added)
+    const pages = Array.from({ length: opened.count - from }, (_, index) => ({ index: from + index, turn: 0 }))
+    choices.value = choices.value.toSpliced(addPosition.value, 0, ...pages)
     if (pdf.value !== untouched) pdf.value?.close()
     pdf.value = opened
     base.value = next
     // Another added page then goes after this one.
-    selected.value = new Set(added.map(({ index }) => index))
+    selected.value = new Set(pages.map(({ index }) => index))
     rangeStart = null
-    announce(t.value.pagesAdded(added.length))
+    announce(t.value.pagesAdded(pages.length))
   } catch (error) {
     const name = error instanceof PdfError && error.file
     problem.value = () => (name ? `${name}${t.value.colon}` : '') + explainError(error)
@@ -372,7 +377,9 @@ function closeResult() {
 async function saveBlackedOut() {
   const { file, isPart } = result.value!
   const suggestion = withEnding(splitName(props.file.name).base, ` - ${t.value.blackedOutName}.pdf`)
-  const isSaved = await savePdfCopy(suggestion, async (name) => new File([file], name, { type: file.type }))
+  const protect = await choosePdfPassword(props.file)
+  if (!protect) return
+  const isSaved = await savePdfCopy(suggestion, async (name) => new File([file], name, { type: file.type }), protect)
   if (!isSaved || !active) return
   result.value = null
   range.value = null
@@ -394,7 +401,9 @@ async function extract() {
   const { extractedPages, extractedCount } = t.value
   const ending = list.length > MAX_LIST ? extractedCount(chosen.length) : extractedPages(list)
   const suggestion = withEnding(splitName(props.file.name).base, ` - ${ending}.pdf`)
-  await savePdfCopy(suggestion, async (name) => extractPages(base.value, name, pages, [...withoutBoxes(), ...(await numbersFor(pages))]))
+  const protect = await choosePdfPassword(props.file)
+  if (!protect) return
+  await savePdfCopy(suggestion, async (name) => extractPages(base.value, name, pages, [...withoutBoxes(), ...(await numbersFor(pages))]), protect)
 }
 
 // --- Pictures ------------------------------------------------------------
@@ -411,6 +420,7 @@ async function saveAsPictures(type: PictureType, dotsPerInch: number) {
   const [file, pages, count] = [base.value, pagesToDraw.value, choices.value.length]
   const placed = [...stamps.value, ...(await numbersFor(choices.value))]
   const { base: name } = splitName(props.file.name)
+  if (!(await maySaveAsPictures(props.file))) return
   isSavingPictures.value = true
   await savePictures(name, pages.length, (signal) => picturesOf(file, name, pages, placed, { type, dotsPerInch, signal, count }))
   isSavingPictures.value = false
