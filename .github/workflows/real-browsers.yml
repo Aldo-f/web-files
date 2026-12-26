@@ -1,0 +1,50 @@
+name: Real browsers
+
+# Checks that the ordinary tests can't do. By hand, and when something here changes.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [e2e/real/**, .github/workflows/real-browsers.yml]
+
+permissions:
+  contents: read
+
+env:
+  SITE: http://localhost:4199/
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Safari, os: macos-latest, script: safari }
+          - { name: Kiosk, os: windows-latest, script: kiosk }
+          - { name: NVDA, os: windows-latest, script: nvda }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+      - if: matrix.script == 'safari'
+        run: sudo safaridriver --enable
+      # Only here, so nobody else has to install it.
+      - if: matrix.script == 'nvda'
+        run: |
+          npm install --no-save @guidepup/guidepup@0.41.1 @guidepup/setup@0.30.0
+          npx @guidepup/setup setup
+          npx @guidepup/setup install
+      - run: |
+          npx vite preview --port 4199 --strictPort &
+          for try in $(seq 30); do curl -sf -o /dev/null "$SITE" && break; sleep 1; done
+          node e2e/real/${{ matrix.script }}.mjs "$SITE"
