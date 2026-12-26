@@ -114,7 +114,8 @@ it('only shows a text where the browser blocks changes', async () => {
   await files.open(files.entries.value[0]!)
   const pane = mount(FilePane)
   const text = () => pane.element.querySelector('.editor .area')?.shadowRoot?.querySelector('.cm-content')
-  await vi.waitFor(() => expect(text()).toBeTruthy())
+  // The editor is loaded first, which takes long on a busy computer.
+  await vi.waitFor(() => expect(text()).toBeTruthy(), { timeout: 10_000 })
   expect(text()!.getAttribute('aria-readonly')).toBe('true')
   expect(pane.text()).toContain('doesn’t allow changes in this folder')
   expect(pane.text()).not.toContain('Save')

@@ -1,4 +1,4 @@
-import type { SevenZipModule } from '7z-wasm'
+import type { SevenZipModule } from '../../vendor/7-zip/7zz.js'
 import { blamesPassword, itemErrors, listedItems, type ItemError, type ListedItem } from './sevenZipLog'
 
 export interface UnpackRequest {
@@ -49,9 +49,7 @@ export async function unpack(
     log = []
     const all = [command, ...options, `-p${password}`, '-y', '-bd', '--', archive]
     try {
-      // It returns an exit code, although its types say otherwise.
-      const code = program.callMain(all) as unknown as number
-      return { code, text: log.join('\n') }
+      return { code: program.callMain(all), text: log.join('\n') }
     } catch (error) {
       // An uncaught error inside 7-Zip arrives as a number. That happens when file names are
       // encrypted and the password is missing or wrong.
@@ -96,8 +94,13 @@ export async function unpack(
     }
     const { files: found, folders } = collect(program, output)
     const files = failed.length ? onlyGood(found, items, failed) : found
-    const { linked, missing } = readLinks(items, files)
-    const all = [...files.filter(({ path }) => !linked.has(path.join('/'))), ...linked.values()]
+    const { linked, missing, refused } = readLinks(items, files)
+    const isLinkOnly = ({ path, file }: UnpackedFile) => {
+      const name = path.join('/')
+      // 7-Zip leaves an empty file for a link that points outside.
+      return linked.has(name) || (refused.has(name) && !file.size)
+    }
+    const all = [...files.filter((file) => !isLinkOnly(file)), ...linked.values()]
     if (all.reduce((sum, { file }) => sum + file.size, 0) > limit) return { status: 'large' }
     if (failed.length && !all.length) {
       return { status: failed.every(({ problem }) => problem === 'unsupported') ? 'unsupported' : 'damaged' }
@@ -175,6 +178,7 @@ function readLinks(items: ListedItem[], files: UnpackedFile[]) {
   const known = new Map(files.map(({ path, file }) => [path.join('/'), file]))
   const times = countPaths(items)
   const linked = new Map<string, UnpackedFile>()
+  const refused = new Set<string>()
   let missing = items.filter((item) => item.isSymbolicLink).length
   for (const item of items) {
     if (!item.sameAs) continue
@@ -184,6 +188,7 @@ function readLinks(items: ListedItem[], files: UnpackedFile[]) {
     const original = times.get(target) === 1 ? known.get(target) : undefined
     if (!original || !isSafe(item.path) || !isSafe(item.sameAs)) {
       missing++
+      if (times.get(path) === 1) refused.add(path)
       continue
     }
     const parts = path.split('/')
@@ -191,7 +196,7 @@ function readLinks(items: ListedItem[], files: UnpackedFile[]) {
     linked.set(path, { path: parts, file })
     known.set(path, file)
   }
-  return { linked, missing }
+  return { linked, missing, refused }
 }
 
 /**

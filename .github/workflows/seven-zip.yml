@@ -1,0 +1,47 @@
+name: 7-Zip
+
+on:
+  push:
+    branches: [main]
+    paths: [vendor/7-zip/**, .github/workflows/seven-zip.yml]
+  pull_request:
+    paths: [vendor/7-zip/**, .github/workflows/seven-zip.yml]
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Shows that the program in the repository really comes from the official source.
+  build:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          mkdir built
+          # Emscripten 4.0.10
+          docker run --rm -v "$PWD:/site" -w /site emscripten/emsdk@sha256:90b757eb11fa9a0e3ce4d2d9f76d932a56018e4accc37b5a28b2783751e60eb7 bash vendor/7-zip/build.sh /site/built
+          sha256sum built/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: 7-zip
+          path: built
+      - run: |
+          for file in 7zz.js 7zz.wasm; do cmp "built/$file" "vendor/7-zip/$file"; done
+
+  # Dependabot can't see this program, so a failed run is the warning.
+  newer:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          newest=$(gh api repos/ip7z/7zip/releases/latest --jq .tag_name)
+          used=$(sed -n 's/^VERSION=//p' vendor/7-zip/build.sh)
+          echo "In use: $used. Newest: $newest."
+          test "$used" = "$newest" || { echo "::error::7-Zip $newest is out. See vendor/7-zip/README.md"; exit 1; }
