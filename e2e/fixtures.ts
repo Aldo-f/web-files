@@ -1,4 +1,26 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect as baseExpect, type Locator, type Page } from '@playwright/test'
+
+/** The whole text of the text editor. Only the lines in view are on the page. */
+export const contentsOf = (editor: Locator) =>
+  editor.evaluate((element) => {
+    type Drawn = { root: { view: { state: { doc: { toString(): string } } } } }
+    return (element as unknown as { cmTile: Drawn }).cmTile.root.view.state.doc.toString()
+  })
+
+export const expect = baseExpect.extend({
+  /** As `toHaveValue`, for the text editor. */
+  async toHaveContents(editor: Locator, expected: string | RegExp, options?: { timeout?: number }) {
+    const text = baseExpect.poll(() => contentsOf(editor).catch(() => null), options)
+    const check = this.isNot ? text.not : text
+    let message = ''
+    try {
+      await (typeof expected === 'string' ? check.toBe(expected) : check.toMatch(expected))
+    } catch (error) {
+      message = (error as Error).message
+    }
+    return { pass: this.isNot ? !!message : !message, message: () => message }
+  },
+})
 
 /** Every test also fails on an error in the page, or a request to another site. */
 export const test = base.extend<{ problems: string[]; answersBackup: boolean }>({
@@ -71,5 +93,3 @@ export async function chooseAction(page: Page, name: string) {
   if (!(await action.isVisible())) await page.getByRole('button', { name: 'More', exact: true }).click()
   await action.click()
 }
-
-export { expect }

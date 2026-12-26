@@ -661,6 +661,10 @@ export const nl: Messages = {
   replaceAll: 'Alles vervangen',
   matchCase: 'Hoofdlettergevoelig',
   matchCount: (count) => (count === 1 ? '1 keer gevonden' : `${count} keer gevonden`),
+  manyMatches: (count) => `Meer dan ${count} keer gevonden`,
+  goToLine: 'Naar regel',
+  lineNumber: (lines) => `Regelnummer (1 tot ${lines})`,
+  wrapLines: 'Regels afbreken',
 
   // Editing images
   toolLabels: {

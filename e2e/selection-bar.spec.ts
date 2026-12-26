@@ -65,7 +65,7 @@ test('opening and closing a file moves nothing while files are ticked', async ({
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
       const before = await top(entry(page, 'a.txt'))
       await entry(page, 'a.txt').click()
-      await expect(page.locator('.editor textarea')).toBeVisible()
+      await expect(page.locator('.editor .cm-content')).toBeVisible()
       expect(await top(entry(page, 'a.txt')), `${language} ${size.width} open`).toBeCloseTo(before, 0)
       await page.locator('section header button').last().click()
       await expect(page.locator('section')).toHaveCount(0)

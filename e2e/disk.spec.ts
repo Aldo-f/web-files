@@ -319,7 +319,7 @@ for (const reason of ['Stop', 'withdrawing access'] as const) {
 
     await page.getByRole('button', { name: 'Opened files' }).first().click()
     await page.getByRole('button', { name: /^note\.txt/ }).click()
-    await expect(page.getByRole('textbox', { name: 'Contents of note.txt' })).toHaveValue('edited')
+    await expect(page.getByRole('textbox', { name: 'Contents of note.txt' })).toHaveContents('edited')
   })
 }
 

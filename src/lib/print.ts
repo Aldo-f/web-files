@@ -19,12 +19,18 @@ function printTables(table: HTMLTableElement): HTMLTableElement[] {
   return tables
 }
 
-/** A copy that shows everything. A text area and a drawing are empty or cut off when they are only copied. */
+const texts = new WeakMap<Element, () => string>()
+
+/** For an editor that only has the visible lines on the page. */
+export const setPrintText = (part: Element, text: () => string) => void texts.set(part, text)
+
+/** A copy that shows everything. An editor and a drawing are empty or cut off when they are only copied. */
 function copyOf(part: Element): Element[] {
-  if (part instanceof HTMLTextAreaElement) {
-    const text = document.createElement('pre')
-    text.textContent = part.value
-    return [text]
+  const text = texts.get(part)
+  if (text) {
+    const copy = document.createElement('pre')
+    copy.textContent = text()
+    return [copy]
   }
   if (part instanceof HTMLCanvasElement) {
     const copy = part.cloneNode() as HTMLCanvasElement

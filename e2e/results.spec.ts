@@ -72,7 +72,7 @@ test.describe('on a touch screen', () => {
     const show = message(page).getByRole('button', { name: 'Show folder' })
     await show.tap()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Keep editing' }).tap()
-    await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toHaveValue('edited')
+    await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toHaveContents('edited')
   })
 })
 

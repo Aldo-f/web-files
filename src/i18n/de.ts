@@ -661,6 +661,10 @@ export const de: Messages = {
   replaceAll: 'Alle ersetzen',
   matchCase: 'Groß-/Kleinschreibung beachten',
   matchCount: (count) => (count === 1 ? '1 Treffer' : `${count} Treffer`),
+  manyMatches: (count) => `Mehr als ${count} Treffer`,
+  goToLine: 'Gehe zu Zeile',
+  lineNumber: (lines) => `Zeilennummer (1 bis ${lines})`,
+  wrapLines: 'Zeilen umbrechen',
 
   // Editing images
   toolLabels: {

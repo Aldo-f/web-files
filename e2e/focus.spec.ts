@@ -265,7 +265,7 @@ for (const view of ['List', 'Thumbnails']) {
     await page.locator('[data-entry]').first().focus()
     await press(page, 'ArrowDown', 'Enter')
     // Reading this many files takes a while on a busy PC.
-    await expect(page.locator('.editor textarea')).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('.editor .cm-content')).toBeVisible({ timeout: 15_000 })
     const isInFile = () => page.evaluate(() => !!document.activeElement?.closest('section'))
     let tabs = 0
     while (!(await isInFile()) && tabs < 10) {
@@ -298,7 +298,7 @@ test('F6 goes from the opened file to its row, and stays a key of the browser el
   await expect(editor).toBeFocused()
   await page.keyboard.press('F6')
   await expect(row(page, 'b.txt')).toBeFocused()
-  await expect(editor).toHaveValue('new')
+  await expect(editor).toHaveContents('new')
 
   await page.setViewportSize({ width: 1000, height: 700 })
   await editor.focus()

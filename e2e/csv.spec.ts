@@ -22,9 +22,9 @@ test('a CSV is a table, and the text can still be edited', async ({ page }) => {
   await expect(notSaved).toBeVisible()
 
   await page.getByRole('button', { name: 'Text', exact: true }).click()
-  await expect(text).toHaveValue('name;price\n"Jansen; Piet";00123\nnew;12,50')
+  await expect(text).toHaveContents('name;price\n"Jansen; Piet";00123\nnew;12,50')
   await text.press('Control+z')
-  await expect(text).not.toHaveValue(/new;12,50$/)
+  await expect(text).not.toHaveContents(/new;12,50$/)
   await text.press('Control+y')
   await page.getByRole('button', { name: 'Table', exact: true }).click()
   await page.getByRole('button', { name: 'Table', exact: true }).press('Control+s')

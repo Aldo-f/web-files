@@ -59,7 +59,7 @@ const TEXT_EXTENSIONS = new Set(
 /** Text files whose whole name tells what they are, without a leading dot. */
 const TEXT_NAMES = new Set('gitignore env editorconfig npmrc readme license dockerfile makefile'.split(' '))
 
-export const TEXT_LIMIT = 512 * 1024
+export const TEXT_LIMIT = 10 * 1024 * 1024
 
 export function previewType(name: string): { kind: PreviewKind; mime: string } | null {
   const extension = extensionOf(name)

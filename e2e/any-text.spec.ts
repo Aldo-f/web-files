@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, openFiles, test, testFile } from './fixtures'
 
-const text = (page: Page) => page.locator('.editor textarea')
+const text = (page: Page) => page.locator('.editor .cm-content')
 const characterSet = (page: Page) => page.getByLabel('Character set')
 const RUSSIAN = new Uint8Array([0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2])
 
@@ -12,7 +12,7 @@ test.beforeEach(({ page }) => page.goto('./'))
 for (const name of ['README', 'party.ics', 'jane.vcf', 'notes.unknown']) {
   test(`shows the text in ${name}`, async ({ page }) => {
     await openFiles(page, testFile(name, 'BEGIN: hello'))
-    await expect(text(page)).toHaveValue('BEGIN: hello')
+    await expect(text(page)).toHaveContents('BEGIN: hello')
     await expect(characterSet(page)).toHaveCount(0)
   })
 }
@@ -27,7 +27,7 @@ test('shows a program as text or bytes only after a click', async ({ page }) => 
 
   await page.locator('[data-row]').getByRole('button', { name: /tool\.bin/ }).first().click()
   await page.getByRole('button', { name: 'Show as text' }).click()
-  await expect(text(page)).toHaveAttribute('readonly')
+  await expect(text(page)).toHaveAttribute('aria-readonly', 'true')
   await expect(page.getByText('This isn’t a text file, so you can only view it.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Edit as UTF-8' })).toHaveCount(0)
 })
@@ -37,7 +37,7 @@ test('reads an older file in the chosen character set, and saves it as UTF-8 aft
   await expect(characterSet(page)).toHaveValue('windows-1252')
   await characterSet(page).focus()
   await characterSet(page).selectOption('windows-1251')
-  await expect(text(page)).toHaveValue('Привет')
+  await expect(text(page)).toHaveContents('Привет')
   await expect(characterSet(page)).toBeFocused()
   const { violations } = await new AxeBuilder({ page }).analyze()
   expect(violations.map(({ id }) => id)).toEqual([])
@@ -47,7 +47,7 @@ test('reads an older file in the chosen character set, and saves it as UTF-8 aft
   await edit.click()
   await expect(question).toContainText('from windows-1251 to UTF-8')
   await question.getByRole('button', { name: 'Cancel' }).click()
-  await expect(text(page)).toHaveAttribute('readonly')
+  await expect(text(page)).toHaveAttribute('aria-readonly', 'true')
   await edit.click()
   await question.getByRole('button', { name: 'Edit as UTF-8' }).click()
   await expect(characterSet(page)).toHaveCount(0)

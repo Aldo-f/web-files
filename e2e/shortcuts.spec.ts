@@ -27,7 +27,7 @@ for (const [language, letters] of Object.entries(KEYBOARDS)) {
     const press = (target: string, letter: keyof typeof letters) =>
       page.locator(target).evaluate(
         (element, [key, code]) =>
-          element.dispatchEvent(new KeyboardEvent('keydown', { key, code, ctrlKey: true, bubbles: true, cancelable: true })),
+          element.dispatchEvent(new KeyboardEvent('keydown', { key, code, ctrlKey: true, bubbles: true, composed: true, cancelable: true })),
         [letters[letter], `Key${letter.toUpperCase()}`],
       )
     await page.goto('./')
@@ -39,13 +39,13 @@ for (const [language, letters] of Object.entries(KEYBOARDS)) {
     await page.getByRole('button', { name: 'notes.txt', exact: true }).click()
     const editor = page.getByRole('textbox', { name: 'Contents of notes.txt' })
     await editor.fill('new')
-    expect(await press('.editor textarea', 'z')).toBe(false)
-    await expect(editor).toHaveValue('old')
-    expect(await press('.editor textarea', 'y')).toBe(false)
-    await expect(editor).toHaveValue('new')
-    expect(await press('.editor textarea', 's')).toBe(false)
+    expect(await press('.editor .cm-content', 'z')).toBe(false)
+    await expect(editor).toHaveContents('old')
+    expect(await press('.editor .cm-content', 'y')).toBe(false)
+    await expect(editor).toHaveContents('new')
+    expect(await press('.editor .cm-content', 's')).toBe(false)
     await expect(page.getByText('Saved notes.txt in the working copy.')).toBeVisible()
-    expect(await press('.editor textarea', 'f')).toBe(false)
+    expect(await press('.editor .cm-content', 'f')).toBe(false)
     await expect(page.getByRole('textbox', { name: 'Find' })).toBeFocused()
   })
 }

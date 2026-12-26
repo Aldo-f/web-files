@@ -48,7 +48,7 @@ test('a new zip gets a password, in 7-Zip and in this app', async ({ page }) => 
   await expect(page.getByText('This password is wrong.')).toBeVisible()
   await typed.fill('Code 1')
   await typed.press('Enter')
-  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveValue('secret')
+  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveContents('secret')
 
   await page.getByRole('checkbox', { name: 'Select a.txt' }).check()
   await chooseAction(page, 'Create zip')

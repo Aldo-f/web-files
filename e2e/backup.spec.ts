@@ -6,7 +6,7 @@ test.use({ answersBackup: false })
 
 async function edit(page: Page, name: string, content: string) {
   await openFiles(page, testFile(name, 'old'))
-  await page.locator('.editor textarea').fill(content)
+  await page.locator('.editor .cm-content').fill(content)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
 }
 
@@ -95,7 +95,7 @@ test('edited files of every tab come back after a crash', async ({ context, brow
     expect(offered.join()).toMatch(/notes\.txt/)
   }).toPass({ timeout: 20_000 })
   await page.locator('[data-entry]').filter({ hasText: 'answers.txt' }).click()
-  await expect(page.locator('.editor textarea')).toHaveValue('my answers')
+  await expect(page.locator('.editor .cm-content')).toHaveContents('my answers')
   expect(await stored(page)).toContain('my answers')
 })
 
@@ -136,7 +136,7 @@ test('what comes out of a zip with a password is not kept, and the app says so',
   await page.getByRole('navigation', { name: 'Path' }).getByRole('button', { name: 'Opened files' }).click()
   await page.locator('[data-entry]').filter({ hasText: /locked(?!\.zip)/ }).click()
   await page.locator('[data-entry]').filter({ hasText: 'grades.txt' }).click()
-  await page.locator('.editor textarea').fill('secret grades, edited')
+  await page.locator('.editor .cm-content').fill('secret grades, edited')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved grades.txt in the working copy.')).toBeVisible()
   await expect(warning).toBeVisible()
@@ -172,7 +172,7 @@ test('on a shared PC nothing of a file is kept', async ({ page }) => {
   await page.goto('./')
   await edit(page, 'answers.txt', 'my answers')
   await page.getByRole('button', { name: 'No, shared PC' }).click()
-  await page.locator('.editor textarea').fill('more')
+  await page.locator('.editor .cm-content').fill('more')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved answers.txt in the working copy.')).toBeVisible()
   expect(await stored(page)).toEqual(['web-files-backup', 'no', 'web-files'])

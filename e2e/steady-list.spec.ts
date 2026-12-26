@@ -55,7 +55,7 @@ test('the list stays in place after all suspicious files are shown', async ({ pa
   const row = page.locator('[data-entry]').filter({ hasText: 'a.txt' })
   const before = (await row.boundingBox())!.y
   await row.click()
-  await expect(page.locator('.editor textarea')).toBeVisible()
+  await expect(page.locator('.editor .cm-content')).toBeVisible()
   expect((await row.boundingBox())!.y).toBeCloseTo(before, 0)
 })
 
@@ -120,7 +120,7 @@ for (const [place, open] of Object.entries(PLACES)) {
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
         const before = await top()
         await row.click()
-        await expect(page.locator('.editor textarea')).toBeVisible()
+        await expect(page.locator('.editor .cm-content')).toBeVisible()
         expect(await top(), `${language} ${size.width} open`).toBeCloseTo(before, 0)
         await page.locator('section header button').last().click()
         await expect(page.locator('section')).toHaveCount(0)

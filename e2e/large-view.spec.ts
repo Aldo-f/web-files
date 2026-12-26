@@ -44,7 +44,7 @@ test('goes to the previous and next file in the order of the list', async ({ pag
   await button(page, 'Next file').click()
   await expect(title(page)).toContainText('c.txt')
   await expect(button(page, 'Next file')).toBeFocused()
-  await page.locator('.editor textarea').fill('new')
+  await page.locator('.editor .cm-content').fill('new')
   await button(page, 'Next file').click()
   // Nothing that was typed is lost without a question.
   await page.getByRole('alertdialog').getByRole('button', { name: 'Keep editing' }).click()

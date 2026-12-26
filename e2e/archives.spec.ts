@@ -22,5 +22,5 @@ test('an e-book opens as an archive when that is asked', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Select book.epub' }).check()
   await chooseAction(page, 'Open as archive')
   await page.getByRole('button', { name: 'chapter.txt', exact: true }).click()
-  await expect(page.getByRole('textbox', { name: 'Contents of chapter.txt' })).toHaveValue('Once upon a time')
+  await expect(page.getByRole('textbox', { name: 'Contents of chapter.txt' })).toHaveContents('Once upon a time')
 })

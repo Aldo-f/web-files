@@ -51,7 +51,7 @@ async function edit(page: Page, name: string, text: string) {
 
 async function expectText(page: Page, row: string, name: string, text: string) {
   await page.getByRole('button', { name: row, exact: true }).click()
-  await expect(page.getByRole('textbox', { name: `Contents of ${name}` })).toHaveValue(text)
+  await expect(page.getByRole('textbox', { name: `Contents of ${name}` })).toHaveContents(text)
 }
 
 async function sendTo(page: Page, name: string, action: 'Extract' | 'Copy to', confirm: string) {
@@ -114,7 +114,7 @@ test('keeps a copy when its original is replaced', async ({ page }, info) => {
   const path = info.outputPath('doc.txt')
   await writeFile(path, 'old')
   await openOriginal(page, path)
-  await expect(page.getByRole('textbox', { name: 'Contents of doc.txt' })).toHaveValue('old')
+  await expect(page.getByRole('textbox', { name: 'Contents of doc.txt' })).toHaveContents('old')
   await sendTo(page, 'doc.txt', 'Copy to', 'Copy to Opened files')
   await expect(page.getByRole('button', { name: 'doc (2).txt', exact: true })).toBeVisible()
   // The copy is selected now, and its original no longer.

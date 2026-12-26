@@ -288,7 +288,7 @@ const undoLabel = computed(() => {
   return label ? `${label} (${t.value.undoKeys})` : t.value.undo
 })
 
-const TEXT_FIELDS = 'textarea, select, [contenteditable], input:not([type=checkbox], [type=radio], [type=button])'
+const TEXT_FIELDS = 'textarea, select, [contenteditable], [data-text-field], input:not([type=checkbox], [type=radio], [type=button])'
 
 function undoWithKeys(event: KeyboardEvent) {
   if (event.defaultPrevented || event.shiftKey || !isShortcut(event, 'z')) return
