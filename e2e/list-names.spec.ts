@@ -100,7 +100,7 @@ test('a changed file keeps its ending next to the mark', async ({ page }) => {
   await page.locator('[data-entry]').filter({ hasText: name }).click()
   await page.getByRole('textbox', { name: 'Contents of' }).fill('new')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('button', { name: 'Close file' }).click()
+  await page.getByRole('button', { name: 'Back to Opened files' }).click()
   await expect(page.locator('.list .edited')).toBeVisible()
   // The mark is longer in German.
   await page.locator('.edited').evaluate((mark) => (mark.textContent = 'Nicht heruntergeladen'))

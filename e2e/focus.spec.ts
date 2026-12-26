@@ -70,7 +70,7 @@ for (const width of [1366, 640]) {
     await press(page, 'ArrowDown', 'Enter')
     await expect(page.getByRole('textbox', { name: 'Contents of b.txt' })).toBeVisible()
     if (width === 640) await expect(page.getByRole('heading', { name: /^b\.txt/ })).toBeFocused()
-    await page.getByRole('button', { name: 'Close file' }).press('Enter')
+    await page.getByRole('button', { name: width === 640 ? 'Back to Opened files' : 'Close file' }).press('Enter')
     await expect(row(page, 'b.txt')).toBeFocused()
   })
 }
@@ -329,6 +329,6 @@ test('focus moves into an opened file and back at 1023 px', async ({ page }) => 
   await openList(page, 'a.txt', 'b.txt')
   await press(page, 'ArrowDown', 'Enter')
   await expect(page.getByRole('heading', { name: /^b\.txt/ })).toBeFocused()
-  await page.getByRole('button', { name: 'Close file' }).press('Enter')
+  await page.getByRole('button', { name: 'Back to Opened files' }).press('Enter')
   await expect(row(page, 'b.txt')).toBeFocused()
 })

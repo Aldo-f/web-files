@@ -122,6 +122,7 @@ export const nl: Messages = {
   // Open file
   close: 'Sluiten',
   closeFile: 'Bestand sluiten',
+  backTo: (name: string) => `Terug naar ${name}`,
   save: 'Opslaan',
   saving: 'Bezig met opslaan…',
   notSaved: 'Nog niet opgeslagen',

@@ -121,6 +121,7 @@ export const de: Messages = {
   // Open file
   close: 'Schließen',
   closeFile: 'Datei schließen',
+  backTo: (name: string) => `Zurück zu ${name}`,
   save: 'Speichern',
   saving: 'Wird gespeichert…',
   notSaved: 'Noch nicht gespeichert',

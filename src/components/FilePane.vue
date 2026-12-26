@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Download, Maximize2, Minimize2, TextCursorInput, Save, Printer, Trash2, X } from '@lucide/vue'
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, Maximize2, Minimize2, TextCursorInput, Save, Printer, Trash2, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useDialogs } from '@/composables/useDialogs'
 import { useFiles } from '@/composables/useFiles'
@@ -53,7 +53,9 @@ type Preview =
   | { kind: 'mail'; mail: Mail; shown: MailHtml | null; attachments: FileEntry[] }
 
 defineProps<{ blocked?: boolean }>()
-const { opened, here, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, open, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems, saveJpg, inTrash } = useFiles()
+const { opened, here, path, openedIsOutdated, showsContents, current: location, archive, editorChanged, closeFile, open, rename, saveFile, saveOpened, makeOpened, isBlocked, isJustSaved, downloadItems, saveJpg, inTrash } = useFiles()
+/** The folder the file is shown in, named as its heading is. */
+const backToName = computed(() => ((path.value.length > 1 ? here.value : location.value)?.name ?? ''))
 
 const { ask } = useDialogs()
 const { neighbors } = useListOrder()
@@ -341,6 +343,9 @@ defineExpose({ focusTitle: () => title.value?.focus() })
 <template>
   <section v-if="opened" aria-labelledby="pane-title">
     <header>
+      <button type="button" class="button back" :aria-label="t.backTo(backToName)" @click="closeFile">
+        <ArrowLeft aria-hidden="true" /><FileName :name="backToName" />
+      </button>
       <h2 id="pane-title" ref="title" tabindex="-1">
         <FileName :name="opened.name" />
         <small v-if="opened.size !== null">{{ formatSize(opened.size) }}</small>
@@ -367,7 +372,7 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         <button type="button" class="icon-button" :title="isLarge ? t.showList : t.largeView" :aria-label="isLarge ? t.showList : t.largeView" @click="isLarge = !isLarge">
           <component :is="isLarge ? Minimize2 : Maximize2" aria-hidden="true" />
         </button>
-        <button type="button" class="icon-button" :title="t.close" :aria-label="t.closeFile" @click="closeFile">
+        <button type="button" class="icon-button close" :title="t.close" :aria-label="t.closeFile" @click="closeFile">
           <X aria-hidden="true" />
         </button>
       </div>
@@ -509,6 +514,13 @@ header,
   overflow-y: auto;
 }
 
+.back { display: none; }
+@media (max-width: 64rem) {
+  .back { display: inline-flex; align-items: center; gap: 0.375rem; max-width: min(100%, 16rem); margin-inline-end: 0.5rem; }
+  .back svg { flex: none; }
+  .back bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .close { display: none; }
+}
 header {
   display: flex;
   flex-wrap: wrap;

@@ -121,6 +121,7 @@ export const en = {
   // Open file
   close: 'Close',
   closeFile: 'Close file',
+  backTo: (name: string) => `Back to ${name}`,
   save: 'Save',
   saving: 'Saving…',
   notSaved: 'Not saved yet',

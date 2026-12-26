@@ -172,3 +172,56 @@ test('Back closes a PDF in one step', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Edit pages' })).toBeHidden()
   await expect(heading(page, 'Opened files')).toBeAttached()
 })
+
+for (const width of [390, 911, 1024]) {
+  test(`shows a back button instead of the close button at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await openFolder(page)
+    await row(page, 'deep.txt').click()
+    await expect(field(page, 'deep.txt')).toHaveValue('deep')
+    await expect(page.getByRole('button', { name: 'Close file' })).toBeHidden()
+    const backButton = page.getByRole('button', { name: 'Back to Folder', exact: true })
+    await expect(backButton).toBeVisible()
+    await expect(backButton).toHaveText('Folder')
+    await backButton.click()
+    await expect(field(page, 'deep.txt')).toBeHidden()
+    await expect(row(page, 'deep.txt')).toBeVisible()
+  })
+}
+
+test('keeps the close button instead of the back button on a wide screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await openFolder(page)
+  await row(page, 'deep.txt').click()
+  await expect(page.getByRole('button', { name: 'Close file' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Back to Folder', exact: true })).toBeHidden()
+})
+
+test('the back button asks about unsaved text, and returns to the same row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await openFolder(page)
+  await row(page, 'deep.txt').click()
+  await field(page, 'deep.txt').fill('typed')
+  const backButton = page.getByRole('button', { name: 'Back to Folder', exact: true })
+  await backButton.click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(field(page, 'deep.txt')).toHaveValue('typed')
+  await backButton.click()
+  await dialog.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(field(page, 'deep.txt')).toBeHidden()
+  await expect(row(page, 'deep.txt')).toBeVisible()
+})
+
+test('a long folder name in the back button keeps the page in view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  const folder = 'Tax return 2025 documents and attachments from the accountant final'
+  await openFiles(page, testFile('box.tar', makeTar([[`${folder}/deep.txt`, 'deep']])), testFile('loose.txt', 'loose'))
+  await row(page, 'box.tar').click()
+  await row(page, folder).click()
+  await row(page, 'deep.txt').click()
+  await expect(page.getByRole('button', { name: `Back to ${folder}`, exact: true })).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
