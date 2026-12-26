@@ -102,11 +102,14 @@ const PICTURE = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 )
+/** Storing a new version takes seconds on a busy computer. */
+const STORING = { timeout: 15_000 }
 const MESSAGE = 'A part of Web Files can’t be loaded.'
 
 test('a tab from before two updates says so, and keeps its work', async ({ page, context, site, address }) => {
+  test.slow()
   await visit(page, address)
-  await expect.poll(() => versions(page)).toEqual(['1'])
+  await expect.poll(() => versions(page), STORING).toEqual(['1'])
   await openFiles(page, testFile('notes.txt', 'old'))
   await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('new')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -115,7 +118,7 @@ test('a tab from before two updates says so, and keeps its work', async ({ page,
     site.publish(version)
     const visitor = await context.newPage()
     await visit(visitor, address)
-    await expect.poll(() => versions(visitor)).toEqual([String(version - 1), String(version)])
+    await expect.poll(() => versions(visitor), STORING).toEqual([String(version - 1), String(version)])
   }
 
   const pdf = await PDFDocument.create()
@@ -160,7 +163,7 @@ test('a tab without its text editor says so', async ({ page, site, address }) =>
 
 test('a failed update leaves the stored versions alone', async ({ page, context, site, address }) => {
   await visit(page, address)
-  await expect.poll(() => versions(page)).toEqual(['1'])
+  await expect.poll(() => versions(page), STORING).toEqual(['1'])
   const before = await stored(page)
 
   site.publish(2, 'favicon.svg')
@@ -178,17 +181,17 @@ test('a failed update leaves the stored versions alone', async ({ page, context,
   site.publish(3)
   const visitor = await context.newPage()
   await visit(visitor, address)
-  await expect.poll(() => versions(visitor)).toEqual(['1', '3'])
+  await expect.poll(() => versions(visitor), STORING).toEqual(['1', '3'])
 })
 
 test('another copy on the same address keeps working offline', async ({ page, context, site, address }) => {
   await visit(page, `${address}copy-a/`)
-  await expect.poll(() => versions(page)).toEqual(['1'])
+  await expect.poll(() => versions(page), STORING).toEqual(['1'])
   for (const version of [1, 2, 3]) {
     site.publish(version, '', '/copy-b/')
     const visitor = await context.newPage()
     await visit(visitor, `${address}copy-b/`)
-    await expect.poll(() => versions(visitor)).toContain(String(version))
+    await expect.poll(() => versions(visitor), STORING).toContain(String(version))
     // Only then are old versions removed.
     const isActive = () =>
       visitor.evaluate(async () => (await navigator.serviceWorker.ready).active?.state === 'activated')

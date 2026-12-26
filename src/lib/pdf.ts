@@ -2,7 +2,8 @@ import type {
   PDFContext, PDFDocument, PDFFont, PDFImage, PDFObject, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef,
 } from 'pdf-lib'
 import { HeicError, heicToJpeg, isHeic } from './heic'
-import { densityOf, imageTurn, isPng, withoutDetails } from './imageHead'
+import { isTiff, readTiff, TiffError } from './tiff'
+import { densityOf, type Density, imageTurn, isPng, withoutDetails } from './imageHead'
 import { extensionOf, splitName } from './names'
 import { JPG_ENDINGS } from './preview'
 import { drawAnswers } from './pdfAnswers'
@@ -86,7 +87,7 @@ const PDF_TYPE = 'application/pdf'
 const POINTS_PER_PIXEL = 72 / 96
 export const MAX_PAGE_SIDE = 14_400
 
-const PICTURES = new Set([...JPG_ENDINGS, 'png', 'heic', 'heif'])
+const PICTURES = new Set([...JPG_ENDINGS, 'png', 'heic', 'heif', 'tif', 'tiff'])
 export const isPdf = (name: string) => extensionOf(name) === 'pdf'
 export const fitsInPdf = (name: string) => isPdf(name) || PICTURES.has(extensionOf(name))
 
@@ -243,8 +244,7 @@ const A4 = { short: 595.28, long: 841.89 }
 export type PageSize = 'a4' | 'image'
 
 /** The size of a picture in points, and of its page. */
-function measure(bytes: Uint8Array, image: { width: number; height: number }, pageSize: PageSize) {
-  const density = densityOf(bytes)
+function measure(image: { width: number; height: number }, pageSize: PageSize, density: Density | null) {
   const [perPixel, perRow] = density ? [72 / density.across, 72 / density.down] : [POINTS_PER_PIXEL, POINTS_PER_PIXEL]
   const real = { width: image.width * perPixel, height: image.height * perRow }
   const isWide = real.width > real.height
@@ -262,13 +262,25 @@ const fromHeic = (file: Blob) =>
     throw error instanceof HeicError ? new PdfError('image') : error
   })
 
-export async function appendImage(lib: Library, target: PDFDocument, file: Blob, pageSize: PageSize, turn = 0) {
+/** Every page of a scan. The file tells how large they are on paper. */
+async function appendTiff(lib: Library, target: PDFDocument, file: Blob, pageSize: PageSize, turn = 0, signal?: AbortSignal) {
+  for (let page = 0, count = 1; page < count; page++) {
+    signal?.throwIfAborted()
+    const read = await readTiff({ file, page }).catch((error: unknown) => {
+      throw error instanceof TiffError ? new PdfError('image') : error
+    })
+    count = read.count
+    await appendImage(lib, target, read.blob, pageSize, turn, read.density)
+  }
+}
+
+export async function appendImage(lib: Library, target: PDFDocument, file: Blob, pageSize: PageSize, turn = 0, density?: Density | null) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   // The contents decide, because names are sometimes wrong.
   const image = await (isPng(bytes) ? target.embedPng(bytes) : target.embedJpg(withoutDetails(bytes))).catch(() => {
     throw new PdfError('image')
   })
-  const { size, page: sheet } = measure(bytes, image, pageSize)
+  const { size, page: sheet } = measure(image, pageSize, density ?? densityOf(bytes))
   const page = target.addPage([sheet.width, sheet.height])
   page.drawImage(image, { ...size, x: (sheet.width - size.width) / 2, y: (sheet.height - size.height) / 2 })
   page.setRotation(lib.degrees(quarterTurns(imageTurn(bytes) + turn) * 90))
@@ -333,7 +345,8 @@ export async function combine(
         const doc = await openComplete(lib, file, source.name, options)
         await drawAnswers(lib, doc)
         pdfs.push(appendPages(lib, target, doc))
-      } else await appendImage(lib, target, isHeic(source.name) ? await fromHeic(file) : file, pageSize, source.turn)
+      } else if (isTiff(source.name)) await appendTiff(lib, target, file, pageSize, source.turn, signal)
+      else await appendImage(lib, target, isHeic(source.name) ? await fromHeic(file) : file, pageSize, source.turn)
     } catch (error) {
       throw error instanceof PdfError ? new PdfError(error.problem, source.name) : error
     }

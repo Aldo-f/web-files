@@ -22,6 +22,9 @@ const TYPES: Record<string, [PreviewKind, string]> = {
   // Shown as a JPG that is made of it. See heic.ts.
   heic: ['image', 'image/heic'],
   heif: ['image', 'image/heic'],
+  // The same, for each page. See tiff.ts.
+  tif: ['image', 'image/tiff'],
+  tiff: ['image', 'image/tiff'],
   mp4: ['video', 'video/mp4'],
   m4v: ['video', 'video/mp4'],
   webm: ['video', 'video/webm'],

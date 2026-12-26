@@ -2223,8 +2223,11 @@ const addPdf = (typed: string, sources: TrackedFile[], make: MakeFile, more?: ()
   addMade(withPdfEnding(typed), t.value.creatingPdf, sources, make, more, opens)
 
 /** Puts a JPG next to the photo that it is made of. */
-const saveJpg = (photo: FileEntry, jpeg: Blob) =>
-  addMade(`${splitName(photo.name).base}.jpg`, t.value.savingJpg, [photo], async (name) => new File([jpeg], name))
+const saveJpg = (photo: FileEntry, jpeg: Blob | (() => Promise<Blob>), page?: number) => {
+  const { base } = splitName(photo.name)
+  const name = `${page ? t.value.pageOfScan(base, page) : base}.jpg`
+  return addMade(name, t.value.savingJpg, [photo], async (free) => new File([jpeg instanceof Blob ? jpeg : await jpeg()], free))
+}
 
 async function addMade(
   name: string,

@@ -75,7 +75,7 @@ const TYPE_NAMES: Record<Type, string> = {
 const EXPECTED: Record<string, Type[]> = {
   pdf: ['pdf'],
   ...Object.fromEntries(JPG_ENDINGS.map((ending) => [ending, ['jpg'] as Type[]])),
-  png: ['png'], gif: ['gif'], webp: [], bmp: [], heic: [], heif: [],
+  png: ['png'], gif: ['gif'], webp: [], bmp: [], heic: [], heif: [], tif: [], tiff: [],
   zip: ['zip'], rar: ['rar'], '7z': ['7z'], gz: ['gz'], tgz: ['gz'],
   // Office wraps documents with a password in the older container format.
   docx: ['zip', 'ole'], xlsx: ['zip', 'ole'], pptx: ['zip', 'ole'],
