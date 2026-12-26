@@ -1,5 +1,5 @@
-// The keys for a file that was just clicked, in the real Safari on a Mac. Safari doesn't give focus
-// to a button that is clicked, and no other browser does that. Needs `safaridriver --enable`.
+// The keys for a file that was just clicked, in the real Safari on a Mac. Safari didn't always give
+// focus to a button that is clicked, and no other browser does that. Needs `safaridriver --enable`.
 import { spawn } from 'node:child_process'
 import { check, finish, note, until } from './report.mjs'
 
@@ -48,40 +48,57 @@ try {
   // A page can't answer the window of the Mac that asks for files.
   await run(`
     const files = new DataTransfer()
-    for (const name of ['a', 'b', 'c', 'd']) files.items.add(new File([name], name + '.txt'))
+    for (const name of ['a', 'b', 'c', 'd', 'e']) files.items.add(new File([name], name + '.txt'))
     const input = document.querySelector('input[type=file]')
     input.files = files.files
     input.dispatchEvent(new Event('change', { bubbles: true }))
   `)
-  await until(async () => (await names()).length === 4)
+  await until(async () => (await names()).length === 5)
   const order = await names()
   note(`Files: ${order.join(', ')}`)
   const click = async (index) => pointAt((await find('[data-entry]'))[index])
 
+  /** What the older Safari of the report did: the list has focus after a click, and not the button. */
+  const focusList = () => run(`
+    const list = document.querySelector('[data-entry]').closest('[tabindex="-1"]')
+    list.focus()
+    return document.activeElement === list
+  `)
+
   await click(1)
   note(`Focus after a click on the second file: ${await focused()}`)
-  await press(KEYS.F2)
-  check('F2 after a click asks for a new name', await until(isRenaming))
-  const suggested = await run(`return document.querySelector('dialog[open] input')?.value`)
-  check('It is about the file that was clicked', !!suggested && order[1].endsWith(suggested), suggested)
-  await press(KEYS.Escape)
-  await until(async () => !(await isRenaming()))
+  for (const [where, prepare] of [['after a click', () => true], ['with focus on the list', focusList]]) {
+    const before = await names()
+    const clickAndPrepare = async (index) => {
+      await click(index)
+      return prepare()
+    }
 
-  await click(1)
-  await press(KEYS.ArrowDown)
-  check('The arrow goes on from the file that was clicked', await until(async () => (await focused()) === order[2]), await focused())
+    check(`${where}: the file was clicked`, await clickAndPrepare(1))
+    await press(KEYS.F2)
+    check(`${where}: F2 asks for a new name`, await until(isRenaming))
+    const suggested = await run(`return document.querySelector('dialog[open] input')?.value`)
+    check(`${where}: it is about that file`, !!suggested && before[1].endsWith(suggested), suggested)
+    await press(KEYS.Escape)
+    await until(async () => !(await isRenaming()))
 
-  const box = (await find('[data-row] input[type=checkbox]'))[1]
-  await pointAt(box)
-  await press(KEYS.ArrowDown)
-  check('Also after a click on its checkbox', await until(async () => (await focused()) === order[2]), await focused())
-  await pointAt(box)
+    await clickAndPrepare(1)
+    await press(KEYS.ArrowDown)
+    check(`${where}: the arrow goes on from that file`, await until(async () => (await focused()) === before[2]), await focused())
 
-  await click(1)
-  await press(KEYS.Delete)
-  const isGone = await until(async () => (await names()).length === order.length - 1)
-  const left = await names()
-  check('Delete removes the file that was clicked, and no other', isGone && !left.includes(order[1]), left.join(', '))
+    const box = (await find('[data-row] input[type=checkbox]'))[1]
+    await pointAt(box)
+    await prepare()
+    await press(KEYS.ArrowDown)
+    check(`${where}: also from its checkbox`, await until(async () => (await focused()) === before[2]), await focused())
+    await pointAt(box)
+
+    await clickAndPrepare(1)
+    await press(KEYS.Delete)
+    const isGone = await until(async () => (await names()).length === before.length - 1)
+    const left = await names()
+    check(`${where}: Delete removes that file and no other`, isGone && !left.includes(before[1]), left.join(', '))
+  }
 } catch (error) {
   check('The check could be done', false, error.message)
 } finally {
