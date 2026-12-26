@@ -22,7 +22,10 @@ for (const channel of ['msedge', 'chrome']) {
   const links = await page.locator('a[href]').evaluateAll((all) => all.filter((link) => link.checkVisibility()).map((link) => link.href))
   check(`${channel}: a kiosk has no links to another page`, !links.length, links.join(', '))
   check(`${channel}: the address is shown as text`, await page.getByText('https://github.com/KobeBrandt/web-files').isVisible())
-  for (const button of await page.getByRole('button', { name: /^Copy address/ }).all()) await button.click()
+  // After a click it is called "Copied", so not by name.
+  const buttons = await page.locator('.full-screen').getByRole('button').all()
+  for (const button of buttons) await button.click()
+  check(`${channel}: every address has a button to copy it`, buttons.length === 2)
   check(`${channel}: the app is still the only page`, kiosk.pages().length === 1 && page.url() === address, page.url())
   await kiosk.close()
 

@@ -63,7 +63,7 @@ try {
   await press(KEYS.F2)
   check('F2 after a click asks for a new name', await until(isRenaming))
   const suggested = await run(`return document.querySelector('dialog[open] input')?.value`)
-  check('It is about the file that was clicked', !!suggested && order[1].startsWith(suggested), suggested)
+  check('It is about the file that was clicked', !!suggested && order[1].endsWith(suggested), suggested)
   await press(KEYS.Escape)
   await until(async () => !(await isRenaming()))
 
