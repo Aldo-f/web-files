@@ -47,7 +47,7 @@ test('checks SHA-256 without WebAssembly, and explains why MD5 is not possible',
   await page.addInitScript('delete window.WebAssembly')
   await page.goto('./')
   await openFiles(page, testFile('a.txt', 'abc'))
-  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveValue('abc')
+  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveContents('abc')
   await page.getByText('Check that a download is intact').click()
   const field = page.getByRole('textbox', { name: 'Code from the website' })
   await field.fill('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
@@ -60,7 +60,7 @@ test('finds the file in a pasted list of checksums', async ({ page }) => {
   const line = (name: string) => `${createHash('sha256').update(name).digest('hex')}  ${name}\n`
   await openFiles(page, testFile('two.txt', 'two.txt'))
   // The contents move the checksum down when they appear, so a click before that can miss.
-  await expect(page.getByRole('textbox', { name: 'Contents of two.txt' })).toHaveValue('two.txt')
+  await expect(page.getByRole('textbox', { name: 'Contents of two.txt' })).toHaveContents('two.txt')
   await page.getByText('Check that a download is intact').click()
   const field = page.getByRole('textbox', { name: 'Code from the website' })
   await expect(field).toHaveAccessibleDescription(/^Some websites show a long code \(checksum\)/)
@@ -75,7 +75,7 @@ test('finds the file in a pasted list of checksums', async ({ page }) => {
 test('edits a text file and downloads the result', async ({ page }) => {
   await openFiles(page, testFile('notes.txt', 'old text'))
   const editor = page.getByRole('textbox', { name: 'Contents of notes.txt' })
-  await expect(editor).toHaveValue('old text')
+  await expect(editor).toHaveContents('old text')
   await editor.fill('new text')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved notes.txt in the working copy.')).toBeVisible()
@@ -146,7 +146,7 @@ test('asks again after a wrong password for an older zip', async ({ page }) => {
   await expect(page.getByText('This password is wrong, or the archive is damaged.')).toBeVisible()
   await password.fill('pass')
   await password.press('Enter')
-  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveValue(/^secret/)
+  await expect(page.getByRole('textbox', { name: 'Contents of a.txt' })).toHaveContents(/^secret/)
 })
 
 test('shows that it checks the password of a large older zip, and can stop', async ({ page }, testInfo) => {
@@ -441,7 +441,7 @@ test.describe('coming back with the Back button', () => {
 
   test('keeps the files after a short time', async ({ page }) => {
     await goAwayFor(page, '00:30')
-    await expect(field(page)).toHaveValue('private')
+    await expect(field(page)).toHaveContents('private')
   })
 
   test('shows the start screen after a longer time', async ({ page }) => {
@@ -457,7 +457,7 @@ test.describe('coming back with the Back button', () => {
     await expect(dialog).toBeVisible()
     await expect(field(page)).toBeHidden()
     await page.keyboard.press('Escape')
-    await expect(field(page)).toHaveValue('typed')
+    await expect(field(page)).toHaveContents('typed')
 
     await goAwayFor(page, '01:30')
     await dialog.getByRole('button', { name: 'Close everything' }).click()
@@ -499,13 +499,13 @@ test('keeps the open file when renaming', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Contents of notes.txt' }).fill('typed')
   await page.getByRole('button', { name: 'Rename' }).click()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toHaveValue('typed')
+  await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toHaveContents('typed')
 
   await page.getByRole('button', { name: 'Rename' }).click()
   await page.getByRole('textbox', { name: 'New name' }).fill('renamed.txt')
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Discard changes' }).click()
-  await expect(page.getByRole('textbox', { name: 'Contents of renamed.txt' })).toHaveValue('text')
+  await expect(page.getByRole('textbox', { name: 'Contents of renamed.txt' })).toHaveContents('text')
 })
 
 test('keeps the results of a search right after a rename and a new file', async ({ page }) => {
@@ -555,7 +555,7 @@ test('opens a .tar with a file and a folder of the same name', async ({ page }) 
   await expect(page.getByRole('button', { name: 'same_1', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'same', exact: true }).click()
   await page.getByRole('button', { name: 'inner.txt', exact: true }).click()
-  await expect(page.getByRole('textbox', { name: 'Contents of inner.txt' })).toHaveValue('inside')
+  await expect(page.getByRole('textbox', { name: 'Contents of inner.txt' })).toHaveContents('inside')
 })
 
 test('opens a .tar.gz and its copies', async ({ page }) => {
@@ -611,7 +611,7 @@ test('shows a password when asked, and helps after a wrong one', async ({ page }
   await isShown(false)
   await field.fill('Code 1')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('textbox', { name: 'Contents of secret.txt' })).toHaveValue('payslip')
+  await expect(page.getByRole('textbox', { name: 'Contents of secret.txt' })).toHaveContents('payslip')
 })
 
 test('hides a password without a field that the browser saves', async ({ page }) => {
@@ -634,7 +634,7 @@ test('hides a password without a field that the browser saves', async ({ page })
   await expect(field).toHaveAttribute('spellcheck', 'false')
   await field.fill('Code 1')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('textbox', { name: 'Contents of secret.txt' })).toHaveValue('payslip')
+  await expect(page.getByRole('textbox', { name: 'Contents of secret.txt' })).toHaveContents('payslip')
   const types = await page.evaluate(() => (window as unknown as { fieldTypes: string[] }).fieldTypes)
   expect(types).toContain('text')
   expect(types).not.toContain('password')
@@ -647,7 +647,7 @@ test('hides a password without a field that the browser saves', async ({ page })
 test('opens a .7z', async ({ page }) => {
   await openFiles(page, testFile('box.7z', await make7z('inside.txt', 'from 7-Zip')))
   await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
-  await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue('from 7-Zip')
+  await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveContents('from 7-Zip')
 })
 
 test('explains why a .7z does not open when WebAssembly is turned off', async ({ page }) => {
@@ -662,7 +662,7 @@ for (const method of ['LZMA', 'Deflate64']) {
     const text = 'packed '.repeat(100)
     await openFiles(page, testFile('box.zip', await make7z('inside.txt', text, '-tzip', `-mm=${method}`)))
     await page.getByRole('button', { name: 'inside.txt', exact: true }).click()
-    await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveValue(text)
+    await expect(page.getByRole('textbox', { name: 'Contents of inside.txt' })).toHaveContents(text)
   })
 }
 

@@ -661,6 +661,10 @@ export const fr: Messages = {
   replaceAll: 'Remplacer tout',
   matchCase: 'Respecter la casse',
   matchCount: (count) => (count < 2 ? `${count} résultat` : `${count} résultats`),
+  manyMatches: (count) => `Plus de ${count} résultats`,
+  goToLine: 'Aller à la ligne',
+  lineNumber: (lines) => `Numéro de ligne (1 à ${lines})`,
+  wrapLines: 'Retour à la ligne automatique',
 
   // Editing images
   toolLabels: {

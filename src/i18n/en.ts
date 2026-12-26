@@ -660,6 +660,10 @@ export const en = {
   replaceAll: 'Replace all',
   matchCase: 'Match case',
   matchCount: (count: number) => (count === 1 ? '1 match' : `${count} matches`),
+  manyMatches: (count: string) => `More than ${count} matches`,
+  goToLine: 'Go to line',
+  lineNumber: (lines: string) => `Line number (1 to ${lines})`,
+  wrapLines: 'Wrap lines',
 
   // Editing images
   /** Under the icons of the tools, so they have to be short. */

@@ -26,7 +26,7 @@ onBeforeUnmount(() => counting.abort())
 
 function show(asTable: boolean) {
   // Includes what is not saved yet.
-  if (asTable && !isLarge && editor.value) table.value = readTable(editor.value.text, props.name)
+  if (asTable && !isLarge && editor.value) table.value = readTable(editor.value.getText(), props.name)
   isTable.value = asTable
 }
 

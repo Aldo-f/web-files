@@ -1,148 +1,122 @@
 <script setup lang="ts">
-import { Save, Search } from '@lucide/vue'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
-import { t } from '@/i18n'
+import { Hash, Save, Search, WrapText } from '@lucide/vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { locale, t } from '@/i18n'
+import { CodeView } from '@/lib/codeView'
 import { giveFocus } from '@/lib/focus'
 import { formatSize } from '@/lib/names'
 import { TEXT_LIMIT, type TextContent } from '@/lib/preview'
+import { setPrintText } from '@/lib/print'
 import { isShortcut } from '@/lib/shortcut'
-import { TextHistory, type TextChange } from '@/lib/textHistory'
+import { findMatches, matchFrom, MAX_MATCHES, replaceMatches } from '@/lib/textMatches'
+import { wrapsLines } from '@/lib/wrapping'
 
 const props = defineProps<{ name: string; content: TextContent; changed: boolean; saving: boolean }>()
 const emit = defineEmits<{ change: []; save: [] }>()
 
-const area = useTemplateRef('area')
-const findField = useTemplateRef('findField')
-const findButton = useTemplateRef('findButton')
-// Text areas use \n for every line, and positions have to match that.
-const text = ref(props.content.text.replace(/\r\n?/g, '\n'))
-const history = new TextHistory(text.value)
+/** Milliseconds. Counting in a large file takes longer than typing a letter. */
+const COUNT_AFTER = 200
 
-const finding = ref(false)
+const host = useTemplateRef('host')
+const findField = useTemplateRef('findField')
+const lineField = useTemplateRef('lineField')
+const findButton = useTemplateRef('findButton')
+const view = shallowRef<CodeView>()
+const lines = ref(1)
+
+const panel = ref<'find' | 'line' | null>(null)
 const find = ref('')
 const replacement = ref('')
 const matchCase = ref(false)
+const matchCount = ref(0)
 /** Going from match to match, so Enter in the text goes on instead of typing over the match. */
 let isStepping = false
+let counting: ReturnType<typeof setTimeout> | undefined
 
-const matches = computed(() => {
-  if (!find.value) return []
-  // The text is matched literally, so escape what means something in a pattern.
-  const pattern = find.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const found = text.value.matchAll(new RegExp(pattern, matchCase.value ? 'g' : 'gi'))
-  return Array.from(found, ({ index, 0: match }) => ({ start: index, end: index + match.length }))
-})
+const getText = () => view.value?.text ?? props.content.text.replace(/\r\n?/g, '\n')
 
-const isSelected = ({ start, end }: { start: number; end: number }) =>
-  area.value?.selectionStart === start && area.value.selectionEnd === end
-
-async function toggleFind() {
-  finding.value = !finding.value
-  isStepping = false
-  await nextTick()
-  if (finding.value) findField.value?.focus()
-  else area.value?.focus()
+function count() {
+  clearTimeout(counting)
+  matchCount.value = panel.value === 'find' ? findMatches(getText(), find.value, matchCase.value).length : 0
 }
 
-function select({ start, end }: { start: number; end: number }) {
-  const element = area.value
-  if (!element) return
-  // Browsers scroll to the cursor when a text area gets focus.
-  element.blur()
-  element.setSelectionRange(start, start)
-  element.focus()
-  element.setSelectionRange(start, end)
+onMounted(() => {
+  view.value = new CodeView(host.value!, {
+    text: props.content.text,
+    label: () => t.value.contentsOf(props.name),
+    readOnly: !!props.content.viewOnly || props.saving,
+    wraps: wrapsLines.value,
+    onChange,
+    onKey: stepWithEnter,
+    onPointer: () => void (isStepping = false),
+  })
+  lines.value = view.value.lines
+  setPrintText(host.value!, getText)
+})
+onBeforeUnmount(() => {
+  clearTimeout(counting)
+  view.value?.destroy()
+})
+watch(() => props.saving, (is) => view.value?.setReadOnly(!!props.content.viewOnly || is), { flush: 'sync' })
+watch(wrapsLines, (is) => view.value?.setWraps(is))
+watch([() => props.name, locale], () => view.value?.updateLabel(), { flush: 'post' })
+watch([find, matchCase, panel], count, { flush: 'sync' })
+
+function onChange() {
+  isStepping = false
+  lines.value = view.value!.lines
+  clearTimeout(counting)
+  if (find.value && panel.value === 'find') counting = setTimeout(count, COUNT_AFTER)
+  emit('change')
+}
+
+async function toggle(which: 'find' | 'line') {
+  panel.value = panel.value === which ? null : which
+  isStepping = false
+  await nextTick()
+  if (panel.value === 'find') findField.value?.focus()
+  else if (panel.value === 'line') lineField.value?.focus()
+  else view.value?.focus()
 }
 
 function findNext() {
-  const from = area.value?.selectionEnd ?? 0
-  const next = matches.value.find(({ start }) => start >= from) ?? matches.value[0]
-  if (!next) return
-  select(next)
+  const start = matchFrom(getText(), find.value, matchCase.value, view.value?.selection.to ?? 0)
+  if (start === null) return
+  view.value?.select(start, start + find.value.length)
   isStepping = true
 }
 
-/** Types the text like a person would. */
-function type(value: string) {
-  if (value) document.execCommand('insertText', false, value)
-  else document.execCommand('delete')
-}
-
-function apply(change: TextChange | null) {
-  const element = area.value
-  if (!element || !change) return
-  element.setRangeText(change.text, change.start, change.end)
-  text.value = element.value
-  select({ start: change.caret, end: change.caret })
-  emit('change')
-}
-
-function onInput(event: Event) {
-  // While a character is being composed, the text is not final yet.
-  if ((event as InputEvent).isComposing || !area.value) return
-  isStepping = false
-  history.typed(area.value.value, area.value.selectionEnd)
-  emit('change')
-}
-
-function undo() {
-  if (!props.saving) apply(history.undo())
-}
-
-function redo() {
-  if (!props.saving) apply(history.redo())
-}
-
-function stepWithEnter(event: KeyboardEvent) {
-  if (!isStepping || event.key === 'Shift') return
+function stepWithEnter(event: KeyboardEvent): boolean {
+  if (!isStepping || event.key === 'Shift') return false
   if (event.key !== 'Enter') {
     isStepping = false
-    return
+    return false
   }
-  event.preventDefault()
   findNext()
+  return true
 }
 
-function onKeydown(event: KeyboardEvent) {
-  stepWithEnter(event)
-  const isUndo = isShortcut(event, 'z')
-  if (event.isComposing || !(isUndo || isShortcut(event, 'y'))) return
-  event.preventDefault()
-  if (isUndo && !event.shiftKey) undo()
-  else redo()
-}
-
-/** Undo and redo from the menu of the browser. */
-function onBeforeInput(event: InputEvent) {
-  if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') return
-  event.preventDefault()
-  if (event.inputType === 'historyUndo') undo()
-  else redo()
-}
-
-async function replaceOne() {
-  const current = matches.value.find(isSelected)
-  if (current) {
-    area.value?.focus()
-    type(replacement.value)
-    await nextTick()
-  }
+function replaceOne() {
+  const { from, to } = view.value!.selection
+  const isMatch = to - from === find.value.length && matchFrom(getText(), find.value, matchCase.value, from) === from
+  if (isMatch) view.value!.replace(from, to, replacement.value, from + replacement.value.length)
+  count()
   findNext()
 }
 
 function replaceAll() {
-  if (!matches.value.length) return
-  const caret = area.value?.selectionStart ?? 0
-  let newCaret = caret
-  let result = ''
-  let position = 0
-  for (const { start, end } of matches.value) {
-    result += text.value.slice(position, start) + replacement.value
-    position = end
-    if (start < caret) newCaret = result.length + Math.max(0, caret - end)
-  }
-  result += text.value.slice(position)
-  apply(history.replace(result, caret, newCaret))
+  const { from: caret } = view.value!.selection
+  const change = replaceMatches(getText(), find.value, matchCase.value, replacement.value, caret)
+  if (!change) return
+  view.value!.replace(change.from, change.to, change.insert, change.caret)
+  count()
+}
+
+function goToLine() {
+  const line = lineField.value?.valueAsNumber
+  if (!line) return
+  panel.value = null
+  view.value?.goToLine(line)
 }
 
 function save() {
@@ -154,12 +128,13 @@ function save() {
 
 function useShortcut(event: KeyboardEvent) {
   if (isShortcut(event, 's')) save()
-  else if (isShortcut(event, 'f')) toggleFind()
+  else if (isShortcut(event, 'f')) toggle('find')
+  else if (isShortcut(event, 'g')) toggle('line')
   else return
   event.preventDefault()
 }
 
-defineExpose({ text, makeFile: async () => props.content.encode(text.value, props.name) })
+defineExpose({ getText, makeFile: async () => props.content.encode(getText(), props.name) })
 </script>
 
 <template>
@@ -168,7 +143,7 @@ defineExpose({ text, makeFile: async () => props.content.encode(text.value, prop
       {{ content.viewOnly === 'large' ? t.viewOnly.large(formatSize(TEXT_LIMIT)) : t.viewOnly[content.viewOnly] }}
     </p>
 
-    <form v-if="finding" class="find" @submit.prevent="findNext" @keydown.esc="toggleFind">
+    <form v-if="panel === 'find'" class="find" @submit.prevent="findNext" @keydown.esc="toggle('find')">
       <label>
         {{ t.find }}
         <input ref="findField" v-model="find" class="field" autocomplete="off" spellcheck="false" writingsuggestions="false" />
@@ -179,40 +154,42 @@ defineExpose({ text, makeFile: async () => props.content.encode(text.value, prop
       </label>
       <div class="options">
         <label class="case"><input v-model="matchCase" type="checkbox" />{{ t.matchCase }}</label>
-        <span role="status">{{ find ? t.matchCount(matches.length) : '' }}</span>
+        <span role="status">{{ !find ? '' : matchCount < MAX_MATCHES ? t.matchCount(matchCount) : t.manyMatches(MAX_MATCHES.toLocaleString(locale)) }}</span>
       </div>
       <div class="actions">
-        <button class="button" :disabled="!matches.length">{{ t.findNext }}</button>
+        <button class="button" :disabled="!matchCount">{{ t.findNext }}</button>
         <template v-if="!content.viewOnly">
-          <button type="button" class="button" :disabled="!matches.length || saving" @click="replaceOne">
+          <button type="button" class="button" :disabled="!matchCount || saving" @click="replaceOne">
             {{ t.replace }}
           </button>
-          <button type="button" class="button" :disabled="!matches.length || saving" @click="replaceAll">
+          <button type="button" class="button" :disabled="!matchCount || saving" @click="replaceAll">
             {{ t.replaceAll }}
           </button>
         </template>
       </div>
     </form>
 
-    <textarea
-      ref="area"
-      data-print
-      v-model="text"
-      :aria-label="t.contentsOf(name)"
-      :readonly="!!content.viewOnly || saving"
-      translate="no"
-      spellcheck="false"
-      autocomplete="off"
-      writingsuggestions="false"
-      @input="onInput"
-      @beforeinput="onBeforeInput"
-      @keydown="onKeydown"
-      @pointerdown="isStepping = false"
-    ></textarea>
+    <form v-else-if="panel === 'line'" class="find line" @submit.prevent="goToLine" @keydown.esc="toggle('line')">
+      <label>
+        {{ t.lineNumber(lines.toLocaleString(locale)) }}
+        <input ref="lineField" class="field" type="number" min="1" :max="lines" required autocomplete="off" />
+      </label>
+      <button class="button">{{ t.goToLine }}</button>
+    </form>
+
+    <div class="frame">
+      <div ref="host" class="area" data-print data-text-field translate="no"></div>
+    </div>
 
     <footer>
-      <button ref="findButton" type="button" class="button" :aria-pressed="finding" @click="toggleFind">
+      <button ref="findButton" type="button" class="button" :aria-pressed="panel === 'find'" @click="toggle('find')">
         <Search aria-hidden="true" />{{ t.findAndReplace }}
+      </button>
+      <button type="button" class="icon-button" :title="t.goToLine" :aria-label="t.goToLine" :aria-pressed="panel === 'line'" @click="toggle('line')">
+        <Hash aria-hidden="true" />
+      </button>
+      <button type="button" class="icon-button" :title="t.wrapLines" :aria-label="t.wrapLines" :aria-pressed="wrapsLines" @click="wrapsLines = !wrapsLines">
+        <WrapText aria-hidden="true" />
       </button>
       <template v-if="!content.viewOnly">
         <span role="status">{{ changed ? t.notSaved : '' }}</span>
@@ -265,19 +242,22 @@ defineExpose({ text, makeFile: async () => props.content.encode(text.value, prop
   gap: 0.5rem;
 }
 
-textarea {
-  flex: 1 0 12rem;
-  width: 100%;
-  padding: 0.75rem 1rem;
-  border: 0;
-  border-block: 1px solid var(--line);
-  background: var(--surface);
-  font: 0.875rem/1.5 'Cascadia Mono', Consolas, ui-monospace, monospace;
-  resize: none;
+.line {
+  grid-template-columns: minmax(8rem, 16rem) auto;
+  align-items: end;
+  justify-content: start;
 }
 
-textarea:focus-visible {
-  outline-offset: -2px;
+/* The text is placed on top of it, so a long text doesn't make it higher. */
+.frame {
+  position: relative;
+  flex: 1 0 12rem;
+  border-block: 1px solid var(--line);
+}
+
+.area {
+  position: absolute;
+  inset: 0;
 }
 
 footer {

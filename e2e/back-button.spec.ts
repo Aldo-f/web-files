@@ -30,9 +30,9 @@ test('Back closes the file, and goes back through folders and zips to the page b
   const address = page.url()
   await openFolder(page)
   await row(page, 'deep.txt').click()
-  await expect(field(page, 'deep.txt')).toHaveValue('deep')
+  await expect(field(page, 'deep.txt')).toHaveContents('deep')
   await row(page, 'other.txt').click()
-  await expect(field(page, 'other.txt')).toHaveValue('other')
+  await expect(field(page, 'other.txt')).toHaveContents('other')
   expect(page.url()).toBe(address)
   expect(await page.evaluate(() => JSON.stringify(history.state))).toMatch(/^\{"place":\d+\}$/)
 
@@ -65,7 +65,7 @@ test('Forward goes back in, and opens the file again', async ({ page }) => {
   await forward(page)
   await expect(row(page, 'deep.txt')).toBeVisible()
   await forward(page)
-  await expect(field(page, 'deep.txt')).toHaveValue('deep')
+  await expect(field(page, 'deep.txt')).toHaveContents('deep')
 })
 
 test('Back twice in a row takes two steps', async ({ page }) => {
@@ -97,7 +97,7 @@ test('Back asks about unsaved text, and stays when you keep editing', async ({ p
   await back(page)
   await page.getByRole('button', { name: 'Keep editing' }).click()
   await expect(page.getByRole('alertdialog')).toBeHidden()
-  await expect(field(page, 'deep.txt')).toHaveValue('typed')
+  await expect(field(page, 'deep.txt')).toHaveContents('typed')
   await expect.poll(() => place(page)).toBe(4)
 
   await back(page)
@@ -178,7 +178,7 @@ for (const width of [390, 911, 1024]) {
     await page.setViewportSize({ width, height: 700 })
     await openFolder(page)
     await row(page, 'deep.txt').click()
-    await expect(field(page, 'deep.txt')).toHaveValue('deep')
+    await expect(field(page, 'deep.txt')).toHaveContents('deep')
     await expect(page.getByRole('button', { name: 'Close file' })).toBeHidden()
     const backButton = page.getByRole('button', { name: 'Back to Folder', exact: true })
     await expect(backButton).toBeVisible()
@@ -208,7 +208,7 @@ test('the back button asks about unsaved text, and returns to the same row', asy
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Keep editing' }).click()
   await expect(dialog).toBeHidden()
-  await expect(field(page, 'deep.txt')).toHaveValue('typed')
+  await expect(field(page, 'deep.txt')).toHaveContents('typed')
   await backButton.click()
   await dialog.getByRole('button', { name: 'Discard changes' }).click()
   await expect(field(page, 'deep.txt')).toBeHidden()

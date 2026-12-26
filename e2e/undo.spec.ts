@@ -53,7 +53,7 @@ test('Ctrl+Z in a text field only undoes typing', async ({ page }) => {
   await editor.click()
   await page.keyboard.type('x')
   await page.keyboard.press('Control+z')
-  await expect(editor).toHaveValue('b')
+  await expect(editor).toHaveContents('b')
   await page.keyboard.press('Control+z')
   await page.getByRole('searchbox').click()
   await page.keyboard.press('Control+z')

@@ -88,7 +88,7 @@ test('finds words inside files, and says what it left out', async ({ page }) => 
   const { violations } = await new AxeBuilder({ page }).analyze()
   expect(violations.map(({ id }) => id)).toEqual([])
   await found.getByRole('button', { name: 'notes.txt' }).click()
-  await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toHaveValue(/INVOICE/)
+  await expect(page.getByRole('textbox', { name: 'Contents of notes.txt' })).toHaveContents(/INVOICE/)
 })
 
 test('shows results while searching, and stops', async ({ page }) => {

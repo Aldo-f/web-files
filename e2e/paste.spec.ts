@@ -3,7 +3,7 @@ import { expect, openFiles, test, testFile } from './fixtures'
 
 const rows = (page: Page) => page.locator('[data-row]')
 const status = (page: Page) => page.locator('.status')
-const area = (page: Page) => page.locator('.editor textarea')
+const area = (page: Page) => page.locator('.editor .cm-content')
 
 /** Pastes on what has focus, as the browser does after Ctrl + V. */
 const paste = (page: Page, text: string, picture = false) =>
@@ -35,7 +35,7 @@ test('makes a new text file, opens it, and never replaces one', async ({ page })
   await expect(question).toBeVisible()
   await question.getByLabel('Name').fill('list')
   await question.getByRole('button', { name: 'Create file' }).click()
-  await expect(page.getByLabel('Contents of list.txt')).toHaveValue('')
+  await expect(page.getByLabel('Contents of list.txt')).toHaveContents('')
   await area(page).fill('milk')
   await page.locator('.editor').getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('.editor').getByText('Not saved yet')).toHaveCount(0)
@@ -59,7 +59,7 @@ test('adds a pasted screenshot with a name, and takes it back', async ({ page })
 
 test('puts pasted text in a file that opens', async ({ page }) => {
   await paste(page, 'hello\nthere')
-  await expect(area(page)).toHaveValue('hello\nthere')
+  await expect(area(page)).toHaveContents('hello\nthere')
   await expect(rows(page).filter({ hasText: 'Pasted text' })).toHaveCount(1)
 })
 
