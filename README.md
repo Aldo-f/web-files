@@ -194,6 +194,8 @@ npm run lint       # look for common mistakes in the code
 npm run build      # check types and build the site into dist/
 ```
 
+Safari on a Mac, a kiosk in Edge and Chrome, and the screen reader NVDA have checks of their own in `e2e/real`. They run on GitHub: choose "Real browsers" under Actions and then "Run workflow".
+
 Every push to `main` is tested and published to GitHub Pages. The contents of `dist/` also work on any other static web host. The build adds a content security policy that blocks the page from sending requests.
 
 ### Give the site its own address
