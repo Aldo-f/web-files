@@ -195,6 +195,8 @@ npm run lint       # look for common mistakes in the code
 npm run build      # check types and build the site into dist/
 ```
 
+Safari on a Mac, a kiosk in Edge and Chrome, and the screen reader NVDA have checks of their own in `e2e/real`. They run on GitHub: choose "Real browsers" under Actions and then "Run workflow".
+
 Every push to `main` is tested and published to GitHub Pages. The contents of `dist/` also work on any other static web host. The build adds a content security policy that blocks the page from sending requests.
 
 ### Give the site its own address
@@ -212,5 +214,7 @@ Support for `.7z`, `.rar` and the other archives besides zip comes from [7-Zip](
 Support for `.tif` scans comes from [utif2](https://www.npmjs.com/package/utif2) (MIT).
 
 Support for `.heic` photos comes from [libheif-js](https://www.npmjs.com/package/libheif-js) (GNU LGPL 3), a build of libheif and libde265. It is only downloaded when someone opens such a photo.
+
+PDFs are edited with [pdf-lib](https://www.npmjs.com/package/pdf-lib). It can't add or remove passwords, so its fork [@cantoo/pdf-lib](https://www.npmjs.com/package/@cantoo/pdf-lib) does only that.
 
 The build makes `licenses.txt` with the notices of all software in the site, and the site links to it. Keep that file when you host a copy of `dist/`. Texts that no package has are in `licenses/`.
