@@ -1,0 +1,2 @@
+*.sh text eol=lf
+vendor/7-zip/7zz.js text eol=lf
