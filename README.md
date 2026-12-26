@@ -206,7 +206,7 @@ Two copies of this site in different folders of one address also share the list 
 
 [MIT](LICENSE)
 
-Support for `.7z`, `.rar` and the other archives besides zip comes from [7z-wasm](https://www.npmjs.com/package/7z-wasm), a build of 7-Zip with its own license: GNU LGPL with the unRAR restriction. That code may not be used to develop a RAR (WinRAR) compatible archiver.
+Support for `.7z`, `.rar` and the other archives besides zip comes from [7-Zip](https://www.7-zip.org) 26.06, built from its official source in `vendor/7-zip`. It has its own license: GNU LGPL with the unRAR restriction. That code may not be used to develop a RAR (WinRAR) compatible archiver. A workflow warns when there is a newer version.
 
 Support for `.heic` photos comes from [libheif-js](https://www.npmjs.com/package/libheif-js) (GNU LGPL 3), a build of libheif and libde265. It is only downloaded when someone opens such a photo.
 

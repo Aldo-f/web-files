@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { randomBytes } from 'node:crypto'
 import { BlobReader, BlobWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
-import SevenZip from '7z-wasm'
+import SevenZip from '../../../vendor/7-zip/7zz.js'
 import { describe, expect, it } from 'vitest'
 import { cutInPieces, findPieces, freeForPieces, pieceInName, splitZip } from '../zipParts'
 

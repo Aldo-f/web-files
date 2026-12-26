@@ -26,5 +26,5 @@
     "vitest/require-to-throw-message": "off",
     "vitest/valid-expect": "off"
   },
-  "ignorePatterns": ["dist", "coverage", "public"]
+  "ignorePatterns": ["vendor/7-zip/7zz.js", "dist", "coverage", "public"]
 }

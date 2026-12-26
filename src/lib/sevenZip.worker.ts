@@ -1,5 +1,5 @@
-import SevenZip from '7z-wasm'
-import wasmUrl from '7z-wasm/7zz.wasm?url&inline'
+import SevenZip from '../../vendor/7-zip/7zz.js'
+import wasmUrl from '../../vendor/7-zip/7zz.wasm?url&inline'
 import { unpack, type UnpackRequest, type UnpackResult } from './sevenZip'
 
 /** The program is part of this script, because the page may not load anything else. */
