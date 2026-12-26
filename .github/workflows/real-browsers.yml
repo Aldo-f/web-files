@@ -25,7 +25,7 @@ jobs:
         include:
           - { name: Safari, os: macos-latest, script: safari }
           # An older one, which gives less focus after a click.
-          - { name: Older Safari, os: macos-14, script: safari }
+          - { name: Older Safari, os: macos-15, script: safari }
           - { name: Kiosk, os: windows-latest, script: kiosk }
           - { name: NVDA, os: windows-latest, script: nvda }
     runs-on: ${{ matrix.os }}
