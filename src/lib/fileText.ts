@@ -62,7 +62,10 @@ async function* wholeLines(pieces: AsyncIterable<string>): AsyncGenerator<string
 
 async function* textPieces(file: File): AsyncGenerator<string> {
   const { text, encoding } = await readText(file)
-  if (file.size <= TEXT_LIMIT) return yield text
+  if (file.size <= TEXT_LIMIT) {
+    for (let from = 0; from < text.length; from += PIECE) yield text.slice(from, from + PIECE)
+    return
+  }
   const decoder = new TextDecoder(encoding)
   for (let from = 0; from < file.size; from += PIECE) {
     yield decoder.decode(await file.slice(from, from + PIECE).arrayBuffer(), { stream: true })
