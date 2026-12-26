@@ -1,5 +1,5 @@
 // @vitest-environment node
-import SevenZip from '7z-wasm'
+import SevenZip from '../../../vendor/7-zip/7zz.js'
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter, type Entry, type ZipWriterAddDataOptions } from '@zip.js/zip.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fileEntry } from '../folders'

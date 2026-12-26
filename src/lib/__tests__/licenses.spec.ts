@@ -1,17 +1,19 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { licenseText } from '../../../licenses/plugin'
 
 const at = (path: string) => `C:\\web-files\\node_modules\\${path}`.replace('C:\\web-files', process.cwd())
 
 it('has the notices of 7-Zip, unRAR and the LGPL, and says where the source code is', () => {
-  const text = licenseText([at('7z-wasm/7zz.es6.js'), at('7z-wasm/7zz.wasm?url&inline')])
-  expect(text).toContain('7z-wasm 1.2.0')
-  expect(text).toContain('Copyright (C) 1999-2024 Igor Pavlov')
+  const text = licenseText([`${process.cwd()}/vendor/7-zip/7zz.js`])
+  const version = /^VERSION=(.*)$/m.exec(readFileSync('vendor/7-zip/build.sh', 'utf8'))![1]
+  expect(text).toContain(`7-Zip ${version} and unRAR\n`)
+  expect(text).toContain('Copyright (C) 1999-2026 Igor Pavlov')
   expect(text).toContain('Copyright (c) 2015-2016, Apple Inc.')
   expect(text).toContain('not be used to develop a RAR (WinRAR) compatible archiver')
   expect(text).toContain('GNU LESSER GENERAL PUBLIC LICENSE')
-  expect(text).toContain('https://github.com/ip7z/7zip/releases/tag/24.09')
+  expect(text).toContain(`https://github.com/ip7z/7zip/releases/tag/${version}`)
 })
 
 it('has the notices of libheif, and says where the source code is', () => {
