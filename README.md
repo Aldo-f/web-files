@@ -215,4 +215,6 @@ Support for `.tif` scans comes from [utif2](https://www.npmjs.com/package/utif2)
 
 Support for `.heic` photos comes from [libheif-js](https://www.npmjs.com/package/libheif-js) (GNU LGPL 3), a build of libheif and libde265. It is only downloaded when someone opens such a photo.
 
+PDFs are edited with [pdf-lib](https://www.npmjs.com/package/pdf-lib). It can't add or remove passwords, so its fork [@cantoo/pdf-lib](https://www.npmjs.com/package/@cantoo/pdf-lib) does only that.
+
 The build makes `licenses.txt` with the notices of all software in the site, and the site links to it. Keep that file when you host a copy of `dist/`. Texts that no package has are in `licenses/`.
