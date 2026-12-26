@@ -1,5 +1,6 @@
 import start from 'libheif-js/libheif-wasm/libheif-bundle.mjs'
-import { isWideColor, MAX_PIXELS, MAX_SIDE, type HeicAnswer, type HeicRequest } from './heic'
+import { isTooLarge } from './canvasLimits'
+import { isWideColor, type HeicAnswer, type HeicRequest } from './heic'
 
 const QUALITY = 0.92
 const library = start()
@@ -35,7 +36,7 @@ async function convert(request: HeicRequest): Promise<HeicAnswer> {
   const picture = pictures.find((one) => one.is_primary()) ?? pictures[0]
   if (!picture) return { status: 'damaged' }
   const [width, height] = [picture.get_width(), picture.get_height()]
-  if (width * height > MAX_PIXELS || Math.max(width, height) > MAX_SIDE) return { status: 'large' }
+  if (isTooLarge(width, height)) return { status: 'large' }
   const canvas = await draw(picture, isWideColor(bytes) ? 'display-p3' : 'srgb', request)
   for (const one of pictures) one.free()
   if (!canvas) return { status: 'damaged' }
@@ -45,8 +46,8 @@ async function convert(request: HeicRequest): Promise<HeicAnswer> {
 /** Always gives an answer, because the page waits for it. */
 self.onmessage = async ({ data }: MessageEvent<HeicRequest>) => {
   const answer = await convert(data).catch((error: unknown): HeicAnswer => {
-    const isTooLarge = error instanceof RangeError || error instanceof WebAssembly.RuntimeError
-    return { status: isTooLarge ? 'large' : 'damaged' }
+    const isOutOfRoom = error instanceof RangeError || error instanceof WebAssembly.RuntimeError
+    return { status: isOutOfRoom ? 'large' : 'damaged' }
   })
   self.postMessage(answer)
 }

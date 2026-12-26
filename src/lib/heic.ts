@@ -1,15 +1,9 @@
 import { ref } from 'vue'
 import { extensionOf } from './names'
+import { workerQueue } from './workerQueue'
 
 /** Photos of phones are up to about 10 MB. */
 export const HEIC_LIMIT = 100 * 1024 * 1024
-/** Every pixel takes 4 bytes, and more than one copy of the picture is needed. */
-export const MAX_PIXELS = 120_000_000
-/** What a browser can draw on. */
-export const MAX_SIDE = 16_384
-const PATIENCE = 60_000
-/** The worker keeps the memory that it used, so it stops when nobody needs it. */
-const IDLE = 20_000
 
 export interface HeicRequest {
   file: Blob
@@ -76,53 +70,12 @@ function remember() {
   }
 }
 
-let worker: Worker | null = null
-let idle: ReturnType<typeof setTimeout> | undefined
-
-function stop() {
-  worker?.terminate()
-  worker = null
-}
-
-async function ask(request: HeicRequest): Promise<HeicAnswer> {
-  // Loaded only when needed, because it is large.
-  const { default: HeicWorker } = await import('./heic.worker?worker&inline')
-  clearTimeout(idle)
-  const active = (worker ??= new HeicWorker())
-  let patience: ReturnType<typeof setTimeout> | undefined
-  const answer = await new Promise<HeicAnswer>((resolve) => {
-    active.onmessage = ({ data }: MessageEvent<HeicAnswer>) => resolve(data)
-    active.onerror = () => resolve({ status: 'damaged' })
-    patience = setTimeout(() => resolve({ status: 'slow' }), PATIENCE)
-    active.postMessage(request)
-  })
-  clearTimeout(patience)
-  // After a failure its memory can be full, or it is still busy.
-  if (answer.status !== 'done') stop()
-  else idle = setTimeout(stop, IDLE)
-  return answer
-}
-
-/** One photo at a time, because each needs a lot of memory. */
-const waiting: (() => Promise<void>)[] = []
-let isBusy = false
-
-async function work() {
-  if (isBusy) return
-  isBusy = true
-  for (let next = waiting.shift(); next; next = waiting.shift()) await next()
-  isBusy = false
-}
+const ask = workerQueue<HeicRequest, HeicAnswer>(() => import('./heic.worker?worker&inline'))
 
 /** Turns a photo into a JPG. An opened photo goes before the thumbnails. */
 export async function heicToJpeg(request: HeicRequest): Promise<Blob> {
   if (request.file.size > HEIC_LIMIT) throw new HeicError('large')
-  const answer = await new Promise<HeicAnswer>((resolve, reject) => {
-    const action = () => ask(request).then(resolve, reject)
-    if (request.maxSide) waiting.push(action)
-    else waiting.unshift(action)
-    work()
-  })
+  const answer = await ask(request, !request.maxSide)
   if (answer.status !== 'done') throw new HeicError(answer.status)
   if (!request.maxSide) remember()
   return answer.blob
