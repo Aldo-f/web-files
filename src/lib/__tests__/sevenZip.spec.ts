@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto'
 import { crc32 } from 'node:zlib'
-import SevenZip from '7z-wasm'
+import SevenZip from '../../../vendor/7-zip/7zz.js'
 import { describe, expect, it, vi } from 'vitest'
 import { isArchive, openArchive } from '../archives'
 import { fileEntry, type FileEntry, type Folder } from '../folders'

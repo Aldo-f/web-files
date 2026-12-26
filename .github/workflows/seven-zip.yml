@@ -22,8 +22,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
           mkdir built
-          docker run --rm -v "$PWD:/site" -w /site emscripten/emsdk:4.0.10 bash vendor/7-zip/build.sh /site/built
-          docker image inspect emscripten/emsdk:4.0.10 --format '{{index .RepoDigests 0}}'
+          # Emscripten 4.0.10
+          docker run --rm -v "$PWD:/site" -w /site emscripten/emsdk@sha256:90b757eb11fa9a0e3ce4d2d9f76d932a56018e4accc37b5a28b2783751e60eb7 bash vendor/7-zip/build.sh /site/built
           sha256sum built/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

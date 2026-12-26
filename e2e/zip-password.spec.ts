@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import SevenZip from '7z-wasm'
+import SevenZip from '../vendor/7-zip/7zz.js'
 import { chooseAction, expect, openFiles, test, testFile } from './fixtures'
 
 /** What 7-Zip itself says when it tests the zip with this password. */
