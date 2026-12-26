@@ -34,11 +34,14 @@ async function hear(action) {
   await action()
   return (await nvda.spokenPhraseLog()).filter(Boolean).join(' | ')
 }
-const key = (name) => () => nvda.press(name)
+/** Waits until nothing more is said. */
+const key = (name) => () => nvda.press(name, { capture: true })
+/** A text area can say its whole contents. */
+const brief = (text) => (text.length > 240 ? `${text.slice(0, 80)} … ${text.slice(-160)}` : text)
 
 /** What a person has to hear, whatever the words around it are. */
 const STEPS = [
-  ['Focus', () => page.getByRole('textbox', { name: NAME }).focus(), /Contents of notes\.txt.*(edit|multi)/is],
+  ['Focus', () => nvda.perform(nvda.keyboardCommands.reportCurrentFocus, { capture: true }), /Contents of notes\.txt.*(edit|multi)/is],
   ['Down: the next line', key('ArrowDown'), /line 2 apple/i],
   ['Down again', key('ArrowDown'), /line 3 apple/i],
   ['Right: a letter', key('ArrowRight'), /^\W*i\b/i],
@@ -55,12 +58,15 @@ try {
   for (const [where, open] of [['text area', openTextArea], ['editor', openEditor]]) {
     await open()
     await page.bringToFront()
+    await page.getByRole('textbox', { name: NAME }).focus()
+    // What is said while the page opens isn't about the text.
+    await nvda.press('Control', { capture: true })
     heard[where] = []
     for (const [, action] of STEPS) heard[where].push(await hear(action))
   }
   for (const [index, [name, , wanted]] of STEPS.entries()) {
     const [before, now] = [heard['text area'][index], heard.editor[index]]
-    note(`**${name}** — text area: “${before}” — editor: “${now}”`)
+    note(`**${name}** — text area: “${brief(before)}” — editor: “${brief(now)}”`)
     check(name, wanted.test(now) || !wanted.test(before), wanted.test(before) ? '' : 'the text area does not say it either')
   }
 

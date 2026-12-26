@@ -39,24 +39,21 @@ const press = (...keys) => ask('POST', `${session}/actions`, {
 })
 const names = () => run(`return [...document.querySelectorAll('[data-entry]')].map((button) => button.textContent.trim())`)
 const focused = () => run(`const { activeElement } = document; return activeElement.matches('[data-entry]') ? activeElement.textContent.trim() : activeElement.tagName + '.' + activeElement.className`)
-const button = (text, inside = 'body') => run(
-  `return [...document.querySelectorAll(arguments[1] + ' button')].find((one) => one.textContent.trim() === arguments[0] && one.checkVisibility())`, text, inside,
-)
-const clickOn = async (text, inside) => pointAt((await until(() => button(text, inside)))[ELEMENT])
 const isRenaming = () => run(`return !!document.querySelector('dialog[open] input')`)
 
 try {
   await ask('POST', `${session}/window/rect`, { width: 1400, height: 900 })
   await ask('POST', `${session}/url`, { url: address })
-  for (const name of ['a', 'b', 'c', 'd']) {
-    await clickOn('New text file')
-    const field = await until(async () => (await find('dialog[open] input'))[0])
-    await ask('POST', `${session}/element/${field}/clear`, {})
-    await ask('POST', `${session}/element/${field}/value`, { text: name })
-    await clickOn('Create file', 'dialog[open]')
-    await until(async () => (await names()).some((shown) => shown.startsWith(`${name}.txt`)))
-    await until(async () => !(await isRenaming()))
-  }
+  await until(() => run(`return !!document.querySelector('input[type=file]')`))
+  // A page can't answer the window of the Mac that asks for files.
+  await run(`
+    const files = new DataTransfer()
+    for (const name of ['a', 'b', 'c', 'd']) files.items.add(new File([name], name + '.txt'))
+    const input = document.querySelector('input[type=file]')
+    input.files = files.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  `)
+  await until(async () => (await names()).length === 4)
   const order = await names()
   note(`Files: ${order.join(', ')}`)
   const click = async (index) => pointAt((await find('[data-entry]'))[index])

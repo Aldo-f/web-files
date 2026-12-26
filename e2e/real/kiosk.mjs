@@ -12,7 +12,7 @@ const open = (channel, args) =>
   chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'kiosk-')), { channel, headless: false, viewport: null, locale: 'en-US', args })
 
 for (const channel of ['msedge', 'chrome']) {
-  const kiosk = await open(channel, ['--kiosk', address, ...(channel === 'msedge' ? ['--edge-kiosk-type=fullscreen'] : [])])
+  const kiosk = await open(channel, ['--kiosk', ...(channel === 'msedge' ? ['--edge-kiosk-type=fullscreen'] : [])])
   const page = kiosk.pages()[0] ?? (await kiosk.waitForEvent('page'))
   await page.goto(address)
   note(`${channel} ${kiosk.browser()?.version() ?? ''}`)
