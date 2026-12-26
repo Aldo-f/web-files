@@ -22,11 +22,10 @@ const DOCUMENTS = new Set(
   ('pdf doc docx docm dot dotx odt rtf txt md tex epub xls xlsx xlsm xlsb ods csv tsv ppt pptx pptm pps ppsx odp ' +
   'pages numbers key').split(' '),
 )
-const MORE_PICTURES = new Set(['tif', 'tiff'])
 
 const isKind: Record<(typeof KINDS)[number], (entry: FileEntry) => boolean> = {
   documents: ({ name }) => DOCUMENTS.has(extensionOf(name)),
-  pictures: ({ name }) => previewType(name)?.kind === 'image' || MORE_PICTURES.has(extensionOf(name)),
+  pictures: ({ name }) => previewType(name)?.kind === 'image',
   pdf: ({ name }) => extensionOf(name) === 'pdf',
   archives: isArchive,
   suspicious: ({ name }) => !!nameRisk(name),
