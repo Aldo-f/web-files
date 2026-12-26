@@ -31,11 +31,11 @@ export interface Density {
   down: number
 }
 
-const CM_PER_INCH = 2.54
+export const CM_PER_INCH = 2.54
 /** Cameras and programs write 72 or 96 when they don't know it, and screenshots up to 144. */
 const MIN_DENSITY = 150
 
-const asDensity = (across: number, down: number, perInch: number): Density | null => {
+export const asDensity = (across: number, down: number, perInch: number): Density | null => {
   const density = { across: across * perInch, down: down * perInch }
   return Math.min(density.across, density.down) >= MIN_DENSITY && Number.isFinite(density.across + density.down) ? density : null
 }
