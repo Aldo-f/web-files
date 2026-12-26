@@ -35,7 +35,8 @@ Check, edit and organize files and zips in the browser, for PCs where the file e
 - **Emails** saved as `.eml` or `.msg`: read the message and open or extract the attachments. Pictures from the internet are never loaded.
 - **CSV files** (`.csv`, `.tsv`) as a table or as text.
 - **Text:** edit files saved as UTF-8, up to 10 MB, with line numbers, go to line, line wrap, and find and replace. Files with an unknown name also show when they contain text. For an older file you can choose the character set, such as Polish or Russian, and change it to UTF-8 to edit it. Any other file can be shown as text or bytes.
-- **iPhone photos** (`.heic`): view them, save them as JPG, or put them in a PDF. Not included: `.tif` scans.
+- **iPhone photos** (`.heic`): view them, save them as JPG, or put them in a PDF.
+- **Scans and faxes** (`.tif`): view every page, save a page as JPG, or put all pages in a PDF. A few rare kinds can’t be shown, and then the app says so.
 - **Print** a picture, text, email or Office file with the print button or `Ctrl` + `P`, without the app around it. You can also choose "Save as PDF" in the print window. What the simple preview leaves out isn't printed, a table prints the sheet that is open, and more than 30 columns go below each other. A PDF only prints with the button.
 - **Images:** rotate, crop and resize JPG, PNG and WebP. Crop to a free shape or a fixed one, such as a square or a passport photo of 35 × 45. Cover private parts with black, and add text or arrows. Turning a JPG keeps its quality; other changes make a new picture, and JPG and WebP then lose a little. A changed JPG keeps its date, camera and location, a changed PNG or WebP doesn't. You see it when a picture contains a location or other hidden details, and can remove them from one or more pictures without losing quality.
 - **Convert or shrink images:** make JPG, PNG or WebP copies of one or more pictures, with a longest side and a quality or a largest file size.
@@ -207,6 +208,8 @@ Two copies of this site in different folders of one address also share the list 
 [MIT](LICENSE)
 
 Support for `.7z`, `.rar` and the other archives besides zip comes from [7-Zip](https://www.7-zip.org) 26.06, built from its official source in `vendor/7-zip`. It has its own license: GNU LGPL with the unRAR restriction. That code may not be used to develop a RAR (WinRAR) compatible archiver. A workflow warns when there is a newer version.
+
+Support for `.tif` scans comes from [utif2](https://www.npmjs.com/package/utif2) (MIT).
 
 Support for `.heic` photos comes from [libheif-js](https://www.npmjs.com/package/libheif-js) (GNU LGPL 3), a build of libheif and libde265. It is only downloaded when someone opens such a photo.
 

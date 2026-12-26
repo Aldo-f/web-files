@@ -23,6 +23,7 @@ import { showForPrint } from '@/lib/print'
 import { asUtf8, BYTES_LIMIT, isTable, looksLikeText, previewType, previewUrl, readText, showBytes, SNIFF_LENGTH, SVG_LIMIT, type TextContent } from '@/lib/preview'
 import { riskOf, type Risk } from '@/lib/risk'
 import { showName } from '@/lib/showName'
+import { readTiff, TIFF_LIMIT, TiffError } from '@/lib/tiff'
 import ChecksumBox from './ChecksumBox.vue'
 import CharacterSet from './CharacterSet.vue'
 import FileName from './FileName'
@@ -42,8 +43,15 @@ const MEMORY_LIMIT = 300 * 1024 * 1024
 /** Pictures that can be saved without their hidden details, straight from the file. */
 const HELD_PICTURES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
+/** The page of a scan that is shown, from 0. */
+interface Scan {
+  file: File
+  page: number
+  count: number
+}
+
 type Preview =
-  | { kind: 'image'; url: string; file: File; mime: string; isAnimated: boolean }
+  | { kind: 'image'; url: string; file: File; mime: string; isAnimated: boolean; scan?: Scan }
   | { kind: 'video' | 'audio'; url: string; mime: string; lacksSound: boolean }
   | { kind: 'pdf'; url: string; file: File }
   | { kind: 'text'; content: TextContent; file: File; isTable: boolean }
@@ -88,6 +96,7 @@ function clear() {
   if (preview.value && 'url' in preview.value) URL.revokeObjectURL(preview.value.url)
   preview.value = null
   hasOnlySound.value = false
+  pageProblem.value = false
   canShowAnyway.value = false
 }
 
@@ -102,7 +111,7 @@ function obstacle(entry: FileEntry): (() => string) | null {
   if (archive.value && size > MEMORY_LIMIT) return () => (isDangerous() ? t.value.cantShow('').trim() : t.value.tooLargeInZip)
   if (!type) return null
   if (type.mime === 'image/svg+xml' && size > SVG_LIMIT) return () => tooLarge(t.value.pictureLarge)
-  if (type.mime === 'image/heic' && size > HEIC_LIMIT) return () => tooLarge(t.value.pictureLarge)
+  if ((type.mime === 'image/heic' && size > HEIC_LIMIT) || (type.mime === 'image/tiff' && size > TIFF_LIMIT)) return () => tooLarge(t.value.pictureLarge)
   if ((type.kind === 'document' || type.kind === 'sheet') && size > OFFICE_LIMIT) {
     return () => tooLarge(t.value.officeLarge)
   }
@@ -113,6 +122,12 @@ async function readContent(file: File, characterSet?: string): Promise<TextConte
   const content = await readText(file, characterSet)
   const canChange = !content.viewOnly || content.viewOnly === 'encoding'
   return canChange && (await isBlocked(here.value)) ? { ...content, viewOnly: 'blocked' } : content
+}
+
+async function readScan(file: File, page: number): Promise<Preview> {
+  const { blob, count } = await readTiff({ file, page })
+  const shown = new File([blob], file.name, { type: blob.type })
+  return { kind: 'image', mime: 'image/tiff', url: await previewUrl(shown), file: shown, isAnimated: false, scan: { file, page, count } }
 }
 
 /** Returns null when the contents don't look like anything that can be shown. */
@@ -128,6 +143,7 @@ async function read(entry: FileEntry, signal: AbortSignal): Promise<Preview | nu
     const jpeg = new File([await heicToJpeg({ file })], entry.name, { type: 'image/jpeg' })
     return { kind: 'image', mime, url: await previewUrl(jpeg), file: jpeg, isAnimated: false }
   }
+  if (mime === 'image/tiff') return readScan(file, 0)
   if (kind === 'document') return { kind, word: await readDocument(file, entry.name) }
   if (kind === 'sheet') return { kind, sheets: await readSheets(file, locale.value, entry.name, signal) }
   if (kind === 'mail') {
@@ -182,6 +198,11 @@ async function load(entry: FileEntry) {
       message.value = error.problem === 'slow' ? () => t.value.photoSlow : () => tooLarge(t.value.pictureLarge)
       return
     }
+    if (error instanceof TiffError && error.problem !== 'damaged') {
+      const { problem } = error
+      message.value = () => problem === 'large' ? tooLarge(t.value.pictureLarge) : problem === 'slow' ? t.value.photoSlow : t.value.scanUnsupported
+      return
+    }
     if (error instanceof OfficeLockedError) {
       message.value = () => t.value.officeLocked
       return
@@ -193,6 +214,36 @@ async function load(entry: FileEntry) {
     }
   }
 }
+
+// --- The pages of a scan -------------------------------------------------
+
+const scan = computed(() => (preview.value?.kind === 'image' ? preview.value.scan : undefined))
+/** The page that is being read. The one before stays until then. */
+const comingPage = ref<number | null>(null)
+const pageProblem = ref(false)
+
+async function showPage(page: number) {
+  const [current, shown] = [request, scan.value]
+  if (!shown || comingPage.value !== null || page < 0 || page >= shown.count) return
+  comingPage.value = page
+  const next = await readScan(shown.file, page).catch(() => null)
+  comingPage.value = null
+  if (current !== request) {
+    if (next && 'url' in next) URL.revokeObjectURL(next.url)
+    return
+  }
+  pageProblem.value = !next
+  const before = preview.value
+  // Another page can still be fine, so the counter goes on.
+  if (!next) preview.value = { ...before, scan: { ...shown, page } } as Preview
+  else {
+    if (before && 'url' in before) URL.revokeObjectURL(before.url)
+    preview.value = next
+  }
+}
+
+const saveScan = async (entry: FileEntry, { file, page, count }: Scan) =>
+  saveJpg(entry, async () => (await readTiff({ file, page, isJpg: true })).blob, count > 1 ? page + 1 : undefined)
 
 /** Only after a click, because most of these files are a wall of odd characters. */
 async function showAnyway(kind: 'text' | 'bytes') {
@@ -400,8 +451,18 @@ defineExpose({ focusTitle: () => title.value?.focus() })
           @choose="readAs"
           @convert="editAsUtf8"
         />
+        <div v-if="scan && scan.count > 1" class="scan-pages">
+          <button type="button" class="icon-button" :title="t.previousPage" :aria-label="t.previousPage" :aria-disabled="scan.page === 0 || comingPage !== null" @click="showPage(scan.page - 1)">
+            <ChevronLeft aria-hidden="true" />
+          </button>
+          <span role="status">{{ t.scanPage((comingPage ?? scan.page) + 1, scan.count) }}</span>
+          <button type="button" class="icon-button" :title="t.nextPage" :aria-label="t.nextPage" :aria-disabled="scan.page === scan.count - 1 || comingPage !== null" @click="showPage(scan.page + 1)">
+            <ChevronRight aria-hidden="true" />
+          </button>
+        </div>
+        <p v-if="pageProblem" class="note" role="alert">{{ t.scanPageFailed }}</p>
         <ImageEditor
-          v-if="preview.kind === 'image'"
+          v-else-if="preview.kind === 'image'"
           ref="editor"
           :key="preview.url"
           :name="opened.name"
@@ -486,6 +547,13 @@ defineExpose({ focusTitle: () => title.value?.focus() })
         </button>
       </div>
 
+      <div v-if="scan && !pageProblem && !inTrash" class="photo">
+        <p>{{ t.scanNote(scan.count > 1) }}</p>
+        <button type="button" class="button" :disabled="comingPage !== null" @click="saveScan(opened, scan)">
+          <Save aria-hidden="true" />{{ t.saveAsJpg }}
+        </button>
+      </div>
+
       <ChecksumBox :key="opened.name" :entry="opened" />
     </div>
   </section>
@@ -552,6 +620,14 @@ small {
   font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
+}
+
+.scan-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-block-start: 0.5rem;
 }
 
 .photo {

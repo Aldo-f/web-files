@@ -32,6 +32,7 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { Entry } from '@/lib/folders'
 import { heicToJpeg, isHeic, showsHeicThumbnails } from '@/lib/heic'
 import { extensionOf } from '@/lib/names'
+import { isTiff, readTiff } from '@/lib/tiff'
 import { previewType } from '@/lib/preview'
 import EntryIcon from './EntryIcon.vue'
 import TypeLabel from './TypeLabel.vue'
@@ -53,7 +54,11 @@ async function draw() {
   if (entry.kind !== 'file') return
   const type = previewType(entry.name)
   const file = await entry.read()
-  const shown = isHeic(entry.name) ? await heicToJpeg({ file, maxSide: SIZE }) : new File([file], '', { type: type?.mime })
+  const shown = isHeic(entry.name)
+    ? await heicToJpeg({ file, maxSide: SIZE })
+    : isTiff(entry.name)
+      ? (await readTiff({ file, page: 0, maxSide: SIZE })).blob
+      : new File([file], '', { type: type?.mime })
   const bitmap = await createImageBitmap(shown)
   const scale = Math.min(1, SIZE / Math.max(bitmap.width, bitmap.height))
   if (canvas.value) {
