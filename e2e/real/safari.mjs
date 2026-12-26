@@ -60,7 +60,7 @@ try {
 
   /** What the older Safari of the report did: the list has focus after a click, and not the button. */
   const focusList = () => run(`
-    const list = document.querySelector('[data-entry]').closest('[tabindex="-1"]')
+    const list = document.querySelector('[data-entry]').closest('.list')
     list.focus()
     return document.activeElement === list
   `)
